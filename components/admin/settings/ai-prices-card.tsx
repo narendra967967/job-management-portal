@@ -1,0 +1,201 @@
+"use client";
+
+// Admin → Settings → AI model prices: what each model costs, in rupees per
+// million tokens, to estimate the cost of AI calls (Monitoring → AI usage).
+// The Mock interviews key keeps its own prices in Module settings.
+
+import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/admin/ui/button";
+import { Input } from "@/components/admin/ui/input";
+import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
+import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
+import { RowActions, TableBox } from "@/components/admin/ui/data-table";
+import { Field, SaveRow, SubHead, selectCls } from "@/components/admin/settings/form-bits";
+import { InfoTip } from "@/components/ui/info-tip";
+import { deleteAiModelPriceAction, saveAiModelPriceAction } from "@/actions/admin-ai-prices";
+import type { AiPricesData, AiPriceRow } from "@/lib/admin/ai-prices-data";
+import type { AiProvider } from "@/lib/types";
+
+const PROVIDERS: { value: AiProvider; label: string }[] = [
+  { value: "openai", label: "OpenAI" },
+  { value: "anthropic", label: "Anthropic" },
+  { value: "openrouter", label: "OpenRouter" },
+];
+const providerLabel = (p: string) => PROVIDERS.find((x) => x.value === p)?.label ?? p;
+const money = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+type Draft = { provider: AiProvider; model: string; input: string; cached: string; output: string };
+const EMPTY: Draft = { provider: "openai", model: "", input: "", cached: "", output: "" };
+
+export function AiPricesCard({ initial: first }: { initial: AiPricesData }) {
+  const [initial, setData] = useState(first);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [removing, setRemoving] = useState<AiPriceRow | null>(null);
+
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const start = (d: Draft, isEdit: boolean) => {
+    setDraft(d);
+    setEditing(isEdit);
+    setError("");
+    setTimeout(() => document.getElementById("ai-price-model")?.focus(), 0);
+  };
+
+  async function save() {
+    if (!draft.model.trim()) return setError("Enter the model name, exactly as the provider spells it.");
+    for (const [k, label] of [["input", "Input"], ["output", "Output"]] as const) {
+      if (draft[k].trim() === "" || !Number.isFinite(Number(draft[k])) || Number(draft[k]) < 0) return setError(`${label}: enter a price in rupees.`);
+    }
+    if (draft.cached.trim() !== "" && (!Number.isFinite(Number(draft.cached)) || Number(draft.cached) < 0)) return setError("Cached input: enter a price in rupees, or leave it empty.");
+    setError("");
+    setBusy(true);
+    const res = await saveAiModelPriceAction({ ...draft, cached: draft.cached.trim() === "" ? 0 : draft.cached });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setData(res.data);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1800);
+    setDraft(EMPTY);
+    setEditing(false);
+  }
+
+  async function remove(row: AiPriceRow) {
+    const res = await deleteAiModelPriceAction({ provider: row.provider, model: row.model });
+    if (!res.ok) setError(res.error);
+    else setData(res.data);
+  }
+
+  return (
+    <section className="rounded-2xl border bg-card p-4 md:p-5">
+      <h2 className="flex items-center gap-1.5 text-sm font-medium">
+        AI model prices
+        <InfoTip label="About AI model prices">
+          Used to estimate what each AI call costs on the AI usage page, from its tokens. Prices are per million tokens, as
+          providers list them. A call is costed with the prices in force when it was made, so a change here doesn&apos;t
+          rewrite history. The Mock interviews key uses the prices in its Module settings instead.
+        </InfoTip>
+      </h2>
+
+      <SubHead>{editing ? `Change ${draft.model}` : "Add a price"}</SubHead>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        <Field label="Provider">
+          <select className={selectCls} value={draft.provider} onChange={(e) => set({ provider: e.target.value as AiProvider })} disabled={editing}>
+            {PROVIDERS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Model" hint="Exactly as the provider names it, e.g. gpt-4o-mini">
+          <Input id="ai-price-model" value={draft.model} onChange={(e) => set({ model: e.target.value })} maxLength={200} disabled={editing} />
+        </Field>
+      </div>
+      <p className="mt-3 mb-1 text-xs text-muted-foreground">Prices in ₹ per million tokens</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Input">
+          <Input type="number" min={0} step="0.01" inputMode="decimal" value={draft.input} onChange={(e) => set({ input: e.target.value })} />
+        </Field>
+        <Field label="Cached input" hint="Leave empty to charge it as input">
+          <Input type="number" min={0} step="0.01" inputMode="decimal" value={draft.cached} onChange={(e) => set({ cached: e.target.value })} />
+        </Field>
+        <Field label="Output">
+          <Input type="number" min={0} step="0.01" inputMode="decimal" value={draft.output} onChange={(e) => set({ output: e.target.value })} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SaveRow busy={busy} saved={saved} error={error} onSave={save} label={editing ? "Save price" : "Add price"} />
+        {editing && (
+          <Button variant="ghost" onClick={() => start(EMPTY, false)}>
+            Cancel
+          </Button>
+        )}
+      </div>
+
+      {initial.unpriced.length > 0 && (
+        <>
+          <SubHead>No price yet</SubHead>
+          <ul className="flex flex-wrap gap-2">
+            {initial.unpriced.map((u) => (
+              <li key={`${u.provider}:${u.model}`}>
+                <button
+                  type="button"
+                  onClick={() => start({ ...EMPTY, provider: u.provider, model: u.model }, false)}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-dashed px-2.5 text-xs hover:border-primary hover:text-primary sm:min-h-8"
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  <span className="font-medium">{u.model}</span>
+                  <span className="text-muted-foreground">
+                    {providerLabel(u.provider)} · {u.calls ? `${u.calls.toLocaleString("en-IN")} calls in 90 days` : "set up, not used yet"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <SubHead>Prices</SubHead>
+      {initial.rows.length === 0 ? (
+        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No prices yet. Costs show as not set until a model has one.</p>
+      ) : (
+        <TableBox minWidth={640}>
+          <thead className="border-b text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="w-14 px-3 py-2 font-medium">Action</th>
+              <th className="px-3 py-2 font-medium">Model</th>
+              <th className="px-3 py-2 font-medium">Provider</th>
+              <th className="px-3 py-2 text-right font-medium">Input</th>
+              <th className="px-3 py-2 text-right font-medium">Cached input</th>
+              <th className="px-3 py-2 text-right font-medium">Output</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {initial.rows.map((r) => (
+              <tr key={`${r.provider}:${r.model}`}>
+                <td className="px-3 py-1.5">
+                  <RowActions label={r.model}>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        start({ provider: r.provider, model: r.model, input: String(r.input), cached: r.cached ? String(r.cached) : "", output: String(r.output) }, true)
+                      }
+                    >
+                      <Pencil className="size-4" aria-hidden />
+                      Change price
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setRemoving(r)}>
+                      <Trash2 className="size-4" aria-hidden />
+                      Remove
+                    </DropdownMenuItem>
+                  </RowActions>
+                </td>
+                <td className="px-3 py-2 font-medium">{r.model}</td>
+                <td className="px-3 py-2 text-muted-foreground">{providerLabel(r.provider)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{money(r.input)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{r.cached ? money(r.cached) : <span className="text-muted-foreground">as input</span>}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{money(r.output)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </TableBox>
+      )}
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove the price for ${removing?.model ?? ""}?`}
+        description="New calls on this model won't have a cost until it has a price again. Calls already logged keep theirs."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          if (removing) void remove(removing);
+          setRemoving(null);
+        }}
+      />
+    </section>
+  );
+}

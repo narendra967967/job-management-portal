@@ -14,6 +14,7 @@ import {
   Wallet,
   Mail,
   Sparkles,
+  Coins,
   Clock,
   ShieldCheck,
   Archive,
@@ -50,6 +51,7 @@ import { LEAD_STATUSES, LEAD_STATUS_LABELS } from "@/lib/types";
 import { Field, SaveRow, SubHead, Toggle, selectCls } from "@/components/admin/settings/form-bits";
 import { EmailIntakeCard } from "@/components/admin/settings/email-intake-card";
 import { RetentionCard } from "@/components/admin/settings/retention-card";
+import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -89,6 +91,7 @@ const SECTION = {
   },
   intake: { id: "intake", label: "Email intake", icon: Inbox, render: (i: AdminSettings) => <EmailIntakeCard initial={i.intake} /> },
   ai: { id: "ai", label: "AI", icon: Sparkles, render: (i: AdminSettings) => <AiCard initial={i.ai} /> },
+  aiPrices: { id: "ai-prices", label: "AI model prices", icon: Coins, render: (i: AdminSettings) => <AiPricesCard initial={i.aiPrices} /> },
   cron: { id: "cron", label: "Cron & schedule", icon: Clock, render: (i: AdminSettings) => <CronCard initial={i.cron} gmailEnabled={i.intake.config.gmailOAuthEnabled} /> },
   security: { id: "security", label: "Security", icon: ShieldCheck, render: (i: AdminSettings) => (
     <div className="space-y-4">
@@ -101,7 +104,7 @@ const SECTION = {
 
 const GROUPS: { label: string; items: SettingsSection[] }[] = [
   { label: "Account", items: [SECTION.profile, SECTION.password] },
-  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.cron, SECTION.security, SECTION.retention] },
+  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
 ];
 const SECTIONS: SettingsSection[] = GROUPS.flatMap((g) => g.items);
 
