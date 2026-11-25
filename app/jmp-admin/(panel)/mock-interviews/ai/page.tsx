@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { requireAdmin } from "@/lib/current-user";
 import { AiInterviewsClient } from "@/components/admin/mock-interviews/ai-interviews-client";
 import { loadAdminSessions } from "@/lib/mock-interviews/admin-data";
@@ -9,5 +10,10 @@ export const dynamic = "force-dynamic";
 export default async function AdminAiInterviewsPage() {
   await requireAdmin();
   const { rows, capped } = await loadAdminSessions();
-  return <AiInterviewsClient rows={rows} capped={capped} />;
+  // Suspense: the list reads its filters from the link.
+  return (
+    <Suspense>
+      <AiInterviewsClient rows={rows} capped={capped} />
+    </Suspense>
+  );
 }

@@ -47,6 +47,7 @@ import {
   SystemBlock,
 } from "./blocks-ops";
 import { EditableGrid, HiddenTray } from "./editable-grid";
+import { InterviewActivityBlock, InterviewHealthBlock, InterviewMoneyBlock, InterviewSetupsBlock } from "./blocks-interviews";
 import { NeedsAttention } from "./needs-attention";
 import { PeriodSwitch } from "./period-switch";
 
@@ -67,6 +68,10 @@ const RENDER: Record<BlockId, (p: BlockProps) => React.ReactNode> = {
   "email-delivery": EmailDeliveryBlock,
   broadcasts: BroadcastsBlock,
   gmail: GmailBlock,
+  interviews: InterviewActivityBlock,
+  "interview-money": InterviewMoneyBlock,
+  "interview-health": InterviewHealthBlock,
+  "interview-setups": InterviewSetupsBlock,
   system: SystemBlock,
 };
 

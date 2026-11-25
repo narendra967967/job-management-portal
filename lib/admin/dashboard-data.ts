@@ -31,6 +31,7 @@ import { getEmailDelivery, getEmailProvider, getSesCredentials, providersReady }
 import type { SesAccountInfo } from "@/lib/email-delivery-model";
 import { getSesAccount } from "@/lib/ses";
 import { JOBS, isLate } from "@/lib/job-runs-model";
+import { loadInterviewsDashboard } from "@/lib/admin/dashboard-interviews";
 
 
 
@@ -130,6 +131,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /* ---------------- the loader ---------------- */
 
 export async function loadDashboard(range: DayRange, tz: string, today: string): Promise<DashboardData> {
+  // The interview blocks run alongside everything else.
+  const interviewsP = loadInterviewsDashboard(range, tz);
   const prev = previousRange(range);
   const now = Date.now();
   const nowSql = sql`now()`;
@@ -621,5 +624,6 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       assetBytes: num(storage.asset_bytes),
       jobs,
     },
+    interviews: await interviewsP,
   };
 }

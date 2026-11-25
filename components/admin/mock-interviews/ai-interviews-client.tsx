@@ -36,6 +36,7 @@ import { creditAiInterviewAction, getAiInterviewEventsAction } from "@/actions/a
 import { clockLabel, type AdminSession, type AdminSessionStatus, type SessionEvent } from "@/lib/mock-interviews/admin-model";
 import { DIFFICULTIES, rupees, type Difficulty } from "@/lib/mock-interviews/model";
 import { cn, formatDateTime } from "@/lib/utils";
+import { dateParam, pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { useMounted } from "@/lib/use-mounted";
 
 const STATUS: Record<AdminSessionStatus, { label: string; variant: "success" | "warning" | "danger" | "neutral" }> = {
@@ -83,11 +84,17 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
   const mounted = useMounted();
   const [rows, setRows] = useState<AdminSession[]>(initialRows);
   useEffect(() => setRows(initialRows), [initialRows]);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"all" | AdminSessionStatus>("all");
-  const [level, setLevel] = useState<"all" | Difficulty>("all");
-  const [pay, setPay] = useState<"all" | PayKind>("all");
-  const initial = useMemo(() => lastDays(7), []);
+  // Filters can come in with the link (dashboard interview blocks) and are kept there.
+  const sp = useInitialQuery();
+  const [query, setQuery] = useState(sp.get("q") ?? "");
+  const [status, setStatus] = useState<"all" | AdminSessionStatus>(() => pick(sp.get("status"), ["all", ...STATUSES], "all"));
+  const [level, setLevel] = useState<"all" | Difficulty>(() => pick(sp.get("level"), ["all", "Easy", "Medium", "Hard"] as const, "all"));
+  const [pay, setPay] = useState<"all" | PayKind>(() => pick(sp.get("pay"), ["all", "paid", "plan", "free", "credit"] as const, "all"));
+  const initial = useMemo(() => {
+    const from = dateParam(sp.get("from"));
+    const to = dateParam(sp.get("to"));
+    return from && to && from <= to ? { from, to } : lastDays(7);
+  }, [sp]);
   const [fromInput, setFromInput] = useState(initial.from);
   const [toInput, setToInput] = useState(initial.to);
   const [range, setRange] = useState(initial);
@@ -99,6 +106,8 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
   useEffect(() => {
     if (!rangeError) setRange({ from: fromInput, to: toInput });
   }, [fromInput, toInput, rangeError]);
+
+  useQuerySync({ q: query.trim(), status, level, pay, from: range.from, to: range.to }, { status: "all", level: "all", pay: "all" });
 
   const inRange = useMemo(
     () =>

@@ -174,6 +174,12 @@ export const links = {
     f.id ? `/jmp-admin/broadcasts/${f.id}` : `/jmp-admin/broadcasts${q({ status: f.status })}`,
   inbound: (f: { status?: string; from?: string; to?: string } = {}) =>
     `/jmp-admin/inbound-log${q({ status: f.status, from: f.from, to: f.to })}`,
+  /** status: completed, stopped, in_progress or failed. pay: paid, plan, free or credit. level: Easy, Medium or Hard. */
+  aiInterviews: (f: { status?: string; pay?: string; level?: string; from?: string; to?: string } = {}) =>
+    `/jmp-admin/mock-interviews/ai${q({ status: f.status, pay: f.pay, level: f.level, from: f.from, to: f.to })}`,
+  /** key: user, admin or module. status: ok or failed. */
+  aiUsage: (f: { key?: string; status?: string; section?: string; from?: string; to?: string } = {}) =>
+    `/jmp-admin/ai-usage${q({ key: f.key, status: f.status, section: f.section, from: f.from, to: f.to })}`,
   kbUnanswered: () => "/jmp-admin/knowledge-base/unanswered",
   settings: (section: string) => `/jmp-admin/settings${q({ section })}`,
   /** The System block on the dashboard, where each job's last run and error are. */
@@ -264,6 +270,11 @@ export const BLOCKS = [
   { id: "email-delivery", title: "Email delivery", size: "third" },
   { id: "broadcasts", title: "Broadcasts", size: "third" },
   { id: "gmail", title: "Gmail health", size: "third" },
+  // AI mock interviews (docs/ai-usage/spec.md, owner November 25, 2026).
+  { id: "interviews", title: "Interview activity", size: "half" },
+  { id: "interview-money", title: "Interview money", size: "third" },
+  { id: "interview-health", title: "Interview health", size: "third" },
+  { id: "interview-setups", title: "Most-booked interviews", size: "third" },
   { id: "system", title: "System", size: "full" },
 ] as const satisfies readonly { id: string; title: string; size: BlockSize }[];
 
@@ -314,6 +325,44 @@ export function isDefaultLayout(l: DashboardLayout): boolean {
 }
 
 /* ---------------- data ---------------- */
+
+/** The four interview blocks. Counts are for the period unless they say "now". */
+export interface InterviewsDashboard {
+  /** AI interviews are open to candidates (Module settings). */
+  open: boolean;
+  activity: {
+    booked: number;
+    byCoverage: { plan: number; free: number; paid: number; credit: number };
+    started: number;
+    completed: number;
+    endedEarly: number;
+    expired: number;
+    pausedNow: number;
+    runningNow: number;
+    /** Booked per day (or month) for the period, for the trend. */
+    trend: Point[];
+  };
+  money: {
+    /** Paise, net of GST, live orders paid in the period. */
+    revenue: number;
+    paidOrders: number;
+    /** What the AI cost, in paise, for interviews started in the period. */
+    costPaid: number;
+    costIncluded: number;
+  };
+  health: {
+    problems: number;
+    reportsPending: number;
+    reportsFailed: number;
+    pausedNow: number;
+    aiFailures: number;
+  };
+  setups: {
+    kinds: Point[];
+    levels: Point[];
+    lengths: Point[];
+  };
+}
 
 export interface TimeSeries {
   daily: Point[];
@@ -440,6 +489,7 @@ export interface DashboardData {
   };
   broadcasts: { next: BroadcastSummary | null; sending: BroadcastSummary | null; last: BroadcastSummary | null };
   gmail: { enabled: boolean; connected: number; totalUsers: number; lastSyncAt: string | null; ingestErrors: number; failingSyncs: number };
+  interviews: InterviewsDashboard;
   system: {
     environment: string;
     commit: string | null;
