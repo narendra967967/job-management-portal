@@ -221,7 +221,7 @@ export function PracticePanel({
                 </Link>
               </CtaGlow>
             ) : (
-              <Link href={newPracticeHref(lead.id, resumeId)} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full @md:flex-1 @xl:w-auto @xl:flex-none sm:min-h-9")}>
+              <Link href={newPracticeHref(lead.id, resumeId)} className={cn(buttonVariants({ variant: "action" }), "min-h-11 w-full @md:flex-1 @xl:w-auto @xl:flex-none sm:min-h-9")}>
                 <Plus className="size-4" aria-hidden />
                 {r.practiced > 0 || r.open ? "Practice again" : "Practice for this job"}
               </Link>
@@ -357,7 +357,7 @@ export function InterviewsComingUp({ compact = false, className }: { compact?: b
                   ) : (
                     <Link
                       href={newPracticeHref(l.id, l.resumeId ?? undefined)}
-                      className={cn(buttonVariants({ variant: r.practiced ? "outline" : "action", size: "sm" }), "min-h-11 w-full sm:min-h-8")}
+                      className={cn(buttonVariants({ variant: "action", size: "sm" }), "min-h-11 w-full sm:min-h-8")}
                     >
                       <MessagesSquare className="size-4" aria-hidden />
                       {r.practiced ? "Practice again" : "Practice"}
