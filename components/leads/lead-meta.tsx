@@ -81,9 +81,12 @@ export function openPostingLabel(lead: Pick<JobLead, "source">): string {
 /** The "⋯" menu on a lead card. Stops clicks/drags from reaching the card. */
 export function LeadCardMenu({
   lead,
+  resumeId,
   className,
 }: {
   lead: JobLead;
+  /** The resume picked on the card, passed on to "Practice interview". */
+  resumeId?: string;
   className?: string;
 }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -115,7 +118,7 @@ export function LeadCardMenu({
             Salary insight
             {!hasSalary && <Lock className="ml-auto size-3.5 opacity-60" aria-label="Not on your plan" />}
           </DropdownMenuItem>
-          <PracticeMenuItem leadId={lead.id} />
+          <PracticeMenuItem leadId={lead.id} resumeId={resumeId} />
           <DropdownMenuItem
             onClick={() => window.open(lead.canonicalJobUrl, "_blank", "noopener")}
           >

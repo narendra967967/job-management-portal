@@ -81,12 +81,12 @@ export function PracticeChip({ leadId, className }: { leadId: string; className?
 }
 
 /** "Practice interview" in a lead's ⋯ menu. */
-export function PracticeMenuItem({ leadId }: { leadId: string }) {
+export function PracticeMenuItem({ leadId, resumeId }: { leadId: string; resumeId?: string }) {
   const router = useRouter();
   const { open } = usePractice();
   if (!open) return null;
   return (
-    <DropdownMenuItem onClick={() => router.push(newPracticeHref(leadId))}>
+    <DropdownMenuItem onClick={() => router.push(newPracticeHref(leadId, resumeId))}>
       <MessagesSquare className="size-4" aria-hidden />
       Practice interview
     </DropdownMenuItem>
@@ -137,7 +137,18 @@ function RunAction({ run }: { run: LeadPracticeRun }) {
 /** Practice for this job, and how earlier practices for it went. Every open
  *  stage gets it; at Interview it's highlighted. Closed leads show only their
  *  history, if any. */
-export function PracticePanel({ lead, status, className }: { lead: JobLead; status: LeadStatus; className?: string }) {
+export function PracticePanel({
+  lead,
+  status,
+  resumeId,
+  className,
+}: {
+  lead: JobLead;
+  status: LeadStatus;
+  /** The resume picked on the lead; the practice uses the same one. */
+  resumeId?: string;
+  className?: string;
+}) {
   const { open } = usePractice();
   const runs = useLeadPractice(lead.id);
   const mounted = useMounted();
@@ -204,13 +215,13 @@ export function PracticePanel({ lead, status, className }: { lead: JobLead; stat
             )}
             {highlight && !r.open ? (
               <CtaGlow className="w-full @xl:w-auto">
-                <Link href={newPracticeHref(lead.id)} className={ctaClass({ size: "md", full: true })}>
+                <Link href={newPracticeHref(lead.id, resumeId)} className={ctaClass({ size: "md", full: true })}>
                   <MessagesSquare className="size-4" aria-hidden />
                   Practice for this job
                 </Link>
               </CtaGlow>
             ) : (
-              <Link href={newPracticeHref(lead.id)} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full @md:flex-1 @xl:w-auto @xl:flex-none sm:min-h-9")}>
+              <Link href={newPracticeHref(lead.id, resumeId)} className={cn(buttonVariants({ variant: "outline" }), "min-h-11 w-full @md:flex-1 @xl:w-auto @xl:flex-none sm:min-h-9")}>
                 <Plus className="size-4" aria-hidden />
                 {r.practiced > 0 || r.open ? "Practice again" : "Practice for this job"}
               </Link>

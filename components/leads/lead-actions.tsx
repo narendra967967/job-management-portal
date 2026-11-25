@@ -86,6 +86,7 @@ export function LeadActions({
   onStatusChange,
   onViewDetails,
   hideViewDetails,
+  resumeId,
   canAct,
   className,
 }: {
@@ -97,6 +98,8 @@ export function LeadActions({
   onViewDetails?: () => void;
   /** Hide the "View details" item (e.g. when already on the detail view). */
   hideViewDetails?: boolean;
+  /** The resume picked on the lead, passed on to "Practice interview". */
+  resumeId?: string;
   /** Whether create-actions (contact/reminder/draft) are allowed (job open). */
   canAct?: boolean;
   className?: string;
@@ -209,7 +212,7 @@ export function LeadActions({
             <Send className="size-4" aria-hidden />
             Draft outreach
           </DropdownMenuItem>
-          <PracticeMenuItem leadId={lead.id} />
+          <PracticeMenuItem leadId={lead.id} resumeId={resumeId} />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() =>

@@ -101,6 +101,9 @@ export function practiceHref(r: Pick<LeadPracticeRun, "id" | "state">): string {
   }
 }
 
-export function newPracticeHref(leadId: string): string {
-  return `/mock-interviews/ai/new?lead=${encodeURIComponent(leadId)}`;
+/** The booking form, filled in from a lead. `resumeId` is the resume picked on
+ *  the lead (beside its fit score), so the practice uses the same one. */
+export function newPracticeHref(leadId: string, resumeId?: string): string {
+  const resume = resumeId ? `&resume=${encodeURIComponent(resumeId)}` : "";
+  return `/mock-interviews/ai/new?lead=${encodeURIComponent(leadId)}${resume}`;
 }

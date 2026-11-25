@@ -88,11 +88,14 @@ export function NewInterviewForm({
   allowance,
   options,
   leadId: leadParam,
+  resumeId: resumeParam,
   editing,
 }: {
   allowance: AllowanceState;
   options: FormOptions;
   leadId?: string;
+  /** The resume picked on the lead it came from; preselected when it's one of theirs. */
+  resumeId?: string;
   /** Editing a booking before it starts: difficulty and length stay as booked (D13c). */
   editing?: BookingSetup;
 }) {
@@ -116,10 +119,14 @@ export function NewInterviewForm({
   const [difficulty, setDifficulty] = useState<Difficulty>(editing?.difficulty ?? "Medium");
   const [duration, setDuration] = useState<number>(editing?.durationMin ?? (options.durations.includes(30) ? 30 : options.durations[0]));
   // An uploaded file isn't kept, only its text, so editing shows that text.
+  // Booking from a lead: use the resume picked on it, if it's still one of theirs.
+  const leadResume = !editing && fromLead && resumeParam ? resumes.find((r) => r.id === resumeParam) : undefined;
   const [resumeMode, setResumeMode] = useState<ResumeMode>(
     editing ? (editing.resumeSource === "saved" ? "saved" : "paste") : resumes.length ? "saved" : "upload",
   );
-  const [resumeId, setResumeId] = useState(editing?.resumeId ?? resumes.find((r) => r.isDefault)?.id ?? resumes[0]?.id ?? "");
+  const [resumeId, setResumeId] = useState(
+    editing?.resumeId ?? leadResume?.id ?? resumes.find((r) => r.isDefault)?.id ?? resumes[0]?.id ?? "",
+  );
   const [file, setFile] = useState<File | null>(null);
   const [resumeText, setResumeText] = useState(editing?.resumeText ?? "");
   const [jdMode, setJdMode] = useState<JdMode>(
@@ -394,8 +401,13 @@ export function NewInterviewForm({
           <p className="flex items-start gap-2 border-t bg-primary/5 px-4 py-2.5 text-sm md:px-5">
             <Briefcase className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             <span>
-              Filled in from your lead <span className="font-medium">{fromLead.title}</span> at {fromLead.company}. Change
-              anything you like.
+              Filled in from your lead <span className="font-medium">{fromLead.title}</span> at {fromLead.company}
+              {leadResume ? (
+                <>
+                  , with the resume you picked for it (<span className="font-medium">{leadResume.label}</span>)
+                </>
+              ) : null}
+              . Change anything you like.
             </span>
           </p>
         )}

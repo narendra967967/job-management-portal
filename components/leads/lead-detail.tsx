@@ -263,6 +263,7 @@ export function LeadDetailContent({
               onStatusChange={setStatus}
               canAct={open}
               hideViewDetails
+              resumeId={selectedResumeId}
             />
           </div>
         </div>
@@ -270,7 +271,7 @@ export function LeadDetailContent({
         <AutoActionNote lead={{ id: lead.id, status }} className="mt-3 text-xs" />
 
         <InterviewDateRow lead={lead} status={status} className="mt-2" />
-        <PracticePanel lead={lead} status={status} className="mt-3" />
+        <PracticePanel lead={lead} status={status} resumeId={selectedResumeId} className="mt-3" />
 
         {/* Why this lead is closed / discarded — prominent on the detail view. */}
         {status === "closed" &&

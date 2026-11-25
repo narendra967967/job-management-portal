@@ -34,6 +34,8 @@ The Filters drawer on the list and the board has an **Interview practice** filte
 
 Every ⋯ menu on a lead (list card, board card and lead page) has **Practice interview**, which opens the booking form for that lead.
 
+The booking form also takes the resume picked on the lead, beside its fit score. Pick "Banking resume" on a lead, press Practice, and the form starts with Banking resume selected, and its banner says so. That choice isn't saved on the lead, so it's whatever is picked on screen at the time: the board, the prompt and Interviews coming up use the default resume. A resume that has since been deleted falls back to the default.
+
 ## When a lead moves to Interview
 
 Moving a lead to Interview by hand (the status menu, the **Mark as Interview** button or dragging on the board) shows a "Moved to Interview" message asking to practice now, with a **Practice now** button. It asks every time, even for a lead that has been to Interview before. Closing the message is the "not now", and it goes by itself after about 12 seconds. Automatic status moves don't ask.

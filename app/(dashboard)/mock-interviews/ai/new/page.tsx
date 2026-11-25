@@ -9,7 +9,7 @@ import { getAllowance, getBookingSetup } from "@/lib/mock-interviews/data";
 export const metadata: Metadata = { title: "New AI interview" };
 export const dynamic = "force-dynamic";
 
-export default async function NewAiInterviewPage({ searchParams }: { searchParams: Promise<{ lead?: string; edit?: string }> }) {
+export default async function NewAiInterviewPage({ searchParams }: { searchParams: Promise<{ lead?: string; resume?: string; edit?: string }> }) {
   const settings = await getModuleSettings();
   if (!aiInterviewsOpen(settings)) return <AiComingSoon />;
   const [userId, sp] = await Promise.all([getCurrentUserId(), searchParams]);
@@ -28,6 +28,7 @@ export default async function NewAiInterviewPage({ searchParams }: { searchParam
         pricing: settings.pricing,
       }}
       leadId={sp.lead}
+      resumeId={sp.resume}
       editing={editing ?? undefined}
     />
   );

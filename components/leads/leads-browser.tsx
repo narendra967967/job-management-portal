@@ -1476,7 +1476,7 @@ function LeadCard({
             )}
           </button>
           {/* "Open on <platform>" lives in this menu (keeps the header narrow). */}
-          <LeadCardMenu lead={lead} />
+          <LeadCardMenu lead={lead} resumeId={resumeId} />
         </div>
       </div>
 
