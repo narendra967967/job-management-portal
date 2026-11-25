@@ -372,6 +372,9 @@ export interface BookingRow {
   /** Paused (interrupted): time away left, so minutes and seconds left to resume (D13f). */
   resumeMinutesLeft?: number;
   resumeSecondsLeft?: number;
+  /** Paused: when the time to resume runs out (ISO). Countdowns run to this, so
+   *  a page shown again from the browser's history still shows the right time. */
+  resumeBy?: string;
   /** Completed with a report: the report to open. */
   reportId?: string;
 }

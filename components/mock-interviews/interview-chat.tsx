@@ -143,10 +143,25 @@ export function InterviewChat({ session }: { session: SessionData }) {
       if (endedRef.current) return;
       if (!navigator.sendBeacon?.(url)) void fetch(url, { method: "POST", keepalive: true }).catch(() => {});
     };
+    // In-app navigation loads the next page before this screen unmounts, so a
+    // pause sent from the unmount reaches the server after that page has read
+    // the interview as running. Send it when the candidate heads away instead:
+    // a click on a link to another page, or the browser's Back / Forward.
+    const leavingTo = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (!a || a.getAttribute("target") === "_blank") return;
+      const to = new URL((a as HTMLAnchorElement).href, location.href);
+      if (to.origin === location.origin && to.pathname !== location.pathname) leave();
+    };
     openScreens.set(id, (openScreens.get(id) ?? 0) + 1);
     window.addEventListener("pagehide", leave);
+    window.addEventListener("popstate", leave);
+    document.addEventListener("click", leavingTo, true);
     return () => {
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("popstate", leave);
+      document.removeEventListener("click", leavingTo, true);
       openScreens.set(id, (openScreens.get(id) ?? 1) - 1);
       // The page swaps in a fresh screen when the status changes (and React mounts
       // twice in development): only leaving with none open a tick later counts.

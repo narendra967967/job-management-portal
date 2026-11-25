@@ -537,7 +537,7 @@ function PrimaryAction({ b }: { b: BookingRow }) {
         {/* Phones see the Action column first, so the countdown sits here too; wider screens have it under Valid until. */}
         {b.resumeSecondsLeft !== undefined && (
           <p className="mt-0.5 text-center sm:hidden">
-            <ResumeCountdown seconds={b.resumeSecondsLeft} compact />
+            <ResumeCountdown seconds={b.resumeSecondsLeft} deadline={b.resumeBy} compact />
           </p>
         )}
       </div>
@@ -588,9 +588,19 @@ const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padSta
  * fills in once the browser's clock is running. At zero the list refreshes and
  * the server closes the interview.
  */
-function ResumeCountdown({ seconds, compact = false, refreshAtZero = false }: { seconds: number; compact?: boolean; refreshAtZero?: boolean }) {
+function ResumeCountdown({
+  seconds,
+  deadline,
+  compact = false,
+  refreshAtZero = false,
+}: {
+  seconds: number;
+  deadline?: string;
+  compact?: boolean;
+  refreshAtZero?: boolean;
+}) {
   const router = useRouter();
-  const { left, end } = useCountdown(seconds);
+  const { left, end } = useCountdown(seconds, deadline);
   const by = end === null ? null : new Date(end).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const done = left === 0;
   useEffect(() => {
@@ -617,7 +627,8 @@ function ValidUntil({ b, mounted }: { b: BookingRow; mounted: boolean }) {
   if (b.status === "expired") return <span className="text-muted-foreground">Expired {shortDate(b.validUntil)}</span>;
   if (b.status === "completed" || b.status === "failed" || b.status === "no_answers") return <span className="text-muted-foreground">-</span>;
   // Paused: what matters now is the time left to come back, not the booking date.
-  if (b.status === "interrupted" && b.resumeSecondsLeft !== undefined) return <ResumeCountdown seconds={b.resumeSecondsLeft} refreshAtZero />;
+  if (b.status === "interrupted" && b.resumeSecondsLeft !== undefined)
+    return <ResumeCountdown seconds={b.resumeSecondsLeft} deadline={b.resumeBy} refreshAtZero />;
   const d = daysLeft(b, Date.now());
   return (
     <span className="inline-flex flex-col">

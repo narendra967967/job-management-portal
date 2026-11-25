@@ -142,7 +142,7 @@ function toBooking(i: InterviewRow, reportId: string | undefined, now: number, o
             ? { kind: "credit" }
             : { kind: "free" },
     status,
-    ...(status === "interrupted" ? { resumeSecondsLeft: awayLeft } : {}),
+    ...(status === "interrupted" ? { resumeSecondsLeft: awayLeft, resumeBy: new Date(now + awayLeft * 1000).toISOString() } : {}),
     // Also while in progress, so the prep page shows what's really left, not the full allowance.
     ...(status === "interrupted" || status === "in_progress" ? { resumeMinutesLeft: Math.ceil(awayLeft / 60) } : {}),
     ...(reportId ? { reportId } : {}),

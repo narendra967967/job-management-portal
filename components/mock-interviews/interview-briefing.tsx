@@ -68,7 +68,7 @@ export function InterviewBriefing({ data }: { data: BriefingData }) {
   // At zero the server closes the interview, so this page goes back to the list.
   const router = useRouter();
   const paused = booking.status === "interrupted" && booking.resumeSecondsLeft !== undefined;
-  const { left: resumeLeft } = useCountdown(booking.resumeSecondsLeft ?? 0);
+  const { left: resumeLeft } = useCountdown(booking.resumeSecondsLeft ?? 0, booking.resumeBy);
   const timeUp = paused && resumeLeft === 0;
   useEffect(() => {
     if (!timeUp) return;
