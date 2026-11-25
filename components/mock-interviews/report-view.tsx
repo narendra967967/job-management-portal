@@ -87,7 +87,7 @@ export function ReportView({ report }: { report: ReportData }) {
       {interview.status === "awaiting_report" || !interview.scores ? (
         <>
           <Header interview={interview} mounted={mounted} />
-          <AwaitingReport />
+          <AwaitingReport ai={interview.source === "ai"} />
         </>
       ) : (
         <>
@@ -752,7 +752,25 @@ function Conversation({ messages }: { messages: ChatMessage[] }) {
   );
 }
 
-function AwaitingReport() {
+function AwaitingReport({ ai }: { ai: boolean }) {
+  // An AI report is written by the module's AI right after the interview ends.
+  if (ai)
+    return (
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <div className="flex items-start gap-3 bg-gradient-to-r from-amber-50 to-transparent p-5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100">
+            <Hourglass className="size-5 text-amber-700" aria-hidden />
+          </span>
+          <div className="text-sm">
+            <p className="font-semibold">Your report is being written</p>
+            <p className="mt-1 text-muted-foreground">
+              It usually takes a minute or two. You can stay here: the page shows it as soon as it&apos;s ready, and we email
+              you too.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div className="overflow-hidden rounded-2xl border bg-card">
       <div className="flex items-start gap-3 bg-gradient-to-r from-amber-50 to-transparent p-5">

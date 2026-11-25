@@ -11,8 +11,9 @@ import { useRouter } from "next/navigation";
  *   copy more than a few seconds old is read again from the server.
  * - Coming back to the tab reads it again too.
  * - While an interview is running (or was a moment ago: the pause sent on
- *   leaving can reach the server just after this page was read), it reads it
- *   again shortly, then every 10 seconds, until it shows paused or ended.
+ *   leaving can reach the server just after this page was read), or a report
+ *   is still being written, it reads it again shortly and then regularly,
+ *   until that's settled.
  */
 export function FreshOnShow({ renderedAt, live }: { renderedAt: number; live: boolean }) {
   const router = useRouter();
@@ -41,12 +42,18 @@ export function FreshOnShow({ renderedAt, live }: { renderedAt: number; live: bo
 
   useEffect(() => {
     if (!live) return;
-    const soon = setTimeout(() => router.refresh(), 1500);
-    const every = setInterval(() => router.refresh(), 10_000);
-    return () => {
-      clearTimeout(soon);
-      clearInterval(every);
+    // Every 10 s for the first 3 minutes (a report usually takes a minute or
+    // two), then once a minute, so one that's stuck doesn't keep the page busy.
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const next = (ms: number) => {
+      timer = setTimeout(() => {
+        router.refresh();
+        next(Date.now() - started < 180_000 ? 10_000 : 60_000);
+      }, ms);
     };
+    next(1500);
+    return () => clearTimeout(timer);
   }, [live, router]);
 
   return null;

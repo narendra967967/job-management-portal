@@ -20,7 +20,11 @@ export default async function AiMockInterviewsPage({ searchParams }: { searchPar
   return (
     <>
       {/* Back / returning to the tab / an interview just left: read the page again (D13f). */}
-      <FreshOnShow renderedAt={renderedAt()} live={bookings.some((b) => b.status === "in_progress")} />
+      <FreshOnShow
+        renderedAt={renderedAt()}
+        // Running, or finished with its report still being written.
+        live={bookings.some((b) => b.status === "in_progress" || (b.status === "completed" && !b.reportId))}
+      />
       <AiHome allowance={allowance} bookings={bookings} pricing={settings.pricing} durations={settings.durations} bookedId={sp.booked} readiness={readiness} plansInclude={plansInclude} />
     </>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HistoryComingSoon } from "@/components/mock-interviews/coming-soon";
 import { HistoryTable } from "@/components/mock-interviews/history-table";
+import { FreshOnShow, renderedAt } from "@/components/mock-interviews/fresh-on-show-server";
 import { getCurrentUserId } from "@/lib/current-user";
 import { candidateAiOpen } from "@/lib/mock-interviews/config";
 import { listInterviews } from "@/lib/mock-interviews/data";
@@ -10,5 +11,12 @@ export const dynamic = "force-dynamic";
 
 export default async function InterviewHistoryPage() {
   if (!(await candidateAiOpen())) return <HistoryComingSoon />;
-  return <HistoryTable interviews={await listInterviews(await getCurrentUserId())} />;
+  const interviews = await listInterviews(await getCurrentUserId());
+  return (
+    <>
+      {/* Back / returning to the tab / a report still being written: read the page again. */}
+      <FreshOnShow renderedAt={renderedAt()} live={interviews.some((i) => i.status === "awaiting_report" || i.status === "in_progress")} />
+      <HistoryTable interviews={interviews} />
+    </>
+  );
 }
