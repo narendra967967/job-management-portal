@@ -20,7 +20,7 @@ import type {
   PlannedQuestion,
   ReportWriting,
 } from "./model";
-import { companyFromLabel, industryShown } from "./model";
+import { companyFromLabel, includedInterviews, industryShown } from "./model";
 import { candidateAiOpen } from "./config";
 import { NO_PRACTICE, type LeadPracticeRun, type PracticeState, type WorkspacePractice } from "@/lib/lead-practice";
 
@@ -38,11 +38,19 @@ type EvaluationRow = typeof interviewEvaluations.$inferSelect;
  * it, so the count starts fresh). The Free plan's allowance is once ever.
  */
 export async function getAllowance(userId: string): Promise<AllowanceState> {
-  const [u] = await db
-    .select({ planExpiresAt: user.planExpiresAt, planName: plans.name, isFree: plans.isFree, included: plans.aiInterviewsIncluded })
+  const [row] = await db
+    .select({
+      planExpiresAt: user.planExpiresAt,
+      planPeriod: user.planPeriod,
+      planName: plans.name,
+      isFree: plans.isFree,
+      monthly: plans.aiInterviewsIncluded,
+      yearly: plans.aiInterviewsIncludedYearly,
+    })
     .from(user)
     .leftJoin(plans, sql`${plans.id}::text = ${user.planId}`)
     .where(eq(user.id, userId));
+  const u = row ? { ...row, included: includedInterviews(row, row.planPeriod) } : undefined;
   if (!u || !u.included) return { kind: "none" };
 
   if (u.isFree) {
@@ -59,7 +67,14 @@ export async function getAllowance(userId: string): Promise<AllowanceState> {
     .select({ n: count() })
     .from(aiInterviews)
     .where(and(eq(aiInterviews.userId, userId), eq(aiInterviews.coverage, "plan"), eq(aiInterviews.allowancePeriodEnds, u.planExpiresAt)));
-  return { kind: "plan", planName: u.planName ?? "", included: u.included, used: n, periodEnds: u.planExpiresAt.toISOString() };
+  return {
+    kind: "plan",
+    planName: u.planName ?? "",
+    included: u.included,
+    used: n,
+    periodEnds: u.planExpiresAt.toISOString(),
+    period: u.planPeriod === "yearly" ? "yearly" : "monthly",
+  };
 }
 
 /* ---------------- bookings ---------------- */

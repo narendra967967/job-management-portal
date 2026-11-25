@@ -29,7 +29,7 @@ import pg from "pg";
 import { decryptSecret, encryptSecret } from "../../lib/crypto.ts";
 import { bookAiInterview, material, parseForm } from "../../lib/mock-interviews/booking.ts";
 import { getModuleSettings, settingsSnapshot } from "../../lib/mock-interviews/config.ts";
-import { getBookingSetup, getBriefing, getReport, getSession, leadPracticeFor, listBookings, listInterviews } from "../../lib/mock-interviews/data.ts";
+import { getAllowance, getBookingSetup, getBriefing, getReport, getSession, leadPracticeFor, listBookings, listInterviews } from "../../lib/mock-interviews/data.ts";
 import { leadReadiness } from "../../lib/lead-practice.ts";
 import { keywordTopics, parseTopics, suggestTopicsForLead } from "../../lib/mock-interviews/topic-suggest.ts";
 import { closePracticeTasks, practiceDueDay, sendInterviewReminders } from "../../lib/lead-interview.ts";
@@ -548,6 +548,27 @@ async function main() {
       const r = await bookAiInterview(u.id, form(setup({ topics: [], industry: "Other", industryOther: `  SEC   Industry ${RUN} ` })));
       const [noTopics] = r.ok ? await q<{ topics: string[] }>("select topics from ai_interviews where id = $1", [r.id]) : [];
       check("C5", "a renewed period gets its own allowance, booked with no topics (sanity)", r.ok && (await planRows()) === 2 && noTopics?.topics.length === 0, r.ok ? "booked" : r.error);
+    }
+    {
+      // Monthly and yearly terms have their own counts (owner, November 25, 2026).
+      await q("update plans set ai_interviews_included = 1, ai_interviews_included_yearly = 4 where id = $1", [tempPlan.id]);
+      const yearEnd = new Date(periodEnd.getTime() + 400 * DAY);
+      await q(`update "user" set plan_expires_at = $1, plan_period = 'yearly' where id = $2`, [yearEnd, u.id]);
+      const yearly = await getAllowance(u.id);
+      const booked = await Promise.all([1, 2].map(() => bookAiInterview(u.id, form(setup()))));
+      const afterYearly = await getAllowance(u.id);
+      await q(`update "user" set plan_period = 'monthly' where id = $1`, [u.id]);
+      const monthly = await getAllowance(u.id);
+      await q(`update "user" set plan_period = null where id = $1`, [u.id]);
+      const unknown = await getAllowance(u.id);
+      check(
+        "C8",
+        "a yearly term gets the yearly count, a monthly term (or one with no period saved) the monthly count",
+        yearly.kind === "plan" && yearly.included === 4 && yearly.period === "yearly" && booked.every((r) => r.ok) &&
+          afterYearly.kind === "plan" && afterYearly.used === 2 &&
+          monthly.kind === "plan" && monthly.included === 1 && unknown.kind === "plan" && unknown.included === 1,
+        `yearly ${yearly.kind === "plan" ? yearly.included : "-"}, monthly ${monthly.kind === "plan" ? monthly.included : "-"}`,
+      );
     }
     {
       const [{ used }] = await q<{ used: number }>("select count(*)::int used from ai_interviews where user_id = $1 and coverage = 'free'", [u.id]);

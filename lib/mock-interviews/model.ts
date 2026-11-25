@@ -221,8 +221,23 @@ export function rupees(paise: number): string {
 /** What the candidate has left before paying (D5). */
 export type AllowanceState =
   | { kind: "free"; left: number } // Free plan: 1 interview, once ever
-  | { kind: "plan"; planName: string; included: number; used: number; periodEnds: string }
+  | { kind: "plan"; planName: string; included: number; used: number; periodEnds: string; period: "monthly" | "yearly" }
   | { kind: "none" }; // nothing included: every interview is paid
+
+/**
+ * Interviews a plan includes for the user's current term (owner, November 25,
+ * 2026): the Free plan's count once ever; a paid plan's monthly count for a
+ * monthly term and its yearly count for a yearly one. Either can be used any
+ * time in the term and lapses with it. A term with no recorded period (set
+ * before periods were saved) counts as monthly.
+ */
+export function includedInterviews(
+  p: { isFree: boolean | null; monthly: number | null; yearly: number | null },
+  period: string | null,
+): number {
+  if (p.isFree) return p.monthly ?? 0;
+  return (period === "yearly" ? p.yearly : p.monthly) ?? 0;
+}
 
 export function allowanceLeft(a: AllowanceState): number {
   if (a.kind === "free") return a.left;

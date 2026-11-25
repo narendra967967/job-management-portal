@@ -46,11 +46,19 @@ const ROWS: { label: string; value: (p: PublicPlan) => string | boolean }[] = [
   { label: "Priority support", value: (p) => p.prioritySupport },
 ];
 
-// Shown only while AI mock interviews are open. Free: once ever; paid: with each purchase or renewal.
-const AI_INTERVIEWS_ROW: (typeof ROWS)[number] = {
-  label: "AI mock interviews included",
-  value: (p) => (p.aiInterviewsIncluded <= 0 ? false : p.isFree ? `${p.aiInterviewsIncluded}, once` : `${p.aiInterviewsIncluded} per billing period`),
-};
+// Shown only while AI mock interviews are open. Free: once ever; paid: the count
+// for the billing period the card shows (monthly or yearly), usable any time in it.
+function aiInterviewsRow(want: Interval): (typeof ROWS)[number] {
+  return {
+    label: "AI mock interviews included",
+    value: (p) => {
+      if (p.isFree) return p.aiInterviewsIncluded > 0 ? `${p.aiInterviewsIncluded}, once` : false;
+      const yearly = shownInterval(p, want) === "yearly";
+      const n = yearly ? p.aiInterviewsIncludedYearly : p.aiInterviewsIncluded;
+      return n > 0 ? `${n} a ${yearly ? "year" : "month"}` : false;
+    },
+  };
+}
 
 export function PricingPlans({
   plans,
@@ -69,7 +77,7 @@ export function PricingPlans({
   const hasBoth = plans.some((p) => !p.isFree && p.monthlyPrice > 0 && p.yearlyPrice > 0);
   const bestSaving = Math.max(0, ...plans.map((p) => savingsPct(p) ?? 0));
   // Only show rows where the plans actually differ.
-  const rows = [...ROWS, ...(aiInterviews ? [AI_INTERVIEWS_ROW] : [])].filter((r) => new Set(plans.map((p) => String(r.value(p)))).size > 1);
+  const rows = [...ROWS, ...(aiInterviews ? [aiInterviewsRow(interval)] : [])].filter((r) => new Set(plans.map((p) => String(r.value(p)))).size > 1);
 
   return (
     <>

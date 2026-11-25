@@ -36,8 +36,10 @@ export interface PublicPlan {
   allowAtsCheck: boolean;
   allowCustomPrompts: boolean;
   prioritySupport: boolean;
-  /** AI mock interviews included: once ever on the Free plan, per purchase or renewal on a paid one. */
+  /** AI mock interviews included: once ever on the Free plan; on a paid plan, for each monthly term. */
   aiInterviewsIncluded: number;
+  /** On a paid plan, for a yearly term. */
+  aiInterviewsIncludedYearly: number;
 }
 
 function toText(html: string): string {
@@ -77,6 +79,7 @@ export function toPublicPlan(r: typeof plans.$inferSelect): PublicPlan {
     allowCustomPrompts: r.allowCustomPrompts,
     prioritySupport: r.prioritySupport,
     aiInterviewsIncluded: r.aiInterviewsIncluded,
+    aiInterviewsIncludedYearly: r.aiInterviewsIncludedYearly,
   };
 }
 

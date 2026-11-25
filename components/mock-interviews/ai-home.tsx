@@ -385,7 +385,9 @@ function Hero({
           <strong className="font-semibold text-foreground">
             {left} of {allowance.included} included {allowance.included === 1 ? "interview" : "interviews"} left
           </strong>{" "}
-          on {allowance.planName}{until}. Unused ones don&apos;t carry over; after that, it&apos;s {from}.
+          on {allowance.planName}
+          {allowance.period === "yearly" ? " (yearly)" : ""}
+          {until}. Unused ones don&apos;t carry over; after that, it&apos;s {from}.
         </>
       ) : (
         <>

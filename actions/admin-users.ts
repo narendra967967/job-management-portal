@@ -109,6 +109,8 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
     status: v.status,
     planId,
     planExpiresAt,
+    // An admin-assigned plan runs a month (planExpiryFromNow), so it's monthly.
+    planPeriod: "monthly",
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -159,7 +161,8 @@ export async function updateAdminUserAction(input: unknown): Promise<ActionResul
       role: v.role,
       status: v.status,
       planId,
-      ...(planChanged ? { planExpiresAt: await planExpiryFromNow(planId) } : {}),
+      // A plan assigned here runs a month, so it uses the monthly allowance.
+      ...(planChanged ? { planExpiresAt: await planExpiryFromNow(planId), planPeriod: planId ? "monthly" : null } : {}),
     })
     .where(eq(user.id, v.id));
 

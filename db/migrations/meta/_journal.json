@@ -519,6 +519,13 @@
       "when": 1795616578239,
       "tag": "0073_lead_resume",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795617974095,
+      "tag": "0074_yearly_interviews",
+      "breakpoints": true
     }
   ]
 }

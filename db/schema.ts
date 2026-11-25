@@ -543,9 +543,12 @@ export const plans = pgTable("plans", {
   allowSalaryInsight: boolean("allow_salary_insight").notNull().default(false),
   // Résumé ATS score checker (Settings → Resumes). Off by default on every plan.
   allowAtsCheck: boolean("allow_ats_check").notNull().default(false),
-  // AI mock interviews included each plan period, no carry-over (spec D5). On a
-  // Free plan it is once ever, like the Free plan itself.
+  // AI mock interviews included each plan term, no carry-over (spec D5): this
+  // one for a monthly term (and the Free plan, where it's once ever), the next
+  // for a yearly term. Either way they can be used any time in the term and
+  // lapse when it ends (owner, November 25, 2026).
   aiInterviewsIncluded: integer("ai_interviews_included").notNull().default(0),
+  aiInterviewsIncludedYearly: integer("ai_interviews_included_yearly").notNull().default(0),
   // Open (not archived) leads a user may hold; null = unlimited. Enforced on
   // manual add and alert intake (lib/entitlements.ts).
   limitActiveLeads: integer("limit_active_leads"),

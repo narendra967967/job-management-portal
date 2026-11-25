@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { extractResumeText } from "@/lib/resume-extract";
 import { aiInterviews, jobLeadDetails, jobLeads, plans, resumes, user } from "@/db/schema";
 import { aiInterviewsOpen, getModuleSettings, settingsSnapshot } from "@/lib/mock-interviews/config";
-import { DIFFICULTIES, INDUSTRIES, aiInterviewQuote } from "@/lib/mock-interviews/model";
+import { DIFFICULTIES, INDUSTRIES, aiInterviewQuote, includedInterviews } from "@/lib/mock-interviews/model";
 import { cleanOther, otherError } from "@/lib/other-answers-model";
 import { aiPaymentAvailable, startAiInterviewCheckout, type AiCheckoutStart } from "@/lib/payments/ai-interview-orders";
 import { BILLING_NEEDED } from "@/lib/payments/orders";
@@ -173,13 +173,21 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
   if ("error" in m) return { ok: false, error: m.error, field: m.field };
 
   const booked = await db.transaction(async (tx) => {
-    const [u] = await tx
-      .select({ planExpiresAt: user.planExpiresAt, planName: plans.name, isFree: plans.isFree, included: plans.aiInterviewsIncluded })
+    const [planRow] = await tx
+      .select({
+        planExpiresAt: user.planExpiresAt,
+        planPeriod: user.planPeriod,
+        planName: plans.name,
+        isFree: plans.isFree,
+        monthly: plans.aiInterviewsIncluded,
+        yearly: plans.aiInterviewsIncludedYearly,
+      })
       .from(user)
       .leftJoin(plans, sql`${plans.id}::text = ${user.planId}`)
       .where(eq(user.id, userId))
       .for("update", { of: user });
-    if (!u) return { ok: false, error: "Your session ended. Sign in again." } as Result;
+    if (!planRow) return { ok: false, error: "Your session ended. Sign in again." } as Result;
+    const u = { ...planRow, included: includedInterviews(planRow, planRow.planPeriod) };
 
     let coverage: "plan" | "free" | null = null;
     let allowancePeriodEnds: Date | null = null;

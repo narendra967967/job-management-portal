@@ -85,7 +85,7 @@ export default async function AiMockInterviewsPage() {
   if (!ai) notFound();
   const loggedIn = !!sessionId;
   const free = plans.find((p) => p.isFree && p.aiInterviewsIncluded > 0);
-  const paidWithInterviews = plans.filter((p) => !p.isFree && p.aiInterviewsIncluded > 0);
+  const paidWithInterviews = plans.filter((p) => !p.isFree && (p.aiInterviewsIncluded > 0 || p.aiInterviewsIncludedYearly > 0));
   const lengths = ai.durations.map(String);
   const lengthText = lengths.length > 1 ? `${lengths.slice(0, -1).join(", ")} or ${lengths.at(-1)} minutes` : `${lengths[0]} minutes`;
   const discussion = ai.categories.filter((c) => (DISCUSSION_CATEGORIES as readonly string[]).includes(c));

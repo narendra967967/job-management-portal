@@ -30,7 +30,7 @@ A plan someone is on can't be deactivated, the default plan can't be deleted, an
 
 Every AI feature also needs the user's own AI key. The plan decides whether a feature is allowed, and the key pays for it. AI mock interviews are the exception: they run on the module's own key (Mock interviews → Module settings).
 
-**AI mock interviews included** sets how many AI mock interviews the plan gives. On a paid plan they come with each purchase or renewal and don't carry over; on the Free plan it's once ever. Beyond that, interviews are paid per minute. While AI interviews are open, the pricing page compares this number across plans (the row only appears when plans differ). See the AI mock interviews article.
+**AI mock interviews included** sets how many AI mock interviews the plan gives. A paid plan has a number **on monthly billing** and another **on yearly billing**: a monthly subscriber gets the first each month they pay for, a yearly subscriber gets the second for the year. They can be used any time in the term and don't carry over. The Free plan has one number, once ever. Beyond that, interviews are paid per minute. While AI interviews are open, the pricing page compares these across plans, following its Monthly / Yearly switch ("2 a month", "20 a year"); the row only appears when plans differ. See the AI mock interviews article.
 
 When a feature is off, users see it locked with "On higher plans" or "isn't on your plan". Messages never name a plan, because plan names can change in admin.
 

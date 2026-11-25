@@ -56,8 +56,10 @@ export interface Plan {
   /** Premium: AI salary insight per job. */
   allowSalaryInsight: boolean;
   allowAtsCheck: boolean;
-  /** AI mock interviews each plan period (Free: once ever). */
+  /** AI mock interviews for a monthly term (Free: once ever). */
   aiInterviewsIncluded: number;
+  /** AI mock interviews for a yearly term (paid plans only). */
+  aiInterviewsIncludedYearly: number;
   limitActiveLeads: number | null;
   limitAiAddMonthly: number | null;
   allowAiDrafts: boolean;

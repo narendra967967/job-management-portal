@@ -280,7 +280,10 @@ function PlanCard({
             ATS check: <span className="font-medium text-foreground">{plan.allowAtsCheck ? "Yes" : "No"}</span>
           </span>
           <span>
-            AI interviews: <span className="font-medium text-foreground">{plan.aiInterviewsIncluded}</span>
+            AI interviews:{" "}
+            <span className="font-medium text-foreground">
+              {plan.isFree ? plan.aiInterviewsIncluded : `${plan.aiInterviewsIncluded}/month · ${plan.aiInterviewsIncludedYearly}/year`}
+            </span>
           </span>
           <span>
             Active leads: <span className="font-medium text-foreground">{plan.limitActiveLeads === null ? "Unlimited" : plan.limitActiveLeads}</span>

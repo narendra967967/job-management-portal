@@ -44,7 +44,8 @@ const planSchema = z.object({
   allowNotes: z.boolean().optional().default(false),
   allowSalaryInsight: z.boolean().optional().default(false),
   allowAtsCheck: z.boolean().optional().default(false),
-  aiInterviewsIncluded: z.coerce.number().int("Whole interviews only.").min(0).max(100, "At most 100 a period.").optional().default(0),
+  aiInterviewsIncluded: z.coerce.number().int("Whole interviews only.").min(0).max(100, "At most 100 a month.").optional().default(0),
+  aiInterviewsIncludedYearly: z.coerce.number().int("Whole interviews only.").min(0).max(1000, "At most 1,000 a year.").optional().default(0),
   limitActiveLeads: z.coerce.number().int().min(0).max(1_000_000).nullable().optional().default(null),
   limitAiAddMonthly: z.coerce.number().int().min(0).max(100_000).nullable().optional().default(null),
   allowAiDrafts: z.boolean().optional().default(false),
@@ -75,6 +76,8 @@ function clean(v: PlanData) {
     allowSalaryInsight: v.allowSalaryInsight,
     allowAtsCheck: v.allowAtsCheck,
     aiInterviewsIncluded: v.aiInterviewsIncluded,
+    // A Free plan has no yearly term.
+    aiInterviewsIncludedYearly: v.isFree ? 0 : v.aiInterviewsIncludedYearly,
     limitActiveLeads: v.limitActiveLeads,
     limitAiAddMonthly: v.limitAiAddMonthly,
     allowAiDrafts: v.allowAiDrafts,

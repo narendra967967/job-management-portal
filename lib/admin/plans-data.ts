@@ -40,6 +40,7 @@ export async function loadPlans(): Promise<Plan[]> {
     allowSalaryInsight: r.allowSalaryInsight,
     allowAtsCheck: r.allowAtsCheck,
     aiInterviewsIncluded: r.aiInterviewsIncluded,
+    aiInterviewsIncludedYearly: r.aiInterviewsIncludedYearly,
     limitActiveLeads: r.limitActiveLeads,
     limitAiAddMonthly: r.limitAiAddMonthly,
     allowAiDrafts: r.allowAiDrafts,

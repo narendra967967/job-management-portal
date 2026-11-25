@@ -45,6 +45,7 @@ export interface PlanFormValues {
   allowSalaryInsight: boolean;
   allowAtsCheck: boolean;
   aiInterviewsIncluded: number;
+  aiInterviewsIncludedYearly: number;
   limitActiveLeads: number | null;
   limitAiAddMonthly: number | null;
   allowAiDrafts: boolean;
@@ -118,6 +119,7 @@ export function PlanFormDialog({
   const [limitResumes, setLimitResumes] = useState("3");
   // AI mock interviews included (interview-prep spec D5).
   const [aiInterviewsIncluded, setAiInterviewsIncluded] = useState("0");
+  const [aiInterviewsYearly, setAiInterviewsYearly] = useState("0");
   const [allowCustomPrompts, setAllowCustomPrompts] = useState(false);
   const [allowNotes, setAllowNotes] = useState(false);
   const [allowSalaryInsight, setAllowSalaryInsight] = useState(false);
@@ -155,6 +157,7 @@ export function PlanFormDialog({
     setAllowSalaryInsight(plan?.allowSalaryInsight ?? false);
     setAllowAtsCheck(plan?.allowAtsCheck ?? false);
     setAiInterviewsIncluded(String(plan?.aiInterviewsIncluded ?? 0));
+    setAiInterviewsYearly(String(plan?.aiInterviewsIncludedYearly ?? 0));
     setLeadsUnlimited(plan ? plan.limitActiveLeads === null : true);
     setLimitActiveLeads(String(plan?.limitActiveLeads ?? 50));
     setAiAddUnlimited(plan ? plan.limitAiAddMonthly === null : true);
@@ -216,7 +219,10 @@ export function PlanFormDialog({
     if (aiAddLimit === "bad") return setError("Enter a monthly Add with AI limit, or check Unlimited.");
     const aiInterviews = Number(aiInterviewsIncluded);
     if (aiInterviewsIncluded.trim() === "" || !Number.isInteger(aiInterviews) || aiInterviews < 0 || aiInterviews > 100)
-      return setError("Enter the AI mock interviews included, from 0 to 100.");
+      return setError(isFree ? "Enter the AI mock interviews included, from 0 to 100." : "Enter the AI mock interviews a month, from 0 to 100.");
+    const aiInterviewsYear = isFree ? 0 : Number(aiInterviewsYearly);
+    if (!isFree && (aiInterviewsYearly.trim() === "" || !Number.isInteger(aiInterviewsYear) || aiInterviewsYear < 0 || aiInterviewsYear > 1000))
+      return setError("Enter the AI mock interviews a year, from 0 to 1,000.");
 
     setError("");
     setBusy(true);
@@ -237,6 +243,7 @@ export function PlanFormDialog({
       allowSalaryInsight,
       allowAtsCheck,
       aiInterviewsIncluded: aiInterviews,
+      aiInterviewsIncludedYearly: aiInterviewsYear,
       limitActiveLeads: leadsLimit,
       limitAiAddMonthly: aiAddLimit,
       allowAiDrafts,
@@ -409,21 +416,39 @@ export function PlanFormDialog({
               </div>
             </Field>
             <Field label="AI mock interviews included">
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={aiInterviewsIncluded}
-                  onChange={(e) => setAiInterviewsIncluded(e.target.value)}
-                  className="w-28"
-                />
-                <span className="text-xs text-muted-foreground">{isFree ? "once ever" : "per plan period"}</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={aiInterviewsIncluded}
+                    onChange={(e) => setAiInterviewsIncluded(e.target.value)}
+                    aria-label={isFree ? "AI mock interviews included" : "AI mock interviews a month"}
+                    className="w-24"
+                  />
+                  <span className="text-xs text-muted-foreground">{isFree ? "once ever" : "on monthly billing"}</span>
+                </label>
+                {!isFree && (
+                  <label className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      step={1}
+                      value={aiInterviewsYearly}
+                      onChange={(e) => setAiInterviewsYearly(e.target.value)}
+                      aria-label="AI mock interviews a year"
+                      className="w-24"
+                    />
+                    <span className="text-xs text-muted-foreground">on yearly billing</span>
+                  </label>
+                )}
                 <InfoTip label="About AI mock interviews included">
                   {isFree
                     ? "The free plan's interviews can be used once ever. Interviews beyond this are paid per minute."
-                    : "Granted with each purchase or renewal; unused ones don't carry over. Interviews beyond this are paid per minute."}
+                    : "A monthly subscriber gets the first number for each month they pay for; a yearly subscriber gets the second for the whole year. They can be used any time in that term, and unused ones end with it. Interviews beyond this are paid per minute."}
                 </InfoTip>
               </div>
             </Field>

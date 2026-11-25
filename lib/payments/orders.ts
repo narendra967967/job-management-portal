@@ -291,7 +291,8 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
       kind = q.kind;
       creditDays = q.creditDays;
       if (o.planId) {
-        await tx.update(user).set({ planId: o.planId, planExpiresAt: termEnd }).where(eq(user.id, o.userId));
+        // The period decides which AI interview allowance applies (monthly or yearly count).
+        await tx.update(user).set({ planId: o.planId, planExpiresAt: termEnd, planPeriod: o.period }).where(eq(user.id, o.userId));
       }
     }
 

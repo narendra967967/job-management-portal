@@ -23,6 +23,11 @@ export const user = pgTable("user", {
   status: text("status").notNull().default("active"),
   planId: text("plan_id"),
   planExpiresAt: timestamp("plan_expires_at"),
+  // How the current paid plan is billed: "monthly" or "yearly", set when a plan
+  // payment is confirmed; an admin-assigned plan is "monthly". Null for a Free
+  // plan or a plan set before this existed (counts as monthly). Decides which
+  // AI interview allowance applies. Server-only, so not a Better Auth field.
+  planPeriod: text("plan_period"),
   // Stamped on every successful login (session create) so "last login" survives
   // logout/expiry, unlike the session table.
   lastLoginAt: timestamp("last_login_at"),
