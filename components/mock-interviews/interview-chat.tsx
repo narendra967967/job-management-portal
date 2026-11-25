@@ -32,6 +32,7 @@ import { plannedQuestions, type ChatMessage } from "@/lib/mock-interviews/model"
 import { useProfile } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
 import { scrollIntoMain } from "@/components/mock-interviews/scroll-into-main";
+import { InterviewHelpButton } from "@/components/support/interview-help-button";
 import {
   DictationButton,
   useDictation,
@@ -516,15 +517,21 @@ export function InterviewChat({ session }: { session: SessionData }) {
                 ))}
               </dl>
               <div className="flex flex-wrap justify-center gap-2 border-t p-4">
-                <Link
-                  href={noAnswers ? "/mock-interviews/ai/new" : problem ? "/support" : `/mock-interviews/report/${session.id}`}
-                  className={cn(
-                    buttonVariants({ variant: "action", size: "lg" }),
-                  )}
-                >
-                  {noAnswers ? <Plus className="size-4" aria-hidden /> : problem ? <LifeBuoy className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
-                  {noAnswers ? "Book another interview" : problem ? "Contact support" : "See your report"}
-                </Link>
+                {problem && !noAnswers ? (
+                  // Stopped by a problem: Contact support, set to AI mock interviews with this interview named.
+                  <InterviewHelpButton interview={{ id: session.id, role: session.role }} className={buttonVariants({ variant: "action", size: "lg" })}>
+                    <LifeBuoy className="size-4" aria-hidden />
+                    Contact support
+                  </InterviewHelpButton>
+                ) : (
+                  <Link
+                    href={noAnswers ? "/mock-interviews/ai/new" : `/mock-interviews/report/${session.id}`}
+                    className={buttonVariants({ variant: "action", size: "lg" })}
+                  >
+                    {noAnswers ? <Plus className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
+                    {noAnswers ? "Book another interview" : "See your report"}
+                  </Link>
+                )}
                 <Link
                   href="/mock-interviews/ai"
                   className={buttonVariants({ variant: "outline", size: "lg" })}

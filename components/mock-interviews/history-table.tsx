@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bot, Briefcase, Clock3, FileText, Hourglass, LifeBuoy, PlayCircle, Plus, RotateCcw, Search, Trophy, UserRound, type LucideIcon } from "lucide-react";
+import { Bot, Briefcase, Clock3, FileText, Hourglass, PlayCircle, Plus, RotateCcw, Search, Trophy, UserRound, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -20,6 +20,7 @@ import { scoreBand, shortDate } from "@/lib/mock-interviews/model";
 import { useMounted } from "@/lib/use-mounted";
 import { useLimitedMode } from "@/lib/access-mode";
 import { LeadLink } from "@/components/mock-interviews/lead-link";
+import { InterviewHelpButton } from "@/components/support/interview-help-button";
 import { cn } from "@/lib/utils";
 
 // Interview history (spec D49, D53): every AI and human interview, newest first,
@@ -298,10 +299,7 @@ function HistoryRow({
             Book again
           </Link>
         ) : i.status === "failed" ? (
-          <Link href="/support" className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
-            <LifeBuoy className="size-4" aria-hidden />
-            Get help
-          </Link>
+          <InterviewHelpButton interview={i} className={cn(buttonVariants({ variant: "outline" }), "w-full")} />
         ) : (
           <Link href={`/mock-interviews/ai/prepare/${i.id}`} className={cn(buttonVariants(), "w-full bg-amber-500 text-white hover:bg-amber-600")}>
             <PlayCircle className="size-4" aria-hidden />

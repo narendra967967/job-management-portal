@@ -112,7 +112,7 @@ import {
   type AiProvider,
   type Resume,
 } from "@/lib/types";
-import { Button, ACTION_BUTTON_BG } from "@/components/ui/button";
+import { Button, ACTION_BUTTON_BG, buttonVariants } from "@/components/ui/button";
 import { useContactSupport } from "@/components/support/contact-support";
 import { TicketStatusPill } from "@/components/support/ticket-status-pill";
 import { listMyTicketsAction } from "@/actions/support";
@@ -2457,12 +2457,17 @@ function HelpSupportCard() {
         <div>
           <h2 className="text-sm font-medium">Help &amp; support</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Have a question or hit a problem? Send us a message — replies show up right here.
+            Have a question or hit a problem? Send us a message and the replies show up right here.
           </p>
         </div>
-        <Button variant="action" onClick={() => open({ source: "settings" })}>
-          <LifeBuoy className="size-4" aria-hidden /> Contact support
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/guides" className={cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-8")}>
+            <BookOpen className="size-4" aria-hidden /> How-to guides
+          </Link>
+          <Button variant="action" onClick={() => open({ source: "settings" })}>
+            <LifeBuoy className="size-4" aria-hidden /> Contact support
+          </Button>
+        </div>
       </div>
 
       {/* The user's own requests */}

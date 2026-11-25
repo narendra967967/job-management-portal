@@ -8,7 +8,9 @@
 // Settings → Help & support is unchanged; this is an additional entry point.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  BookOpen,
   ChevronDown,
   LifeBuoy,
   MessageCircle,
@@ -32,6 +34,7 @@ import {
 } from "@/actions/support";
 import {
   TICKET_CATEGORIES,
+  TICKET_CATEGORY_HINTS,
   TICKET_CATEGORY_LABELS,
   ticketRef,
   type Ticket,
@@ -277,7 +280,15 @@ export function SupportWidget() {
                     </ul>
                   )}
                 </div>
-                <div className="shrink-0 border-t p-3">
+                <div className="shrink-0 space-y-2 border-t p-3">
+                  <Link
+                    href="/guides"
+                    onClick={closePanel}
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted/60 sm:min-h-9"
+                  >
+                    <BookOpen className="size-4" aria-hidden />
+                    Browse how-to guides
+                  </Link>
                   <Button variant="action" className="w-full gap-2" onClick={startNew}>
                     <Plus className="size-4" aria-hidden /> New request
                   </Button>
@@ -305,6 +316,7 @@ export function SupportWidget() {
                         <option key={c} value={c}>{TICKET_CATEGORY_LABELS[c]}</option>
                       ))}
                     </select>
+                    {TICKET_CATEGORY_HINTS[category] && <span className="block text-xs text-muted-foreground">{TICKET_CATEGORY_HINTS[category]}</span>}
                   </label>
                   <label className="block space-y-1.5">
                     <span className="text-xs font-medium text-muted-foreground">Subject</span>
@@ -312,7 +324,7 @@ export function SupportWidget() {
                   </label>
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium text-muted-foreground">Message</span>
-                    <RichText value={message} onChange={setMessage} placeholder="Share the details — what happened, what you expected…" />
+                    <RichText value={message} onChange={setMessage} placeholder="Share the details: what happened, and what you expected…" />
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-2 border-t p-3">

@@ -13,7 +13,6 @@ import {
   Gift,
   Pencil,
   PlayCircle,
-  LifeBuoy,
   Plus,
   Download,
   Receipt,
@@ -43,6 +42,7 @@ import {
 } from "@/lib/mock-interviews/model";
 import { useMounted } from "@/lib/use-mounted";
 import { GetReady } from "@/components/mock-interviews/get-ready";
+import { InterviewHelpButton } from "@/components/support/interview-help-button";
 import { InterviewsComingUp } from "@/components/leads/lead-practice";
 import type { Readiness } from "@/lib/mock-interviews/data";
 import { emailMyInvoicesAction } from "@/actions/my-payments";
@@ -558,10 +558,7 @@ function PrimaryAction({ b }: { b: BookingRow }) {
     );
   if (b.status === "failed")
     return (
-      <Link href="/support" className={cn(buttonVariants({ variant: "outline" }), "w-full")}>
-        <LifeBuoy className="size-4" aria-hidden />
-        Get help
-      </Link>
+      <InterviewHelpButton interview={b} className={cn(buttonVariants({ variant: "outline" }), "w-full")} />
     );
   return <span className="block text-center text-xs text-muted-foreground">{b.status === "completed" ? "Report on its way" : "Expired"}</span>;
 }

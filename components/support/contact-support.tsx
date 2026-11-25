@@ -6,6 +6,7 @@
 // user a confirmation — replies come back by email (one-way).
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LifeBuoy, Send } from "lucide-react";
 import {
@@ -22,7 +23,7 @@ import { RichText } from "@/components/ui/rich-text";
 import { toast } from "@/components/ui/toast";
 import { richTextToPlain } from "@/lib/sanitize";
 import { submitSupportTicketAction } from "@/actions/support";
-import { TICKET_CATEGORIES, TICKET_CATEGORY_LABELS, type TicketCategory } from "@/lib/tickets-model";
+import { TICKET_CATEGORIES, TICKET_CATEGORY_HINTS, TICKET_CATEGORY_LABELS, type TicketCategory } from "@/lib/tickets-model";
 import { cn } from "@/lib/utils";
 
 export interface SupportPrefill {
@@ -112,7 +113,13 @@ function ContactSupportDialog({
             </span>
             Contact support
           </DialogTitle>
-          <DialogDescription>Tell us what&apos;s up — we&apos;ll reply to your account email.</DialogDescription>
+          <DialogDescription>
+            Tell us what&apos;s up and we&apos;ll reply to your account email. A{" "}
+            <Link href="/guides" className="font-medium text-primary hover:underline" onClick={() => onOpenChange(false)}>
+              how-to guide
+            </Link>{" "}
+            may answer it sooner.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-3">
@@ -123,6 +130,7 @@ function ContactSupportDialog({
                 <option key={c} value={c}>{TICKET_CATEGORY_LABELS[c]}</option>
               ))}
             </select>
+            {TICKET_CATEGORY_HINTS[category] && <span className="block text-xs text-muted-foreground">{TICKET_CATEGORY_HINTS[category]}</span>}
           </label>
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">Subject</span>
@@ -130,7 +138,7 @@ function ContactSupportDialog({
           </label>
           <div className="space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">Message</span>
-            <RichText value={message} onChange={setMessage} placeholder="Share the details — what happened, what you expected…" />
+            <RichText value={message} onChange={setMessage} placeholder="Share the details: what happened, and what you expected…" />
           </div>
 
           <DialogFooter>
