@@ -32,7 +32,7 @@ export function ForwardingSetupBanner() {
       </div>
       <Link
         href="/settings?tab=forwarding"
-        className={cn(buttonVariants({ size: "sm" }), "min-h-10 shrink-0 justify-center")}
+        className={cn(buttonVariants({ variant: "action", size: "sm" }), "min-h-10 shrink-0 justify-center")}
       >
         {midway ? "Continue setup" : "Set up forwarding"}
       </Link>

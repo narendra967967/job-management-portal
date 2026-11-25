@@ -504,8 +504,7 @@ export function InterviewChat({ session }: { session: SessionData }) {
                 <Link
                   href={noAnswers ? "/mock-interviews/ai/new" : problem ? "/support" : `/mock-interviews/report/${session.id}`}
                   className={cn(
-                    buttonVariants({ size: "lg" }),
-                    "bg-gradient-to-r from-primary to-violet-600 text-white hover:opacity-90",
+                    buttonVariants({ variant: "action", size: "lg" }),
                   )}
                 >
                   {noAnswers ? <Plus className="size-4" aria-hidden /> : problem ? <LifeBuoy className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
@@ -596,7 +595,7 @@ export function InterviewChat({ session }: { session: SessionData }) {
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <DictationButton dictation={dictation} disabled={thinking || !waitingForAnswer} />
-                  <Button
+                  <Button variant="action"
                     onClick={send}
                     disabled={!draft.trim() || thinking || !waitingForAnswer}
                     className="bg-gradient-to-r from-primary to-violet-600 text-white shadow-sm hover:opacity-90"

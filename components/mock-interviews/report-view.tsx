@@ -137,8 +137,7 @@ export function ReportView({ report }: { report: ReportData }) {
             <Link
               href="/mock-interviews/ai/new"
               className={cn(
-                buttonVariants({ size: "lg" }),
-                "bg-gradient-to-r from-primary to-violet-600 text-white hover:opacity-90",
+                buttonVariants({ variant: "action", size: "lg" }),
               )}
             >
               <RotateCcw className="size-4" aria-hidden />

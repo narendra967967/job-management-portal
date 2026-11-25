@@ -39,7 +39,7 @@ export function PremiumLockedDialog({
           <Button variant="outline" onClick={onClose}>
             Not now
           </Button>
-          <Button
+          <Button variant="action"
             onClick={() => {
               onClose();
               openSupport({

@@ -112,7 +112,7 @@ import {
   type AiProvider,
   type Resume,
 } from "@/lib/types";
-import { Button } from "@/components/ui/button";
+import { Button, ACTION_BUTTON_BG } from "@/components/ui/button";
 import { useContactSupport } from "@/components/support/contact-support";
 import { TicketStatusPill } from "@/components/support/ticket-status-pill";
 import { listMyTicketsAction } from "@/actions/support";
@@ -806,7 +806,7 @@ function GoogleCard() {
               </span>
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
+              <Button variant="action"
                 onClick={runSync}
                 disabled={syncing || paused}
                 title={paused ? "Resume syncing to fetch new job alerts" : undefined}
@@ -861,7 +861,7 @@ function GoogleCard() {
         </div>
       ) : (
         <div className="mt-4">
-          <Button onClick={() => connectGoogle()} disabled={!google.configured}>
+          <Button variant="action" onClick={() => connectGoogle()} disabled={!google.configured}>
             <GoogleGlyph />
             Connect Google
           </Button>
@@ -1408,7 +1408,7 @@ function AiPromptsCard() {
       </p>
       <Link
         href="/settings?tab=plan"
-        className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-9"
+        className={`mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-medium sm:min-h-9 ${ACTION_BUTTON_BG}`}
       >
         See plans
       </Link>
@@ -1584,7 +1584,7 @@ function AiPromptsEditor() {
               />
             </div>
 
-            <Button onClick={runTest} disabled={testing || !testInput.trim()}>
+            <Button variant="action" onClick={runTest} disabled={testing || !testInput.trim()}>
               <Sparkles className="size-4" aria-hidden />
               {testing
                 ? "Running…"
@@ -2379,7 +2379,7 @@ function ResumesCard() {
             >
               Cancel
             </Button>
-            <Button onClick={confirmUpload} disabled={uploading}>
+            <Button variant="action" onClick={confirmUpload} disabled={uploading}>
               {uploading ? "Adding…" : "Add resume"}
             </Button>
           </DialogFooter>
@@ -2460,7 +2460,7 @@ function HelpSupportCard() {
             Have a question or hit a problem? Send us a message — replies show up right here.
           </p>
         </div>
-        <Button onClick={() => open({ source: "settings" })}>
+        <Button variant="action" onClick={() => open({ source: "settings" })}>
           <LifeBuoy className="size-4" aria-hidden /> Contact support
         </Button>
       </div>

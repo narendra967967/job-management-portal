@@ -184,7 +184,7 @@ export function HistoryTable({ interviews }: { interviews: InterviewSummary[] })
             <Clock3 className="mx-auto size-9 text-primary/60" aria-hidden />
             <p className="mt-2 font-medium">{interviews.length === 0 ? "No interviews yet" : "No interviews match these filters"}</p>
             {interviews.length === 0 && (
-              <Link href="/mock-interviews/ai" className={cn(buttonVariants({ size: "lg" }), "mt-4")}>
+              <Link href="/mock-interviews/ai" className={cn(buttonVariants({ variant: "action", size: "lg" }), "mt-4")}>
                 Book your first interview
               </Link>
             )}

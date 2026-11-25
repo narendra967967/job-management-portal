@@ -83,7 +83,7 @@ export function PerformanceView({ interviews }: { interviews: InterviewSummary[]
           <div className="rounded-2xl border border-dashed bg-card p-10 text-center">
             <TrendingUp className="mx-auto size-10 text-primary/60" aria-hidden />
             <p className="mt-2 font-medium">Your scores show up here after your first interview</p>
-            <Link href="/mock-interviews/ai" className={cn(buttonVariants({ size: "lg" }), "mt-4")}>
+            <Link href="/mock-interviews/ai" className={cn(buttonVariants({ variant: "action", size: "lg" }), "mt-4")}>
               Book an AI interview
             </Link>
           </div>

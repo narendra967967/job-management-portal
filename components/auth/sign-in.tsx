@@ -103,7 +103,7 @@ export function LoginForm({
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={busy} className="h-11 w-full">
+      <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
         <LogIn className="size-4" aria-hidden />
         {busy ? "Signing in…" : "Sign in"}
       </Button>

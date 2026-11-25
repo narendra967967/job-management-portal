@@ -25,7 +25,7 @@ export default function DashboardNotFound() {
         It may have been removed, or the link is out of date. Everything else is right where you left it.
       </p>
       <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        <Link href={back.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}>
+        <Link href={back.href} className={cn(buttonVariants({ variant: "action", size: "lg" }), "w-full sm:w-auto")}>
           <ArrowLeft className="size-4" aria-hidden />
           {back.label}
         </Link>

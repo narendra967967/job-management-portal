@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { resetPasswordAction } from "@/actions/auth";
-import { Button } from "@/components/ui/button";
+import { Button, ACTION_BUTTON_BG } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 import { useRecaptcha } from "@/components/auth/use-recaptcha";
@@ -77,7 +77,7 @@ export function ResetPasswordForm({
         </p>
         <Link
           href="/forgot-password"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2 text-sm font-medium ${ACTION_BUTTON_BG}`}
         >
           Request a new link
         </Link>
@@ -94,7 +94,7 @@ export function ResetPasswordForm({
         </p>
         <Link
           href="/login"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2 text-sm font-medium ${ACTION_BUTTON_BG}`}
         >
           Go to sign in
         </Link>
@@ -140,7 +140,7 @@ export function ResetPasswordForm({
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={busy} className="h-11 w-full">
+      <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
         {busy ? "Updating…" : "Update password"}
       </Button>
       <Link

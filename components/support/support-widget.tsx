@@ -278,7 +278,7 @@ export function SupportWidget() {
                   )}
                 </div>
                 <div className="shrink-0 border-t p-3">
-                  <Button className="w-full gap-2" onClick={startNew}>
+                  <Button variant="action" className="w-full gap-2" onClick={startNew}>
                     <Plus className="size-4" aria-hidden /> New request
                   </Button>
                 </div>
@@ -319,7 +319,7 @@ export function SupportWidget() {
                   <Button type="button" variant="outline" onClick={() => setView("list")} disabled={sending}>
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={sending}>
+                  <Button variant="action" type="submit" disabled={sending}>
                     <Send className="size-4" aria-hidden /> {sending ? "Sending…" : "Send"}
                   </Button>
                 </div>

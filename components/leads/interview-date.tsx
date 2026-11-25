@@ -201,7 +201,7 @@ export function InterviewPromptHost() {
             </Button>
           )}
           {practiceOpen && lead && (
-            <Button
+            <Button variant="action"
               disabled={busy}
               onClick={async () => {
                 const { id, resumeId } = lead;

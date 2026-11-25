@@ -331,7 +331,7 @@ export function EmailForwardingCard() {
                 href={fwd.gmailConfirmUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ size: "sm" }), "min-h-10 gap-1.5")}
+                className={cn(buttonVariants({ variant: "action", size: "sm" }), "min-h-10 gap-1.5")}
               >
                 <ExternalLink className="size-3.5" aria-hidden />
                 Confirm forwarding

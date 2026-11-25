@@ -160,7 +160,7 @@ export function GetReady({
             {it.action && (
               <Link
                 href={it.action.href}
-                className={cn(buttonVariants({ variant: it.state === "todo" ? "default" : "outline" }), "min-h-11 shrink-0 sm:min-h-9")}
+                className={cn(buttonVariants({ variant: it.state === "todo" ? "action" : "outline" }), "min-h-11 shrink-0 sm:min-h-9")}
               >
                 {it.action.label}
               </Link>

@@ -122,7 +122,7 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
 
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={busy} className="h-11 w-full">
+      <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
         <UserPlus className="size-4" aria-hidden />
         {busy ? "Creating account…" : "Create account"}
       </Button>

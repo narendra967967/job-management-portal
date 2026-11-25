@@ -24,6 +24,7 @@ import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { DISCUSSION_CATEGORIES, rupees, type Difficulty } from "@/lib/mock-interviews/model";
 import { categoryIcon } from "@/components/mock-interviews/category-icons";
 import { InterviewMock, ReportMock, SampleReport, SetupMock } from "@/components/marketing/ai-interviews-showcase";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
 // Level colors match the booking form: Easy green, Medium amber, Hard red.
 const LEVEL_LOOK: Record<Difficulty, { bar: string; chip: string; blurb: string }> = {
@@ -169,7 +170,7 @@ export default async function AiMockInterviewsPage() {
   };
 
   const primary =
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px";
+    `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`;
   // Signed out, booking goes through the login page and comes back to the form.
   const PrimaryCta = ({ className = primary }: { className?: string }) => (
     <Link href={loggedIn ? BOOK : `/login?next=${encodeURIComponent(BOOK)}`} className={className}>

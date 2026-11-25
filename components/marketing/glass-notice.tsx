@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Logo } from "@/components/app-shell/logo";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { cn } from "@/lib/utils";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
 // A standalone glass page with one message and a couple of buttons: the 404
 // page and the "can't open this invoice" page share it. No session lookups.
@@ -52,7 +53,7 @@ export function GlassNotice({
                 href={href}
                 className={cn(
                   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors",
-                  primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : "glass hover:bg-white/80",
+                  primary ? ACTION_BUTTON_BG : "glass hover:bg-white/80",
                 )}
               >
                 <Icon className="size-4" aria-hidden />

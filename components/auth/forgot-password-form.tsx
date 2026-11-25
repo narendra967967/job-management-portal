@@ -73,7 +73,7 @@ export function ForgotPasswordForm({ captchaSiteKey = null }: { captchaSiteKey?:
           {error}
         </p>
       )}
-      <Button type="submit" disabled={busy} className="h-11 w-full">
+      <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
         {busy ? "Sending…" : "Send reset link"}
       </Button>
       <Link

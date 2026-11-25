@@ -278,7 +278,7 @@ export function CheckoutDialog({
                         {billingDone ? "Change" : "Add"}
                       </button>
                     </div>
-                    <Button className="w-full" onClick={() => (billingDone ? pay() : setAskBilling(true))} disabled={busy}>
+                    <Button variant="action" className="w-full" onClick={() => (billingDone ? pay() : setAskBilling(true))} disabled={busy}>
                       {busy ? (
                         <>
                           <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -307,7 +307,7 @@ export function CheckoutDialog({
                       Online payment isn&rsquo;t available right now. Send us a request and our team will help you
                       complete the payment.
                     </p>
-                    <Button className="w-full" onClick={request}>
+                    <Button variant="action" className="w-full" onClick={request}>
                       <Send className="size-4" aria-hidden /> Request this plan
                     </Button>
                   </>

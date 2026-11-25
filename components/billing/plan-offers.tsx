@@ -157,7 +157,7 @@ export function PlanOffers({
                 </ul>
                 <Button
                   className="mt-4 w-full"
-                  variant={isCurrent ? "outline" : "default"}
+                  variant={isCurrent ? "outline" : "action"}
                   disabled={!offered}
                   onClick={() => onChoose(plan, period)}
                 >

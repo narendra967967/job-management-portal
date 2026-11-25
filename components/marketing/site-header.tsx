@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { Logo } from "@/components/app-shell/logo";
 import { cn } from "@/lib/utils";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
 const NAV = [
   { href: "/#home", label: "Home" },
@@ -82,7 +83,7 @@ export function SiteHeader({
           {loggedIn ? (
             <Link
               href="/leads"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}
             >
               Go to dashboard <ArrowRight className="size-4" aria-hidden />
             </Link>
@@ -97,7 +98,7 @@ export function SiteHeader({
               {signupAllowed && (
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}
                 >
                   Get started <ArrowRight className="size-4" aria-hidden />
                 </Link>
@@ -160,7 +161,7 @@ export function SiteHeader({
                 <Link
                   href="/leads"
                   onClick={() => setOpen(false)}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm"
+                  className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium ${ACTION_BUTTON_BG}`}
                 >
                   Go to dashboard <ArrowRight className="size-4" aria-hidden />
                 </Link>
@@ -177,7 +178,7 @@ export function SiteHeader({
                     <Link
                       href="/signup"
                       onClick={() => setOpen(false)}
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm"
+                      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium ${ACTION_BUTTON_BG}`}
                     >
                       Get started <ArrowRight className="size-4" aria-hidden />
                     </Link>

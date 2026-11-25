@@ -279,7 +279,7 @@ export function TicketConversation({
               <RichText value={reply} onChange={setReply} placeholder="Write a reply to support…" />
               {error && <p className="text-xs text-destructive">{error}</p>}
               <div className="flex justify-end">
-                <Button onClick={send} disabled={busy || !richTextToPlain(reply).trim()}>
+                <Button variant="action" onClick={send} disabled={busy || !richTextToPlain(reply).trim()}>
                   <Send className="size-4" aria-hidden /> {busy ? "Sending…" : "Send"}
                 </Button>
               </div>

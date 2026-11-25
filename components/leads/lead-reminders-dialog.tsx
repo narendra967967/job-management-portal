@@ -114,7 +114,7 @@ export function LeadRemindersDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-          <Button
+          <Button variant="action"
             onClick={onAddReminder}
             disabled={!jobOpen}
             title={jobOpen ? "Add reminder" : "Reopen this job to add reminders"}

@@ -46,6 +46,7 @@ import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { rupees } from "@/lib/mock-interviews/model";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -214,15 +215,15 @@ export default async function LandingPage() {
 
   const PrimaryCta = () =>
     loggedIn ? (
-      <Link href="/leads" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px">
+      <Link href="/leads" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
         Go to dashboard <ArrowRight className="size-4" aria-hidden />
       </Link>
     ) : signupAllowed ? (
-      <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px">
+      <Link href="/signup" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
         {trial ? "Start free trial" : "Get started free"} <ArrowRight className="size-4" aria-hidden />
       </Link>
     ) : (
-      <Link href="/login" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px">
+      <Link href="/login" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
         Sign in <ArrowRight className="size-4" aria-hidden />
       </Link>
     );
@@ -357,7 +358,7 @@ export default async function LandingPage() {
                 </div>
                 <Link
                   href="/ai-mock-interviews"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:translate-y-px"
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}
                 >
                   See how it works <ArrowRight className="size-4" aria-hidden />
                 </Link>

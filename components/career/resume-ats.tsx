@@ -295,7 +295,7 @@ function AtsDetailsDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-          <Button onClick={onRecheck} disabled={busy}>
+          <Button variant="action" onClick={onRecheck} disabled={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
             {busy ? "Checking…" : "Re-check"}
           </Button>

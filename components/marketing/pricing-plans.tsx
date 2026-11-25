@@ -14,6 +14,7 @@ import { ACCENTS, formatMoney } from "@/lib/admin/plans-model";
 import type { PublicPlan } from "@/lib/pricing";
 import { planHighlights } from "@/lib/plan-highlights";
 import { cn } from "@/lib/utils";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
 type Interval = "monthly" | "yearly";
 export type PricingCta = "signup" | "login" | "manage";
@@ -254,7 +255,7 @@ function PlanCard({
         className={cn(
           "mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px",
           p.popular
-            ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
+            ? ACTION_BUTTON_BG
             : "glass-strong hover:bg-white/80",
         )}
       >

@@ -601,7 +601,7 @@ function ContactsTab({ lead, canAct }: { lead: JobLead; canAct: boolean }) {
   return (
     <>
       <div className="mb-3 flex justify-end">
-        <Button
+        <Button variant="action"
           onClick={() => setAdding(true)}
           disabled={!canAct}
           title={canAct ? "Add contact" : "Reopen this job to add contacts"}
@@ -727,7 +727,7 @@ function OutreachTab({
 
   const draftButton = (
     <div className="mb-3 flex justify-end">
-      <Button
+      <Button variant="action"
         onClick={() => openDialog("outreach")}
         disabled={!canAct}
         title={canAct ? "Draft outreach" : "Reopen this job to draft outreach"}

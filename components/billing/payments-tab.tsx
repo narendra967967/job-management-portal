@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Download, Eye, FileText, LifeBuoy, Mail, Receipt, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, ACTION_BUTTON_BG } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -334,7 +334,7 @@ function PaymentDetailsDialog({ row, onClose }: { row: PaymentRow | null; onClos
           ))}
         </dl>
         {row?.invoiceNumber && (
-          <a href={pdfHref(row, true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:h-9">
+          <a href={pdfHref(row, true)} className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium sm:h-9 ${ACTION_BUTTON_BG}`}>
             <Download className="size-4" aria-hidden />
             Download invoice
           </a>

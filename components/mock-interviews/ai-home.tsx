@@ -232,7 +232,7 @@ export function AiHome({
               </Link>
               <Link
                 href={`/mock-interviews/ai/prepare/${booked.id}`}
-                className={cn(buttonVariants({ size: "lg" }), "bg-gradient-to-r from-primary to-violet-600 text-white hover:opacity-90")}
+                className={cn(buttonVariants({ variant: "action", size: "lg" }))}
               >
                 <PlayCircle className="size-4" aria-hidden />
                 Start interview
@@ -521,7 +521,7 @@ function PrimaryAction({ b }: { b: BookingRow }) {
     return (
       <Link
         href={`/mock-interviews/ai/prepare/${b.id}`}
-        className={cn(buttonVariants(), "w-full bg-gradient-to-r from-primary to-violet-600 text-white hover:opacity-90")}
+        className={cn(buttonVariants({ variant: "action" }), "w-full")}
       >
         <PlayCircle className="size-4" aria-hidden />
         Start

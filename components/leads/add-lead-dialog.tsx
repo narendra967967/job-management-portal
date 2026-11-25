@@ -50,7 +50,7 @@ import {
 } from "@/actions/ai";
 import { prepareScreenshot } from "@/lib/screenshot-tiles";
 import { ActionDialog, Field } from "@/components/leads/action-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, ACTION_BUTTON_BG } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MarkdownEditor } from "@/components/ui/markdown-editor";
@@ -97,7 +97,7 @@ export function AddLeadProvider({ children }: { children: React.ReactNode }) {
 export function SidebarAddLeadButton() {
   const { open } = useAddLead();
   return (
-    <Button
+    <Button variant="action"
       onClick={open}
       data-closes-nav=""
       className="w-full justify-center gap-2"
@@ -112,7 +112,7 @@ export function SidebarAddLeadButton() {
 export function HeaderAddLeadButton() {
   const { open } = useAddLead();
   return (
-    <Button onClick={open} size="sm" data-tour="add-lead" className="hidden h-11 gap-1.5 sm:inline-flex lg:h-7">
+    <Button variant="action" onClick={open} size="sm" data-tour="add-lead" className="hidden h-11 gap-1.5 sm:inline-flex lg:h-7">
       <Plus className="size-4" aria-hidden />
       Add lead
     </Button>
@@ -133,7 +133,7 @@ export function AddLeadFab() {
       onClick={open}
       aria-label="Add lead"
       data-tour="add-lead-fab"
-      className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+9rem)] z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden"
+      className={`fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+9rem)] z-40 flex size-14 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:hidden ${ACTION_BUTTON_BG}`}
     >
       <Plus className="size-6" aria-hidden />
     </button>
@@ -442,7 +442,7 @@ function AddLeadDialog({
             >
               Cancel
             </Button>
-            <Button onClick={save} disabled={saving}>
+            <Button variant="action" onClick={save} disabled={saving}>
               {saving ? "Adding…" : "Add lead"}
             </Button>
           </>

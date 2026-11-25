@@ -76,7 +76,7 @@ export function DeactivatedNotice({ name }: { name: string }) {
       </p>
 
       <div className="mt-6 flex flex-col gap-2">
-        <Button className="h-11 w-full gap-2" onClick={() => setOpen(true)}>
+        <Button variant="action" className="h-11 w-full gap-2" onClick={() => setOpen(true)}>
           <Mail className="size-4" aria-hidden />
           Email the admin
         </Button>
@@ -113,7 +113,7 @@ export function DeactivatedNotice({ name }: { name: string }) {
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
-                <Button onClick={send} disabled={busy} className="gap-2">
+                <Button variant="action" onClick={send} disabled={busy} className="gap-2">
                   <Send className="size-4" aria-hidden />
                   {busy ? "Sending…" : "Send"}
                 </Button>

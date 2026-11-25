@@ -34,7 +34,7 @@ export function UnsubscribeCard({ token, valid, appName }: { token: string; vali
           Part of the address may have been cut off. Open the link from the email again, or sign in and turn off
           promotional messages in Settings → Notifications.
         </p>
-        <Link href="/login" className={cn(buttonVariants(), "mt-6 h-11 px-5")}>
+        <Link href="/login" className={cn(buttonVariants({ variant: "action" }), "mt-6 h-11 px-5")}>
           Sign in
         </Link>
       </Shell>
@@ -56,7 +56,7 @@ export function UnsubscribeCard({ token, valid, appName }: { token: string; vali
           Try the link again in a minute. If it still doesn&apos;t work, sign in and turn off promotional messages in
           Settings → Notifications.
         </p>
-        <Link href="/login" className={cn(buttonVariants(), "mt-6 h-11 px-5")}>
+        <Link href="/login" className={cn(buttonVariants({ variant: "action" }), "mt-6 h-11 px-5")}>
           Sign in
         </Link>
       </Shell>

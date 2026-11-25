@@ -412,7 +412,10 @@ export function AddContactDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save}>{editing ? "Save changes" : "Save contact"}</Button>
+          {/* Adding a contact creates something (action look); editing one is a save. */}
+          <Button variant={editing ? "default" : "action"} onClick={save}>
+            {editing ? "Save changes" : "Save contact"}
+          </Button>
         </>
       }
     >
@@ -537,7 +540,7 @@ function AddReminderDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={save}>Add reminder</Button>
+          <Button variant="action" onClick={save}>Add reminder</Button>
         </>
       }
     >

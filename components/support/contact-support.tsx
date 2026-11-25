@@ -135,7 +135,7 @@ function ContactSupportDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy}>
+            <Button variant="action" type="submit" disabled={busy}>
               <Send className="size-4" aria-hidden /> {busy ? "Sending…" : "Send request"}
             </Button>
           </DialogFooter>
