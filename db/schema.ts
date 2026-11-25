@@ -136,6 +136,9 @@ export const jobLeads = pgTable(
     // The "interview tomorrow" notification went out for this date (cleared when
     // the date changes, so a new date gets its own).
     interviewRemindedAt: timestamp("interview_reminded_at", { withTimezone: true }),
+    // The resume the user picked for this job (fit score, drafts, practice).
+    // Null = their default resume. Cleared if that resume is deleted.
+    resumeId: uuid("resume_id").references((): AnyPgColumn => resumes.id, { onDelete: "set null" }),
     // Set when the user manually moves the status BACKWARDS: automatic status
     // changes then leave this lead alone until they move it forward themselves.
     statusPinned: boolean("status_pinned").notNull().default(false),

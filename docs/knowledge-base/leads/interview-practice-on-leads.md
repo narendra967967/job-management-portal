@@ -34,7 +34,9 @@ The Filters drawer on the list and the board has an **Interview practice** filte
 
 Every ⋯ menu on a lead (list card, board card and lead page) has **Practice interview**, which opens the booking form for that lead.
 
-The booking form also takes the resume picked on the lead, beside its fit score. Pick "Banking resume" on a lead, press Practice, and the form starts with Banking resume selected, and its banner says so. That choice isn't saved on the lead, so it's whatever is picked on screen at the time: the board, the prompt and Interviews coming up use the default resume. A resume that has since been deleted falls back to the default.
+The booking form also takes the resume picked on the lead, beside its fit score. Pick "Banking resume" on a lead, press Practice, and the form starts with Banking resume selected, and its banner says so.
+
+That pick is saved on the lead (`job_leads.resume_id`), so it's still there after a reload. The list card, the board, the lead's fit score, drafts and every practice link use it. Leads nobody has picked a resume for follow the user's default resume, including when the default changes. Picking a resume doesn't count as activity, so it doesn't reset the stale clock. Deleting that resume puts the lead back on the default.
 
 ## When a lead moves to Interview
 

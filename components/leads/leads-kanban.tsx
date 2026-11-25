@@ -197,7 +197,7 @@ function sortLeads(
   resumeId: string,
 ): JobLead[] {
   const arr = [...leads];
-  const scoreOf = (l: JobLead) => scores[fitScoreKey(l.id, resumeId)]?.score;
+  const scoreOf = (l: JobLead) => scores[fitScoreKey(l.id, l.resumeId || resumeId)]?.score;
   switch (sort) {
     case "added-asc":
       arr.sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
@@ -433,7 +433,7 @@ export function LeadsKanban() {
       <LeadDetailDialog
         lead={detailLead}
         resumes={resumes}
-        resumeId={detailLead ? defaultResumeId : undefined}
+        resumeId={detailLead ? detailLead.resumeId || defaultResumeId : undefined}
         open={detailLead !== null}
         onOpenChange={(o) => !o && setDetailLead(null)}
       />
@@ -605,7 +605,7 @@ function DraggableCard({
       onClick={() => onOpen(lead)}
       className={cn("cursor-grab active:cursor-grabbing", isDragging && "opacity-40")}
     >
-      <KanbanCard lead={lead} resumeId={resumeId} onDiscard={onDiscard} />
+      <KanbanCard lead={lead} resumeId={lead.resumeId || resumeId} onDiscard={onDiscard} />
     </div>
   );
 }
@@ -648,7 +648,7 @@ function KanbanCard({
             <Gauge className="size-2.5" aria-hidden />
             {cached ? cached.score : "NC"}
           </span>
-          {!overlay && <LeadCardMenu lead={lead} className="-my-2 -mr-2" />}
+          {!overlay && <LeadCardMenu lead={lead} resumeId={resumeId} className="-my-2 -mr-2" />}
         </div>
       </div>
       {lead.topChoice && <TopChoiceStar className="mb-1" />}

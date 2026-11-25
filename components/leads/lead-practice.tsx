@@ -356,7 +356,7 @@ export function InterviewsComingUp({ compact = false, className }: { compact?: b
                     </Link>
                   ) : (
                     <Link
-                      href={newPracticeHref(l.id)}
+                      href={newPracticeHref(l.id, l.resumeId ?? undefined)}
                       className={cn(buttonVariants({ variant: r.practiced ? "outline" : "default", size: "sm" }), "min-h-11 w-full sm:min-h-8")}
                     >
                       <MessagesSquare className="size-4" aria-hidden />

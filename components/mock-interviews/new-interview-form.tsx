@@ -120,7 +120,8 @@ export function NewInterviewForm({
   const [duration, setDuration] = useState<number>(editing?.durationMin ?? (options.durations.includes(30) ? 30 : options.durations[0]));
   // An uploaded file isn't kept, only its text, so editing shows that text.
   // Booking from a lead: use the resume picked on it, if it's still one of theirs.
-  const leadResume = !editing && fromLead && resumeParam ? resumes.find((r) => r.id === resumeParam) : undefined;
+  const leadResumeId = resumeParam || fromLead?.resumeId;
+  const leadResume = !editing && fromLead && leadResumeId ? resumes.find((r) => r.id === leadResumeId) : undefined;
   const [resumeMode, setResumeMode] = useState<ResumeMode>(
     editing ? (editing.resumeSource === "saved" ? "saved" : "paste") : resumes.length ? "saved" : "upload",
   );

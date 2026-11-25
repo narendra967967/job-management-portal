@@ -400,3 +400,9 @@ export const interviewDateSchema = z.object({
     .nullable(),
   timeZone: zTimeZone,
 });
+
+/** The resume a lead is worked with (null = the user's default). */
+export const leadResumeSchema = z.object({
+  leadId: zId,
+  resumeId: zId.nullable(),
+});

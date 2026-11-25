@@ -242,6 +242,7 @@ export async function loadWorkspace(userId: string): Promise<WorkspaceData> {
     hasOutreach: outreachByLead.has(l.id),
     practiced: leadReadiness(practice.byLead[l.id]).practiced > 0,
     interviewAt: l.interviewAt ? l.interviewAt.toISOString() : null,
+    resumeId: l.resumeId,
   }));
 
   const details: Record<string, JobLeadDetail> = {};

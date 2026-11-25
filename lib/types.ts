@@ -202,6 +202,8 @@ export interface JobLead {
   practiced: boolean;
   /** When the real interview is (ISO instant), if the user said. */
   interviewAt: string | null;
+  /** The resume picked for this job (fit score, drafts, practice); null = the default. */
+  resumeId: string | null;
 }
 
 /** The lead has an interview date still ahead (owner, November 24, 2026: it

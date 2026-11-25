@@ -77,6 +77,7 @@ import {
   useFitScore,
   scoreFit,
   setLeadStatus,
+  setLeadResume,
   deleteContact,
   saveJd,
   summarizeJd,
@@ -191,7 +192,9 @@ export function LeadDetailContent({
   const topChoice = useLead(lead.id)?.topChoice ?? lead.topChoice;
 
   const [defaultResumeId] = useDefaultResumeId();
-  const incomingResumeId = resumeId || defaultResumeId;
+  // The resume saved on the lead (read live), unless the caller passed one.
+  const savedResumeId = useLead(lead.id)?.resumeId ?? lead.resumeId;
+  const incomingResumeId = resumeId || savedResumeId || defaultResumeId;
   // The resume the score is shown for; changing it shows that resume's cached
   // score (or NC) and rescoring computes it fresh.
   const [selectedResumeId, setSelectedResumeId] = useState(incomingResumeId);
@@ -208,6 +211,7 @@ export function LeadDetailContent({
 
   function pickResume(id: string) {
     setSelectedResumeId(id);
+    void setLeadResume(lead.id, id);
     onResumeChange?.(id);
     setScoreError("");
   }

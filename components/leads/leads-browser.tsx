@@ -86,6 +86,7 @@ import {
   setLeadStatus,
   deleteLeads,
   usePractice,
+  setLeadResume,
 } from "@/lib/mock-store";
 import { Input } from "@/components/ui/input";
 import {
@@ -440,8 +441,14 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
   const [defaultResumeId] = useDefaultResumeId();
   const [resumeChoice, setResumeChoice] = useState<Record<string, string>>({});
 
-  const resumeIdFor = (id: string) => resumeChoice[id] || defaultResumeId;
-  const setResumeFor = (id: string, resumeId: string) =>
+  // A choice made here, else the one saved on the lead, else the default.
+  const savedResumeOf = (id: string) => allLeads.find((l) => l.id === id)?.resumeId;
+  const resumeIdFor = (id: string) => resumeChoice[id] || savedResumeOf(id) || defaultResumeId;
+  const setResumeFor = (id: string, resumeId: string) => {
+    void setLeadResume(id, resumeId);
+    rememberResumeFor(id, resumeId);
+  };
+  const rememberResumeFor = (id: string, resumeId: string) =>
     setResumeChoice((prev) => ({ ...prev, [id]: resumeId }));
 
   const statusOf = (lead: JobLead): LeadStatus => lead.status;
@@ -520,7 +527,7 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
     if (dateBounds.to) out = out.filter((l) => l.capturedAt <= dateBounds.to!);
 
     const scoreOf = (l: JobLead) =>
-      fitScores[fitScoreKey(l.id, resumeChoice[l.id] || defaultResumeId)]?.score;
+      fitScores[fitScoreKey(l.id, resumeChoice[l.id] || l.resumeId || defaultResumeId)]?.score;
     const staleOf = (l: JobLead) => isLeadStale(l, staleCutoff);
     const newest = (a: JobLead, b: JobLead) =>
       b.capturedAt.localeCompare(a.capturedAt);

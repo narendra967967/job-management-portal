@@ -348,6 +348,7 @@ async function main() {
       "suggestTopicsAction",
       "setLeadStatusAction",
       "setInterviewDateAction",
+      "setLeadResumeAction",
     ];
     // A dev server writes the manifest as it compiles, so give it a moment.
     for (let i = 0; i < 15; i++) {
@@ -1080,6 +1081,36 @@ async function main() {
         interviewAhead(ahead) && !isLeadStale(ahead, "2026-06-01") && staleWarning(ahead, 14, "2026-01-12") === null &&
           isLeadStale(gone, "2026-06-01") && isLeadStale(lead({}), "2026-06-01") && purgeable === 0,
       );
+    }
+
+    /* ---- the resume saved on a lead ---- */
+    {
+      const newResume = async (userId: string) =>
+        (
+          await q<{ id: string }>(
+            `insert into resumes (user_id, label, file_name, file_type, size_kb, blob_url, resume_text)
+             values ($1, 'Check resume', 'check.pdf', 'pdf', 1, $2, 'Check resume text') returning id`,
+            [userId, `temp://${LEAD_MARK}`],
+          )
+        )[0].id;
+      const mine = await newResume(u.id);
+      const theirs = await newResume(other.id);
+      const resumeOf = async (leadId: string) => (await q<{ resume_id: string | null }>("select resume_id from job_leads where id = $1", [leadId]))[0].resume_id;
+      await action("setLeadResumeAction", [{ leadId: ownLead, resumeId: theirs }], userCookie);
+      const afterTheirs = await resumeOf(ownLead);
+      await action("setLeadResumeAction", [{ leadId: otherLead, resumeId: mine }], userCookie);
+      const otherAfter = await resumeOf(otherLead);
+      await action("setLeadResumeAction", [{ leadId: ownLead, resumeId: mine }], userCookie);
+      const saved = await resumeOf(ownLead);
+      await q("delete from resumes where id = $1", [mine]);
+      const afterDelete = await resumeOf(ownLead);
+      check(
+        "P11",
+        "a lead keeps the resume picked for it; another user's resume or lead is refused; deleting the resume clears it",
+        afterTheirs === null && otherAfter === null && saved === mine && afterDelete === null,
+        `${saved === mine ? "saved" : "not saved"}, after delete ${afterDelete}`,
+      );
+      await q("delete from resumes where blob_url = $1", [`temp://${LEAD_MARK}`]);
     }
 
     /* ---- F: the module key never reaches the browser ---- */

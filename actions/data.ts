@@ -20,6 +20,7 @@ import {
   deleteLeadsSchema,
   leadStatusSchema,
   interviewDateSchema,
+  leadResumeSchema,
   markSentSchema,
   parseInput,
   reminderOutcomeSchema,
@@ -47,6 +48,7 @@ import {
   jobLeadDetails as detailsT,
   outreachMessages as outreachT,
   reminders as remindersT,
+  resumes as resumesT,
   tasks as tasksT,
   userSettings as settingsT,
 } from "@/db/schema";
@@ -223,6 +225,29 @@ export async function setInterviewDateAction(input: { leadId: string; at: string
       .where(and(eq(leadsT.id, data.leadId), eq(leadsT.userId, userId)));
     await syncPracticeTaskDue(tx, userId, data.leadId, at, data.timeZone);
   });
+}
+
+/**
+ * Remember which resume this lead is worked with (the picker beside its fit
+ * score). Both the lead and the resume must be the user's. Not counted as
+ * activity on the lead, so picking a resume doesn't reset its stale clock.
+ */
+export async function setLeadResumeAction(input: { leadId: string; resumeId: string | null }) {
+  const userId = await getActiveUserId();
+  const data = parseInput(leadResumeSchema, input);
+  if (data.resumeId) {
+    const [r] = await db
+      .select({ id: resumesT.id })
+      .from(resumesT)
+      .where(and(eq(resumesT.id, data.resumeId), eq(resumesT.userId, userId)));
+    if (!r) throw new Error("That resume isn't available.");
+  }
+  const rows = await db
+    .update(leadsT)
+    .set({ resumeId: data.resumeId, updatedAt: sql`${leadsT.updatedAt}` })
+    .where(and(eq(leadsT.id, data.leadId), eq(leadsT.userId, userId)))
+    .returning({ id: leadsT.id });
+  if (!rows.length) throw new Error("Lead not found.");
 }
 
 /** Star / unstar a lead as a Top Choice. Scoped to the current user. */

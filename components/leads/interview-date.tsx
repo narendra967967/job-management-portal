@@ -204,10 +204,10 @@ export function InterviewPromptHost() {
             <Button
               disabled={busy}
               onClick={async () => {
-                const id = lead.id;
+                const { id, resumeId } = lead;
                 if (!(await saveIfGiven())) return;
                 close();
-                router.push(newPracticeHref(id));
+                router.push(newPracticeHref(id, resumeId ?? undefined));
               }}
             >
               <MessagesSquare className="size-4" aria-hidden />

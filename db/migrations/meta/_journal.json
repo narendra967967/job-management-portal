@@ -512,6 +512,13 @@
       "when": 1795525103706,
       "tag": "0072_mock_interview_kind_icons",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795616578239,
+      "tag": "0073_lead_resume",
+      "breakpoints": true
     }
   ]
 }

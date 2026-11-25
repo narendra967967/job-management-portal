@@ -27,6 +27,7 @@ import {
   markSentAction,
   setLeadStatusAction,
   setInterviewDateAction,
+  setLeadResumeAction,
   setLeadTopChoiceAction,
   undoAutoActionAction,
   undoAutoStatusAction,
@@ -523,6 +524,22 @@ export async function generateSalaryInsight(leadId: string) {
   const res = await generateSalaryInsightAction(leadId);
   if (res.ok) await refresh();
   return res;
+}
+
+/** Remember the resume picked for a lead. Shown at once; saved quietly. */
+export async function setLeadResume(leadId: string, resumeId: string | null) {
+  const lead = findLead(leadId);
+  if (!lead || lead.resumeId === resumeId) return;
+  const before = lead.resumeId;
+  leads = leads.map((l) => (l.id === leadId ? { ...l, resumeId } : l));
+  emit();
+  try {
+    await setLeadResumeAction({ leadId, resumeId });
+  } catch (e) {
+    leads = leads.map((l) => (l.id === leadId ? { ...l, resumeId: before } : l));
+    emit();
+    toast.error("Couldn't save the resume for this lead", e instanceof Error ? e.message : undefined);
+  }
 }
 
 /** Star / unstar a lead as a Top Choice. */
