@@ -1,0 +1,40 @@
+---
+title: AI usage page and AI model prices (cost per million tokens, by feature)
+category: AI
+summary: Monitoring → AI usage lists every AI call by section, feature and whose key paid, with tokens, failures and an estimated cost. Set each model's price per million tokens in Settings → AI model prices.
+keywords: ai cost, openai bill, high bill, monthly bill, tokens, ai spend, analytics, ai calls, model price, set price, per million tokens, failed ai calls, which feature uses ai, own key cost
+---
+
+When the OpenAI or OpenRouter bill is high one month, **Monitoring → AI usage** is where to find out why. Every AI call the app makes leaves one line there: which feature made it, whose key paid, the model, the tokens in and out, how long it took, whether it worked and what it probably cost. The prompt and the answer are never kept, only those facts.
+
+## Whose key pays
+
+| Key | What uses it |
+|---|---|
+| User's own key | Everything a user runs from their own AI settings: fit scores, job summaries, outreach drafts, Add with AI, the résumé ATS check, salary insight, interview topic suggestions, and the AI reader for forwarded job alerts |
+| Admin key | The knowledge base assistant (Settings → AI) |
+| Mock interviews key | The question plan, the interviewer's replies and the report for each AI interview (Module settings) |
+
+Calls on a user's own key cost that user, not us. They're on the page so you can see which features people actually use and where AI fails for them.
+
+## Reading the page
+
+The dates at the top pick the period, the last 7 days by default, in your own time zone, up to a year at a time. Changing them reads the page again, because the totals are counted in the database for the whole range. The boxes under the filters show calls, failures, the estimated cost and tokens, and calls and cost per key. Click a key's box to see only that key.
+
+**By feature** is the useful table when a bill jumps: each feature's calls, failures, users, tokens, estimated cost and average time. **Calls** filters the call list to that feature. The call list itself holds the newest 2,000 calls in the range, with search, filters, CSV export of the rows you tick, and **View user** in the Action menu. When there are more than 2,000 calls, a note says so; the totals still count all of them.
+
+A failed call shows a short reason: **timeout**, **http 429** (the provider's rate limit or an empty balance), **http 401** (a bad key), **http 500** (the provider's own problem) or **failed**.
+
+## Prices and the estimated cost
+
+**Settings → AI model prices** holds what each model costs in rupees per million tokens: input, cached input (leave it empty to charge it as input) and output, as the provider lists them. Models that appear in the log or are set up on our keys without a price are listed under **No price yet**; click one to fill in its prices. Until a model has a price, its calls show **No price** and the cost boxes say how many were unpriced.
+
+A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses the prices in Mock interviews → Module settings instead, the same ones each interview's cost uses.
+
+## How long it's kept
+
+The log is kept for 180 days by default, set under **Settings → Data retention** as **AI usage log** (30 to 730 days). When an account is deleted its calls stay in the totals, without the user attached.
+
+## For developers
+
+Every AI call goes through `lib/ai.ts`, which logs it. A new AI feature needs a key in `lib/ai-usage-model.ts` (its label, section and key kind) and passes it as `feature` to the call; the code won't compile without one.

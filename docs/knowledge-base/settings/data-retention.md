@@ -19,6 +19,7 @@ keywords: retention, data retention, delete logs, how long, notifications, email
 | Broadcast email lists | Who each broadcast was emailed to and whether it arrived. Only finished or canceled broadcasts; the totals on the broadcast stay | 90 | 30 to 365 |
 | Sent emails | Every email the app sent, shown in Monitoring → Sent emails. No content | 30 | 7 to 365 |
 | AI interview event logs | What happened during each mock interview, shown in Mock interviews → AI interviews. The interview and its report stay | 365 | 90 to 1095 |
+| AI usage log | One line per AI call, shown in Monitoring → AI usage. Never the prompt or the answer | 180 | 30 to 730 |
 
 Two have reasons behind their limits:
 

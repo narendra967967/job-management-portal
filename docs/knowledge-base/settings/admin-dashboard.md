@@ -38,6 +38,12 @@ This strip shows only what needs you, most urgent first, and says "All clear" ot
 
 A job line opens the System block further down, where each job's error is shown. If you've hidden System with Edit dashboard, the line still appears but has nowhere to go, so show the block again from the tray. A job that has never run, as on a fresh setup, isn't flagged.
 
+## Interview blocks
+
+Four blocks cover AI mock interviews. **Interview activity** counts interviews booked in the period, split into plan-included, free, paid and given back, with a trend, plus how many started, completed, ended early or expired unused, and how many are running or paused right now. **Interview money** puts what paid interviews brought in (before GST, live payments only, so test payments don't count) next to what their AI calls cost, the margin, and the AI cost of interviews that were included in a plan, free or given back. The AI cost is for interviews started in the period, at the prices in Module settings.
+
+**Interview health** shows interviews stopped by a problem in the period, reports still being written, reports whose retries ran out (give those interviews back), paused interviews and failed AI calls on the interview key. **Most-booked interviews** ranks the kinds of interview, levels and lengths booked in the period; a level opens the list filtered to it. The interview figures open Mock interviews → AI interviews, Orders or Monitoring → AI usage, already filtered. While AI interviews are set to Coming soon, the activity block says so.
+
 ## Other blocks
 
 **Renewals** counts paid plans and free trials, the same as the Renewals page. **Forwarding health** shows the period's job-alert emails, and **Accepted** is accepted ÷ (accepted + rejected). **Email delivery** reads the Amazon SES quota from AWS, at most every 5 minutes, and counts the period's sent and failed emails from Monitoring → Sent emails. Unlike the rest of the dashboard, those counts include admins and test emails, because they measure delivery.

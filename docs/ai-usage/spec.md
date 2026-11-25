@@ -44,4 +44,4 @@ information on the main admin dashboard.
 | 2 | Model prices in admin Settings (Settings → AI model prices) | Done |
 | 3 | Monitoring → AI usage page (totals by section, feature and key; daily chart; call table) | Done |
 | 4 | Dashboard interview blocks (activity, money, health, most-booked); AI interviews list takes filters from the link | Done |
-| 5 | Checks and knowledge base | Not started |
+| 5 | Checks and knowledge base | Done |

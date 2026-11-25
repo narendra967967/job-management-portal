@@ -38,7 +38,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 /* ---------------- S: the code is wired the way the spec says ---------------- */
 
 const PANEL = "app/jmp-admin/(panel)";
-for (const page of ["dashboard", "sent-emails"]) {
+for (const page of ["dashboard", "sent-emails", "ai-usage", "mock-interviews/ai"]) {
   const src = read(`${PANEL}/${page}/page.tsx`);
   check("S1", `${page} page checks the admin session first`, /export default async function[\s\S]*?\{\s*(const \w+ = )?await requireAdmin\(\)/.test(src));
 }
@@ -299,12 +299,74 @@ if (first) {
   }
 }
 
+/* ---------------- U: AI usage and the interview blocks (docs/ai-usage/spec.md) ---------------- */
+
+{
+  // Every AI model price action checks the admin before it reads anything.
+  const src = read("actions/admin-ai-prices.ts");
+  const actions = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)];
+  const bad = actions.filter(([, , body]) => !/^\s*(const \w+ = )?await requireAdmin\(\)/.test(body)).map(([, name]) => name);
+  check("U1", "every AI model price action checks the admin first", actions.length === 2 && bad.length === 0, bad.join(", ") || `${actions.length} actions`);
+}
+{
+  const { aiCostPaise, aiErrorKind } = await import("../../lib/ai-usage-model.ts");
+  const t = { tokensIn: 1_000_000, tokensCached: 400_000, tokensOut: 500_000 };
+  check(
+    "U2",
+    "cost: cached input at its own price, or as input when it has none",
+    aiCostPaise(t, { inputPerMTok: 100, cachedPerMTok: 25, outputPerMTok: 400 }) === 600_000 * 100 / 1e6 + 400_000 * 25 / 1e6 + 500_000 * 400 / 1e6 &&
+      aiCostPaise(t, { inputPerMTok: 100, cachedPerMTok: 0, outputPerMTok: 400 }) === 100 + 200,
+  );
+  check(
+    "U2",
+    "a failed call gets a short reason, never the provider's message",
+    aiErrorKind(new Error("OpenAI error 429: rate limit for key sk-abc")) === "http_429" &&
+      aiErrorKind(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })) === "timeout" &&
+      aiErrorKind(new Error("boom")) === "failed",
+  );
+}
+{
+  // A saved price costs a logged call; the cache is cleared after a change.
+  const { estimateCostPaise, clearAiPriceCache } = await import("../../lib/ai-usage.ts");
+  const model = `check-model-${Date.now()}`;
+  await pool.query("insert into ai_model_prices (provider, model, input_per_mtok_paise, cached_per_mtok_paise, output_per_mtok_paise) values ('openai', $1, 1000, 0, 4000)", [model]);
+  clearAiPriceCache();
+  const priced = await estimateCostPaise({ keyKind: "user", provider: "openai", model, tokensIn: 2000, tokensCached: 0, tokensOut: 500 });
+  const unpriced = await estimateCostPaise({ keyKind: "user", provider: "openai", model: `${model}-none`, tokensIn: 2000, tokensCached: 0, tokensOut: 500 });
+  await pool.query("delete from ai_model_prices where model = $1", [model]);
+  clearAiPriceCache();
+  check("U3", "a model with a price gets an estimated cost; one without gets none", priced === 2 + 2 && unpriced === null, `${priced} / ${unpriced}`);
+}
+{
+  // The interview blocks match a direct count.
+  const { loadInterviewsDashboard } = await import("../../lib/admin/dashboard-interviews.ts");
+  const to = new Date().toISOString().slice(0, 10);
+  const from = new Date(Date.now() - 89 * 86_400_000).toISOString().slice(0, 10);
+  const d = await loadInterviewsDashboard({ from, to }, "UTC");
+  const [direct] = (
+    await pool.query(
+      `select count(*)::int booked, count(*) filter (where coverage = 'paid')::int paid,
+         (select count(*)::int from ai_interviews where status = 'interrupted') paused
+       from ai_interviews where status <> 'pending_payment' and created_at >= $1::date and created_at < ($2::date + 1)`,
+      [from, to],
+    )
+  ).rows;
+  const cov = d.activity.byCoverage;
+  check(
+    "U4",
+    "interview activity matches a direct count, and its kinds add up",
+    d.activity.booked === direct.booked && cov.paid === direct.paid && cov.plan + cov.free + cov.paid + cov.credit === d.activity.booked && d.activity.pausedNow === direct.paused &&
+      d.setups.levels.reduce((a, p) => a + p.value, 0) === d.activity.booked,
+    `${d.activity.booked} booked`,
+  );
+}
+
 /* ---------------- H: signed out (APP_URL only) ---------------- */
 
 if (!APP) {
   console.log("SKIP  H  signed-out HTTP checks (set APP_URL to run them)");
 } else {
-  for (const path of ["/jmp-admin/dashboard", "/jmp-admin/sent-emails"]) {
+  for (const path of ["/jmp-admin/dashboard", "/jmp-admin/sent-emails", "/jmp-admin/ai-usage"]) {
     const res = await fetch(`${APP}${path}`, { redirect: "manual" });
     const to = res.headers.get("location") ?? "";
     check("H1", `${path} sends a signed-out visitor away`, res.status >= 300 && res.status < 400 && !to.includes(path), `${res.status} → ${to}`);
