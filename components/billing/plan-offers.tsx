@@ -6,7 +6,7 @@
 // Free plans never appear (the free trial is once only).
 
 import { useMemo, useState } from "react";
-import { Check, Crown } from "lucide-react";
+import { Check, Crown, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { planGradientClass } from "@/lib/plan-accent";
@@ -19,6 +19,11 @@ import {
   type CurrentPlanInfo,
   type OfferPlan,
 } from "@/lib/billing-model";
+
+/** Interviews included for a term of this length (the monthly or the yearly count). */
+function interviewsFor(p: Pick<OfferPlan, "aiInterviewsIncluded" | "aiInterviewsIncludedYearly">, period: BillingPeriod): number {
+  return period === "yearly" ? p.aiInterviewsIncludedYearly : p.aiInterviewsIncluded;
+}
 
 /** Comparable monthly value, so yearly-only plans still sort and compare. */
 function rank(p: Pick<OfferPlan, "monthlyPrice" | "yearlyPrice">): number {
@@ -40,11 +45,14 @@ export function PlanOffers({
   offers,
   current,
   variant,
+  aiInterviews = false,
   onChoose,
 }: {
   offers: OfferPlan[];
   current: CurrentPlanInfo;
   variant: "settings" | "upgrade";
+  /** AI mock interviews are open: show each plan's included interviews. */
+  aiInterviews?: boolean;
   onChoose: (plan: OfferPlan, period: BillingPeriod) => void;
 }) {
   const shown = useMemo(() => visibleOffers(offers, current, variant), [offers, current, variant]);
@@ -135,6 +143,17 @@ export function PlanOffers({
                       <span className="min-w-0">{it}</span>
                     </li>
                   ))}
+                  {/* Included AI mock interviews for the billing period shown (monthly or
+                      yearly count), while AI interviews are open. */}
+                  {aiInterviews && offered && interviewsFor(plan, period) > 0 && (
+                    <li className="flex items-start gap-2 text-sm font-medium text-violet-800">
+                      <MessagesSquare className="mt-0.5 size-4 shrink-0 text-violet-600" aria-hidden />
+                      <span className="min-w-0">
+                        {interviewsFor(plan, period)} AI mock {interviewsFor(plan, period) === 1 ? "interview" : "interviews"}{" "}
+                        {period === "monthly" ? "a month" : "a year"}
+                      </span>
+                    </li>
+                  )}
                 </ul>
                 <Button
                   className="mt-4 w-full"

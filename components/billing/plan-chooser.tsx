@@ -45,6 +45,7 @@ export function PlanChooser({
         offers={options.offers}
         current={options.current}
         variant={variant}
+        aiInterviews={options.aiInterviews}
         onChoose={(plan, period) => {
           setChosen({ plan, period });
           setOpen(true);

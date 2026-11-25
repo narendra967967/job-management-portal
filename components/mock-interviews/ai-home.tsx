@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock3,
   FileText,
+  Gift,
   Pencil,
   PlayCircle,
   LifeBuoy,
@@ -120,6 +121,18 @@ export function AiHome({
   const [level, setLevel] = useState<"all" | Difficulty>("all");
 
   const booked = bookedId ? bookings.find((b) => b.id === bookedId) : undefined;
+  // Included interviews left: the plan's for this term, or the Free plan's once-ever ones.
+  const freeLeft = allowanceLeft(allowance);
+  const freeTile = {
+    left: freeLeft,
+    pay: (allowance.kind === "free" ? "free" : "plan") as PayFilter,
+    label:
+      allowance.kind === "plan"
+        ? `Free interviews left, of ${allowance.included} on ${allowance.planName}${allowance.period === "yearly" ? " (yearly)" : ""}`
+        : allowance.kind === "free"
+          ? `Free ${freeLeft === 1 ? "interview" : "interviews"} left on your plan`
+          : "Free interviews left: none on your plan",
+  };
   const counts = {
     ready: bookings.filter((b) => b.status === "ready").length,
     progress: bookings.filter((b) => b.status === "in_progress" || b.status === "interrupted").length,
@@ -159,15 +172,32 @@ export function AiHome({
           there's something to do. */}
       <GetReady readiness={readiness} allowance={allowance} pricing={pricing} hasBookings={bookings.length > 0} />
 
-      {/* Wide screens (1280px+): the title on the left and the counts as a 2 × 2 grid on the
-          right, the same height. Narrower: title, then the counts (four across from 1024px). */}
+      {/* Wide screens (1280px+): the title on the left and the counts on the right (free
+          interviews across the top, then 2 × 2), the same height. Narrower: title, then the
+          counts (free interviews on a row of its own, the other four across from 1024px). */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0">
           <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} />
         </div>
 
         {/* Stat tiles: each one filters the list; click again to go back to "To do". */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2 xl:grid-rows-2">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2">
+          {/* Free (included) interviews left; filters to the bookings that used them. */}
+          <Tile
+            icon={Gift}
+            tone="violet"
+            label={freeTile.label}
+            value={freeTile.left}
+            active={pay === freeTile.pay}
+            onClick={() => {
+              if (pay === freeTile.pay) setPay("all");
+              else {
+                setPay(freeTile.pay);
+                setView("all");
+              }
+            }}
+            className="col-span-2 lg:col-span-4 xl:col-span-2"
+          />
           <Tile icon={PlayCircle} tone="indigo" label="Ready to start" value={counts.ready} active={view === "ready"} onClick={() => toggle("ready")} />
           <Tile icon={Timer} tone="sky" label="In progress" value={counts.progress} active={view === "in_progress"} onClick={() => toggle("in_progress")} />
           <Tile icon={AlarmClock} tone="amber" label="Expiring soon" value={counts.expiring} active={view === "expiring"} onClick={() => toggle("expiring")} />
@@ -443,6 +473,7 @@ const TILE_TONE = {
   sky: { icon: "bg-sky-100 text-sky-700", ring: "border-sky-400 ring-2 ring-sky-200" },
   amber: { icon: "bg-amber-100 text-amber-700", ring: "border-amber-400 ring-2 ring-amber-200" },
   emerald: { icon: "bg-emerald-100 text-emerald-700", ring: "border-emerald-400 ring-2 ring-emerald-200" },
+  violet: { icon: "bg-violet-100 text-violet-700", ring: "border-violet-400 ring-2 ring-violet-200" },
 } as const;
 
 function Tile({
@@ -452,6 +483,7 @@ function Tile({
   value,
   active,
   onClick,
+  className,
 }: {
   icon: LucideIcon;
   tone: keyof typeof TILE_TONE;
@@ -459,6 +491,7 @@ function Tile({
   value: number;
   active: boolean;
   onClick: () => void;
+  className?: string;
 }) {
   const t = TILE_TONE[tone];
   return (
@@ -469,6 +502,7 @@ function Tile({
       className={cn(
         "flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-sm transition-all hover:-translate-y-px hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:hover:translate-y-0",
         active && t.ring,
+        className,
       )}
     >
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", t.icon)}>

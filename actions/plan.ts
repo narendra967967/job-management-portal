@@ -11,6 +11,7 @@ import { getSessionUser } from "@/lib/current-user";
 import { plans, resumes, user } from "@/db/schema";
 import { activeLeadCount, usageThisMonth } from "@/lib/entitlements";
 import { toPublicPlan } from "@/lib/pricing";
+import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import type { CurrentPlanInfo, OfferPlan, TaxSettings } from "@/lib/billing-model";
 import { getBillingProfile } from "@/lib/billing-data";
 import { currentPlanInfo, onlinePaymentAvailable, taxOf } from "@/lib/payments/orders";
@@ -102,6 +103,8 @@ export interface PlanOptions {
   /** A gateway is on AND Billing is complete: "Pay" runs checkout. Otherwise
    *  the user requests the plan through support. */
   online: boolean;
+  /** AI mock interviews are open, so the cards show each plan's included interviews. */
+  aiInterviews: boolean;
 }
 
 /** What the plan picker (Settings → Plan, Upgrade Plan) needs. Never offers a
@@ -110,10 +113,11 @@ export async function getPlanOptionsAction(): Promise<PlanOptions | null> {
   const u = await getSessionUser();
   if (!u) return null;
 
-  const [current, billing, online] = await Promise.all([
+  const [current, billing, online, aiInterviews] = await Promise.all([
     currentPlanInfo(u.id),
     getBillingProfile(),
     onlinePaymentAvailable(),
+    publicAiInterviewsOpen(),
   ]);
   const [cur] = current.planId ? await db.select().from(plans).where(eq(plans.id, current.planId)) : [];
 
@@ -134,5 +138,6 @@ export async function getPlanOptionsAction(): Promise<PlanOptions | null> {
     offers,
     tax: taxOf(billing),
     online,
+    aiInterviews,
   };
 }
