@@ -67,7 +67,7 @@ export async function testAiKeyAction(): Promise<
 > {
   const userId = await getActiveUserId();
   try {
-    await aiComplete(userId, "Reply with the single word OK.", "Test", 16, { timeoutMs: 20_000 });
+    await aiComplete(userId, "Reply with the single word OK.", "Test", 16, { timeoutMs: 20_000, feature: "key_test" });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg === AI_NOT_CONFIGURED) return { ok: false, error: NO_KEY_MSG };
@@ -192,7 +192,7 @@ export async function summarizeJdAction(
 
   try {
     const system = await effectivePrompt(userId, "summary");
-    const summary = await aiComplete(userId, system, text, 300);
+    const summary = await aiComplete(userId, system, text, 300, { feature: "lead_summary" });
     await db
       .update(detailsT)
       .set({ aiSummary: summary })
@@ -231,6 +231,7 @@ export async function structureContactAction(
       'Extract a single contact from pasted LinkedIn hiring-team/referral text. Reply with ONLY minified JSON: {"name","title","linkedinUrl","connectionType"}. connectionType must be one of: recruiter, referral, hiring-manager, other. Use "" for any unknown field.',
       text,
       200,
+      { feature: "contact_parse" },
     );
     const json = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
     const parsed = JSON.parse(json) as Partial<ParsedContact>;
@@ -321,7 +322,7 @@ export async function draftOutreachAction(input: {
 
   try {
     const system = await effectivePrompt(userId, "draft");
-    const draft = await aiComplete(userId, system, context, 500);
+    const draft = await aiComplete(userId, system, context, 500, { feature: "outreach_draft" });
     return { ok: true, draft };
   } catch (err) {
     return { ok: false, error: friendly(err) };
@@ -388,7 +389,7 @@ export async function scoreFitAction(
       ...(career ? [`Candidate's career profile (their stated goals and skills; the resume is the evidence):\n${career}`] : []),
     ].join("\n\n");
 
-    const raw = await aiComplete(userId, system, context, 300);
+    const raw = await aiComplete(userId, system, context, 300, { feature: "fit_score" });
     const json = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
 
     let score: number | undefined;
@@ -556,6 +557,7 @@ export async function extractLeadFromTextAction(
     // Temperature 0: copying, not writing.
     const raw = await aiComplete(userId, LEAD_EXTRACT_SYSTEM, clean, EXTRACT_TEXT_MAX_TOKENS, {
       temperature: 0,
+      feature: "add_with_ai",
     });
     const lead = sanitizeExtracted(raw);
     await recordUsage(userId, "ai_add");
@@ -605,6 +607,7 @@ export async function extractLeadFromImageAction(
       prompt,
       images,
       EXTRACT_IMAGE_MAX_TOKENS,
+      { feature: "add_with_ai_image" },
     );
     const lead = sanitizeExtracted(raw);
     await recordUsage(userId, "ai_add");
@@ -630,7 +633,7 @@ export async function previewPromptAction(
     return { ok: false, error: friendly(err) };
   }
   try {
-    const output = await aiComplete(userId, parsed.system, parsed.input, 500);
+    const output = await aiComplete(userId, parsed.system, parsed.input, 500, { feature: "prompt_test" });
     return { ok: true, output };
   } catch (err) {
     return { ok: false, error: friendly(err) };

@@ -12,7 +12,8 @@ export type RetentionKey =
   | "kbConversationDays"
   | "broadcastQueueDays"
   | "sentEmailLogDays"
-  | "aiInterviewEventDays";
+  | "aiInterviewEventDays"
+  | "aiUsageLogDays";
 
 export type RetentionConfig = Record<RetentionKey, number>;
 
@@ -97,6 +98,14 @@ export const RETENTION_TYPES: RetentionType[] = [
     min: 90,
     max: 1095,
     default: 365,
+  },
+  {
+    key: "aiUsageLogDays",
+    label: "AI usage log",
+    hint: "One line per AI call: which feature, whose key, the model, tokens and the result · never the prompt or the answer",
+    min: 30,
+    max: 730,
+    default: 180,
   },
   {
     key: "kbConversationDays",

@@ -526,6 +526,13 @@
       "when": 1795617974095,
       "tag": "0074_yearly_interviews",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795625655228,
+      "tag": "0075_ai_usage",
+      "breakpoints": true
     }
   ]
 }

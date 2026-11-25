@@ -1281,11 +1281,73 @@ export const retentionConfig = pgTable("retention_config", {
   broadcastQueueDays: integer("broadcast_queue_days").notNull().default(90),
   sentEmailLogDays: integer("sent_email_log_days").notNull().default(30),
   aiInterviewEventDays: integer("ai_interview_event_days").notNull().default(365),
+  aiUsageLogDays: integer("ai_usage_log_days").notNull().default(180),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+/** One row per AI call the app makes (admin Monitoring → AI usage). Written by
+ *  lib/ai-usage.ts from the shared AI functions in lib/ai.ts, never in the way
+ *  of the call. No prompts or replies: which feature, whose key paid (user /
+ *  admin / module), the model, tokens, the result and how long it took. Cost is
+ *  worked out when the row is written, from the prices then in force (null when
+ *  the model has no price). Feature and key kind are text, so a new feature
+ *  needs no migration. Trimmed by Data retention; kept (user set null) when an
+ *  account is deleted, since the totals are ours. */
+export const aiUsageLog = pgTable(
+  "ai_usage_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    feature: text("feature").notNull(),
+    keyKind: text("key_kind").notNull(), // user | admin | module
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    provider: aiProvider("provider").notNull(),
+    model: text("model").notNull(),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensCached: integer("tokens_cached").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    ok: boolean("ok").notNull(),
+    // A short reason when it failed: timeout, http_429, http_500, failed.
+    error: text("error"),
+    durationMs: integer("duration_ms").notNull().default(0),
+    costPaise: real("cost_paise"),
+  },
+  (t) => [
+    index("ai_usage_log_created_idx").on(t.createdAt.desc()),
+    index("ai_usage_log_feature_created_idx").on(t.feature, t.createdAt.desc()),
+    index("ai_usage_log_user_created_idx").on(t.userId, t.createdAt.desc()),
+    check("ai_usage_log_key_kind_ck", sql`${t.keyKind} in ('user', 'admin', 'module')`),
+  ],
+);
+
+/** What a model costs, set by admin (Settings → AI model prices), in paise per
+ *  million tokens, to estimate the cost of AI calls on every key. The Mock
+ *  interviews module key keeps its own prices in Module settings. */
+export const aiModelPrices = pgTable(
+  "ai_model_prices",
+  {
+    provider: aiProvider("provider").notNull(),
+    model: text("model").notNull(),
+    inputPerMTokPaise: integer("input_per_mtok_paise").notNull().default(0),
+    cachedPerMTokPaise: integer("cached_per_mtok_paise").notNull().default(0),
+    outputPerMTokPaise: integer("output_per_mtok_paise").notNull().default(0),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.model] }),
+    check(
+      "ai_model_prices_ck",
+      sql`${t.inputPerMTokPaise} >= 0 and ${t.cachedPerMTokPaise} >= 0 and ${t.outputPerMTokPaise} >= 0`,
+    ),
+  ],
+);
 
 /** One row per email the app hands to a channel (admin Monitoring → Sent
  *  emails). Written by lib/sent-email-log.ts from lib/mailer.ts sendMailWith,

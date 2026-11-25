@@ -137,7 +137,7 @@ export async function answerKbQuestion(question: string, history: KbTurn[] = [])
       SYSTEM,
       `${historyBlock(history)}Articles:\n\n${articlesBlock(hits)}\n\nQuestion: ${question}`,
       700,
-      { temperature: 0.2, timeoutMs: 45_000 },
+      { temperature: 0.2, timeoutMs: 45_000, feature: "kb_assistant" },
     );
   } catch (e) {
     if (e instanceof Error && e.message === ADMIN_AI_NOT_CONFIGURED) {

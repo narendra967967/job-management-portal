@@ -121,7 +121,7 @@ export async function suggestTopicsForLead(userId: string, leadId: string, categ
         'Reply with ONLY minified JSON: {"topics": ["..."]}. No other text.',
       ].join("\n");
       const user = [`Role: ${lead.title} at ${lead.company}`, `Job description:\n${jd}`, ...(fitText ? [`How the resume fits:\n${fitText}`] : [])].join("\n\n");
-      const topics = parseTopics(await aiComplete(userId, system, user, 300, { timeoutMs: 25_000 }));
+      const topics = parseTopics(await aiComplete(userId, system, user, 300, { timeoutMs: 25_000, feature: "topic_suggest" }));
       if (topics.length) return { ok: true, topics, source: "ai" };
     } catch {
       // A bad key, a timeout or a provider error: fall back to matching.

@@ -145,7 +145,7 @@ async function aiMatch(userId: string, text: string, p: CareerProfile) {
     "RÉSUMÉ TEXT:",
     text.slice(0, 15000),
   ].join("\n");
-  const raw = await aiComplete(userId, ATS_SYSTEM, brief, 900, { temperature: 0 });
+  const raw = await aiComplete(userId, ATS_SYSTEM, brief, 900, { temperature: 0, feature: "ats_check" });
   const json = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
   const parsed = aiReply.parse(JSON.parse(json));
   const tidy = (a: string[], n: number) => [...new Set(a.map((s) => s.trim()).filter(Boolean))].slice(0, n).map((s) => s.slice(0, 80));

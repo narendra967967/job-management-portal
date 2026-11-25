@@ -111,7 +111,7 @@ async function processJob(job: QueueRow) {
       AI_READER_SYSTEM,
       aiReaderPrompt({ site: job.site, subject: job.subject, body: job.body }),
       AI_MAX_TOKENS,
-      { temperature: 0, timeoutMs: AI_TIMEOUT_MS },
+      { temperature: 0, timeoutMs: AI_TIMEOUT_MS, feature: "alert_reader" },
     );
     const { found, drafts } = draftsFromAiReply(reply, job.links, { site: job.site, maxJobs: aiMaxJobs });
     if (!drafts.length) {

@@ -130,11 +130,11 @@ Currency (FIXED — do not change): ${market.currency}`,
   let insight: SalaryInsight;
   try {
     try {
-      insight = toSalaryInsight(await aiComplete(userId, SYSTEM, context, 900), label, market);
+      insight = toSalaryInsight(await aiComplete(userId, SYSTEM, context, 900, { feature: "salary_insight" }), label, market);
     } catch (first) {
       // One retry for an unreadable / wrong-currency answer.
       if (!(first instanceof SyntaxError)) throw first;
-      insight = toSalaryInsight(await aiComplete(userId, SYSTEM, context, 900), label, market);
+      insight = toSalaryInsight(await aiComplete(userId, SYSTEM, context, 900, { feature: "salary_insight" }), label, market);
     }
   } catch (err) {
     if (err instanceof SyntaxError) {

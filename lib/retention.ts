@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import {
   actionCodes,
   aiInterviewEvents,
+  aiUsageLog,
   broadcastRecipients,
   gmailIngestErrors,
   gmailProcessedMessages,
@@ -93,6 +94,9 @@ export async function runRetention(): Promise<Record<RetentionKey, number>> {
     ),
     aiInterviewEventDays: await removed(
       db.delete(aiInterviewEvents).where(lt(aiInterviewEvents.createdAt, cutoff(c.aiInterviewEventDays))).returning({ id: aiInterviewEvents.id }),
+    ),
+    aiUsageLogDays: await removed(
+      db.delete(aiUsageLog).where(lt(aiUsageLog.createdAt, cutoff(c.aiUsageLogDays))).returning({ id: aiUsageLog.id }),
     ),
   };
 }

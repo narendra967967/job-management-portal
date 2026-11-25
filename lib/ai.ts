@@ -12,6 +12,8 @@ import { db } from "@/lib/db";
 import { appAiConfig, mockInterviewConfig, userSettings as settingsT } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
 import { AI_PROVIDER_DEFAULT_MODEL, type AiProvider } from "@/lib/types";
+import { logAiUsage } from "@/lib/ai-usage";
+import { aiErrorKind, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
 
 /** Thrown when the user hasn't configured an AI key in Settings. */
 export const AI_NOT_CONFIGURED = "AI_NOT_CONFIGURED";
@@ -29,6 +31,62 @@ export interface AiCallOptions {
   temperature?: number;
   /** Abort the provider request after this long. */
   timeoutMs?: number;
+}
+
+/** Every call names the feature it's for (admin Monitoring → AI usage). */
+export interface AiUsageTag {
+  feature: AiFeature;
+}
+
+/** A provider reply with what it used. */
+interface CallResult {
+  text: string;
+  /** All input tokens, cached ones included. */
+  tokensIn: number;
+  tokensCached: number;
+  tokensOut: number;
+}
+
+function usageFromOpenAi(data: {
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+}): CallResult {
+  return {
+    text: (data.choices?.[0]?.message?.content ?? "").trim(),
+    tokensIn: Number(data.usage?.prompt_tokens ?? 0),
+    tokensCached: Number(data.usage?.prompt_tokens_details?.cached_tokens ?? 0),
+    tokensOut: Number(data.usage?.completion_tokens ?? 0),
+  };
+}
+
+function usageFromAnthropic(data: {
+  content?: { text?: string }[];
+  usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
+}): CallResult {
+  return {
+    text: (data.content?.[0]?.text ?? "").trim(),
+    // Anthropic reports cache reads separately from input_tokens.
+    tokensIn: Number(data.usage?.input_tokens ?? 0) + Number(data.usage?.cache_read_input_tokens ?? 0),
+    tokensCached: Number(data.usage?.cache_read_input_tokens ?? 0),
+    tokensOut: Number(data.usage?.output_tokens ?? 0),
+  };
+}
+
+/** Run one provider call and log it (ok or failed), then pass on the result or the error. */
+async function logged<T extends CallResult>(
+  ai: UserAi,
+  tag: { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null },
+  call: () => Promise<T>,
+): Promise<T> {
+  const started = Date.now();
+  try {
+    const r = await call();
+    await logAiUsage({ ...tag, provider: ai.provider, model: ai.model, tokensIn: r.tokensIn, tokensCached: r.tokensCached, tokensOut: r.tokensOut, ok: true, durationMs: Date.now() - started });
+    return r;
+  } catch (err) {
+    await logAiUsage({ ...tag, provider: ai.provider, model: ai.model, tokensIn: 0, tokensCached: 0, tokensOut: 0, ok: false, error: aiErrorKind(err), durationMs: Date.now() - started });
+    throw err;
+  }
 }
 
 async function getUserAi(userId: string): Promise<UserAi> {
@@ -89,7 +147,7 @@ async function callOpenAI(
   user: string,
   maxTokens: number,
   opts: AiCallOptions = {},
-): Promise<string> {
+): Promise<CallResult> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -110,7 +168,7 @@ async function callOpenAI(
     throw new Error(`OpenAI error ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
   const data = await res.json();
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  return usageFromOpenAi(data);
 }
 
 // OpenRouter is OpenAI-compatible; same request/response shape, different base
@@ -121,7 +179,7 @@ async function callOpenRouter(
   user: string,
   maxTokens: number,
   opts: AiCallOptions = {},
-): Promise<string> {
+): Promise<CallResult> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -146,7 +204,7 @@ async function callOpenRouter(
     );
   }
   const data = await res.json();
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  return usageFromOpenAi(data);
 }
 
 async function callAnthropic(
@@ -155,7 +213,7 @@ async function callAnthropic(
   user: string,
   maxTokens: number,
   opts: AiCallOptions = {},
-): Promise<string> {
+): Promise<CallResult> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -175,8 +233,7 @@ async function callAnthropic(
   if (!res.ok) {
     throw new Error(`Anthropic error ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
-  const data = await res.json();
-  return (data.content?.[0]?.text ?? "").trim();
+  return usageFromAnthropic(await res.json());
 }
 
 function complete(
@@ -185,7 +242,7 @@ function complete(
   user: string,
   maxTokens: number,
   opts: AiCallOptions,
-): Promise<string> {
+): Promise<CallResult> {
   switch (ai.provider) {
     case "anthropic":
       return callAnthropic(ai, system, user, maxTokens, opts);
@@ -201,20 +258,22 @@ export async function aiComplete(
   userId: string,
   system: string,
   user: string,
-  maxTokens = 600,
-  opts: AiCallOptions = {},
+  maxTokens: number,
+  opts: AiCallOptions & AiUsageTag,
 ): Promise<string> {
-  return complete(await getUserAi(userId), system, user, maxTokens, opts);
+  const ai = await getUserAi(userId);
+  return (await logged(ai, { feature: opts.feature, keyKind: "user", userId }, () => complete(ai, system, user, maxTokens, opts))).text;
 }
 
 /** Run one system+user prompt on the admin key (admin Settings → AI). */
 export async function adminAiComplete(
   system: string,
   user: string,
-  maxTokens = 600,
-  opts: AiCallOptions = {},
+  maxTokens: number,
+  opts: AiCallOptions & AiUsageTag & { userId?: string | null },
 ): Promise<string> {
-  return complete(await getAdminAi(), system, user, maxTokens, opts);
+  const ai = await getAdminAi();
+  return (await logged(ai, { feature: opts.feature, keyKind: "admin", userId: opts.userId }, () => complete(ai, system, user, maxTokens, opts))).text;
 }
 
 /** Whether the user has saved an AI key (no decryption, no provider call). */
@@ -245,7 +304,7 @@ async function callOpenAIVision(
   userText: string,
   images: VisionImage[],
   maxTokens: number,
-): Promise<string> {
+): Promise<CallResult> {
   const res = await fetch(base, {
     method: "POST",
     headers: {
@@ -284,7 +343,7 @@ async function callOpenAIVision(
     throw new Error(`AI error ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
   const data = await res.json();
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  return usageFromOpenAi(data);
 }
 
 async function callAnthropicVision(
@@ -293,7 +352,7 @@ async function callAnthropicVision(
   userText: string,
   images: VisionImage[],
   maxTokens: number,
-): Promise<string> {
+): Promise<CallResult> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -326,8 +385,7 @@ async function callAnthropicVision(
   if (!res.ok) {
     throw new Error(`Anthropic error ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
-  const data = await res.json();
-  return (data.content?.[0]?.text ?? "").trim();
+  return usageFromAnthropic(await res.json());
 }
 
 /**
@@ -342,31 +400,21 @@ export async function aiCompleteVision(
   system: string,
   userText: string,
   images: VisionImage[],
-  maxTokens = 800,
+  maxTokens: number,
+  tag: AiUsageTag,
 ): Promise<string> {
   const ai = await getUserAi(userId);
-  switch (ai.provider) {
-    case "anthropic":
-      return callAnthropicVision(ai, system, userText, images, maxTokens);
-    case "openrouter":
-      return callOpenAIVision(
-        ai,
-        "https://openrouter.ai/api/v1/chat/completions",
-        system,
-        userText,
-        images,
-        maxTokens,
-      );
-    default:
-      return callOpenAIVision(
-        ai,
-        "https://api.openai.com/v1/chat/completions",
-        system,
-        userText,
-        images,
-        maxTokens,
-      );
-  }
+  const call = () => {
+    switch (ai.provider) {
+      case "anthropic":
+        return callAnthropicVision(ai, system, userText, images, maxTokens);
+      case "openrouter":
+        return callOpenAIVision(ai, "https://openrouter.ai/api/v1/chat/completions", system, userText, images, maxTokens);
+      default:
+        return callOpenAIVision(ai, "https://api.openai.com/v1/chat/completions", system, userText, images, maxTokens);
+    }
+  };
+  return (await logged(ai, { feature: tag.feature, keyKind: "user", userId }, call)).text;
 }
 
 /* ------------------------------------------------------------------ */
@@ -395,9 +443,11 @@ export interface ModuleAiResult {
   model: string;
 }
 
-export interface ModuleAiOptions extends AiCallOptions {
+export interface ModuleAiOptions extends AiCallOptions, AiUsageTag {
   /** Ask for a JSON object back (OpenAI and OpenRouter honor it; Anthropic is told in the prompt). */
   json?: boolean;
+  /** The candidate the call is for (AI usage). */
+  userId?: string | null;
 }
 
 async function getModuleAi(): Promise<UserAi> {
@@ -480,26 +530,27 @@ async function chatAnthropic(ai: UserAi, system: string, turns: ChatTurn[], maxT
 }
 
 /** One call on the Mock interviews module key: a system prompt and the conversation so far. */
-export async function moduleAiChat(system: string, turns: ChatTurn[], maxTokens = 800, opts: ModuleAiOptions = {}): Promise<ModuleAiResult> {
+export async function moduleAiChat(system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<ModuleAiResult> {
   const ai = await getModuleAi();
-  const r =
+  const r = await logged(ai, { feature: opts.feature, keyKind: "module", userId: opts.userId }, () =>
     ai.provider === "anthropic"
-      ? await chatAnthropic(ai, system, turns, maxTokens, opts)
-      : await chatOpenAiLike(
+      ? chatAnthropic(ai, system, turns, maxTokens, opts)
+      : chatOpenAiLike(
           ai.provider === "openrouter" ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions",
           ai,
           system,
           turns,
           maxTokens,
           opts,
-        );
+        ),
+  );
   return { ...r, provider: ai.provider, model: ai.model };
 }
 
 /** Module settings → Test connection: a tiny request with the saved key. */
 export async function testModuleAi(): Promise<{ ok: true; model: string } | { ok: false; error: string }> {
   try {
-    const r = await moduleAiChat("Reply with the single word OK.", [{ role: "user", content: "Ping" }], 5, { timeoutMs: 20_000, temperature: 0 });
+    const r = await moduleAiChat("Reply with the single word OK.", [{ role: "user", content: "Ping" }], 5, { timeoutMs: 20_000, temperature: 0, feature: "module_key_test" });
     return { ok: true, model: r.model };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

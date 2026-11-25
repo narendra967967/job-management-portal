@@ -31,6 +31,7 @@ import { bookAiInterview, material, parseForm } from "../../lib/mock-interviews/
 import { getModuleSettings, settingsSnapshot } from "../../lib/mock-interviews/config.ts";
 import { getAllowance, getBookingSetup, getBriefing, getReport, getSession, leadPracticeFor, listBookings, listInterviews } from "../../lib/mock-interviews/data.ts";
 import { leadReadiness } from "../../lib/lead-practice.ts";
+import { isAiFeature } from "../../lib/ai-usage-model.ts";
 import { keywordTopics, parseTopics, suggestTopicsForLead } from "../../lib/mock-interviews/topic-suggest.ts";
 import { closePracticeTasks, practiceDueDay, sendInterviewReminders } from "../../lib/lead-interview.ts";
 import { guessIndustry } from "../../lib/mock-interviews/model.ts";
@@ -1226,6 +1227,27 @@ async function main() {
         results.map((r) => val(r).slice(0, 36)).join(" | "),
       );
     }
+    {
+      // AI usage log (admin Monitoring → AI usage): every AI call this process
+      // made went through the shared AI functions, so each left one row.
+      const logged = await q<{ feature: string; key_kind: string; ok: boolean; tokens_in: number }>(
+        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and (user_id is null or user_id in ($2, $3))",
+        [startedAt, u.id, other.id],
+      );
+      const unknown = logged.filter((r) => !isAiFeature(r.feature));
+      const kinds = new Set(logged.map((r) => r.key_kind));
+      check(
+        "U1",
+        "every AI call is logged once, with a known feature and whose key paid",
+        logged.length === aiCalls.length && unknown.length === 0 && aiCalls.length > 0 && kinds.has("module") &&
+          logged.some((r) => r.feature === "interview_report") && logged.some((r) => r.ok && r.tokens_in === 1000),
+        `${logged.length} rows for ${aiCalls.length} AI calls; keys ${[...kinds].join(", ")}${unknown.length ? `; unknown ${unknown.map((r) => r.feature).join(", ")}` : ""}`,
+      );
+      const [cols] = await q<{ n: number }>(
+        "select count(*)::int n from information_schema.columns where table_name = 'ai_usage_log' and column_name ~ '(prompt|reply|text|content|message)'",
+      );
+      check("U2", "the AI usage log has nowhere to keep a prompt or a reply", cols.n === 0);
+    }
     check("Z1", "nothing reached a real AI service, Razorpay or a mail server", strayCalls.length === 0, strayCalls.join(", ") || "all outbound calls went to stand-ins");
   } finally {
     // ---- put everything back
@@ -1258,6 +1280,8 @@ async function main() {
     await q("delete from job_leads where linkedin_job_id like $1", [`${LEAD_MARK}-%`]);
     if (!billingBefore) await q("delete from billing_profiles where user_id = $1", [u.id]);
     await q("delete from sent_email_log where sent_at >= $1 and to_address = $2 and template_key like 'mock_interview%'", [startedAt, u.email]);
+    // The AI usage rows this run's stand-in calls made.
+    await q("delete from ai_usage_log where created_at >= $1 and (user_id is null or user_id in ($2, $3))", [startedAt, u.id, other.id]);
     for (const id of tempPlanIds) await q("delete from plans where id = $1", [id]);
 
     // ---- and prove it

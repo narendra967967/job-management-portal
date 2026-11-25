@@ -259,6 +259,8 @@ async function writePlan(i: Row): Promise<PlannedQuestion[]> {
         json: true,
         temperature: 0.6,
         timeoutMs: 90_000,
+        feature: "interview_plan",
+        userId: i.userId,
       });
       await addUsage(db, i.id, r);
       const parsed = planSchema.parse(parseJsonObject(r.text));
@@ -491,7 +493,7 @@ async function interviewerTurn(i: Row, plan: PlannedQuestion[], history: ChatTur
   let decision: Decision | null = null;
   for (let attempt = 0; attempt < 2 && !decision; attempt++) {
     try {
-      const r = await moduleAiChat(system, turns, 500, { json: true, temperature: 0.5, timeoutMs: 45_000 });
+      const r = await moduleAiChat(system, turns, 500, { json: true, temperature: 0.5, timeoutMs: 45_000, feature: "interview_turn", userId: i.userId });
       await addUsage(db, i.id, r);
       decision = turnSchema.parse(parseJsonObject(r.text));
     } catch (err) {
@@ -692,7 +694,7 @@ export async function evaluateInterview(id: string): Promise<boolean> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await moduleAiChat(system, [{ role: "user", content: user }], 3500, { json: true, temperature: 0.2, timeoutMs: 120_000 });
+      const r = await moduleAiChat(system, [{ role: "user", content: user }], 3500, { json: true, temperature: 0.2, timeoutMs: 120_000, feature: "interview_report", userId: i.userId });
       await addUsage(db, id, r);
       const e = evaluationSchema.parse(parseJsonObject(r.text));
       const overall = overallScore(e.scores, i.settings.weights);
