@@ -128,7 +128,7 @@ function ResetExplainDialog({
     "Your account, login and plan",
     "Profile and career profile",
     "Résumés and their ATS scores",
-    "Settings, AI key and prompts",
+    "Settings and AI prompts",
     "Email forwarding and Gmail connection",
     "Personal notes and support tickets",
   ];
@@ -487,7 +487,7 @@ function DeleteAccountDialog({
               {[
                 "All leads, contacts, outreach, reminders and to-dos",
                 "Résumés, profile and career profile",
-                "Settings, AI key, email forwarding address and Gmail connection",
+                "Settings, AI prompts, email forwarding address and Gmail connection",
                 "Your login — you won't be able to sign in again",
               ].map((g) => (
                 <li key={g} className="flex gap-1.5">

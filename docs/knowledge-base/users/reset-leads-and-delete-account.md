@@ -9,7 +9,7 @@ Both live in the danger zone of **Settings → Account**, and both are confirmed
 
 ## Reset leads
 
-This deletes all of the user's leads, contacts, outreach, reminders and to-dos, along with the automatic cleanup history and lead notifications. It keeps their account and plan, profile and career profile, résumés, settings and AI key, forwarding address and Gmail connection, notes, support tickets and Email log.
+This deletes all of the user's leads, contacts, outreach, reminders and to-dos, along with the automatic cleanup history and lead notifications. It keeps their account and plan, profile and career profile, résumés, settings and AI prompts, forwarding address and Gmail connection, notes, support tickets and Email log.
 
 Old alerts aren't read again afterward, because we still remember which emails were processed. Before resetting, the user can download their leads as a CSV. They type RESET, enter the code, and everything goes at once, followed by a confirmation email.
 

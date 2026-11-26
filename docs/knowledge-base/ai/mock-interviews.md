@@ -48,7 +48,7 @@ Each section has its own **Save changes** button and only saves that section.
 
 **Changes never touch existing bookings.** When a candidate books, the booking keeps a copy of the timing rules, its level's price and the weights in force at that moment. So raising a price or changing the wrap-up time only affects bookings made after you save.
 
-The module key is separate from users' own AI keys and from the knowledge base key, so mock interview usage and cost are tracked on their own. Candidates don't need an AI key of their own for mock interviews.
+The Mock interviews AI keys are separate from the App AI keys, so mock interview usage and cost are tracked on their own, and interviews don't count toward users' AI tokens.
 
 ## Plans and the allowance
 

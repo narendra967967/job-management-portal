@@ -3,7 +3,7 @@
 // on each plan. Client-safe: shared by admin Settings → AI, the plan
 // editor, the user's AI meter and (from phase 3) the AI engine.
 
-import type { AiFeature } from "@/lib/ai-usage-model";
+import { aiErrorKind, type AiFeature } from "@/lib/ai-usage-model";
 import type { AiProvider } from "@/lib/types";
 
 export type AiArea = "app" | "interviews";
@@ -65,6 +65,24 @@ export function aiLimitMessage(err: unknown): string | null {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   const kind = msg.startsWith(`${AI_LIMIT_REACHED}:`) ? (msg.slice(AI_LIMIT_REACHED.length + 1) as AiLimitKind) : null;
   return kind && kind in AI_LIMIT_MESSAGES ? AI_LIMIT_MESSAGES[kind] : null;
+}
+
+/** What users see when AI can't run: no App AI key, or every key failed (admins are alerted). */
+export const AI_UNAVAILABLE_MESSAGE = "AI isn't available right now. Please try again in a little while.";
+export const AI_FAILED_MESSAGE = "AI couldn't finish that just now. Please try again in a few minutes.";
+
+/**
+ * The message a user sees for a failed AI call: the plan limit they reached,
+ * AI not being set up, or a plain "try again" for a provider failure. Never
+ * the provider's own error text, which can echo account details.
+ */
+export function aiUserMessage(err: unknown, fallback = AI_FAILED_MESSAGE): string {
+  const limit = aiLimitMessage(err);
+  if (limit) return limit;
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (/^(ADMIN_|MODULE_)?AI_NOT_CONFIGURED$/.test(msg)) return AI_UNAVAILABLE_MESSAGE;
+  if (aiErrorKind(err) !== "failed" || / error \d{3}\b/.test(msg)) return fallback;
+  return msg || fallback;
 }
 
 /** Tokens a typical AI action uses before there's real data (a summary or a fit score). */
@@ -138,7 +156,7 @@ export interface AiKeyTestResult {
 
 /** A failure in a few plain words, for alert emails and messages: "the key was refused (401)". */
 export function aiReasonText(kind: string): string {
-  const status = kind.match(/^http_(d{3})$/)?.[1];
+  const status = kind.match(/^http_(\d{3})$/)?.[1];
   switch (kind) {
     case "primary_skipped":
       return "the primary key failed recently and is being skipped for a few minutes";

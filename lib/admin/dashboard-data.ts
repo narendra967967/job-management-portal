@@ -229,16 +229,14 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       from "user" u left join plans p on p.id::text = u.plan_id
       where u.role = 'user'
       group by 1, 2, 3, 4`),
-    rows<{ verified: boolean; fwd: boolean; ai: boolean; resume: boolean; leads: number; free: boolean }>(sql`
+    rows<{ verified: boolean; fwd: boolean; resume: boolean; leads: number; free: boolean }>(sql`
       select u.email_verified as verified,
         (ia.first_received_at is not null) as fwd,
-        (us.ai_key_ciphertext is not null) as ai,
         exists (select 1 from resumes r where r.user_id = u.id) as resume,
         (select count(*)::int from job_leads l where l.user_id = u.id) as leads,
         coalesce(p.is_free, true) as free
       from "user" u
       left join inbound_addresses ia on ia.user_id = u.id
-      left join user_settings us on us.user_id = u.id
       left join plans p on p.id::text = u.plan_id
       where u.role = 'user' and ${within(sql`u.created_at`, range, tz)}`),
     one(sql`
@@ -373,7 +371,6 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
   const facts: FunnelFacts[] = cohort.map((c) => ({
     emailVerified: !!c.verified,
     forwardingReceived: !!c.fwd,
-    hasAiKey: !!c.ai,
     hasResume: !!c.resume,
     leads: num(c.leads),
     paid: !c.free,

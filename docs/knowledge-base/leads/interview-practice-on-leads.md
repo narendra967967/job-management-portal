@@ -62,4 +62,4 @@ A lead whose interview is still ahead never goes stale, and the daily rules and 
 
 Reaching Interview also adds a "Practice for Role at Company" to-do (kind Practice), due the day before the interview when there's a date. It ticks itself off when a practice for that lead gets its report. It's only added while AI interviews are open.
 
-Booking from a lead guesses the industry from the job description when it's clear, and **Suggest topics from this job** fills in topics. It uses the user's own AI key when they have one, and plain keyword matching when they don't or the AI reply can't be used. Each booking keeps the lead's company. The interviewer is told it, and admins can use `{{company}}` in Module settings → Prompts.
+Booking from a lead guesses the industry from the job description when it's clear, and **Suggest topics from this job** fills in topics. It uses AI while the user has AI allowance left, and plain keyword matching when they don't, AI isn't set up, or the AI reply can't be used. Each booking keeps the lead's company. The interviewer is told it, and admins can use `{{company}}` in Module settings → Prompts.

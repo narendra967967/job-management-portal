@@ -215,7 +215,7 @@ export function NewInterviewForm({
       const added = next.length - topics.length;
       setTopics(next);
       setTopicMode("pick");
-      const how = r.source === "ai" ? "using your AI key" : "by matching its keywords";
+      const how = r.source === "ai" ? "with AI" : "by matching its keywords";
       setSuggestNote(
         added
           ? `Added ${added} ${added === 1 ? "topic" : "topics"} from the job description, ${how}. Remove any you don't want.`

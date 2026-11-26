@@ -9,8 +9,8 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
-import { aiComplete, AI_NOT_CONFIGURED } from "@/lib/ai";
-import { aiLimitMessage } from "@/lib/central-ai-model";
+import { aiComplete } from "@/lib/ai";
+import { aiUserMessage } from "@/lib/central-ai-model";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { parseInput, zId } from "@/lib/schemas";
 import {
@@ -141,15 +141,7 @@ Currency (FIXED — do not change): ${market.currency}`,
     if (err instanceof SyntaxError) {
       return { ok: false, error: "The AI's answer couldn't be read. Please try again." };
     }
-    const msg = err instanceof Error ? err.message : "";
-    return {
-      ok: false,
-      error:
-        aiLimitMessage(err) ??
-        (msg === AI_NOT_CONFIGURED
-          ? "No AI key configured. Add your API key in Settings → AI provider."
-          : msg || "Couldn't get a salary estimate right now. Please try again."),
-    };
+    return { ok: false, error: aiUserMessage(err, "Couldn't get a salary estimate right now. Please try again in a few minutes.") };
   }
 
   const now = new Date();

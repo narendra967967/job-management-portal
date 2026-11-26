@@ -11,8 +11,8 @@ import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
 import { resumeAtsChecks, resumes } from "@/db/schema";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
-import { aiAvailable, AI_NOT_CONFIGURED } from "@/lib/ai";
-import { aiLimitMessage } from "@/lib/central-ai-model";
+import { aiAvailable } from "@/lib/ai";
+import { AI_UNAVAILABLE_MESSAGE, aiUserMessage } from "@/lib/central-ai-model";
 import { loadCareerProfile } from "@/lib/career-data";
 import { careerCompletion } from "@/lib/career-profile-model";
 import { MIN_RESUME_CHARS, profileHash, resumeHash, runAtsCheck } from "@/lib/ats";
@@ -20,7 +20,7 @@ import type { AtsCheckView, AtsOverview, AtsResult } from "@/lib/ats-model";
 
 export async function getAtsOverviewAction(): Promise<AtsOverview> {
   const userId = await getActiveUserId();
-  const [access, hasAiKey, profile, rows] = await Promise.all([
+  const [access, aiReady, profile, rows] = await Promise.all([
     getFeatureAccess(userId),
     aiAvailable(),
     loadCareerProfile(userId),
@@ -47,20 +47,14 @@ export async function getAtsOverviewAction(): Promise<AtsOverview> {
       outdated: r.profileHash !== pHash || r.resumeHash !== resumeHash(r.text ?? ""),
     };
   }
-  return { allowed: access.atsCheck, hasAiKey, profilePercent: percent, profileComplete: complete, checks };
+  return { allowed: access.atsCheck, aiReady, profilePercent: percent, profileComplete: complete, checks };
 }
 
 function friendlyAtsError(err: unknown): string {
   if (err instanceof SyntaxError || err instanceof ZodError) {
     return "The AI reply couldn't be read. Try again.";
   }
-  const msg = err instanceof Error ? err.message : String(err);
-  const limit = aiLimitMessage(err);
-  if (limit) return limit;
-  if (msg === AI_NOT_CONFIGURED) return "Add your AI key in Settings → AI provider first.";
-  if (/ error (401|403)\b/.test(msg)) return "Your AI key was rejected. Check it in Settings → AI provider.";
-  if (/ error (402|429)\b/.test(msg)) return "Your AI provider is out of credit or busy. Try again later.";
-  return "The ATS check couldn't finish. Try again.";
+  return aiUserMessage(err, "The ATS check couldn't finish. Try again in a few minutes.");
 }
 
 export async function runAtsCheckAction(
@@ -80,7 +74,7 @@ export async function runAtsCheckAction(
       .where(and(eq(resumes.id, resumeId), eq(resumes.userId, userId))),
   ]);
   if (!access.atsCheck) return { ok: false, error: PREMIUM_REQUIRED };
-  if (!hasKey) return { ok: false, error: "Add your AI key in Settings → AI provider first." };
+  if (!hasKey) return { ok: false, error: AI_UNAVAILABLE_MESSAGE };
   if (!careerCompletion(profile).complete) {
     return { ok: false, error: "Complete your career profile first (Settings → Career profile)." };
   }

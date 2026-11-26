@@ -186,8 +186,6 @@ async function main() {
     reminderIntervalDays: 3,
     staleLeadDays: 14,
     defaultResumeId: resumePm,
-    aiProvider: "openai",
-    aiModel: null,
   });
   await db.insert(schema.gmailConfig).values({
     userId: DEV_USER_ID,

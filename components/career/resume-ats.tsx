@@ -115,13 +115,8 @@ export function ResumeAtsStrip({
       </>
     );
   }
-  if (!overview.hasAiKey) {
-    return hint(
-      null,
-      <Link href="/settings?tab=ai" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-8">
-        Add your AI key to check it
-      </Link>,
-    );
+  if (!overview.aiReady) {
+    return hint(null, <span className="inline-flex min-h-11 items-center sm:min-h-8">AI isn&apos;t available right now. Try again later.</span>);
   }
   if (!overview.profileComplete) {
     return hint(

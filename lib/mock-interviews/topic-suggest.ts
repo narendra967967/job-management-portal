@@ -8,8 +8,8 @@ import { DEFAULT_TOPICS, TOPIC_SUGGESTIONS } from "./model";
 
 // "Suggest topics" on the booking form, for an interview booked from a lead
 // (docs/lead-interview-link/roadmap.md, item 9). Owner decision (November 24,
-// 2026): use the candidate's own AI key when they have one; match keywords
-// when they don't, or when the AI call fails.
+// 2026, central AI since): use AI when it's set up and the user has AI
+// allowance left; match keywords otherwise, or when the AI call fails.
 
 export const SUGGEST_MAX = 6;
 const TOPIC_MAX_CHARS = 40;

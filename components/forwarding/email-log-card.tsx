@@ -54,19 +54,12 @@ function LogFix({ row }: { row: MyEmailLogRow }) {
           </button>
         </>
       )}
-      {row.fix === "add-ai-key" && (
+      {row.fix === "forward-later" && <>AI wasn&apos;t available when this came in. Forward the alert again by hand a little later.</>}
+      {row.fix === "ai-allowance" && (
         <>
-          AI can read alerts like this one, but it needs your key.{" "}
-          <Link href="/settings?tab=ai" className={FIX_LINK}>
-            Add your AI key
-          </Link>
-        </>
-      )}
-      {row.fix === "check-ai-key" && (
-        <>
-          Fix this, then forward the alert again.{" "}
-          <Link href="/settings?tab=ai" className={FIX_LINK}>
-            Check your AI key
+          Forward the alert again once your AI allowance resets, or get more with a bigger plan.{" "}
+          <Link href="/settings?tab=plan" className={FIX_LINK}>
+            See your plan
           </Link>
         </>
       )}

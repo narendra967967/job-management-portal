@@ -195,7 +195,6 @@ export const FUNNEL_STEPS = [
   { key: "signed-up", label: "Signed up" },
   { key: "verified", label: "Verified email" },
   { key: "forwarding", label: "Set up forwarding" },
-  { key: "ai-key", label: "Added AI key" },
   { key: "resume", label: "Added a résumé" },
   { key: "leads", label: "Saved 5+ leads" },
   { key: "paid", label: "Paid" },
@@ -208,7 +207,6 @@ export interface FunnelFacts {
   emailVerified: boolean;
   /** At least one forwarded job alert arrived. */
   forwardingReceived: boolean;
-  hasAiKey: boolean;
   hasResume: boolean;
   leads: number;
   /** On a paid plan (expired or not counts: they did pay). */
@@ -227,8 +225,6 @@ export function reachedStep(key: FunnelKey, f: FunnelFacts): boolean {
       return f.emailVerified;
     case "forwarding":
       return f.forwardingReceived;
-    case "ai-key":
-      return f.hasAiKey;
     case "resume":
       return f.hasResume;
     case "leads":

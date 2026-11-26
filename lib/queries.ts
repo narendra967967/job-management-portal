@@ -37,7 +37,6 @@ import { leadPracticeFor } from "@/lib/mock-interviews/data";
 import { leadReadiness, type WorkspacePractice } from "@/lib/lead-practice";
 import type {
   LeadAutoAction,
-  AiSettings,
   Contact,
   FitScore,
   GoogleConnection,
@@ -103,7 +102,6 @@ export interface WorkspaceData {
   leadRules: LeadRules;
   profile: Profile;
   google: GoogleConnection;
-  aiSettings: AiSettings;
   gmailConfig: GmailConfigData;
   syncIntervalHours: number;
   gmailSync: GmailSyncStatus;
@@ -376,13 +374,6 @@ export async function loadWorkspace(userId: string): Promise<WorkspaceData> {
       !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET,
   };
 
-  const aiSettings: AiSettings = {
-    provider: settings?.aiProvider ?? "openai",
-    model: settings?.aiModel ?? "",
-    keyConfigured: !!settings?.aiKeyCiphertext,
-    keyLast4: settings?.aiKeyLast4 ?? null,
-  };
-
   const gmailConfig: GmailConfigData = {
     senders: gmail?.senders ?? [],
     label: gmail?.label ?? "",
@@ -438,7 +429,6 @@ export async function loadWorkspace(userId: string): Promise<WorkspaceData> {
     leadRules: normalizeLeadRules(settings?.leadRules),
     profile,
     google,
-    aiSettings,
     gmailConfig,
     syncIntervalHours: settings?.syncIntervalHours ?? 24,
     gmailSync,

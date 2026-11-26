@@ -192,7 +192,6 @@ export function UsersClient({
         !stoppedAt(step, {
           emailVerified: u.emailVerified,
           forwardingReceived: !!u.forwarding?.firstReceivedAt,
-          hasAiKey: u.hasAiKey,
           hasResume: u.hasResume,
           leads: u.leads,
           paid: !u.planFree,

@@ -1,16 +1,13 @@
 ---
 title: When AI reads a job alert
 category: Email forwarding
-summary: AI reads an alert only when the site has no built-in reader, or the reader found no jobs, and the user's plan includes AI email reading and they've added an AI key. It runs on the user's own key, in the background.
-keywords: ai read, read alert, ai reads alerts, ai email reading, reading with ai, ai reader failed, ai found no jobs, out of credit, job cap
+summary: AI reads an alert only when the site has no built-in reader, or the reader found no jobs, and the user's plan includes AI email reading. It runs on the App AI key in the background and counts toward the user's AI tokens.
+keywords: ai read, read alert, ai reads alerts, ai email reading, reading with ai, ai reader failed, ai found no jobs, ai allowance used up, job cap
 ---
 
-AI steps in only when the built-in route can't: the site has no reader, or its reader found no jobs in the email. Even then, two things must be true:
+AI steps in only when the built-in route can't: the site has no reader, or its reader found no jobs in the email. Even then, the user's plan needs **AI reads alerts from sites without a built-in reader** switched on, and App AI needs a key in admin Settings → AI. Without either, the email is logged as No jobs found, and the Email log says what would help.
 
-- The user's plan has **AI reads alerts from sites without a built-in reader** switched on.
-- The user has added **their own AI key**. It always runs on their key, never ours.
-
-If either is missing, the email is logged as No jobs found, and the Email log shows what to add.
+Reading runs on the App AI key, like every user AI feature, and its tokens count toward the user's AI allowance (see Plan limits).
 
 ## How it runs
 
@@ -24,8 +21,8 @@ AI picks out jobs and points to them by link number. A job is only kept if its l
 |---|---|
 | Jobs found | Accepted, with "AI found N, kept M" |
 | Nothing usable | AI found no jobs |
-| Key rejected | Your AI provider rejected your key |
-| No credit (provider said 402) | Your AI provider is out of credit |
-| Failed after retries | AI couldn't read this email |
+| Every App AI key refused or out of credit | AI couldn't read this email at the time |
+| Failed after retries | AI couldn't read this email at the time |
+| The user's AI allowance was used up | Arrived after your AI allowance was used up |
 
-A rejected key or no credit stops right away instead of retrying, since retrying won't fix it. After fixing the key, the user forwards the alert again by hand.
+A refused or out-of-credit key stops right away instead of retrying, since retrying won't fix it; admins get the "AI not working" alert. The user is told to forward the alert again a little later, or once their allowance resets.

@@ -95,15 +95,6 @@ export const gmailConfigSchema = z.object({
   path: ["senders"],
 });
 
-export const aiProviderSchema = z.object({
-  provider: zEnum(
-    ["openai", "anthropic", "openrouter"] as const,
-    "Unknown AI provider.",
-  ),
-  model: z.string().trim().max(120),
-});
-
-export const aiKeySchema = z.string().trim().min(8, "Enter a valid API key.");
 
 export const aiPromptsSchema = z.object({
   summary: z.string().max(8000),

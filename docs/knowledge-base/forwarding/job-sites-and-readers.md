@@ -24,7 +24,7 @@ A built-in reader needs no AI and works for every user on every plan.
 
 There are two levels:
 
-1. **Allow the sender with Reader set to None.** Alerts are accepted, and AI reads them, but only for users whose plan includes AI email reading and who have added their own AI key. Everyone else sees "No jobs found" with a link to their plan or their key.
+1. **Allow the sender with Reader set to None.** Alerts are accepted, and AI reads them, but only for users whose plan includes AI email reading. Everyone else sees "No jobs found" with a link to their plan.
 2. **Build a reader.** This needs a real alert email from the site, saved from Gmail with "Download message". The reader is a parser file plus a registry entry, a database value and a label, so it's a code change and a deploy.
 
 Users ask for sites with **Ask us to add it** in their Email log, which creates a support ticket in the Job site request category.

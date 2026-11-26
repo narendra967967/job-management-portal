@@ -6,7 +6,7 @@ import "server-only";
 //   → sender allow-list (or the user's own address: a hand-forward, read from
 //   the original inside it) → DKIM (or Gmail's ARC seal) for the signing
 //   domain → dedupe (RFC Message-ID, shared with Connect Gmail) → built-in
-//   reader → leads; no reader / no jobs + an AI key → AI queue (ai-queue.ts)
+//   reader → leads; no reader / no jobs + AI set up → AI queue (ai-queue.ts)
 //   → address timestamps → log (metadata only).
 //
 // SMTP outcome policy (load-safe, no bounce spam):
@@ -261,7 +261,7 @@ type LogBase = {
 };
 
 /** Built-in reader first; if there is none or it finds no jobs, the AI
- *  reader (queued) when the user has an AI key; otherwise unsupported. */
+ *  reader (queued) when the plan includes it and AI is set up; otherwise unsupported. */
 async function readJobs(ctx: {
   userId: string;
   sender: InboundSender;
@@ -288,7 +288,7 @@ async function readJobs(ctx: {
   }
 
   const why = sender.parser === "none" ? "no built-in reader" : "built-in reader found no jobs";
-  // Reading these with AI is a plan feature, and runs on the user's own key.
+  // Reading these with AI is a plan feature; it runs on the App AI key (central AI).
   const aiAllowed = (await getFeatureAccess(userId)).aiEmailReading;
   if (aiAllowed && (await aiAvailable())) {
     const { body, links } = emailForAi(mail);
@@ -300,8 +300,8 @@ async function readJobs(ctx: {
   }
 
   const fix = aiAllowed
-    ? "Add your AI key in Settings → AI provider, then forward this alert again by hand so AI can read it."
-    : "AI can read alerts like this one on higher plans, with your own AI key. Once that's set up, forward this alert again by hand.";
+    ? "AI isn't available right now. Forward this alert again by hand a little later so AI can read it."
+    : "AI can read alerts like this one on higher plans. After upgrading, forward this alert again by hand.";
   const issue =
     sender.parser === "none"
       ? `Jobtiva can't read this site's alerts on its own yet. ${fix}`

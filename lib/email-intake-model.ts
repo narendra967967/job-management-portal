@@ -77,24 +77,26 @@ export interface MyEmailLogRow {
   fix: EmailLogFix | null;
 }
 
-export type EmailLogFix = "request-site" | "add-ai-key" | "check-ai-key" | "upgrade-plan" | "forward-again";
+export type EmailLogFix = "request-site" | "upgrade-plan" | "ai-allowance" | "forward-later" | "forward-again";
 
 /** The one step that would get a blocked email through. Rejected senders need
  *  us to add the site. Emails no built-in reader could read need AI, which takes
- *  a plan that includes it and the user's own key (checked as they are now). Once
- *  both are in place the old email still isn't read: it has to come in again. */
+ *  a plan that includes it, AI being set up (central AI, checked as it is now)
+ *  and AI allowance left. Even then the old email isn't read again: it has to
+ *  come in again. */
 export function emailLogFix(
   status: InboundStatus,
   reason: string,
-  now: { aiReading: boolean; hasAiKey: boolean },
+  now: { aiReading: boolean; aiReady: boolean },
 ): EmailLogFix | null {
   if (status === "rejected" && /Sender not allowed|site that isn't allowed/.test(reason)) return "request-site";
   if (status === "unsupported") {
-    if (/AI reader (stopped|failed)/.test(reason)) return "check-ai-key";
+    if (/AI reader (stopped|failed)/.test(reason)) return "forward-later";
+    if (/AI allowance used up/.test(reason)) return "ai-allowance";
     // "AI found no jobs" and the like: AI already read it, so none of this helps.
-    if (!/No reader for this sender|No job cards found|AI key removed/.test(reason)) return null;
+    if (!/No reader for this sender|No job cards found|AI key removed|AI not set up/.test(reason)) return null;
     if (!now.aiReading) return "upgrade-plan";
-    if (!now.hasAiKey) return "add-ai-key";
+    if (!now.aiReady) return "forward-later";
     return "forward-again";
   }
   return null;
@@ -122,9 +124,8 @@ export function userReason(status: InboundStatus, reason: string): string {
   if (status === "gmail_code") return "Gmail forwarding confirmation";
   // The AI reader's failures carry provider details the user can't act on.
   const label = r.startsWith("Hand-forwarded · ") ? "Hand-forwarded · " : "";
-  if (/AI reader stopped: provider answered 402/.test(r)) return `${label}Your AI provider is out of credit`;
-  if (/AI reader stopped/.test(r)) return `${label}Your AI provider rejected your key`;
-  if (/AI reader failed/.test(r)) return `${label}AI couldn't read this email`;
+  if (/AI reader (stopped|failed)|AI not set up|AI key removed/.test(r)) return `${label}AI couldn't read this email at the time`;
+  if (/AI allowance used up/.test(r)) return `${label}Arrived after your AI allowance was used up`;
   const parts = r.split(" · ");
   const last = parts[parts.length - 1];
   if (plain[last]) parts[parts.length - 1] = plain[last];

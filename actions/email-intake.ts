@@ -98,7 +98,7 @@ export async function listMyEmailLogAction(
   until += DAY_MS; // "to" is inclusive
   since = Math.max(since, until - MAX_RANGE_DAYS * DAY_MS);
 
-  const [{ rows, total }, retention, access, hasAiKey] = await Promise.all([
+  const [{ rows, total }, retention, access, aiReady] = await Promise.all([
     listInboundLog({
       since: new Date(since),
       until: new Date(until),
@@ -111,7 +111,7 @@ export async function listMyEmailLogAction(
     getFeatureAccess(userId),
     aiAvailable(),
   ]);
-  const now = { aiReading: access.aiEmailReading, hasAiKey };
+  const now = { aiReading: access.aiEmailReading, aiReady };
   return {
     ok: true,
     total,

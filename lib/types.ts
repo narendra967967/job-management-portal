@@ -447,25 +447,10 @@ export const AI_PROVIDER_DEFAULT_MODEL: Record<AiProvider, string> = {
   openrouter: "openai/gpt-4o-mini",
 };
 
-// API-key prefix hint per provider (for the Settings placeholder + masked view).
-export const AI_PROVIDER_KEY_PREFIX: Record<AiProvider, string> = {
-  openai: "sk",
-  anthropic: "sk-ant",
-  openrouter: "sk-or",
-};
-
-export interface AiSettings {
-  provider: AiProvider;
-  model: string;
-  // Write-only on the client: the key itself is never sent back to the browser
-  // once saved. We only ever expose whether one is set and its last 4 chars.
-  keyConfigured: boolean;
-  keyLast4: string | null;
-}
 
 /**
  * AI salary-expectation estimate for one job (premium). Generated from the JD,
- * location/country and the user's résumé by the user's own AI key — an
+ * location/country and the user's résumé on the App AI key — an
  * estimate from the model's general knowledge, NOT live market data.
  */
 export interface SalaryInsight {

@@ -382,12 +382,7 @@ export const userSettings = pgTable("user_settings", {
   defaultResumeId: uuid("default_resume_id").references(() => resumes.id, {
     onDelete: "set null",
   }),
-  aiProvider: aiProvider("ai_provider").notNull().default("openai"),
-  aiModel: text("ai_model"),
-  // Encrypted at rest (TRD §8). Stored as base64(ciphertext); only the last 4
-  // chars are ever returned to the client.
-  aiKeyCiphertext: text("ai_key_ciphertext"),
-  aiKeyLast4: text("ai_key_last4"),
+  // Users don't bring an AI key (central AI, docs/central-ai/spec.md D1, D16).
   // User-customized AI instruction prompts (null = use the built-in default).
   promptSummary: text("prompt_summary"),
   promptDraft: text("prompt_draft"),
@@ -1083,13 +1078,9 @@ export const planRemindersSent = pgTable(
   ],
 );
 
-/** Settings → AI (one "app" row). Admin tools AI key + default user prompts. */
+/** Settings → AI (one "app" row): the default user prompts. The AI keys are in ai_keys (central AI). */
 export const appAiConfig = pgTable("app_ai_config", {
   id: text("id").primaryKey().default("app"),
-  adminProvider: aiProvider("admin_provider").notNull().default("openai"),
-  adminModel: text("admin_model"),
-  adminKeyCiphertext: text("admin_key_ciphertext"),
-  adminKeyLast4: text("admin_key_last4"),
   defaultPromptSummary: text("default_prompt_summary"),
   defaultPromptDraft: text("default_prompt_draft"),
   defaultPromptScore: text("default_prompt_score"),
@@ -2011,13 +2002,7 @@ export const mockInterviewConfig = pgTable(
     humanState: text("human_state").notNull().default("coming_soon"),
     applicationsOpen: boolean("applications_open").notNull().default(false),
     pauseBookings: boolean("pause_bookings").notNull().default(false),
-    // The module's own AI key (D9), separate from users' keys and the KB key.
-    aiProvider: aiProvider("ai_provider").notNull().default("openai"),
-    aiModel: text("ai_model"),
-    aiKeyCiphertext: text("ai_key_ciphertext"),
-    aiKeyLast4: text("ai_key_last4"),
-    aiLastTestOk: boolean("ai_last_test_ok"),
-    aiLastTestAt: timestamp("ai_last_test_at", { withTimezone: true }),
+    // The module's AI keys are the Mock interviews AI keys in ai_keys (central AI).
     // What the provider charges, set by admin, in paise per million tokens. AI
     // cost per interview = tokens x these (0 until set).
     aiInputCostPerMTokPaise: integer("ai_input_cost_per_mtok_paise").notNull().default(0),

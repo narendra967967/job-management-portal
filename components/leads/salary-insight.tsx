@@ -2,7 +2,7 @@
 
 // AI salary insight (#9, premium) — the saved estimate for a job, a dialog
 // (from the card's ⋯ menu) and a section for the lead detail page. Generating
-// sends the job + default résumé to the user's AI key; the server fixes the pay
+// sends the job + default résumé to AI (the App AI key); the server fixes the pay
 // market (job location → profile country → mobile code → India), validates the
 // answer and saves it on the job.
 

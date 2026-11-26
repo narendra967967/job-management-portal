@@ -162,7 +162,7 @@ function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
       popover: {
         title: "Settings",
         description:
-          "Set up email forwarding here so your job alerts arrive on their own. This is also where you add your AI key and AI prompts, your résumés and your career profile. Under Account you can reset your leads or delete your account.",
+          "Set up email forwarding here so your job alerts arrive on their own. This is also where your résumés, career profile and AI prompts live, and where you see how much of your plan's AI you've used. Under Account you can reset your leads or delete your account.",
         side: "right",
         align: "end",
       },

@@ -46,7 +46,8 @@ export interface AtsCheckView {
 export interface AtsOverview {
   /** The user's plan includes the ATS check. */
   allowed: boolean;
-  hasAiKey: boolean;
+  /** App AI has a key (central AI); false only when admin hasn't set one up. */
+  aiReady: boolean;
   profilePercent: number;
   profileComplete: boolean;
   /** Latest check per résumé id (absent = never checked). */

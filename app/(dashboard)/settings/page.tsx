@@ -10,7 +10,6 @@ import {
   X,
   Star,
   ShieldCheck,
-  KeyRound,
   LogOut,
   Filter,
   User,
@@ -60,10 +59,6 @@ import {
   useGmailSync,
   useIngestErrors,
   clearIngestErrors,
-  useAiSettings,
-  updateAiSettings,
-  saveAiKey,
-  removeAiKey,
   useAiPrompts,
   updateAiPrompts,
   useIntake,
@@ -93,7 +88,7 @@ import {
   DEFAULT_SCORE_PROMPT,
 } from "@/lib/ai-prompts";
 import { signOutToHome, connectGoogle, changePassword } from "@/lib/auth-client";
-import { previewPromptAction, testAiKeyAction } from "@/actions/ai";
+import { previewPromptAction } from "@/actions/ai";
 import { getMyPlanAction, type MyPlanDetails } from "@/actions/plan";
 import { planGradientClass } from "@/lib/plan-accent";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -102,16 +97,7 @@ import { PlanBadge } from "@/components/ui/plan-badge";
 import { toast } from "@/components/ui/toast";
 import { MarkdownLite, looksLikeMarkdown } from "@/components/ui/markdown-lite";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AI_PROVIDER_DEFAULT_MODEL,
-  AI_PROVIDER_KEY_PREFIX,
-  AI_PROVIDER_LABELS,
-  RESUME_ACCEPT,
-  RESUME_ALLOWED_EXT,
-  RESUME_MAX_BYTES,
-  type AiProvider,
-  type Resume,
-} from "@/lib/types";
+import { RESUME_ACCEPT, RESUME_ALLOWED_EXT, RESUME_MAX_BYTES, type Resume } from "@/lib/types";
 import { Button, ACTION_BUTTON_BG, buttonVariants } from "@/components/ui/button";
 import { useContactSupport } from "@/components/support/contact-support";
 import { TicketStatusPill } from "@/components/support/ticket-status-pill";
@@ -170,7 +156,6 @@ const SECTION = {
   schedule: { id: "schedule", label: "Sync schedule", icon: RefreshCw, render: () => <SyncScheduleCard /> },
   emaillog: { id: "emaillog", label: "Email log", icon: Inbox, render: () => <EmailLogCard /> },
   issues: { id: "issues", label: "Ingestion issues", icon: AlertTriangle, render: () => <IngestionIssuesCard /> },
-  ai: { id: "ai", label: "AI provider", icon: Sparkles, render: () => <AiProviderCard /> },
   prompts: { id: "prompts", label: "AI prompts", icon: Wand2, render: () => <AiPromptsCard /> },
   followups: {
     id: "followups",
@@ -212,7 +197,7 @@ function settingsGroups(gmailEnabled: boolean): { label: string; items: Settings
         ? [SECTION.forwarding, SECTION.emaillog, SECTION.google, SECTION.schedule, SECTION.issues]
         : [SECTION.forwarding, SECTION.emaillog, SECTION.issues],
     },
-    { label: "AI", items: [SECTION.ai, SECTION.prompts] },
+    { label: "AI", items: [SECTION.prompts] },
     { label: "Outreach", items: [SECTION.followups, SECTION.resumes] },
   ];
 }
@@ -1154,14 +1139,6 @@ function IngestionIssuesCard() {
           {errors.map((e) => (
             <li key={e.id} className="rounded-lg border p-3">
               <p className="text-xs font-medium">{e.reason}</p>
-              {/Settings → AI provider/.test(e.reason) && (
-                <Link
-                  href="/settings?tab=ai"
-                  className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline sm:min-h-0"
-                >
-                  Add your AI key
-                </Link>
-              )}
               {e.rawExcerpt && (
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {e.rawExcerpt}
@@ -1174,234 +1151,6 @@ function IngestionIssuesCard() {
           ))}
         </ul>
       )}
-    </section>
-  );
-}
-
-/* ---------------- AI provider & API key ---------------- */
-
-function AiProviderCard() {
-  const ai = useAiSettings();
-  const { confirm, dialog: confirmDialog } = useConfirm();
-  const { open: openSupport } = useContactSupport();
-  const [provider, setProvider] = useState<AiProvider>(ai.provider);
-  const [model, setModel] = useState(ai.model);
-  const [keyInput, setKeyInput] = useState("");
-  const [editingKey, setEditingKey] = useState(!ai.keyConfigured);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    setProvider(ai.provider);
-    setModel(ai.model);
-    setEditingKey(!ai.keyConfigured);
-  }, [ai]);
-
-  function pickProvider(p: AiProvider) {
-    setProvider(p);
-    setTestResult(null);
-    updateAiSettings({ provider: p, model });
-  }
-
-  function saveModel() {
-    setTestResult(null);
-    updateAiSettings({ provider, model });
-  }
-
-  async function testKey() {
-    setTesting(true);
-    setTestResult(null);
-    try {
-      // Test what's on screen: the model box only saves when it loses focus.
-      await updateAiSettings({ provider, model });
-      const res = await testAiKeyAction();
-      setTestResult(res.ok ? { ok: true, text: `Your key works with ${res.model}.` } : { ok: false, text: res.error });
-    } catch {
-      setTestResult({ ok: false, text: "We couldn't run the test. Try again in a moment." });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  function saveKey() {
-    const key = keyInput.trim();
-    if (key.length < 8) {
-      setError("Enter a valid API key.");
-      return;
-    }
-    setError("");
-    saveAiKey(key);
-    setKeyInput("");
-    setEditingKey(false);
-    setTestResult(null);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
-  }
-
-  async function removeKey() {
-    if (
-      !(await confirm({
-        title: "Remove API key?",
-        description:
-          "AI features (summaries, drafting, fit scoring) will stop working until you add a key again.",
-        confirmLabel: "Remove",
-        destructive: true,
-      }))
-    ) {
-      return;
-    }
-    removeAiKey();
-    setKeyInput("");
-    setEditingKey(true);
-    setTestResult(null);
-  }
-
-  return (
-    <section className="rounded-2xl border bg-card p-4 md:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium">AI provider</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Powers job-description summaries, contact structuring, and outreach
-            drafting.
-          </p>
-          <Link
-            href="/guides?topic=ai-key"
-            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
-          >
-            <BookOpen className="size-3.5" aria-hidden />
-            How to get an API key
-          </Link>
-        </div>
-        <span
-          className={
-            ai.keyConfigured
-              ? "rounded-full bg-status-applied px-2.5 py-0.5 text-[11px] font-medium text-status-applied-foreground"
-              : "rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-          }
-        >
-          {ai.keyConfigured ? "Configured" : "Not configured"}
-        </span>
-      </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Provider">
-          <Select
-            items={AI_PROVIDER_LABELS}
-            value={provider}
-            onValueChange={(v) => pickProvider((v as AiProvider) ?? provider)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(AI_PROVIDER_LABELS) as AiProvider[]).map((p) => (
-                <SelectItem key={p} value={p}>
-                  {AI_PROVIDER_LABELS[p]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Model (optional)">
-          <Input
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            onBlur={saveModel}
-            placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
-          />
-        </Field>
-      </div>
-
-      <div className="mt-3">
-        <span className="text-xs font-medium text-muted-foreground">
-          API key
-        </span>
-        {ai.keyConfigured && !editingKey ? (
-          <div className="mt-1.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="inline-flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 font-mono text-sm">
-              <KeyRound className="size-4 text-muted-foreground" aria-hidden />
-              {AI_PROVIDER_KEY_PREFIX[provider]}-••••••••{ai.keyLast4}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={testKey} disabled={testing}>
-                {testing ? "Testing…" : "Test key"}
-              </Button>
-              <Button variant="outline" onClick={() => setEditingKey(true)}>
-                Replace
-              </Button>
-              <Button variant="outline" onClick={removeKey}>
-                Remove
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder={`${AI_PROVIDER_KEY_PREFIX[provider]}-…`}
-              autoComplete="off"
-              className="flex-1 font-mono"
-            />
-            <div className="flex items-center gap-2">
-              <Button onClick={saveKey}>Save key</Button>
-              {ai.keyConfigured && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setEditingKey(false);
-                    setKeyInput("");
-                    setError("");
-                  }}
-                >
-                  Cancel
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-        {saved && (
-          <p className="mt-2 text-xs text-status-applied-foreground">
-            API key saved
-          </p>
-        )}
-        {testResult && (
-          <p
-            role="status"
-            className={cn(
-              "mt-2 text-xs",
-              testResult.ok ? "text-status-applied-foreground" : "text-destructive",
-            )}
-          >
-            {testResult.text}
-          </p>
-        )}
-      </div>
-
-      <div className="mt-3 flex items-start gap-2 rounded-lg border border-ai/30 bg-ai-muted/40 p-3">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ai" aria-hidden />
-        <p className="text-xs text-ai">
-          Stored encrypted and used only server-side for AI calls. Your key is
-          never sent to the browser or exposed in client code.
-        </p>
-      </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Trouble with AI features?{" "}
-        <button
-          type="button"
-          onClick={() => openSupport({ category: "bug", subject: "AI isn't working", source: "ai-settings" })}
-          className="font-medium text-primary underline-offset-4 hover:underline"
-        >
-          Contact support
-        </button>
-        .
-      </p>
-      {confirmDialog}
     </section>
   );
 }

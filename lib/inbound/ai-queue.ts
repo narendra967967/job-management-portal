@@ -135,24 +135,20 @@ async function processJob(job: QueueRow) {
       return;
     }
     if (msg === AI_NOT_CONFIGURED) {
-      await issue(job, "Add your AI key in Settings → AI provider, then forward this alert again by hand so AI can read it.");
-      await finish(job, "unsupported", "AI key removed before reading");
+      await issue(job, "AI isn't available right now. Forward this alert again a little later so AI can read it.");
+      await finish(job, "unsupported", "AI not set up when reading");
       return;
     }
     // A rejected key or no credit won't fix itself on retry — stop and say so.
     const status = Number(/ error (\d{3})\b/.exec(msg)?.[1] ?? 0);
     if (status === 401 || status === 403 || status === 402) {
-      await issue(
-        job,
-        status === 402
-          ? "Your AI provider has no credit left — top it up, then forward this alert again"
-          : "Your AI provider rejected the key — check it in Settings → AI provider, then forward this alert again",
-      );
+      // Our keys (central AI): admins are alerted; the user only needs to try again later.
+      await issue(job, "AI couldn't read this alert just now. Forward it again a little later.");
       await finish(job, "unsupported", `AI reader stopped: provider answered ${status} (${short(msg)})`);
       return;
     }
     if (job.attempts >= MAX_ATTEMPTS) {
-      await issue(job, "Couldn't read this email with AI — check your AI provider key and credit in Settings");
+      await issue(job, "AI couldn't read this alert after a few tries. Forward it again a little later.");
       await finish(job, "unsupported", `AI reader failed after ${job.attempts} attempts: ${short(msg)}`);
       return;
     }

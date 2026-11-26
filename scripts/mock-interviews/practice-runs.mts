@@ -131,10 +131,11 @@ const PERSONA: Record<Persona, string> = {
 
 /* ---------------- the candidate (a second AI) ---------------- */
 
-const { rows: [cfgRow] } = await db.query("select * from mock_interview_config where id='app'");
-if (!cfgRow?.ai_key_ciphertext) throw new Error("Save the module key in Module settings first.");
-if (cfgRow.ai_provider !== "openai") throw new Error("These runs expect the OpenAI provider in Module settings.");
-const KEY = decryptSecret(cfgRow.ai_key_ciphertext);
+// The Mock interviews AI primary key (central AI: ai_keys).
+const { rows: [cfgRow] } = await db.query("select provider, key_ciphertext from ai_keys where area = 'interviews' and slot = 'primary'");
+if (!cfgRow?.key_ciphertext) throw new Error("Save the Mock interviews AI key in Settings → AI first.");
+if (cfgRow.provider !== "openai") throw new Error("These runs expect the OpenAI provider for Mock interviews AI.");
+const KEY = decryptSecret(cfgRow.key_ciphertext);
 let candidateCostPaise = 0;
 
 async function candidateAnswer(persona: Persona, pack: (typeof PACKS)[keyof typeof PACKS], convo: { from: "ai" | "you"; text: string }[]): Promise<string> {

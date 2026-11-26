@@ -8,7 +8,6 @@ import type { LeadRules } from "@/lib/lead-rules-model";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getCurrentUserId, getActiveUserId } from "@/lib/current-user";
-import { encryptSecret } from "@/lib/crypto";
 import { revokeGoogleAccess } from "@/lib/gmail";
 import { storeResumeFile, readResumeFile, deleteResumeFile } from "@/lib/storage";
 import {
@@ -20,9 +19,7 @@ import {
   userSettings as settingsT,
 } from "@/db/schema";
 import {
-  aiKeySchema,
   aiPromptsSchema,
-  aiProviderSchema,
   followUpsSchema,
   gmailConfigSchema,
   parseInput,
@@ -32,7 +29,7 @@ import {
   zId,
 } from "@/lib/schemas";
 import { z } from "zod";
-import { RESUME_MAX_BYTES, type AiProvider } from "@/lib/types";
+import { RESUME_MAX_BYTES } from "@/lib/types";
 import { getFeatureAccess, getPlanLimits, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { extractResumeText } from "@/lib/resume-extract";
 
@@ -115,34 +112,6 @@ export async function setDefaultResumeAction(id: string) {
         set: { defaultResumeId: resumeId },
       });
   });
-}
-
-/* ---------------- AI provider / key ---------------- */
-
-export async function updateAiSettingsAction(input: {
-  provider: AiProvider;
-  model: string;
-}) {
-  const userId = await getActiveUserId();
-  const { provider, model } = parseInput(aiProviderSchema, input);
-  await upsertSettings(userId, {
-    aiProvider: provider,
-    aiModel: model || null,
-  });
-}
-
-export async function saveAiKeyAction(plainKey: string) {
-  const userId = await getActiveUserId();
-  const key = parseInput(aiKeySchema, plainKey);
-  await upsertSettings(userId, {
-    aiKeyCiphertext: encryptSecret(key),
-    aiKeyLast4: key.slice(-4),
-  });
-}
-
-export async function removeAiKeyAction() {
-  const userId = await getCurrentUserId();
-  await upsertSettings(userId, { aiKeyCiphertext: null, aiKeyLast4: null });
 }
 
 /** Save custom AI instruction prompts (empty string → clear = use default). */

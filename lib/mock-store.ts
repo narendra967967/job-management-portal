@@ -42,11 +42,8 @@ import {
   getResumeFileAction,
   getResumeTextAction,
   uploadResumeAction,
-  removeAiKeyAction,
   renameResumeAction,
-  saveAiKeyAction,
   setDefaultResumeAction,
-  updateAiSettingsAction,
   updateFollowUpsAction,
   setPromoOptOutAction,
   updateAiPromptsAction,
@@ -72,8 +69,6 @@ import {
   REMINDER_OUTCOME_LABELS,
 } from "@/lib/types";
 import type {
-  AiProvider,
-  AiSettings,
   CloseOutcome,
   ConnectionType,
   Contact,
@@ -141,7 +136,6 @@ let google: GoogleConnection = {
   scope: "gmail.readonly",
   configured: false,
 };
-let aiSettings: AiSettings = { provider: "openai", model: "", keyConfigured: false, keyLast4: null };
 let gmailConfig: GmailConfigData = {
   senders: [],
   label: "",
@@ -209,7 +203,6 @@ function stateFrom(data: WorkspaceData) {
     } as AppSettings,
     profile: data.profile,
     google: data.google,
-    aiSettings: data.aiSettings,
     gmailConfig: data.gmailConfig,
     syncIntervalHours: data.syncIntervalHours,
     gmailSync: data.gmailSync,
@@ -239,7 +232,6 @@ function apply(data: WorkspaceData) {
   appSettings = st.appSettings;
   profile = st.profile;
   google = st.google;
-  aiSettings = st.aiSettings;
   gmailConfig = st.gmailConfig;
   syncIntervalHours = st.syncIntervalHours;
   gmailSync = st.gmailSync;
@@ -766,7 +758,6 @@ const getDefaultResumeId = () => defaultResumeId;
 const getAppSettings = () => appSettings;
 const getProfile = () => profile;
 const getGoogle = () => google;
-const getAiSettings = () => aiSettings;
 const getGmailConfig = () => gmailConfig;
 
 export function useResumes(): Resume[] {
@@ -842,30 +833,9 @@ export function useProfile(): Profile {
 export function useGoogle(): GoogleConnection {
   return useWs("google", getGoogle);
 }
-export function useAiSettings(): AiSettings {
-  return useWs("aiSettings", getAiSettings);
-}
 
 export async function updateProfile(input: { name: string; mobile: string; country: string }) {
   await updateProfileAction(input);
-  await refresh();
-}
-
-export async function updateAiSettings(input: {
-  provider: AiProvider;
-  model: string;
-}) {
-  await updateAiSettingsAction(input);
-  await refresh();
-}
-
-export async function saveAiKey(plainKey: string) {
-  await saveAiKeyAction(plainKey);
-  await refresh();
-}
-
-export async function removeAiKey() {
-  await removeAiKeyAction();
   await refresh();
 }
 

@@ -3,9 +3,9 @@ import "server-only";
 // Read side of the admin Users screen — assembled from the real DB. Mutations
 // live in actions/admin-users.ts.
 
-import { isNotNull, ne, sql } from "drizzle-orm";
+import { ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { user, plans, jobLeads, resumes, userSettings } from "@/db/schema";
+import { user, plans, jobLeads, resumes } from "@/db/schema";
 import { userForwardingStatuses } from "@/lib/email-intake-data";
 import type { UserForwardingStatus } from "@/lib/email-intake-model";
 
@@ -35,8 +35,6 @@ export interface AdminUserRow {
   lastLoginAt: string | null;
   /** On a plan marked free (or no plan at all). */
   planFree: boolean;
-  /** Has saved their own AI key (needed for every AI feature). */
-  hasAiKey: boolean;
   hasResume: boolean;
   leads: number;
   /** Email forwarding progress; null until the user first opens the app. */
@@ -76,7 +74,7 @@ export async function listPlanOptions(): Promise<PlanOption[]> {
 /** All users for the admin grid, optionally excluding one id (the logged-in admin,
  *  so they can't accidentally deactivate/delete themselves). */
 export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]> {
-  const [users, planRows, leadCounts, forwarding, aiKeys, resumeOwners] = await Promise.all([
+  const [users, planRows, leadCounts, forwarding, resumeOwners] = await Promise.all([
     db
       .select({
         id: user.id,
@@ -100,10 +98,8 @@ export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]
       .from(jobLeads)
       .groupBy(jobLeads.userId),
     userForwardingStatuses(),
-    db.select({ userId: userSettings.userId }).from(userSettings).where(isNotNull(userSettings.aiKeyCiphertext)),
     db.selectDistinct({ userId: resumes.userId }).from(resumes),
   ]);
-  const withAiKey = new Set(aiKeys.map((r) => r.userId));
   const withResume = new Set(resumeOwners.map((r) => r.userId));
 
   const planById = new Map(planRows.map((p) => [p.id, p]));
@@ -125,7 +121,6 @@ export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]
     lastLogin: relativeTime(u.lastLoginAt ? new Date(u.lastLoginAt) : null),
     lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : null,
     planFree: u.planId ? (planById.get(u.planId)?.free ?? false) : true,
-    hasAiKey: withAiKey.has(u.id),
     hasResume: withResume.has(u.id),
     leads: leadsByUser.get(u.id) ?? 0,
     forwarding: forwarding[u.id] ?? null,
