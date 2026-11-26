@@ -2,8 +2,8 @@
 // screens, until phase 2 adds the tables and phase 3 wires them. Delete with
 // the phase 3 commit.
 
-import type { AiAreaSettings, AiCreditsSettings } from "@/lib/central-ai-model";
-import { DEFAULT_CREDIT_WEIGHTS, DEFAULT_FREE_CAP } from "@/lib/central-ai-model";
+import type { AiAllowanceSettings, AiAreaSettings } from "@/lib/central-ai-model";
+import { DEFAULT_FREE_TOKEN_CAP } from "@/lib/central-ai-model";
 
 const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
@@ -39,14 +39,13 @@ export const MOCK_AI_AREAS: Record<"app" | "interviews", AiAreaSettings> = {
   },
 };
 
-export const MOCK_AI_CREDITS: AiCreditsSettings = {
-  weights: { ...DEFAULT_CREDIT_WEIGHTS },
-  freeCap: { ...DEFAULT_FREE_CAP },
-  freeSpent: { today: 6.4, month: 118.9 },
+export const MOCK_AI_ALLOWANCE: AiAllowanceSettings = {
+  freeCap: { ...DEFAULT_FREE_TOKEN_CAP },
+  freeUsed: { today: 412_000, month: 7_930_000 },
 };
 
-/** A user's credits this month, for the meter in their Settings. */
-export const MOCK_USER_CREDITS = { used: 312, limit: 800 as number | null };
+/** A user's AI tokens this month, for the meter in their Settings. */
+export const MOCK_USER_TOKENS = { used: 1_240_000, limit: 2_200_000 as number | null };
 
-/** Real cost per credit over the last 30 days, in rupees (phase 4 reads AI usage). */
-export const MOCK_COST_PER_CREDIT = 0.04;
+/** Real cost per million tokens over the last 30 days, in rupees (phase 4 reads AI usage). */
+export const MOCK_COST_PER_MTOK = 15;

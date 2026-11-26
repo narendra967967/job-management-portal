@@ -1,7 +1,7 @@
 // Central AI (docs/central-ai/spec.md): the two AI areas, their primary and
-// backup keys, the App AI model groups, AI credit weights and the Free plan
-// spending cap. Client-safe: shared by admin Settings → AI, the plan editor,
-// the user's credit meter and (from phase 3) the AI engine.
+// backup keys, the App AI model groups, and the AI token allowance (plans and
+// the Free plan cap). Client-safe: shared by admin Settings → AI, the plan
+// editor, the user's AI meter and (from phase 3) the AI engine.
 
 import type { AiFeature } from "@/lib/ai-usage-model";
 import type { AiProvider } from "@/lib/types";
@@ -35,25 +35,24 @@ export const AI_MODEL_GROUPS: { key: AiModelGroup; label: string; features: AiFe
   { key: "admin", label: "Admin", features: ["kb_assistant", "price_lookup", "key_test"] },
 ];
 
-/** Features that spend a user's AI credits, with their default weight (D10). */
-export const DEFAULT_CREDIT_WEIGHTS: Partial<Record<AiFeature, number>> = {
-  lead_summary: 1,
-  fit_score: 1,
-  topic_suggest: 1,
-  contact_parse: 1,
-  prompt_test: 1,
-  outreach_draft: 2,
-  add_with_ai: 2,
-  alert_reader: 2,
-  salary_insight: 3,
-  ats_check: 3,
-  add_with_ai_image: 3,
-};
+/** The Free plan's shared cap (D12), in tokens (input and output together). */
+export const DEFAULT_FREE_TOKEN_CAP = { perDay: 1_300_000, perMonth: 20_000_000 };
 
-export const CREDIT_WEIGHT_MAX = 50;
+/** The most a plan or cap can be set to, as a typo guard. */
+export const AI_TOKENS_MAX = 10_000_000_000;
 
-/** The Free plan's shared spending cap (D12), in rupees. */
-export const DEFAULT_FREE_CAP = { perDayRupees: 20, perMonthRupees: 300 };
+/** "2.2 million", "350,000": tokens for admins. */
+export function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: n >= 10_000_000 ? 0 : 1 })} million`;
+  return n.toLocaleString("en-US");
+}
+
+/** A user's share of this month's AI, as a whole percent (D14). */
+export function aiUsedPercent(used: number, limit: number | null): number | null {
+  if (limit == null) return null;
+  if (limit <= 0) return 100;
+  return Math.min(100, Math.floor((used / limit) * 100));
+}
 
 /** One key's settings as admin sees them. The key itself never leaves the server. */
 export interface AiKeySlot {
@@ -91,11 +90,10 @@ export interface AiKeyTestResult {
   error: string | null;
 }
 
-export interface AiCreditsSettings {
-  weights: Partial<Record<AiFeature, number>>;
-  freeCap: { perDayRupees: number; perMonthRupees: number };
-  /** What Free-plan users have spent today and this month, in rupees. */
-  freeSpent: { today: number; month: number };
+export interface AiAllowanceSettings {
+  freeCap: { perDay: number; perMonth: number };
+  /** Tokens Free-plan users have used today and this month. */
+  freeUsed: { today: number; month: number };
 }
 
 /** What a failed key test means and what to do, from its error kind (D5, D9). */

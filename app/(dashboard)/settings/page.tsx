@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MOCK_USER_CREDITS } from "@/lib/admin/central-ai-mock";
+import { MOCK_USER_TOKENS } from "@/lib/admin/central-ai-mock";
+import { aiUsedPercent } from "@/lib/central-ai-model";
 import {
   FileText,
   Upload,
@@ -530,6 +531,26 @@ function UsageMeter({ label, used, limit }: { label: string; used: number; limit
   );
 }
 
+/** This month's AI as a share of the plan's allowance, never raw tokens (central AI D14). */
+function AiUseMeter({ used, limit }: { used: number; limit: number | null }) {
+  const pct = aiUsedPercent(used, limit);
+  const label = "AI this month";
+  return (
+    <div className="rounded-xl border bg-white/40 p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-medium tabular-nums">{pct == null ? "Unlimited" : pct >= 100 ? "All used" : `${pct}% used`}</p>
+      {pct != null && (
+        <>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+            <div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-status-shortlisted-foreground" : "bg-primary")} style={{ width: `${pct}%` }} />
+          </div>
+          {pct >= 80 && <p className="mt-1.5 text-[11px] text-muted-foreground">{pct >= 100 ? "AI features are off until the 1st." : "Running low. Resets on the 1st."}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- Google connection ---------------- */
 
 function PlanDetailsCard() {
@@ -626,7 +647,7 @@ function PlanDetailsCard() {
           {/* Usage against the plan's limits */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {/* Central AI phase 1: mock credits until phase 4 counts them. */}
-            <UsageMeter label="AI credits this month" used={MOCK_USER_CREDITS.used} limit={MOCK_USER_CREDITS.limit} />
+            <AiUseMeter used={MOCK_USER_TOKENS.used} limit={MOCK_USER_TOKENS.limit} />
             <UsageMeter label="Active leads" used={plan.usage.activeLeads} limit={plan.limitActiveLeads} />
             <UsageMeter label="Résumés" used={plan.usage.resumes} limit={plan.limitResumes} />
             <UsageMeter label="Add with AI this month" used={plan.usage.aiAddThisMonth} limit={plan.limitAiAddMonthly} />

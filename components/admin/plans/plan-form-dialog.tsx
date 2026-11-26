@@ -27,7 +27,8 @@ import {
 } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/info-tip";
-import { MOCK_COST_PER_CREDIT } from "@/lib/admin/central-ai-mock";
+import { MOCK_COST_PER_MTOK } from "@/lib/admin/central-ai-mock";
+import { formatTokens } from "@/lib/central-ai-model";
 
 export interface PlanFormValues {
   name: string;
@@ -128,8 +129,8 @@ export function PlanFormDialog({
   const [leadsUnlimited, setLeadsUnlimited] = useState(true);
   const [limitActiveLeads, setLimitActiveLeads] = useState("50");
   // Central AI phase 1 (docs/central-ai/spec.md D11, D13): shown, not saved yet.
-  const [aiCreditsUnlimited, setAiCreditsUnlimited] = useState(true);
-  const [limitAiCredits, setLimitAiCredits] = useState("800");
+  const [aiTokensUnlimited, setAiTokensUnlimited] = useState(true);
+  const [limitAiTokens, setLimitAiTokens] = useState("2200000");
   const [aiAddUnlimited, setAiAddUnlimited] = useState(true);
   const [limitAiAddMonthly, setLimitAiAddMonthly] = useState("10");
   const [allowAiDrafts, setAllowAiDrafts] = useState(false);
@@ -166,9 +167,9 @@ export function PlanFormDialog({
     setLimitActiveLeads(String(plan?.limitActiveLeads ?? 50));
     setAiAddUnlimited(plan ? plan.limitAiAddMonthly === null : true);
     setLimitAiAddMonthly(String(plan?.limitAiAddMonthly ?? 10));
-    // Mock until phase 2 adds the column: 30 credits on Free, 800 on paid plans.
-    setAiCreditsUnlimited(false);
-    setLimitAiCredits(plan?.isFree ? "30" : "800");
+    // Mock until phase 3 reads the column: 200,000 tokens on Free, 2.2 million on paid plans.
+    setAiTokensUnlimited(false);
+    setLimitAiTokens(plan?.isFree ? "200000" : "2200000");
     setAllowAiDrafts(plan?.allowAiDrafts ?? false);
     setAllowAiEmailReading(plan?.allowAiEmailReading ?? false);
     setPrioritySupport(plan?.prioritySupport ?? false);
@@ -394,14 +395,15 @@ export function PlanFormDialog({
               onUnlimited={setLeadsUnlimited}
             />
             <LimitField
-              label="AI credits per month"
-              value={limitAiCredits}
-              onValue={setLimitAiCredits}
-              unlimited={aiCreditsUnlimited}
-              onUnlimited={setAiCreditsUnlimited}
+              label="AI tokens per month"
+              value={limitAiTokens}
+              onValue={setLimitAiTokens}
+              unlimited={aiTokensUnlimited}
+              onUnlimited={setAiTokensUnlimited}
+              wide
               hint={
-                <AiCreditsCost
-                  credits={aiCreditsUnlimited ? null : Number(limitAiCredits)}
+                <AiTokensCost
+                  tokens={aiTokensUnlimited ? null : Number(limitAiTokens)}
                   monthlyPrice={isFree ? 0 : Number(monthlyPrice)}
                   isFree={isFree}
                 />
@@ -576,6 +578,7 @@ function LimitField({
   unlimited,
   onUnlimited,
   hint,
+  wide,
 }: {
   label: string;
   value: string;
@@ -583,11 +586,13 @@ function LimitField({
   unlimited: boolean;
   onUnlimited: (v: boolean) => void;
   hint?: React.ReactNode;
+  /** Room for large numbers (AI tokens). */
+  wide?: boolean;
 }) {
   return (
     <Field label={label}>
       <div className="flex items-center gap-3">
-        <Input type="number" min={0} step={1} value={value} onChange={(e) => onValue(e.target.value)} disabled={unlimited} className="w-28" />
+        <Input type="number" min={0} step={1} value={value} onChange={(e) => onValue(e.target.value)} disabled={unlimited} className={wide ? "w-36" : "w-28"} />
         <PlanSwitch checked={unlimited} onChange={onUnlimited} label="Unlimited" />
       </div>
       {hint}
@@ -596,21 +601,21 @@ function LimitField({
 }
 
 /**
- * What a user who spends every credit costs in AI, against what the plan
- * earns after GST and the payment gateway's fee (central AI D13). Phase 1
- * uses an estimated cost per credit; phase 4 reads the real one from AI usage.
+ * What a user who uses every token costs in AI, against what the plan earns
+ * after GST and the payment gateway's fee (central AI D13). Phase 1 uses an
+ * estimated cost per million tokens; phase 4 reads the real one from AI usage.
  */
-function AiCreditsCost({ credits, monthlyPrice, isFree }: { credits: number | null; monthlyPrice: number; isFree: boolean }) {
-  if (credits === null) {
+function AiTokensCost({ tokens, monthlyPrice, isFree }: { tokens: number | null; monthlyPrice: number; isFree: boolean }) {
+  if (tokens === null) {
     return <p className="mt-1.5 text-[11px] text-muted-foreground">No cap. A heavy user could cost more in AI than the plan earns.</p>;
   }
-  if (!Number.isFinite(credits) || credits < 0) return null;
-  const cost = credits * MOCK_COST_PER_CREDIT;
+  if (!Number.isFinite(tokens) || tokens < 0) return null;
+  const cost = (tokens / 1_000_000) * MOCK_COST_PER_MTOK;
   const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
   if (isFree || monthlyPrice <= 0) {
     return (
       <p className="mt-1.5 text-[11px] text-muted-foreground">
-        At full use: about {fmt(cost)} of AI per user a month, within the Free plan spending cap.
+        {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI per user a month, within the Free plan cap.
       </p>
     );
   }
@@ -619,7 +624,7 @@ function AiCreditsCost({ credits, monthlyPrice, isFree }: { credits: number | nu
   const share = net > 0 ? Math.round((cost / net) * 100) : 0;
   return (
     <p className={cn("mt-1.5 text-[11px]", share > 30 ? "text-destructive" : "text-muted-foreground")}>
-      At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(MOCK_COST_PER_CREDIT)} a credit).
+      {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(MOCK_COST_PER_MTOK)} per million tokens).
     </p>
   );
 }
