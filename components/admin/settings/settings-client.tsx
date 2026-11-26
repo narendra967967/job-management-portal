@@ -15,6 +15,7 @@ import {
   Mail,
   Sparkles,
   Coins,
+  Gauge,
   Clock,
   ShieldCheck,
   Archive,
@@ -52,6 +53,9 @@ import { Field, SaveRow, SubHead, Toggle, selectCls } from "@/components/admin/s
 import { EmailIntakeCard } from "@/components/admin/settings/email-intake-card";
 import { RetentionCard } from "@/components/admin/settings/retention-card";
 import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
+import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
+import { AiCreditsCard } from "@/components/admin/settings/central-ai/ai-credits-card";
+import { MOCK_AI_AREAS, MOCK_AI_CREDITS } from "@/lib/admin/central-ai-mock";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -90,7 +94,20 @@ const SECTION = {
     ),
   },
   intake: { id: "intake", label: "Email intake", icon: Inbox, render: (i: AdminSettings) => <EmailIntakeCard initial={i.intake} /> },
-  ai: { id: "ai", label: "AI", icon: Sparkles, render: (i: AdminSettings) => <AiCard initial={i.ai} /> },
+  ai: {
+    id: "ai",
+    label: "AI",
+    icon: Sparkles,
+    // Central AI phase 1 (docs/central-ai/spec.md): the key cards run on mock data until phase 3.
+    render: (i: AdminSettings) => (
+      <div className="space-y-4">
+        <AiAreaCard area="app" initial={MOCK_AI_AREAS.app} />
+        <AiAreaCard area="interviews" initial={MOCK_AI_AREAS.interviews} />
+        <AiPromptsCard initial={i.ai} />
+      </div>
+    ),
+  },
+  aiCredits: { id: "ai-credits", label: "AI credits", icon: Gauge, render: () => <AiCreditsCard initial={MOCK_AI_CREDITS} /> },
   aiPrices: { id: "ai-prices", label: "AI model prices", icon: Coins, render: (i: AdminSettings) => <AiPricesCard initial={i.aiPrices} /> },
   cron: { id: "cron", label: "Cron & schedule", icon: Clock, render: (i: AdminSettings) => <CronCard initial={i.cron} gmailEnabled={i.intake.config.gmailOAuthEnabled} /> },
   security: { id: "security", label: "Security", icon: ShieldCheck, render: (i: AdminSettings) => (
@@ -104,7 +121,7 @@ const SECTION = {
 
 const GROUPS: { label: string; items: SettingsSection[] }[] = [
   { label: "Account", items: [SECTION.profile, SECTION.password] },
-  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
+  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiCredits, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
 ];
 const SECTIONS: SettingsSection[] = GROUPS.flatMap((g) => g.items);
 
@@ -830,37 +847,15 @@ function EmailCard({ initial }: { initial: AdminSettings["smtp"] }) {
 
 /* ---------------- Application: AI ---------------- */
 
-function AiCard({ initial }: { initial: AdminSettings["ai"] }) {
-  const [provider, setProvider] = useState(initial.adminProvider);
-  const [model, setModel] = useState(initial.adminModel);
-  const [key, setKey] = useState("");
+function AiPromptsCard({ initial }: { initial: AdminSettings["ai"] }) {
   const [summary, setSummary] = useState(initial.defaultPromptSummary);
   const [draft, setDraft] = useState(initial.defaultPromptDraft);
   const [score, setScore] = useState(initial.defaultPromptScore);
   const sv = useSaver();
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
-      <h2 className="text-sm font-medium">AI</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Provider" hint="Powers admin-side AI (e.g. the knowledge base)">
-          <select className={selectCls} value={provider} onChange={(e) => setProvider(e.target.value)}>
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Claude (Anthropic)</option>
-            <option value="openrouter">OpenRouter</option>
-          </select>
-        </Field>
-        <Field label="Model" hint="Leave blank to use the provider default">
-          <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. gpt-4o-mini" />
-        </Field>
-      </div>
-      <div className="mt-3">
-        <Field label="Admin API key" hint={initial.hasKey ? `Saved (…${initial.keyLast4}) · type to replace` : "For admin-side AI only · stored encrypted, server-side"}>
-          <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={initial.hasKey ? "••••••••" : "sk-…"} autoComplete="off" className="font-mono" />
-        </Field>
-      </div>
-
-      <SubHead>Default user prompts</SubHead>
-      <div className="space-y-3">
+      <h2 className="text-sm font-medium">Default user prompts</h2>
+      <div className="mt-4 space-y-3">
         <Field label="Summarize job description" hint="Fallback users can override in their own settings">
           <textarea className={textareaCls} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Instructions for summarizing a job description…" />
         </Field>
@@ -879,7 +874,8 @@ function AiCard({ initial }: { initial: AdminSettings["ai"] }) {
         onSave={() =>
           sv.save(() =>
             updateAiAction({
-              adminProvider: provider, adminModel: model, adminKey: key || undefined,
+              // Keys are set in the cards above; this card saves only the prompts.
+              adminProvider: initial.adminProvider, adminModel: initial.adminModel,
               defaultPromptSummary: summary, defaultPromptDraft: draft, defaultPromptScore: score,
             }),
           )

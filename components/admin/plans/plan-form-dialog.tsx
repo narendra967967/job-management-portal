@@ -27,6 +27,7 @@ import {
 } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/info-tip";
+import { MOCK_COST_PER_CREDIT } from "@/lib/admin/central-ai-mock";
 
 export interface PlanFormValues {
   name: string;
@@ -126,6 +127,9 @@ export function PlanFormDialog({
   const [allowAtsCheck, setAllowAtsCheck] = useState(false);
   const [leadsUnlimited, setLeadsUnlimited] = useState(true);
   const [limitActiveLeads, setLimitActiveLeads] = useState("50");
+  // Central AI phase 1 (docs/central-ai/spec.md D11, D13): shown, not saved yet.
+  const [aiCreditsUnlimited, setAiCreditsUnlimited] = useState(true);
+  const [limitAiCredits, setLimitAiCredits] = useState("800");
   const [aiAddUnlimited, setAiAddUnlimited] = useState(true);
   const [limitAiAddMonthly, setLimitAiAddMonthly] = useState("10");
   const [allowAiDrafts, setAllowAiDrafts] = useState(false);
@@ -162,6 +166,9 @@ export function PlanFormDialog({
     setLimitActiveLeads(String(plan?.limitActiveLeads ?? 50));
     setAiAddUnlimited(plan ? plan.limitAiAddMonthly === null : true);
     setLimitAiAddMonthly(String(plan?.limitAiAddMonthly ?? 10));
+    // Mock until phase 2 adds the column: 30 credits on Free, 800 on paid plans.
+    setAiCreditsUnlimited(false);
+    setLimitAiCredits(plan?.isFree ? "30" : "800");
     setAllowAiDrafts(plan?.allowAiDrafts ?? false);
     setAllowAiEmailReading(plan?.allowAiEmailReading ?? false);
     setPrioritySupport(plan?.prioritySupport ?? false);
@@ -387,6 +394,20 @@ export function PlanFormDialog({
               onUnlimited={setLeadsUnlimited}
             />
             <LimitField
+              label="AI credits per month"
+              value={limitAiCredits}
+              onValue={setLimitAiCredits}
+              unlimited={aiCreditsUnlimited}
+              onUnlimited={setAiCreditsUnlimited}
+              hint={
+                <AiCreditsCost
+                  credits={aiCreditsUnlimited ? null : Number(limitAiCredits)}
+                  monthlyPrice={isFree ? 0 : Number(monthlyPrice)}
+                  isFree={isFree}
+                />
+              }
+            />
+            <LimitField
               label="Add with AI per month"
               value={limitAiAddMonthly}
               onValue={setLimitAiAddMonthly}
@@ -554,12 +575,14 @@ function LimitField({
   onValue,
   unlimited,
   onUnlimited,
+  hint,
 }: {
   label: string;
   value: string;
   onValue: (v: string) => void;
   unlimited: boolean;
   onUnlimited: (v: boolean) => void;
+  hint?: React.ReactNode;
 }) {
   return (
     <Field label={label}>
@@ -567,6 +590,36 @@ function LimitField({
         <Input type="number" min={0} step={1} value={value} onChange={(e) => onValue(e.target.value)} disabled={unlimited} className="w-28" />
         <PlanSwitch checked={unlimited} onChange={onUnlimited} label="Unlimited" />
       </div>
+      {hint}
     </Field>
+  );
+}
+
+/**
+ * What a user who spends every credit costs in AI, against what the plan
+ * earns after GST and the payment gateway's fee (central AI D13). Phase 1
+ * uses an estimated cost per credit; phase 4 reads the real one from AI usage.
+ */
+function AiCreditsCost({ credits, monthlyPrice, isFree }: { credits: number | null; monthlyPrice: number; isFree: boolean }) {
+  if (credits === null) {
+    return <p className="mt-1.5 text-[11px] text-muted-foreground">No cap. A heavy user could cost more in AI than the plan earns.</p>;
+  }
+  if (!Number.isFinite(credits) || credits < 0) return null;
+  const cost = credits * MOCK_COST_PER_CREDIT;
+  const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
+  if (isFree || monthlyPrice <= 0) {
+    return (
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        At full use: about {fmt(cost)} of AI per user a month, within the Free plan spending cap.
+      </p>
+    );
+  }
+  // After 18% GST and about 2.36% gateway fee (2% + GST on it).
+  const net = monthlyPrice / 1.18 - monthlyPrice * 0.0236;
+  const share = net > 0 ? Math.round((cost / net) * 100) : 0;
+  return (
+    <p className={cn("mt-1.5 text-[11px]", share > 30 ? "text-destructive" : "text-muted-foreground")}>
+      At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(MOCK_COST_PER_CREDIT)} a credit).
+    </p>
   );
 }

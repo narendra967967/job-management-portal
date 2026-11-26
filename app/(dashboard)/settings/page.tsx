@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MOCK_USER_CREDITS } from "@/lib/admin/central-ai-mock";
 import {
   FileText,
   Upload,
@@ -623,7 +624,9 @@ function PlanDetailsCard() {
           )}
 
           {/* Usage against the plan's limits */}
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {/* Central AI phase 1: mock credits until phase 4 counts them. */}
+            <UsageMeter label="AI credits this month" used={MOCK_USER_CREDITS.used} limit={MOCK_USER_CREDITS.limit} />
             <UsageMeter label="Active leads" used={plan.usage.activeLeads} limit={plan.limitActiveLeads} />
             <UsageMeter label="Résumés" used={plan.usage.resumes} limit={plan.limitResumes} />
             <UsageMeter label="Add with AI this month" used={plan.usage.aiAddThisMonth} limit={plan.limitAiAddMonthly} />
