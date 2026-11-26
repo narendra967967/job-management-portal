@@ -14,6 +14,7 @@ import {
   inboundEmailLog as logT,
 } from "@/db/schema";
 import { aiComplete, AI_NOT_CONFIGURED } from "@/lib/ai";
+import { aiLimitMessage } from "@/lib/central-ai-model";
 import { AI_READER_SYSTEM, aiReaderPrompt, draftsFromAiReply } from "@/lib/inbound/ai-reader";
 import { ingestAlertDrafts } from "@/lib/lead-ingest";
 import { getIntakeConfig, isForwardingOn } from "@/lib/email-intake-data";
@@ -126,6 +127,13 @@ async function processJob(job: QueueRow) {
     await finish(job, "accepted", `AI found ${found}, kept ${drafts.length} · ${parts.join(", ")}`, r.inserted);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    // The user's AI allowance is used up (central AI D11): stop, and say how to get it read.
+    const limit = aiLimitMessage(err);
+    if (limit) {
+      await issue(job, `${limit} Forward this alert again after that to have AI read it.`);
+      await finish(job, "unsupported", "AI allowance used up before reading");
+      return;
+    }
     if (msg === AI_NOT_CONFIGURED) {
       await issue(job, "Add your AI key in Settings → AI provider, then forward this alert again by hand so AI can read it.");
       await finish(job, "unsupported", "AI key removed before reading");

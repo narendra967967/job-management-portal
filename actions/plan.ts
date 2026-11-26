@@ -9,7 +9,10 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/current-user";
 import { plans, resumes, user } from "@/db/schema";
-import { activeLeadCount, usageThisMonth } from "@/lib/entitlements";
+import { activeLeadCount } from "@/lib/entitlements";
+import { getAiAllowance } from "@/lib/ai-allowance";
+import { aiUsedPercent } from "@/lib/central-ai-model";
+import { getAiRates } from "@/lib/ai-rates";
 import { toPublicPlan } from "@/lib/pricing";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import type { CurrentPlanInfo, OfferPlan, TaxSettings } from "@/lib/billing-model";
@@ -29,12 +32,13 @@ export interface MyPlanDetails {
   allowSalaryInsight: boolean;
   allowAtsCheck: boolean;
   limitActiveLeads: number | null;
-  limitAiAddMonthly: number | null;
   allowAiDrafts: boolean;
   allowAiEmailReading: boolean;
   prioritySupport: boolean;
   /** What the user has used against the limits right now. */
-  usage: { activeLeads: number; resumes: number; aiAddThisMonth: number };
+  usage: { activeLeads: number; resumes: number };
+  /** AI used as shares of the plan's limits, never raw tokens (central AI D14); null = unlimited. */
+  ai: { today: number | null; month: number | null; isFree: boolean };
   features: string[];
   freeDurationDays: number;
   /** ISO string, or null when the plan never expires. */
@@ -76,15 +80,18 @@ export async function getMyPlanAction(): Promise<MyPlanDetails | null> {
     allowSalaryInsight: pl.allowSalaryInsight,
     allowAtsCheck: pl.allowAtsCheck,
     limitActiveLeads: pl.limitActiveLeads,
-    limitAiAddMonthly: pl.limitAiAddMonthly,
     allowAiDrafts: pl.allowAiDrafts,
     allowAiEmailReading: pl.allowAiEmailReading,
     prioritySupport: pl.prioritySupport,
     usage: {
       activeLeads: await activeLeadCount(u.id),
       resumes: (await db.select({ id: resumes.id }).from(resumes).where(eq(resumes.userId, u.id))).length,
-      aiAddThisMonth: await usageThisMonth(u.id, "ai_add"),
     },
+    ai: await getAiAllowance(u.id).then((a) => ({
+      today: aiUsedPercent(a.today.used, a.today.limit),
+      month: aiUsedPercent(a.month.used, a.month.limit),
+      isFree: a.isFree,
+    })),
     features: pl.features,
     freeDurationDays: pl.freeDurationDays,
     expiresAt: row.planExpiresAt ? row.planExpiresAt.toISOString() : null,
@@ -126,9 +133,10 @@ export async function getPlanOptionsAction(): Promise<PlanOptions | null> {
     .from(plans)
     .where(and(eq(plans.status, "active"), eq(plans.isFree, false), eq(plans.showOnPricing, true)))
     .orderBy(asc(plans.monthlyPrice), asc(plans.yearlyPrice));
-  const offers = listed.map(toPublicPlan).filter((p) => p.monthlyPrice > 0 || p.yearlyPrice > 0);
+  const { tokensPerAction } = await getAiRates();
+  const offers = listed.map((r) => toPublicPlan(r, tokensPerAction)).filter((p) => p.monthlyPrice > 0 || p.yearlyPrice > 0);
   if (cur && !cur.isFree && cur.status === "active" && !offers.some((o) => o.id === cur.id)) {
-    offers.push(toPublicPlan(cur));
+    offers.push(toPublicPlan(cur, tokensPerAction));
     offers.sort((a, b) => a.monthlyPrice - b.monthlyPrice || a.yearlyPrice - b.yearlyPrice);
   }
 

@@ -10,6 +10,8 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { plans, user } from "@/db/schema";
 import { ACCENT_KEYS, type AccentKey, type Currency } from "@/lib/admin/plans-model";
+import { aiActionsEstimate, DEFAULT_TOKENS_PER_ACTION } from "@/lib/central-ai-model";
+import { getAiRates } from "@/lib/ai-rates";
 
 export interface PublicPlan {
   id: string;
@@ -28,7 +30,11 @@ export interface PublicPlan {
   /** null = unlimited. */
   limitActiveLeads: number | null;
   limitResumes: number | null;
-  limitAiAddMonthly: number | null;
+  /** Per-user AI tokens a day and a month (free plan: in total); null = unlimited. */
+  aiTokensDaily: number | null;
+  aiTokensMonthly: number | null;
+  /** About how many AI actions the monthly limit (free plan: the total) allows, for buyers (central AI D20); null = unlimited. */
+  aiActions: number | null;
   allowAiDrafts: boolean;
   allowAiEmailReading: boolean;
   allowNotes: boolean;
@@ -56,7 +62,7 @@ function toText(html: string): string {
 }
 
 /** Public fields of a plan row (also used for the in-app plan picker). */
-export function toPublicPlan(r: typeof plans.$inferSelect): PublicPlan {
+export function toPublicPlan(r: typeof plans.$inferSelect, tokensPerAction = DEFAULT_TOKENS_PER_ACTION): PublicPlan {
   return {
     id: r.id,
     name: r.name,
@@ -70,7 +76,9 @@ export function toPublicPlan(r: typeof plans.$inferSelect): PublicPlan {
     popular: r.popular,
     limitActiveLeads: r.limitActiveLeads,
     limitResumes: r.limitResumes,
-    limitAiAddMonthly: r.limitAiAddMonthly,
+    aiTokensDaily: r.aiTokensDaily,
+    aiTokensMonthly: r.aiTokensMonthly,
+    aiActions: r.aiTokensMonthly === null ? null : aiActionsEstimate(r.aiTokensMonthly, tokensPerAction),
     allowAiDrafts: r.allowAiDrafts,
     allowAiEmailReading: r.allowAiEmailReading,
     allowNotes: r.allowNotes,
@@ -91,7 +99,8 @@ export const getPricingPlans = cache(async (): Promise<PublicPlan[]> => {
       .from(plans)
       .where(and(eq(plans.status, "active"), eq(plans.showOnPricing, true)))
       .orderBy(desc(plans.isFree), asc(plans.monthlyPrice), asc(plans.yearlyPrice));
-    return rows.map(toPublicPlan);
+    const { tokensPerAction } = await getAiRates();
+    return rows.map((r) => toPublicPlan(r, tokensPerAction));
   } catch {
     // DB unavailable (e.g. `next build`).
     return [];

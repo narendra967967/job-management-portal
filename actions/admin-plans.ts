@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
 import { plans, user } from "@/db/schema";
 import { ACCENT_KEYS } from "@/lib/admin/plans-model";
+import { AI_TOKENS_MAX } from "@/lib/central-ai-model";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -47,7 +48,9 @@ const planSchema = z.object({
   aiInterviewsIncluded: z.coerce.number().int("Whole interviews only.").min(0).max(100, "At most 100 a month.").optional().default(0),
   aiInterviewsIncludedYearly: z.coerce.number().int("Whole interviews only.").min(0).max(1000, "At most 1,000 a year.").optional().default(0),
   limitActiveLeads: z.coerce.number().int().min(0).max(1_000_000).nullable().optional().default(null),
-  limitAiAddMonthly: z.coerce.number().int().min(0).max(100_000).nullable().optional().default(null),
+  // Per-user AI tokens (central AI D11): a day, and a month (on a free plan, the whole free access). null = unlimited.
+  aiTokensDaily: z.coerce.number().int("Whole tokens only.").min(0).max(AI_TOKENS_MAX, "That token limit is too high.").nullable().optional().default(null),
+  aiTokensMonthly: z.coerce.number().int("Whole tokens only.").min(0).max(AI_TOKENS_MAX, "That token limit is too high.").nullable().optional().default(null),
   allowAiDrafts: z.boolean().optional().default(false),
   allowAiEmailReading: z.boolean().optional().default(false),
   prioritySupport: z.boolean().optional().default(false),
@@ -79,7 +82,8 @@ function clean(v: PlanData) {
     // A Free plan has no yearly term.
     aiInterviewsIncludedYearly: v.isFree ? 0 : v.aiInterviewsIncludedYearly,
     limitActiveLeads: v.limitActiveLeads,
-    limitAiAddMonthly: v.limitAiAddMonthly,
+    aiTokensDaily: v.aiTokensDaily,
+    aiTokensMonthly: v.aiTokensMonthly,
     allowAiDrafts: v.allowAiDrafts,
     allowAiEmailReading: v.allowAiEmailReading,
     prioritySupport: v.prioritySupport,

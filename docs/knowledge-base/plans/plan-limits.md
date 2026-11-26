@@ -1,19 +1,36 @@
 ---
-title: Plan limits and what happens when a user reaches one
+title: Plan limits (leads, résumés, AI actions and tokens) and what happens when a user reaches one
 category: Plans and billing
-summary: Plans can limit active leads, résumé uploads and Add with AI uses per month. At the lead limit, new jobs from alerts aren't added, but alerts for jobs the user already has still refresh them.
-keywords: limit, active leads, lead limit reached, résumé uploads, add with ai per month, unlimited, usage
+summary: Plans can limit active leads, résumé uploads and AI tokens (a day, and a month or the free plan's total). At the lead limit, new jobs from alerts aren't added; at an AI limit, AI features stop until it resets.
+keywords: limit, active leads, lead limit reached, résumé uploads, ai actions, ai actions included, ai tokens, ai allowance, ai limit reached, used today's ai, free plan ai, unlimited, usage, add with ai
 ---
 
-Each plan can set three limits, or leave any of them Unlimited:
+Each plan can set these limits, or leave any of them Unlimited:
 
 | Limit | What counts |
 |---|---|
 | Active leads | Open leads: New, Shortlisted, Applied, Interview and Offer Received. Stale leads count too, because they're still open. Closed and discarded don't |
 | Résumé uploads | Résumés stored at once |
-| Add with AI per month | Times the user creates a lead with Add with AI this calendar month |
+| AI tokens per day | Tokens the user's AI features used since midnight (IST) |
+| AI tokens per month | Tokens since the 1st of the month (IST). On a free plan this is the total for the whole free access instead, and it never resets |
 
-Users see their usage in **Settings → Plan**. An unlimited limit shows just "Unlimited", with no count.
+Users see their usage in **Settings → Plan**. AI shows as a share used, "Today 27% used" and "This month 56% used" ("Free allowance" on a free plan), never as tokens. An unlimited limit shows "Unlimited".
+
+## AI tokens
+
+Every AI call reports the tokens it read and wrote; both count, as one number. Only the user's own AI features count: job summaries, fit scores, outreach drafts, salary insight, the résumé check, reading forwarded alerts, Add with AI, contact parsing, interview topic suggestions and testing a custom prompt. Mock interviews are paid separately and don't count, and neither does admin AI.
+
+Yearly plans get the same allowance each month as monthly plans. A call is allowed while the user is under both limits, so the call that crosses one still finishes; the next one is refused with:
+
+| Limit reached | What the user sees |
+|---|---|
+| Today's | "You've used today's AI allowance. It resets at midnight, or upgrade your plan for more." |
+| This month's | "You've used this month's AI allowance. It resets on the 1st, or upgrade your plan for more." |
+| The free plan's total | "You've used the AI included with the free plan. Upgrade to keep using AI features." |
+
+A forwarded alert waiting for AI when the limit is reached isn't read; its line in the email log says why and asks the user to forward it again later. Add with AI shows the message before the user starts, and says so from 80% used.
+
+In the plan editor, each token field shows what it costs: the most a user could spend in AI a day, and at full use a month (or the free total), with the share of the price after GST and fees. The rate comes from the last 30 days of real AI usage, or an estimate of ₹15 per million tokens until there are enough calls. Buyers never see tokens: the pricing page shows "About N AI actions a month" (or "included" on the free plan), worked out from the monthly limit and the average tokens of a real action.
 
 ## At the active-lead limit
 

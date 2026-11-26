@@ -162,6 +162,8 @@ const answered: [string, string][] = [
   ["Why is our OpenAI bill so high this month?", "AI usage page"],
   ["What happens when the AI key runs out of credit?", "AI keys, backup keys"],
   ["How do I test the API key?", "AI keys, backup keys"],
+  ["What happens when a user uses up their AI tokens?", "Plan limits"],
+  ["How many AI actions does a plan include?", "Plan limits"],
   ["Where do I set the price per million tokens for a model?", "AI usage page"],
   ["Why does a model price say AI estimate?", "AI usage page"],
   ["How do I switch email sending to Amazon SES?", "Amazon SES"],

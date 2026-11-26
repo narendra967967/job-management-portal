@@ -2,13 +2,14 @@ import "server-only";
 
 // Plan access, decided on the server from the user's plan. A user gets a
 // feature when their plan has the switch on AND the plan hasn't expired; limits
-// (leads, résumés, Add with AI per month) come from the plan, null = unlimited.
+// (leads, résumés) come from the plan, null = unlimited. AI token limits are
+// read here too and enforced in lib/ai-allowance.ts.
 // Admins always get Notes. Every gated action checks here — the UI only mirrors
 // this (locked state + Upgrade), it never decides.
 
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { featureUsage, jobLeads, plans, user } from "@/db/schema";
+import { jobLeads, plans, user } from "@/db/schema";
 import { OPEN_LEAD_STATUSES } from "@/lib/types";
 
 export interface FeatureAccess {
@@ -35,11 +36,9 @@ export interface PlanLimits {
   /** Open (not archived) leads; null = unlimited. */
   activeLeads: number | null;
   resumes: number | null;
-  /** "Add with AI" uses per calendar month; null = unlimited. */
-  aiAddMonthly: number | null;
 }
 
-export const NO_LIMITS: PlanLimits = { activeLeads: null, resumes: null, aiAddMonthly: null };
+export const NO_LIMITS: PlanLimits = { activeLeads: null, resumes: null };
 
 async function loadPlan(userId: string) {
   const [u] = await db
@@ -74,8 +73,18 @@ export async function getPlanLimits(userId: string): Promise<PlanLimits> {
   return {
     activeLeads: p.plan.limitActiveLeads,
     resumes: p.plan.limitResumes,
-    aiAddMonthly: p.plan.limitAiAddMonthly,
   };
+}
+
+/**
+ * A user's AI token limits (central AI D11): a day, and a month or, on a free
+ * plan, the whole free access. Admins and users without a plan aren't
+ * limited. An ended plan keeps its limits; its features are gated elsewhere.
+ */
+export async function getAiPlanLimits(userId: string): Promise<{ exempt: boolean; isFree: boolean; daily: number | null; monthly: number | null }> {
+  const p = await loadPlan(userId);
+  if (!p || p.isAdmin || !p.plan) return { exempt: true, isFree: false, daily: null, monthly: null };
+  return { exempt: false, isFree: p.plan.isFree, daily: p.plan.aiTokensDaily, monthly: p.plan.aiTokensMonthly };
 }
 
 /** Message shown when a premium action is attempted without access. */
@@ -110,34 +119,3 @@ export async function leadRoomLeft(userId: string): Promise<number | null> {
 
 export const leadLimitMessage = (limit: number) =>
   `Your plan allows ${limit} active leads. Archive leads you're done with, or upgrade your plan for unlimited leads.`;
-
-/* ---------------- monthly usage ---------------- */
-
-export type MeteredFeature = "ai_add";
-
-const thisMonth = () => new Date().toISOString().slice(0, 7);
-
-export async function usageThisMonth(userId: string, feature: MeteredFeature): Promise<number> {
-  const [r] = await db
-    .select({ n: featureUsage.count })
-    .from(featureUsage)
-    .where(and(eq(featureUsage.userId, userId), eq(featureUsage.feature, feature), eq(featureUsage.month, thisMonth())));
-  return r?.n ?? 0;
-}
-
-export async function recordUsage(userId: string, feature: MeteredFeature): Promise<void> {
-  await db
-    .insert(featureUsage)
-    .values({ userId, feature, month: thisMonth(), count: 1 })
-    .onConflictDoUpdate({
-      target: [featureUsage.userId, featureUsage.feature, featureUsage.month],
-      set: { count: sql`${featureUsage.count} + 1` },
-    });
-}
-
-/** Add with AI allowance this month (limit null = unlimited). */
-export async function aiAddAllowance(userId: string): Promise<{ limit: number | null; used: number; left: number | null }> {
-  const { aiAddMonthly } = await getPlanLimits(userId);
-  const used = await usageThisMonth(userId, "ai_add");
-  return { limit: aiAddMonthly, used, left: aiAddMonthly == null ? null : Math.max(0, aiAddMonthly - used) };
-}

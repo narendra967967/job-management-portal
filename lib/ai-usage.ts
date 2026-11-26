@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { aiModelPrices, aiUsageLog, mockInterviewConfig } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { aiCostPaise, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
+import { addFreeTokens } from "@/lib/ai-allowance";
 import type { AiProvider } from "@/lib/types";
 
 // Writes one ai_usage_log row per AI call (admin Monitoring → AI usage). Called
@@ -26,6 +27,8 @@ export interface AiUsageEntry {
   /** Central AI: which of the area's keys made the call, and why the backup was used. */
   keySlot?: "primary" | "backup" | null;
   fallbackReason?: string | null;
+  /** A counted call by a user on a free plan: also adds to their free total (central AI D11). */
+  freePlan?: boolean;
 }
 
 type Price = { inputPerMTok: number; cachedPerMTok: number; outputPerMTok: number };
@@ -86,7 +89,9 @@ export async function logAiUsage(e: AiUsageEntry): Promise<void> {
       costPaise,
       keySlot: e.keySlot ?? null,
       fallbackReason: e.fallbackReason ? e.fallbackReason.slice(0, 40) : null,
+      freePlan: !!e.freePlan,
     });
+    if (e.freePlan && e.userId) await addFreeTokens(e.userId, Math.round(e.tokensIn + e.tokensOut));
   } catch (err) {
     console.error("[ai-usage] couldn't log an AI call:", err instanceof Error ? err.message : err);
   }

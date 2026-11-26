@@ -43,7 +43,7 @@ A call's cost is worked out when it's logged, with the prices in force then, so 
 
 ## How long it's kept
 
-The log is kept for 180 days by default, set under **Settings → Data retention** as **AI usage log** (30 to 730 days). When an account is deleted its calls stay in the totals, without the user attached.
+The log is kept for 180 days by default, set under **Settings → Data retention** as **AI usage log** (35 to 730 days; users' monthly AI limits are counted from it, so it can't be shorter than a month). When an account is deleted its calls stay in the totals, without the user attached.
 
 ## For developers
 

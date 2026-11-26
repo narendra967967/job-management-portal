@@ -21,9 +21,10 @@ import {
 } from "@/actions/admin-plans";
 import { ACCENTS, formatMoney, yearlySavingsPct, type Plan } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
+import { formatTokens } from "@/lib/central-ai-model";
 import { toast } from "@/components/admin/ui/toast";
 
-export function PlansClient({ initial }: { initial: Plan[] }) {
+export function PlansClient({ initial, costPerMTok }: { initial: Plan[]; costPerMTok: number }) {
   const router = useRouter();
   const plans = initial;
   const [formOpen, setFormOpen] = useState(false);
@@ -125,7 +126,7 @@ export function PlansClient({ initial }: { initial: Plan[] }) {
         )}
       </div>
 
-      <PlanFormDialog open={formOpen} onOpenChange={setFormOpen} plan={editing} onSave={savePlan} />
+      <PlanFormDialog open={formOpen} onOpenChange={setFormOpen} plan={editing} onSave={savePlan} costPerMTok={costPerMTok} />
 
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -289,7 +290,12 @@ function PlanCard({
             Active leads: <span className="font-medium text-foreground">{plan.limitActiveLeads === null ? "Unlimited" : plan.limitActiveLeads}</span>
           </span>
           <span>
-            Add with AI: <span className="font-medium text-foreground">{plan.limitAiAddMonthly === null ? "Unlimited" : `${plan.limitAiAddMonthly}/month`}</span>
+            AI tokens:{" "}
+            <span className="font-medium text-foreground">
+              {plan.aiTokensDaily === null ? "unlimited" : formatTokens(plan.aiTokensDaily)}/day ·{" "}
+              {plan.aiTokensMonthly === null ? "unlimited" : formatTokens(plan.aiTokensMonthly)}
+              {plan.isFree ? " in total" : "/month"}
+            </span>
           </span>
           <span>
             AI drafts: <span className="font-medium text-foreground">{plan.allowAiDrafts ? "Yes" : "No"}</span>

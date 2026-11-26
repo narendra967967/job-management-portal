@@ -97,7 +97,7 @@ export async function saveAiAreaAction(input: unknown): Promise<AreasResult> {
 
 const testSchema = z.object({ area: z.enum(["app", "interviews"]), slot: z.enum(["primary", "backup"]) });
 
-export async function testAiKeyAction(input: unknown): Promise<{ ok: true; result: AiKeyTestResult } | { ok: false; error: string }> {
+export async function testAiAreaKeyAction(input: unknown): Promise<{ ok: true; result: AiKeyTestResult } | { ok: false; error: string }> {
   await requireAdmin();
   const p = testSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Unknown key." };

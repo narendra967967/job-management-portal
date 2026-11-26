@@ -10,6 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
 import { aiComplete, AI_NOT_CONFIGURED } from "@/lib/ai";
+import { aiLimitMessage } from "@/lib/central-ai-model";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { parseInput, zId } from "@/lib/schemas";
 import {
@@ -144,9 +145,10 @@ Currency (FIXED — do not change): ${market.currency}`,
     return {
       ok: false,
       error:
-        msg === AI_NOT_CONFIGURED
+        aiLimitMessage(err) ??
+        (msg === AI_NOT_CONFIGURED
           ? "No AI key configured. Add your API key in Settings → AI provider."
-          : msg || "Couldn't get a salary estimate right now. Please try again.",
+          : msg || "Couldn't get a salary estimate right now. Please try again."),
     };
   }
 

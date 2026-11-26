@@ -37,7 +37,8 @@ const limit = (n: number | null, unit = "") => (n === null ? "Unlimited" : `${n.
 const ROWS: { label: string; value: (p: PublicPlan) => string | boolean }[] = [
   { label: "Active leads", value: (p) => limit(p.limitActiveLeads) },
   { label: "Résumés", value: (p) => limit(p.limitResumes) },
-  { label: "Add with AI", value: (p) => limit(p.limitAiAddMonthly, "/month") },
+  // An estimate of actions, never tokens (central AI D20).
+  { label: "AI actions", value: (p) => (p.aiActions === null ? "Unlimited" : p.aiActions > 0 ? `About ${p.aiActions.toLocaleString("en-IN")}${p.isFree ? " included" : "/month"}` : false) },
   { label: "AI outreach drafts", value: (p) => p.allowAiDrafts },
   { label: "AI reading of alerts from more job sites", value: (p) => p.allowAiEmailReading },
   { label: "Personal notes", value: (p) => p.allowNotes },

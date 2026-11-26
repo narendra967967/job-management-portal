@@ -45,7 +45,7 @@ import { createLead } from "@/lib/mock-store";
 import {
   extractLeadFromImageAction,
   extractLeadFromTextAction,
-  getAiAddAllowanceAction,
+  getAiAllowanceAction,
   type ExtractedLead,
 } from "@/actions/ai";
 import { prepareScreenshot } from "@/lib/screenshot-tiles";
@@ -578,17 +578,17 @@ function AiExtractPanel({
   const [busy, setBusy] = useState(false);
   const [canReadClipboard, setCanReadClipboard] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  // Monthly "Add with AI" allowance on limited plans (null limit = unlimited).
-  const [allowance, setAllowance] = useState<{ limit: number | null; left: number | null } | null>(null);
+  // The plan's AI allowance (central AI D14): blocked when used up, a share when running low.
+  const [allowance, setAllowance] = useState<{ blocked: string | null; percent: number | null } | null>(null);
   const refreshAllowance = useCallback(() => {
-    getAiAddAllowanceAction()
+    getAiAllowanceAction()
       .then(setAllowance)
       .catch(() => setAllowance(null));
   }, []);
   useEffect(() => {
     refreshAllowance();
   }, [refreshAllowance]);
-  const outOfUses = allowance?.left === 0;
+  const outOfUses = !!allowance?.blocked;
 
   // Revoke the object URL when the preview changes or the panel unmounts.
   useEffect(() => {
@@ -791,11 +791,9 @@ function AiExtractPanel({
         />
       </div>
 
-      {allowance?.limit != null && (
+      {(outOfUses || (allowance?.percent ?? 0) >= 80) && (
         <p className={cn("text-xs", outOfUses ? "text-destructive" : "text-muted-foreground")}>
-          {outOfUses
-            ? `You've used all ${allowance.limit} "Add with AI" uses this month. Add the job by hand, or upgrade for unlimited use.`
-            : `${allowance.left} of ${allowance.limit} "Add with AI" uses left this month.`}
+          {outOfUses ? `${allowance?.blocked} You can still add the job by hand.` : `You've used ${allowance?.percent}% of your AI allowance.`}
         </p>
       )}
       <Button

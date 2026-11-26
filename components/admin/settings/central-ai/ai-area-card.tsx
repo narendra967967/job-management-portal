@@ -13,7 +13,7 @@ import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Field, SaveRow, SubHead, selectCls } from "@/components/admin/settings/form-bits";
-import { saveAiAreaAction, testAiKeyAction } from "@/actions/admin-ai-keys";
+import { saveAiAreaAction, testAiAreaKeyAction } from "@/actions/admin-ai-keys";
 import { AI_FEATURES } from "@/lib/ai-usage-model";
 import {
   AI_AREA_LABELS,
@@ -122,7 +122,7 @@ function KeySlotEditor({
   async function test() {
     setTesting(true);
     try {
-      const r = await testAiKeyAction({ area, slot });
+      const r = await testAiAreaKeyAction({ area, slot });
       if (!r.ok) toast.error("Couldn't test", r.error);
       else setResult(r.result);
     } catch {

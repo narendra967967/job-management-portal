@@ -113,7 +113,15 @@ export async function loadAdminSettings(adminId: string): Promise<AdminSettings>
     db.select().from(securityConfig).limit(1),
     db.select().from(cronConfig).limit(1),
     db.select().from(billingConfig).limit(1),
-    db.select().from(appAiConfig).limit(1),
+    // Prompts only: never select key columns into a page (dev debug info reaches the browser).
+    db
+      .select({
+        defaultPromptSummary: appAiConfig.defaultPromptSummary,
+        defaultPromptDraft: appAiConfig.defaultPromptDraft,
+        defaultPromptScore: appAiConfig.defaultPromptScore,
+      })
+      .from(appAiConfig)
+      .limit(1),
     db.select().from(smtpConfig).limit(1),
     getBranding(),
     getIntakeConfig(),

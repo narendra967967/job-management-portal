@@ -12,7 +12,9 @@ import { touchLead } from "@/lib/auto-status";
 import { db } from "@/lib/db";
 import { careerBriefFor } from "@/lib/career-data";
 import { getActiveUserId } from "@/lib/current-user";
-import { aiAddAllowance, getFeatureAccess, PREMIUM_REQUIRED, recordUsage } from "@/lib/entitlements";
+import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
+import { getAiAllowance } from "@/lib/ai-allowance";
+import { AI_LIMIT_MESSAGES, aiLimitMessage, aiUsedPercent } from "@/lib/central-ai-model";
 import {
   aiComplete,
   aiCompleteVision,
@@ -55,6 +57,8 @@ const NO_KEY_MSG =
 
 function friendly(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
+  const limit = aiLimitMessage(err);
+  if (limit) return limit;
   if (msg === AI_NOT_CONFIGURED) return NO_KEY_MSG;
   return msg || "AI request failed.";
 }
@@ -533,11 +537,10 @@ function extractFailure(err: unknown): { ok: false; error: string } {
   return { ok: false, error: friendly(err) };
 }
 
-/** Add with AI: refuse once the plan's monthly allowance is used up. */
+/** Add with AI: refuse up front once the plan's AI allowance is used up (central AI D11). */
 async function aiAddBlocked(userId: string): Promise<string | null> {
-  const a = await aiAddAllowance(userId);
-  if (a.left === null || a.left > 0) return null;
-  return `You've used all ${a.limit} "Add with AI" uses for this month. Add the job by hand, or upgrade your plan for unlimited use.`;
+  const a = await getAiAllowance(userId);
+  return a.blocked ? AI_LIMIT_MESSAGES[a.blocked] : null;
 }
 
 /** Extract lead fields from a pasted paragraph / job description. */
@@ -560,7 +563,6 @@ export async function extractLeadFromTextAction(
       feature: "add_with_ai",
     });
     const lead = sanitizeExtracted(raw);
-    await recordUsage(userId, "ai_add");
     return { ok: true, lead };
   } catch (err) {
     return extractFailure(err);
@@ -610,7 +612,6 @@ export async function extractLeadFromImageAction(
       { feature: "add_with_ai_image" },
     );
     const lead = sanitizeExtracted(raw);
-    await recordUsage(userId, "ai_add");
     return { ok: true, lead };
   } catch (err) {
     return extractFailure(err);
@@ -640,7 +641,11 @@ export async function previewPromptAction(
   }
 }
 
-/** "Add with AI" uses left this month, for the Add lead dialog (limit null = unlimited). */
-export async function getAiAddAllowanceAction(): Promise<{ limit: number | null; used: number; left: number | null }> {
-  return aiAddAllowance(await getActiveUserId());
+/** The user's AI allowance for the Add lead dialog: the message when it's used
+ *  up, or the larger share used (today or this month) when it's running low. */
+export async function getAiAllowanceAction(): Promise<{ blocked: string | null; percent: number | null }> {
+  const a = await getAiAllowance(await getActiveUserId());
+  if (a.blocked) return { blocked: AI_LIMIT_MESSAGES[a.blocked], percent: 100 };
+  const pcts = [aiUsedPercent(a.today.used, a.today.limit), aiUsedPercent(a.month.used, a.month.limit)].filter((p): p is number => p !== null);
+  return { blocked: null, percent: pcts.length ? Math.max(...pcts) : null };
 }

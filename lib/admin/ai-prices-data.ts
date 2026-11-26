@@ -54,7 +54,7 @@ export async function loadAiPrices(): Promise<AiPricesData> {
       .where(gte(aiUsageLog.createdAt, since))
       .groupBy(aiUsageLog.provider, aiUsageLog.model)
       .orderBy(desc(sql`count(*)`)),
-    db.select({ area: aiKeys.area, provider: aiKeys.provider, models: aiKeys.models, key: aiKeys.keyCiphertext }).from(aiKeys),
+    db.select({ area: aiKeys.area, provider: aiKeys.provider, models: aiKeys.models, key: sql<boolean>`${aiKeys.keyCiphertext} is not null` }).from(aiKeys),
     db.select().from(aiPriceSync).where(eq(aiPriceSync.id, "app")),
   ]);
   const priced = new Set(rows.map((r) => `${r.provider}:${r.model}`));

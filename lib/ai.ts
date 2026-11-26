@@ -14,7 +14,8 @@ import { getAreaKeys, modelFor, skipPrimary, type AreaKey } from "@/lib/ai-keys"
 import { onAiBackupUsed, onAiKeysFailing } from "@/lib/ai-alerts";
 import { logAiUsage } from "@/lib/ai-usage";
 import { aiErrorKind, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
-import { featureGroup, type AiArea, type AiKeyTestResult, type AiSlot } from "@/lib/central-ai-model";
+import { countsTowardPlan, featureGroup, type AiArea, type AiKeyTestResult, type AiSlot } from "@/lib/central-ai-model";
+import { assertAiAllowance } from "@/lib/ai-allowance";
 import type { AiProvider } from "@/lib/types";
 
 /** Thrown when App AI has no key (admin Settings → AI). */
@@ -94,7 +95,7 @@ function usageFromAnthropic(data: {
   };
 }
 
-type LogTag = { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null; keySlot?: AiSlot; fallbackReason?: string | null };
+type LogTag = { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null; keySlot?: AiSlot; fallbackReason?: string | null; freePlan?: boolean };
 
 /** Run one provider call and log it (ok or failed), then pass on the result or the error. */
 async function logged<T extends CallResult>(ai: UserAi, tag: LogTag, call: () => Promise<T>): Promise<T> {
@@ -304,12 +305,18 @@ function complete(ai: UserAi, system: string, user: string, maxTokens: number, o
 /* App AI                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Before a user's feature calls AI: their plan's token limits (D11). Throws "AI_LIMIT_REACHED:<kind>". */
+async function allowance(userId: string, feature: AiFeature): Promise<{ freePlan: boolean }> {
+  return countsTowardPlan(feature) ? assertAiAllowance(userId) : { freePlan: false };
+}
+
 /** Run one system+user prompt for a user's feature, on the App AI keys with its group's model. */
 export async function aiComplete(userId: string, system: string, user: string, maxTokens: number, opts: AiCallOptions & AiUsageTag): Promise<string> {
+  const { freePlan } = await allowance(userId, opts.feature);
   const { r } = await runArea(
     "app",
     featureGroup(opts.feature),
-    { feature: opts.feature, keyKind: "admin", userId },
+    { feature: opts.feature, keyKind: "admin", userId, freePlan },
     (ai) => complete(ai, system, user, maxTokens, opts),
     AI_NOT_CONFIGURED,
   );
@@ -433,10 +440,11 @@ export async function aiCompleteVision(
   maxTokens: number,
   tag: AiUsageTag,
 ): Promise<string> {
+  const { freePlan } = await allowance(userId, tag.feature);
   const { r } = await runArea(
     "app",
     featureGroup(tag.feature),
-    { feature: tag.feature, keyKind: "admin", userId },
+    { feature: tag.feature, keyKind: "admin", userId, freePlan },
     (ai) => {
       switch (ai.provider) {
         case "anthropic":

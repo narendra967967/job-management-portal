@@ -12,6 +12,7 @@ import { getActiveUserId } from "@/lib/current-user";
 import { resumeAtsChecks, resumes } from "@/db/schema";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { aiAvailable, AI_NOT_CONFIGURED } from "@/lib/ai";
+import { aiLimitMessage } from "@/lib/central-ai-model";
 import { loadCareerProfile } from "@/lib/career-data";
 import { careerCompletion } from "@/lib/career-profile-model";
 import { MIN_RESUME_CHARS, profileHash, resumeHash, runAtsCheck } from "@/lib/ats";
@@ -54,6 +55,8 @@ function friendlyAtsError(err: unknown): string {
     return "The AI reply couldn't be read. Try again.";
   }
   const msg = err instanceof Error ? err.message : String(err);
+  const limit = aiLimitMessage(err);
+  if (limit) return limit;
   if (msg === AI_NOT_CONFIGURED) return "Add your AI key in Settings → AI provider first.";
   if (/ error (401|403)\b/.test(msg)) return "Your AI key was rejected. Check it in Settings → AI provider.";
   if (/ error (402|429)\b/.test(msg)) return "Your AI provider is out of credit or busy. Try again later.";

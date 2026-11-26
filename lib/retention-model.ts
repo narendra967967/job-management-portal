@@ -102,8 +102,9 @@ export const RETENTION_TYPES: RetentionType[] = [
   {
     key: "aiUsageLogDays",
     label: "AI usage log",
-    hint: "One line per AI call: which feature, whose key, the model, tokens and the result · never the prompt or the answer",
-    min: 30,
+    hint: "One line per AI call: which feature, which key, the model, tokens and the result · never the prompt or the answer · at least 35 days, since users' monthly AI limits are counted from it",
+    // Users' monthly AI token limits are summed from this log (central AI D11), so it must outlast a month.
+    min: 35,
     max: 730,
     default: 180,
   },

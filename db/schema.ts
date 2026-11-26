@@ -555,9 +555,6 @@ export const plans = pgTable("plans", {
   // Open (not archived) leads a user may hold; null = unlimited. Enforced on
   // manual add and alert intake (lib/entitlements.ts).
   limitActiveLeads: integer("limit_active_leads"),
-  // "Add with AI" extractions per calendar month; null = unlimited. Retired by
-  // aiTokensMonthly (central AI D19); dropped in phase 4.
-  limitAiAddMonthly: integer("limit_ai_add_monthly"),
   // Per-user AI token limits, input + output (docs/central-ai/spec.md D11);
   // null = unlimited. Daily resets at midnight IST. Monthly resets on the 1st
   // (IST); on a free plan it is the total for the whole free access instead.
@@ -1369,6 +1366,21 @@ export const aiKeys = pgTable(
     check("ai_keys_slot_ck", sql`${t.slot} in ('primary', 'backup')`),
   ],
 );
+
+/** Tokens a user has used while on a free plan, in total (docs/central-ai/spec.md
+ *  D11): the free plan's limit is for the whole free access, so it can't be
+ *  summed from AI usage, which Data retention trims. Added to with each
+ *  counted AI call made on a free plan; never reset. */
+export const aiFreeUsage = pgTable("ai_free_usage", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
 
 /** Central AI state (one row, id "app"): per area, the skip-primary window
  *  after a key-level failure (D6) and the last alert sent (D8). */

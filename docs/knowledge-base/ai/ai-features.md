@@ -1,20 +1,22 @@
 ---
-title: Which AI features need a key, and which also need the plan
+title: Which AI features count toward the AI allowance, and which also need the plan
 category: AI
-summary: Every AI feature needs the user's own key. Some are also plan features: outreach drafts, salary insight, the résumé ATS check, AI reading of alerts and custom prompts. Add with AI has a monthly limit per plan.
-keywords: ai features, premium, locked, draft with ai, save and summarize, structure with ai, fit score, add with ai, salary insight, ats check, career profile
+summary: Every AI feature runs on the App AI key and counts toward the plan's AI tokens. Some are also plan features: outreach drafts, salary insight, the résumé ATS check, AI reading of alerts and custom prompts.
+keywords: ai features, ai allowance, ai tokens, premium, locked, draft with ai, save and summarize, structure with ai, fit score, add with ai, salary insight, ats check, career profile
 ---
+
+Users don't bring their own AI key: every feature below runs on the App AI keys in admin Settings → AI, and every one counts toward the plan's AI tokens (see Plan limits). The "Needs" column is what else it takes.
 
 | Feature | Where | Needs |
 |---|---|---|
-| Save & Summarize with AI | A lead's job description | Key |
-| Structure with AI | Adding a contact from pasted text | Key |
-| Fit score | A lead, scored against a chosen résumé | Key |
-| Add with AI | Add lead, from pasted text or a screenshot | Key, within the plan's monthly limit |
-| Draft with AI | Outreach on a lead | Key, plus the AI outreach drafts plan switch |
-| Estimate my salary | A lead's Overview | Key, plus the AI salary insight plan switch |
-| Résumé ATS check | Each résumé | Key, the Résumé ATS score check plan switch, and a complete career profile |
-| AI reading of alerts | Forwarded alerts from sites without a reader | Key, plus the AI reads alerts plan switch |
+| Save & Summarize with AI | A lead's job description | Nothing else |
+| Structure with AI | Adding a contact from pasted text | Nothing else |
+| Fit score | A lead, scored against a chosen résumé | Nothing else |
+| Add with AI | Add lead, from pasted text or a screenshot | Nothing else |
+| Draft with AI | Outreach on a lead | The AI outreach drafts plan switch |
+| Estimate my salary | A lead's Overview | The AI salary insight plan switch |
+| Résumé ATS check | Each résumé | The Résumé ATS score check plan switch, and a complete career profile |
+| AI reading of alerts | Forwarded alerts from sites without a reader | The AI reads alerts plan switch |
 | Custom prompts | Settings → AI prompts | The custom prompts plan switch |
 
 ## The career profile

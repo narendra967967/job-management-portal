@@ -4,9 +4,10 @@
 import { requireAdmin } from "@/lib/current-user";
 import { loadPlans } from "@/lib/admin/plans-data";
 import { PlansClient } from "@/components/admin/plans/plans-client";
+import { getAiRates } from "@/lib/ai-rates";
 
 export default async function AdminPlansPage() {
   await requireAdmin();
-  const plans = await loadPlans();
-  return <PlansClient initial={plans} />;
+  const [plans, rates] = await Promise.all([loadPlans(), getAiRates()]);
+  return <PlansClient initial={plans} costPerMTok={rates.costPerMTok} />;
 }

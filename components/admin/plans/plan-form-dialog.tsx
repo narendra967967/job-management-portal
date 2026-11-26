@@ -27,8 +27,7 @@ import {
 } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/info-tip";
-import { MOCK_COST_PER_MTOK } from "@/lib/admin/central-ai-mock";
-import { formatTokens } from "@/lib/central-ai-model";
+import { AI_TOKENS_MAX, DEFAULT_COST_PER_MTOK, formatTokens } from "@/lib/central-ai-model";
 
 export interface PlanFormValues {
   name: string;
@@ -49,7 +48,8 @@ export interface PlanFormValues {
   aiInterviewsIncluded: number;
   aiInterviewsIncludedYearly: number;
   limitActiveLeads: number | null;
-  limitAiAddMonthly: number | null;
+  aiTokensDaily: number | null;
+  aiTokensMonthly: number | null;
   allowAiDrafts: boolean;
   allowAiEmailReading: boolean;
   prioritySupport: boolean;
@@ -101,11 +101,14 @@ export function PlanFormDialog({
   onOpenChange,
   plan,
   onSave,
+  costPerMTok = DEFAULT_COST_PER_MTOK,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   plan: Plan | null;
   onSave: (values: PlanFormValues) => Promise<{ ok: boolean; error?: string }>;
+  /** Rupees per million tokens, from recent AI usage (lib/ai-rates.ts). */
+  costPerMTok?: number;
 }) {
   const editing = !!plan;
   const [name, setName] = useState("");
@@ -133,8 +136,6 @@ export function PlanFormDialog({
   const [limitAiDaily, setLimitAiDaily] = useState("150000");
   const [aiTokensUnlimited, setAiTokensUnlimited] = useState(true);
   const [limitAiTokens, setLimitAiTokens] = useState("2200000");
-  const [aiAddUnlimited, setAiAddUnlimited] = useState(true);
-  const [limitAiAddMonthly, setLimitAiAddMonthly] = useState("10");
   const [allowAiDrafts, setAllowAiDrafts] = useState(false);
   const [allowAiEmailReading, setAllowAiEmailReading] = useState(false);
   const [prioritySupport, setPrioritySupport] = useState(false);
@@ -167,14 +168,12 @@ export function PlanFormDialog({
     setAiInterviewsYearly(String(plan?.aiInterviewsIncludedYearly ?? 0));
     setLeadsUnlimited(plan ? plan.limitActiveLeads === null : true);
     setLimitActiveLeads(String(plan?.limitActiveLeads ?? 50));
-    setAiAddUnlimited(plan ? plan.limitAiAddMonthly === null : true);
-    setLimitAiAddMonthly(String(plan?.limitAiAddMonthly ?? 10));
-    // Mock until phase 3 reads the columns. Free: 50,000 a day, 1 million in
-    // total; paid: 150,000 a day, 2.2 million a month.
-    setAiDailyUnlimited(false);
-    setLimitAiDaily(plan?.isFree ? "50000" : "150000");
-    setAiTokensUnlimited(false);
-    setLimitAiTokens(plan?.isFree ? "1000000" : "2200000");
+    // A new plan starts with suggested AI limits (Free: 50,000 a day, 1 million
+    // in total; paid: 150,000 a day, 2.2 million a month); blank = unlimited.
+    setAiDailyUnlimited(plan ? plan.aiTokensDaily === null : false);
+    setLimitAiDaily(String(plan?.aiTokensDaily ?? (plan?.isFree ? 50_000 : 150_000)));
+    setAiTokensUnlimited(plan ? plan.aiTokensMonthly === null : false);
+    setLimitAiTokens(String(plan?.aiTokensMonthly ?? (plan?.isFree ? 1_000_000 : 2_200_000)));
     setAllowAiDrafts(plan?.allowAiDrafts ?? false);
     setAllowAiEmailReading(plan?.allowAiEmailReading ?? false);
     setPrioritySupport(plan?.prioritySupport ?? false);
@@ -228,8 +227,11 @@ export function PlanFormDialog({
     };
     const leadsLimit = parseLimit(leadsUnlimited, limitActiveLeads);
     if (leadsLimit === "bad") return setError("Enter an active-leads limit, or check Unlimited.");
-    const aiAddLimit = parseLimit(aiAddUnlimited, limitAiAddMonthly);
-    if (aiAddLimit === "bad") return setError("Enter a monthly Add with AI limit, or check Unlimited.");
+    const aiDaily = parseLimit(aiDailyUnlimited, limitAiDaily);
+    if (aiDaily === "bad" || (aiDaily ?? 0) > AI_TOKENS_MAX) return setError("Enter the AI tokens per day as a whole number, or check Unlimited.");
+    const aiMonthly = parseLimit(aiTokensUnlimited, limitAiTokens);
+    if (aiMonthly === "bad" || (aiMonthly ?? 0) > AI_TOKENS_MAX)
+      return setError(isFree ? "Enter the AI tokens in total as a whole number, or check Unlimited." : "Enter the AI tokens per month as a whole number, or check Unlimited.");
     const aiInterviews = Number(aiInterviewsIncluded);
     if (aiInterviewsIncluded.trim() === "" || !Number.isInteger(aiInterviews) || aiInterviews < 0 || aiInterviews > 100)
       return setError(isFree ? "Enter the AI mock interviews included, from 0 to 100." : "Enter the AI mock interviews a month, from 0 to 100.");
@@ -258,7 +260,8 @@ export function PlanFormDialog({
       aiInterviewsIncluded: aiInterviews,
       aiInterviewsIncludedYearly: aiInterviewsYear,
       limitActiveLeads: leadsLimit,
-      limitAiAddMonthly: aiAddLimit,
+      aiTokensDaily: aiDaily,
+      aiTokensMonthly: aiMonthly,
       allowAiDrafts,
       allowAiEmailReading,
       prioritySupport,
@@ -406,7 +409,7 @@ export function PlanFormDialog({
               unlimited={aiDailyUnlimited}
               onUnlimited={setAiDailyUnlimited}
               wide
-              hint={<AiTokensCost kind="day" tokens={aiDailyUnlimited ? null : Number(limitAiDaily)} monthlyPrice={0} isFree={isFree} />}
+              hint={<AiTokensCost kind="day" tokens={aiDailyUnlimited ? null : Number(limitAiDaily)} monthlyPrice={0} isFree={isFree} costPerMTok={costPerMTok} />}
             />
             <LimitField
               label={isFree ? "AI tokens in total (whole free access)" : "AI tokens per month"}
@@ -421,19 +424,13 @@ export function PlanFormDialog({
                   tokens={aiTokensUnlimited ? null : Number(limitAiTokens)}
                   monthlyPrice={isFree ? 0 : Number(monthlyPrice)}
                   isFree={isFree}
+                  costPerMTok={costPerMTok}
                 />
               }
             />
             {!aiDailyUnlimited && !aiTokensUnlimited && Number(limitAiDaily) > Number(limitAiTokens) && (
               <p className="text-[11px] text-destructive">The daily limit is higher than the {isFree ? "total" : "monthly"} one, so it never applies.</p>
             )}
-            <LimitField
-              label="Add with AI per month"
-              value={limitAiAddMonthly}
-              onValue={setLimitAiAddMonthly}
-              unlimited={aiAddUnlimited}
-              onUnlimited={setAiAddUnlimited}
-            />
             <Field label="Résumé uploads">
               <div className="flex items-center gap-3">
                 <Input
@@ -620,18 +617,20 @@ function LimitField({
 
 /**
  * What a user who uses every token costs in AI, against what the plan earns
- * after GST and the payment gateway's fee (central AI D13). Phase 1 uses an
- * estimated cost per million tokens; phase 4 reads the real one from AI usage.
+ * after GST and the payment gateway's fee (central AI D13), at the recent
+ * cost per million tokens (or an estimate until there's enough usage).
  */
 function AiTokensCost({
   tokens,
   monthlyPrice,
   isFree,
   kind,
+  costPerMTok,
 }: {
   tokens: number | null;
   monthlyPrice: number;
   isFree: boolean;
+  costPerMTok: number;
   /** The per-day limit, the monthly limit, or a free plan's total. */
   kind: "day" | "month";
 }) {
@@ -643,7 +642,7 @@ function AiTokensCost({
     );
   }
   if (!Number.isFinite(tokens) || tokens < 0) return null;
-  const cost = (tokens / 1_000_000) * MOCK_COST_PER_MTOK;
+  const cost = (tokens / 1_000_000) * costPerMTok;
   const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
   if (kind === "day") {
     return <p className="mt-1.5 text-[11px] text-muted-foreground">{formatTokens(tokens)} tokens. At most about {fmt(cost)} of AI a day per user.</p>;
@@ -660,7 +659,7 @@ function AiTokensCost({
   const share = net > 0 ? Math.round((cost / net) * 100) : 0;
   return (
     <p className={cn("mt-1.5 text-[11px]", share > 30 ? "text-destructive" : "text-muted-foreground")}>
-      {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(MOCK_COST_PER_MTOK)} per million tokens).
+      {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(costPerMTok)} per million tokens).
     </p>
   );
 }

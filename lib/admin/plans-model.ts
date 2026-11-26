@@ -61,7 +61,10 @@ export interface Plan {
   /** AI mock interviews for a yearly term (paid plans only). */
   aiInterviewsIncludedYearly: number;
   limitActiveLeads: number | null;
-  limitAiAddMonthly: number | null;
+  /** Per-user AI tokens a day; null = unlimited. */
+  aiTokensDaily: number | null;
+  /** Per-user AI tokens a month (free plan: in total); null = unlimited. */
+  aiTokensMonthly: number | null;
   allowAiDrafts: boolean;
   allowAiEmailReading: boolean;
   prioritySupport: boolean;

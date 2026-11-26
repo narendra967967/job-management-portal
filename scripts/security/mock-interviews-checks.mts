@@ -342,7 +342,7 @@ async function main() {
       "emailMyInvoicesAction",
       "saveModuleSettingsAction",
       "saveAiAreaAction",
-      "testAiKeyAction",
+      "testAiAreaKeyAction",
       "getAiInterviewEventsAction",
       "creditAiInterviewAction",
       "listOtherAnswersAction",
@@ -404,7 +404,7 @@ async function main() {
         "emailMyInvoicesAction",
         "saveModuleSettingsAction",
         "saveAiAreaAction",
-        "testAiKeyAction",
+        "testAiAreaKeyAction",
         "getAiInterviewEventsAction",
         "creditAiInterviewAction",
       ];
@@ -435,11 +435,11 @@ async function main() {
       const leaked: string[] = [];
       const s = await action("saveModuleSettingsAction", [{ section: "availability", aiState: "coming_soon", humanState: "coming_soon" }], userCookie);
       if (!refused(s)) leaked.push(`save ${val(s).slice(0, 60)}`);
-      for (const n of ["testAiKeyAction", "saveAiAreaAction", "getAiInterviewEventsAction", "creditAiInterviewAction"]) {
+      for (const n of ["testAiAreaKeyAction", "saveAiAreaAction", "getAiInterviewEventsAction", "creditAiInterviewAction"]) {
         const arg =
           n === "creditAiInterviewAction"
             ? { id: fakeId, note: "a long enough reason" }
-            : n === "testAiKeyAction"
+            : n === "testAiAreaKeyAction"
               ? { area: "interviews", slot: "primary" }
               : n === "saveAiAreaAction"
                 ? { area: "interviews", primary: { provider: "openai", key: "" }, backup: { provider: "openai", key: "" }, models: { primary: "", backup: "" } }

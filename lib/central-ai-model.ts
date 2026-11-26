@@ -40,6 +40,46 @@ export function featureGroup(feature: AiFeature): AiModelGroup {
   return AI_MODEL_GROUPS.find((g) => g.features.includes(feature))?.key ?? "admin";
 }
 
+/** Whether a feature's tokens count against the user's plan (D15): every App AI
+ *  feature except the Admin group (knowledge base, price lookup, key tests). */
+export function countsTowardPlan(feature: AiFeature): boolean {
+  return featureGroup(feature) !== "admin";
+}
+
+/* ---------------- token limits (D11, D14, D20) ---------------- */
+
+export type AiLimitKind = "day" | "month" | "free";
+
+/** Thrown (as "AI_LIMIT_REACHED:day" and so on) when a user's plan limit is used up. */
+export const AI_LIMIT_REACHED = "AI_LIMIT_REACHED";
+
+/** What a user sees when a limit is used up. */
+export const AI_LIMIT_MESSAGES: Record<AiLimitKind, string> = {
+  day: "You've used today's AI allowance. It resets at midnight, or upgrade your plan for more.",
+  month: "You've used this month's AI allowance. It resets on the 1st, or upgrade your plan for more.",
+  free: "You've used the AI included with the free plan. Upgrade to keep using AI features.",
+};
+
+/** The user-facing message for an AI limit error, or null when it's another error. */
+export function aiLimitMessage(err: unknown): string | null {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const kind = msg.startsWith(`${AI_LIMIT_REACHED}:`) ? (msg.slice(AI_LIMIT_REACHED.length + 1) as AiLimitKind) : null;
+  return kind && kind in AI_LIMIT_MESSAGES ? AI_LIMIT_MESSAGES[kind] : null;
+}
+
+/** Tokens a typical AI action uses before there's real data (a summary or a fit score). */
+export const DEFAULT_TOKENS_PER_ACTION = 4_000;
+/** Rupees per million tokens before there's real data (gpt-6-luna, mostly input). */
+export const DEFAULT_COST_PER_MTOK = 15;
+
+/** "About N AI actions": a monthly (or free total) token limit over the average action, rounded down to a round number. */
+export function aiActionsEstimate(tokens: number, tokensPerAction: number): number {
+  const n = tokens / Math.max(1, tokensPerAction);
+  if (n < 10) return Math.floor(n);
+  const step = n < 100 ? 10 : n < 1000 ? 50 : n < 10_000 ? 100 : 1000;
+  return Math.floor(n / step) * step;
+}
+
 /** Model names admins can type: letters, digits and . _ / : - (e.g. openai/gpt-6-luna, claude-sonnet-5). */
 export const MODEL_NAME_RE = /^[A-Za-z0-9._/:-]{0,120}$/;
 

@@ -9,7 +9,8 @@ type Caps = Pick<
   | "name"
   | "limitActiveLeads"
   | "limitResumes"
-  | "limitAiAddMonthly"
+  | "isFree"
+  | "aiActions"
   | "allowAiDrafts"
   | "allowAiEmailReading"
   | "allowNotes"
@@ -50,7 +51,12 @@ function flag(get: (p: Caps) => boolean, text: string): Capability {
 const CAPABILITIES: Capability[] = [
   limit((p) => p.limitActiveLeads, "Unlimited active leads", (v) => `Up to ${n(v)} active leads`),
   limit((p) => p.limitResumes, "Unlimited résumés", (v) => (v === 1 ? "1 résumé" : `Up to ${n(v)} résumés`)),
-  limit((p) => p.limitAiAddMonthly, "Unlimited Add with AI", (v) => `${n(v)} Add with AI uses a month`),
+  // AI as an estimate of actions, never tokens (central AI D20).
+  {
+    bullet: (p) =>
+      p.aiActions === null ? "Unlimited AI" : p.aiActions > 0 ? `About ${n(p.aiActions)} AI actions ${p.isFree ? "included" : "a month"}` : null,
+    compare: (a, b) => cmpLimit(a.aiActions, b.aiActions),
+  },
   flag((p) => p.allowAiDrafts, "AI outreach drafts"),
   flag((p) => p.allowAiEmailReading, "AI reading of alerts from more job sites"),
   flag((p) => p.allowNotes, "Personal notes"),

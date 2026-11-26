@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { mockInterviewConfig } from "@/db/schema";
 import {
@@ -17,7 +17,12 @@ import {
 // Admin → Mock interviews → Module settings, read on the server. The single
 // "app" row is created on the first save; until then the defaults apply.
 
-type ConfigRow = typeof mockInterviewConfig.$inferSelect;
+// Every column but the old encrypted key (central AI keeps keys in ai_keys):
+// in development React sends awaited server values to the browser as debug info.
+const CONFIG_COLUMNS = Object.fromEntries(
+  Object.entries(getTableColumns(mockInterviewConfig)).filter(([name]) => name !== "aiKeyCiphertext"),
+) as Omit<ReturnType<typeof getTableColumns<typeof mockInterviewConfig>>, "aiKeyCiphertext">;
+type ConfigRow = Omit<typeof mockInterviewConfig.$inferSelect, "aiKeyCiphertext">;
 
 export const MODULE_DEFAULTS: ModuleSettings = {
   aiState: "coming_soon",
@@ -71,7 +76,7 @@ function toSettings(r: ConfigRow | undefined): ModuleSettings {
 }
 
 export async function getModuleSettings(): Promise<ModuleSettings> {
-  const [r] = await db.select().from(mockInterviewConfig).where(eq(mockInterviewConfig.id, "app"));
+  const [r] = await db.select(CONFIG_COLUMNS).from(mockInterviewConfig).where(eq(mockInterviewConfig.id, "app"));
   return toSettings(r);
 }
 
