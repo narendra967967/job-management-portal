@@ -129,6 +129,8 @@ export function PlanFormDialog({
   const [leadsUnlimited, setLeadsUnlimited] = useState(true);
   const [limitActiveLeads, setLimitActiveLeads] = useState("50");
   // Central AI phase 1 (docs/central-ai/spec.md D11, D13): shown, not saved yet.
+  const [aiDailyUnlimited, setAiDailyUnlimited] = useState(true);
+  const [limitAiDaily, setLimitAiDaily] = useState("150000");
   const [aiTokensUnlimited, setAiTokensUnlimited] = useState(true);
   const [limitAiTokens, setLimitAiTokens] = useState("2200000");
   const [aiAddUnlimited, setAiAddUnlimited] = useState(true);
@@ -167,9 +169,12 @@ export function PlanFormDialog({
     setLimitActiveLeads(String(plan?.limitActiveLeads ?? 50));
     setAiAddUnlimited(plan ? plan.limitAiAddMonthly === null : true);
     setLimitAiAddMonthly(String(plan?.limitAiAddMonthly ?? 10));
-    // Mock until phase 3 reads the column: 200,000 tokens on Free, 2.2 million on paid plans.
+    // Mock until phase 3 reads the columns. Free: 50,000 a day, 1 million in
+    // total; paid: 150,000 a day, 2.2 million a month.
+    setAiDailyUnlimited(false);
+    setLimitAiDaily(plan?.isFree ? "50000" : "150000");
     setAiTokensUnlimited(false);
-    setLimitAiTokens(plan?.isFree ? "200000" : "2200000");
+    setLimitAiTokens(plan?.isFree ? "1000000" : "2200000");
     setAllowAiDrafts(plan?.allowAiDrafts ?? false);
     setAllowAiEmailReading(plan?.allowAiEmailReading ?? false);
     setPrioritySupport(plan?.prioritySupport ?? false);
@@ -395,7 +400,16 @@ export function PlanFormDialog({
               onUnlimited={setLeadsUnlimited}
             />
             <LimitField
-              label="AI tokens per month"
+              label="AI tokens per day"
+              value={limitAiDaily}
+              onValue={setLimitAiDaily}
+              unlimited={aiDailyUnlimited}
+              onUnlimited={setAiDailyUnlimited}
+              wide
+              hint={<AiTokensCost kind="day" tokens={aiDailyUnlimited ? null : Number(limitAiDaily)} monthlyPrice={0} isFree={isFree} />}
+            />
+            <LimitField
+              label={isFree ? "AI tokens in total (whole free access)" : "AI tokens per month"}
               value={limitAiTokens}
               onValue={setLimitAiTokens}
               unlimited={aiTokensUnlimited}
@@ -403,12 +417,16 @@ export function PlanFormDialog({
               wide
               hint={
                 <AiTokensCost
+                  kind="month"
                   tokens={aiTokensUnlimited ? null : Number(limitAiTokens)}
                   monthlyPrice={isFree ? 0 : Number(monthlyPrice)}
                   isFree={isFree}
                 />
               }
             />
+            {!aiDailyUnlimited && !aiTokensUnlimited && Number(limitAiDaily) > Number(limitAiTokens) && (
+              <p className="text-[11px] text-destructive">The daily limit is higher than the {isFree ? "total" : "monthly"} one, so it never applies.</p>
+            )}
             <LimitField
               label="Add with AI per month"
               value={limitAiAddMonthly}
@@ -605,17 +623,35 @@ function LimitField({
  * after GST and the payment gateway's fee (central AI D13). Phase 1 uses an
  * estimated cost per million tokens; phase 4 reads the real one from AI usage.
  */
-function AiTokensCost({ tokens, monthlyPrice, isFree }: { tokens: number | null; monthlyPrice: number; isFree: boolean }) {
+function AiTokensCost({
+  tokens,
+  monthlyPrice,
+  isFree,
+  kind,
+}: {
+  tokens: number | null;
+  monthlyPrice: number;
+  isFree: boolean;
+  /** The per-day limit, the monthly limit, or a free plan's total. */
+  kind: "day" | "month";
+}) {
   if (tokens === null) {
-    return <p className="mt-1.5 text-[11px] text-muted-foreground">No cap. A heavy user could cost more in AI than the plan earns.</p>;
+    return (
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        {kind === "day" ? "No daily limit; only the other limit applies." : "No cap. A heavy user could cost more in AI than the plan earns."}
+      </p>
+    );
   }
   if (!Number.isFinite(tokens) || tokens < 0) return null;
   const cost = (tokens / 1_000_000) * MOCK_COST_PER_MTOK;
   const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
+  if (kind === "day") {
+    return <p className="mt-1.5 text-[11px] text-muted-foreground">{formatTokens(tokens)} tokens. At most about {fmt(cost)} of AI a day per user.</p>;
+  }
   if (isFree || monthlyPrice <= 0) {
     return (
       <p className="mt-1.5 text-[11px] text-muted-foreground">
-        {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI per user a month, within the Free plan cap.
+        {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI per user, once, for the whole free access.
       </p>
     );
   }

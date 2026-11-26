@@ -15,7 +15,6 @@ import {
   Mail,
   Sparkles,
   Coins,
-  Gauge,
   Clock,
   ShieldCheck,
   Archive,
@@ -54,8 +53,7 @@ import { EmailIntakeCard } from "@/components/admin/settings/email-intake-card";
 import { RetentionCard } from "@/components/admin/settings/retention-card";
 import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
-import { AiAllowanceCard } from "@/components/admin/settings/central-ai/ai-allowance-card";
-import { MOCK_AI_AREAS, MOCK_AI_ALLOWANCE } from "@/lib/admin/central-ai-mock";
+import { MOCK_AI_AREAS } from "@/lib/admin/central-ai-mock";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -107,7 +105,6 @@ const SECTION = {
       </div>
     ),
   },
-  aiAllowance: { id: "ai-allowance", label: "AI allowance", icon: Gauge, render: () => <AiAllowanceCard initial={MOCK_AI_ALLOWANCE} /> },
   aiPrices: { id: "ai-prices", label: "AI model prices", icon: Coins, render: (i: AdminSettings) => <AiPricesCard initial={i.aiPrices} /> },
   cron: { id: "cron", label: "Cron & schedule", icon: Clock, render: (i: AdminSettings) => <CronCard initial={i.cron} gmailEnabled={i.intake.config.gmailOAuthEnabled} /> },
   security: { id: "security", label: "Security", icon: ShieldCheck, render: (i: AdminSettings) => (
@@ -121,7 +118,7 @@ const SECTION = {
 
 const GROUPS: { label: string; items: SettingsSection[] }[] = [
   { label: "Account", items: [SECTION.profile, SECTION.password] },
-  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiAllowance, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
+  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
 ];
 const SECTIONS: SettingsSection[] = GROUPS.flatMap((g) => g.items);
 

@@ -531,22 +531,36 @@ function UsageMeter({ label, used, limit }: { label: string; used: number; limit
   );
 }
 
-/** This month's AI as a share of the plan's allowance, never raw tokens (central AI D14). */
-function AiUseMeter({ used, limit }: { used: number; limit: number | null }) {
-  const pct = aiUsedPercent(used, limit);
-  const label = "AI this month";
+type AiUse = { used: number; limit: number | null };
+
+/** One AI limit as a share used (central AI D14): a bar, or "Unlimited". */
+function AiShare({ label, use, resetNote }: { label: string; use: AiUse; resetNote: string }) {
+  const pct = aiUsedPercent(use.used, use.limit);
   return (
-    <div className="rounded-xl border bg-white/40 p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-medium tabular-nums">{pct == null ? "Unlimited" : pct >= 100 ? "All used" : `${pct}% used`}</p>
+    <div>
+      <p className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="font-medium tabular-nums">{pct == null ? "Unlimited" : pct >= 100 ? "All used" : `${pct}% used`}</span>
+      </p>
       {pct != null && (
         <>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`AI ${label.toLowerCase()}`}>
             <div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-status-shortlisted-foreground" : "bg-primary")} style={{ width: `${pct}%` }} />
           </div>
-          {pct >= 80 && <p className="mt-1.5 text-[11px] text-muted-foreground">{pct >= 100 ? "AI features are off until the 1st." : "Running low. Resets on the 1st."}</p>}
+          {pct >= 80 && <p className="mt-1 text-[11px] text-muted-foreground">{pct >= 100 ? `AI is off ${resetNote}.` : `Running low. ${resetNote[0].toUpperCase()}${resetNote.slice(1)}.`}</p>}
         </>
       )}
+    </div>
+  );
+}
+
+/** Today's and this month's AI (Free: the whole free allowance) as shares, never raw tokens. */
+function AiUseMeter({ today, month, isFree }: { today: AiUse; month: AiUse; isFree: boolean }) {
+  return (
+    <div className="space-y-2 rounded-xl border bg-white/40 p-3">
+      <p className="text-xs text-muted-foreground">AI use</p>
+      <AiShare label="Today" use={today} resetNote="until midnight" />
+      <AiShare label={isFree ? "Free allowance" : "This month"} use={month} resetNote={isFree ? "until you upgrade" : "until the 1st"} />
     </div>
   );
 }
@@ -647,7 +661,7 @@ function PlanDetailsCard() {
           {/* Usage against the plan's limits */}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {/* Central AI phase 1: mock credits until phase 4 counts them. */}
-            <AiUseMeter used={MOCK_USER_TOKENS.used} limit={MOCK_USER_TOKENS.limit} />
+            <AiUseMeter today={MOCK_USER_TOKENS.today} month={MOCK_USER_TOKENS.month} isFree={MOCK_USER_TOKENS.isFree} />
             <UsageMeter label="Active leads" used={plan.usage.activeLeads} limit={plan.limitActiveLeads} />
             <UsageMeter label="Résumés" used={plan.usage.resumes} limit={plan.limitResumes} />
             <UsageMeter label="Add with AI this month" used={plan.usage.aiAddThisMonth} limit={plan.limitAiAddMonthly} />

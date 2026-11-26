@@ -558,8 +558,10 @@ export const plans = pgTable("plans", {
   // "Add with AI" extractions per calendar month; null = unlimited. Retired by
   // aiTokensMonthly (central AI D19); dropped in phase 4.
   limitAiAddMonthly: integer("limit_ai_add_monthly"),
-  // AI tokens (input + output) a user may use per calendar month, IST; null =
-  // unlimited (docs/central-ai/spec.md D11).
+  // Per-user AI token limits, input + output (docs/central-ai/spec.md D11);
+  // null = unlimited. Daily resets at midnight IST. Monthly resets on the 1st
+  // (IST); on a free plan it is the total for the whole free access instead.
+  aiTokensDaily: bigint("ai_tokens_daily", { mode: "number" }),
   aiTokensMonthly: bigint("ai_tokens_monthly", { mode: "number" }),
   // AI outreach / application drafts.
   allowAiDrafts: boolean("allow_ai_drafts").notNull().default(false),
@@ -583,6 +585,7 @@ export const plans = pgTable("plans", {
   // At most one default sign-up plan across all plans.
   uniqueIndex("plans_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
   check("plans_ai_tokens_ck", sql`${t.aiTokensMonthly} is null or ${t.aiTokensMonthly} >= 0`),
+  check("plans_ai_tokens_daily_ck", sql`${t.aiTokensDaily} is null or ${t.aiTokensDaily} >= 0`),
 ]);
 
 /** Branding assets (logo, favicon) the admin can change anytime. One row per
@@ -1326,15 +1329,14 @@ export const aiUsageLog = pgTable(
     // the call (null before central AI), and why the backup was used.
     keySlot: text("key_slot"),
     fallbackReason: text("fallback_reason"),
-    // The user was on the Free plan when the call was made: counts toward the
-    // shared Free plan cap (D12).
+    // The user was on a free plan when the call was made: the Free total sums
+    // these (D11).
     freePlan: boolean("free_plan").notNull().default(false),
   },
   (t) => [
     index("ai_usage_log_created_idx").on(t.createdAt.desc()),
     index("ai_usage_log_feature_created_idx").on(t.feature, t.createdAt.desc()),
     index("ai_usage_log_user_created_idx").on(t.userId, t.createdAt.desc()),
-    index("ai_usage_log_free_created_idx").on(t.createdAt.desc()).where(sql`${t.freePlan}`),
     check("ai_usage_log_key_kind_ck", sql`${t.keyKind} in ('user', 'admin', 'module')`),
     check("ai_usage_log_key_slot_ck", sql`${t.keySlot} is null or ${t.keySlot} in ('primary', 'backup')`),
   ],
@@ -1368,15 +1370,12 @@ export const aiKeys = pgTable(
   ],
 );
 
-/** Central AI settings and state (one row, id "app"): the Free plan's shared
- *  token cap (D12), and per area the skip-primary window after a key-level
- *  failure (D6) and the last alert sent (D8). */
+/** Central AI state (one row, id "app"): per area, the skip-primary window
+ *  after a key-level failure (D6) and the last alert sent (D8). */
 export const aiSettings = pgTable(
   "ai_settings",
   {
     id: text("id").primaryKey().default("app"),
-    freeTokensPerDay: bigint("free_tokens_per_day", { mode: "number" }).notNull().default(1_300_000),
-    freeTokensPerMonth: bigint("free_tokens_per_month", { mode: "number" }).notNull().default(20_000_000),
     appSkipPrimaryUntil: timestamp("app_skip_primary_until", { withTimezone: true }),
     interviewsSkipPrimaryUntil: timestamp("interviews_skip_primary_until", { withTimezone: true }),
     appAlertAt: timestamp("app_alert_at", { withTimezone: true }),
@@ -1388,7 +1387,6 @@ export const aiSettings = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [check("ai_settings_caps_ck", sql`${t.freeTokensPerDay} >= 0 and ${t.freeTokensPerMonth} >= 0`)],
 );
 
 /** What a model costs, set by admin (Settings → AI model prices), in paise per

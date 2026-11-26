@@ -2,8 +2,7 @@
 // screens, until phase 2 adds the tables and phase 3 wires them. Delete with
 // the phase 3 commit.
 
-import type { AiAllowanceSettings, AiAreaSettings } from "@/lib/central-ai-model";
-import { DEFAULT_FREE_TOKEN_CAP } from "@/lib/central-ai-model";
+import type { AiAreaSettings } from "@/lib/central-ai-model";
 
 const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
@@ -39,13 +38,12 @@ export const MOCK_AI_AREAS: Record<"app" | "interviews", AiAreaSettings> = {
   },
 };
 
-export const MOCK_AI_ALLOWANCE: AiAllowanceSettings = {
-  freeCap: { ...DEFAULT_FREE_TOKEN_CAP },
-  freeUsed: { today: 412_000, month: 7_930_000 },
+/** A user's AI tokens today and this month (Free: in total), for the meter in their Settings. */
+export const MOCK_USER_TOKENS = {
+  today: { used: 41_000, limit: 150_000 as number | null },
+  month: { used: 1_240_000, limit: 2_200_000 as number | null },
+  isFree: false,
 };
-
-/** A user's AI tokens this month, for the meter in their Settings. */
-export const MOCK_USER_TOKENS = { used: 1_240_000, limit: 2_200_000 as number | null };
 
 /** Real cost per million tokens over the last 30 days, in rupees (phase 4 reads AI usage). */
 export const MOCK_COST_PER_MTOK = 15;

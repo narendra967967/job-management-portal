@@ -1,6 +1,6 @@
 // Central AI (docs/central-ai/spec.md): the two AI areas, their primary and
-// backup keys, the App AI model groups, and the AI token allowance (plans and
-// the Free plan cap). Client-safe: shared by admin Settings → AI, the plan
+// backup keys, the App AI model groups, and the per-user AI token limits set
+// on each plan. Client-safe: shared by admin Settings → AI, the plan
 // editor, the user's AI meter and (from phase 3) the AI engine.
 
 import type { AiFeature } from "@/lib/ai-usage-model";
@@ -35,10 +35,7 @@ export const AI_MODEL_GROUPS: { key: AiModelGroup; label: string; features: AiFe
   { key: "admin", label: "Admin", features: ["kb_assistant", "price_lookup", "key_test"] },
 ];
 
-/** The Free plan's shared cap (D12), in tokens (input and output together). */
-export const DEFAULT_FREE_TOKEN_CAP = { perDay: 1_300_000, perMonth: 20_000_000 };
-
-/** The most a plan or cap can be set to, as a typo guard. */
+/** The most a plan's token limit can be set to, as a typo guard. */
 export const AI_TOKENS_MAX = 10_000_000_000;
 
 /** "2.2 million", "350,000": tokens for admins. */
@@ -90,11 +87,6 @@ export interface AiKeyTestResult {
   error: string | null;
 }
 
-export interface AiAllowanceSettings {
-  freeCap: { perDay: number; perMonth: number };
-  /** Tokens Free-plan users have used today and this month. */
-  freeUsed: { today: number; month: number };
-}
 
 /** What a failed key test means and what to do, from its error kind (D5, D9). */
 export function keyErrorAdvice(error: string | null): { title: string; fix: string; switches: boolean } {

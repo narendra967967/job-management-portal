@@ -547,6 +547,13 @@
       "when": 1795707790689,
       "tag": "0077_central_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795708987473,
+      "tag": "0078_per_user_ai_limits",
+      "breakpoints": true
     }
   ]
 }
