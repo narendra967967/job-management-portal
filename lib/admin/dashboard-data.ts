@@ -9,6 +9,7 @@ import "server-only";
 // the Dockerfile); job runs come from job_runs (lib/job-runs.ts).
 
 import { statfs } from "node:fs/promises";
+import { after } from "next/server";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import type { Point } from "@/components/admin/ui/charts";
@@ -100,23 +101,41 @@ async function timeSeries(source: SQL, distinct: boolean, tz: string, today: str
 /* ---------------- Amazon SES account (live, cached briefly) ---------------- */
 
 let sesCache: { at: number; value: SesAccountInfo | null } | null = null;
+let sesRefreshing = false;
 
-/** What SES says about the account right now, cached for 5 minutes; the last Test connection if AWS can't be reached. */
-async function sesAccount(stored: SesAccountInfo | null): Promise<SesAccountInfo | null> {
-  if (sesCache && Date.now() - sesCache.at < 5 * 60_000) return sesCache.value ?? stored;
-  const creds = await getSesCredentials();
-  if (!creds) return stored;
+/** Ask SES about the account and keep the answer for 5 minutes (null when AWS can't be reached). */
+async function refreshSesAccount(): Promise<void> {
+  if (sesRefreshing) return;
+  sesRefreshing = true;
   try {
-    const value = await Promise.race([
-      getSesAccount(creds),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4_000)),
-    ]);
+    const creds = await getSesCredentials();
+    const value = creds
+      ? await Promise.race([
+          getSesAccount(creds),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4_000)),
+        ])
+      : null;
     sesCache = { at: Date.now(), value };
-    return value;
   } catch {
     sesCache = { at: Date.now(), value: null };
-    return stored;
+  } finally {
+    sesRefreshing = false;
   }
+}
+
+/** What SES last said about the account, or the last Test connection. The live
+ *  call decrypts the SES secret, so it runs after the response, never inside the
+ *  render: in development React sends awaited server values to the browser as
+ *  debug info. A stale cache is refreshed for the next load. */
+function sesAccount(stored: SesAccountInfo | null): SesAccountInfo | null {
+  if (!sesCache || Date.now() - sesCache.at >= 5 * 60_000) {
+    try {
+      after(refreshSesAccount);
+    } catch {
+      void refreshSesAccount(); // outside a request (the check scripts)
+    }
+  }
+  return sesCache?.value ?? stored;
 }
 
 async function diskSize(): Promise<number | null> {
@@ -400,7 +419,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
 
   /* ---- email delivery ---- */
   const sesConfigured = !!(delivery.ses.region && delivery.ses.accessKeyId && delivery.ses.hasSecret);
-  const account = provider === "ses" && sesConfigured ? await sesAccount(delivery.ses.account) : null;
+  const account = provider === "ses" && sesConfigured ? sesAccount(delivery.ses.account) : null;
 
   /* ---- scheduled jobs (System block and Needs attention) ---- */
   const jobs: JobRun[] = JOBS.map((j) => {

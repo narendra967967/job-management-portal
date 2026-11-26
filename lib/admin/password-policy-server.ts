@@ -18,7 +18,17 @@ export interface ServerPasswordPolicy {
 
 /** Read the live policy from security_config (same fallbacks as settings-data). */
 export async function getServerPasswordPolicy(): Promise<ServerPasswordPolicy> {
-  const [s] = await db.select().from(securityConfig).limit(1);
+  // Policy columns only: sign-up and reset pages render this, and the row also holds the captcha secret.
+  const [s] = await db
+    .select({
+      pwMinLength: securityConfig.pwMinLength,
+      pwRequireUpper: securityConfig.pwRequireUpper,
+      pwRequireLower: securityConfig.pwRequireLower,
+      pwRequireNumber: securityConfig.pwRequireNumber,
+      pwRequireSpecial: securityConfig.pwRequireSpecial,
+    })
+    .from(securityConfig)
+    .limit(1);
   return {
     minLength: s?.pwMinLength ?? 8,
     requireUpper: s?.pwRequireUpper ?? true,

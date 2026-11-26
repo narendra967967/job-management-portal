@@ -14,7 +14,7 @@ import "server-only";
 //  - Server actions that call auth.api directly (sign-up, reset password) call
 //    verifyCaptcha() themselves; direct auth.api calls skip the hook.
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { APIError } from "better-auth/api";
 import { db } from "@/lib/db";
 import { securityConfig } from "@/db/schema";
@@ -56,10 +56,21 @@ async function activeCaptcha(): Promise<ActiveCaptcha | null> {
   return { siteKey: c.siteKey, secret: decryptSecret(c.secret) };
 }
 
-/** Site key for the browser, or null when no check is needed. */
+/** Site key for the browser, or null when no check is needed. Sign-in pages
+ *  render this, so it never reads the secret itself (in development React sends
+ *  awaited server values to the browser as debug info); "is it saved" is SQL. */
 export async function captchaSiteKey(): Promise<string | null> {
+  if (forcedOff()) return null;
   try {
-    return (await activeCaptcha())?.siteKey ?? null;
+    const [c] = await db
+      .select({
+        enabled: securityConfig.captchaEnabled,
+        siteKey: securityConfig.captchaSiteKey,
+        hasSecret: sql<boolean>`${securityConfig.captchaSecretCiphertext} is not null`,
+      })
+      .from(securityConfig)
+      .where(eq(securityConfig.id, "app"));
+    return c?.enabled && c.siteKey && c.hasSecret ? c.siteKey : null;
   } catch {
     return null;
   }

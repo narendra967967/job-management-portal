@@ -5,7 +5,7 @@ import "server-only";
 // decrypted here, on the server, to call the gateway; the admin screen only
 // ever learns whether each one is set.
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { paymentGateways } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
@@ -16,19 +16,21 @@ export const GATEWAY_IDS: GatewayId[] = ["razorpay"];
 
 type Row = typeof paymentGateways.$inferSelect;
 
-function toSettings(id: GatewayId, r: Row | undefined): GatewaySettings {
-  return {
-    id,
-    enabled: r?.enabled ?? false,
-    mode: r?.mode ?? "test",
-    keyId: r?.keyId ?? "",
-    hasKeySecret: !!r?.keySecretCiphertext,
-    hasWebhookSecret: !!r?.webhookSecretCiphertext,
-    lastTestOk: r?.lastTestOk ?? null,
-    lastTestAt: r?.lastTestAt ? r.lastTestAt.toISOString() : null,
-  };
-}
+// Everything a page needs, with "is the secret saved" worked out in SQL. Pages
+// read through these columns, never the whole row: in development React sends
+// awaited server values to the browser as debug info.
+const PUBLIC_COLUMNS = {
+  id: paymentGateways.id,
+  enabled: paymentGateways.enabled,
+  mode: paymentGateways.mode,
+  keyId: paymentGateways.keyId,
+  hasKeySecret: sql<boolean>`${paymentGateways.keySecretCiphertext} is not null`,
+  hasWebhookSecret: sql<boolean>`${paymentGateways.webhookSecretCiphertext} is not null`,
+  lastTestOk: paymentGateways.lastTestOk,
+  lastTestAt: paymentGateways.lastTestAt,
+};
 
+/** The whole row, secrets included: for server actions and the webhook only, never a page. */
 export async function getGatewayRow(id: GatewayId): Promise<Row | undefined> {
   const [r] = await db.select().from(paymentGateways).where(eq(paymentGateways.id, id));
   return r;
@@ -36,8 +38,28 @@ export async function getGatewayRow(id: GatewayId): Promise<Row | undefined> {
 
 /** Admin view of every gateway (no secrets). */
 export async function listGatewaySettings(): Promise<GatewaySettings[]> {
-  const rows = await db.select().from(paymentGateways);
-  return GATEWAY_IDS.map((id) => toSettings(id, rows.find((r) => r.id === id)));
+  const rows = await db.select(PUBLIC_COLUMNS).from(paymentGateways);
+  return GATEWAY_IDS.map((id) => {
+    const r = rows.find((x) => x.id === id);
+    return {
+      id,
+      enabled: r?.enabled ?? false,
+      mode: r?.mode ?? "test",
+      keyId: r?.keyId ?? "",
+      hasKeySecret: r?.hasKeySecret ?? false,
+      hasWebhookSecret: r?.hasWebhookSecret ?? false,
+      lastTestOk: r?.lastTestOk ?? null,
+      lastTestAt: r?.lastTestAt ? r.lastTestAt.toISOString() : null,
+    };
+  });
+}
+
+/** Whether checkout has a gateway to use (switched on, all three credentials
+ *  saved), without reading or decrypting a secret. For pages; activeGateway()
+ *  is for actually taking a payment. */
+export async function gatewayAvailable(): Promise<boolean> {
+  const [r] = await db.select(PUBLIC_COLUMNS).from(paymentGateways).where(eq(paymentGateways.id, "razorpay"));
+  return !!(r?.enabled && r.keyId && r.hasKeySecret && r.hasWebhookSecret);
 }
 
 /** All three credentials saved (needed before a gateway can be switched on). */

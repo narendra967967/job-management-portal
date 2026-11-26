@@ -22,7 +22,7 @@ import {
   type OfferPlan,
   type TaxSettings,
 } from "@/lib/billing-model";
-import { activeGateway } from "@/lib/payments/gateways";
+import { activeGateway, gatewayAvailable } from "@/lib/payments/gateways";
 import {
   RazorpayError,
   capturePayment,
@@ -88,10 +88,11 @@ export function taxOf(b: Awaited<ReturnType<typeof getBillingProfile>>): TaxSett
   return { gstRegistered: b.gstRegistered === true, taxRate: b.taxRate, pricesIncludeTax: b.pricesIncludeTax };
 }
 
-/** Online payment runs only with a gateway on AND Billing complete. */
+/** Online payment runs only with a gateway on AND Billing complete. Pages call
+ *  this, so it never decrypts the gateway secrets (startCheckout does). */
 export async function onlinePaymentAvailable(): Promise<boolean> {
-  const [gw, billing] = await Promise.all([activeGateway(), getBillingProfile()]);
-  return !!gw && billingReady(billing);
+  const [gw, billing] = await Promise.all([gatewayAvailable(), getBillingProfile()]);
+  return gw && billingReady(billing);
 }
 
 export interface CheckoutStart {

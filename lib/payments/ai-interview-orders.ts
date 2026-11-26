@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { aiInterviews, paymentOrders, user } from "@/db/schema";
 import { getBillingProfile } from "@/lib/billing-data";
 import { billingReady, billingSnapshot, formatPaise, taxSplit } from "@/lib/billing-model";
-import { activeGateway } from "@/lib/payments/gateways";
+import { activeGateway, gatewayAvailable } from "@/lib/payments/gateways";
 import { RazorpayError, capturePayment, createOrder, type RazorpayCreds, type RazorpayPayment } from "@/lib/payments/razorpay";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
@@ -40,8 +40,9 @@ export interface AiCheckoutStart {
 
 /** Whether online payment can run now (a gateway on and Billing complete). */
 export async function aiPaymentAvailable(): Promise<boolean> {
-  const [gw, billing] = await Promise.all([activeGateway(), getBillingProfile()]);
-  return !!gw && billingReady(billing);
+  // Pages call this, so no secret is read or decrypted (the checkout itself does that).
+  const [gw, billing] = await Promise.all([gatewayAvailable(), getBillingProfile()]);
+  return gw && billingReady(billing);
 }
 
 /** Create our order and the gateway's for a pending_payment booking. */
