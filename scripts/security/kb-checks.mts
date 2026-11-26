@@ -160,6 +160,8 @@ const answered: [string, string][] = [
   ["How does a user practice for an interview from a lead?", "Interview practice on leads"],
   ["Why did a lead with an interview date not go stale?", "Interview practice on leads"],
   ["Why is our OpenAI bill so high this month?", "AI usage page"],
+  ["What happens when the AI key runs out of credit?", "AI keys, backup keys"],
+  ["How do I test the API key?", "AI keys, backup keys"],
   ["Where do I set the price per million tokens for a model?", "AI usage page"],
   ["Why does a model price say AI estimate?", "AI usage page"],
   ["How do I switch email sending to Amazon SES?", "Amazon SES"],

@@ -2,8 +2,8 @@
 
 // Admin → Settings → AI: one AI area (App AI or Mock interviews AI) with its
 // primary and backup keys, models and a real test for each key
-// (docs/central-ai/spec.md D2–D9). Phase 1: mock data; saving and testing are
-// simulated until phase 3 wires them.
+// (docs/central-ai/spec.md D2–D9). Used in Settings → AI and, for Mock
+// interviews AI, in Module settings too; both save the same rows.
 
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, KeyRound, Wand2, XCircle } from "lucide-react";
@@ -13,6 +13,7 @@ import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Field, SaveRow, SubHead, selectCls } from "@/components/admin/settings/form-bits";
+import { saveAiAreaAction, testAiKeyAction } from "@/actions/admin-ai-keys";
 import { AI_FEATURES } from "@/lib/ai-usage-model";
 import {
   AI_AREA_LABELS,
@@ -20,6 +21,7 @@ import {
   AI_PROVIDER_LABELS,
   AI_SLOT_LABELS,
   keyErrorAdvice,
+  MODEL_NAME_RE,
   type AiArea,
   type AiAreaSettings,
   type AiKeySlot,
@@ -56,16 +58,21 @@ export function KeyTestResultPanel({ result, slot }: { result: AiKeyTestResult |
           <CheckCircle2 className="size-4" aria-hidden /> Working
         </p>
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">Answered by</dt>
-          <dd className="font-mono break-all">{result.model ?? "unknown"}</dd>
-          <dt className="text-muted-foreground">Time</dt>
-          <dd className="tabular-nums">{(result.ms / 1000).toFixed(1)} s</dd>
-          <dt className="text-muted-foreground">Tokens</dt>
-          <dd className="tabular-nums">
-            {result.tokensIn} in, {result.tokensOut} out
-          </dd>
-          <dt className="text-muted-foreground">Reply</dt>
-          <dd className="break-words">&ldquo;{result.reply ?? ""}&rdquo;</dd>
+          {/* A test from before central AI kept only whether it worked. */}
+          {result.model && (
+            <>
+              <dt className="text-muted-foreground">Answered by</dt>
+              <dd className="font-mono break-all">{result.model}</dd>
+              <dt className="text-muted-foreground">Time</dt>
+              <dd className="tabular-nums">{(result.ms / 1000).toFixed(1)} s</dd>
+              <dt className="text-muted-foreground">Tokens</dt>
+              <dd className="tabular-nums">
+                {result.tokensIn} in, {result.tokensOut} out
+              </dd>
+              <dt className="text-muted-foreground">Reply</dt>
+              <dd className="break-words">&ldquo;{result.reply ?? ""}&rdquo;</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Tested</dt>
           <dd>{when}</dd>
         </dl>
@@ -114,11 +121,15 @@ function KeySlotEditor({
 
   async function test() {
     setTesting(true);
-    // Phase 1: simulated. Phase 3 makes a real call with the saved key.
-    await new Promise((r) => setTimeout(r, 900));
-    setResult(data.lastTest ? { ...data.lastTest, at: new Date().toISOString() } : null);
-    setTesting(false);
-    toast.info("Preview", "The test is simulated until the AI engine is wired (phase 3).");
+    try {
+      const r = await testAiKeyAction({ area, slot });
+      if (!r.ok) toast.error("Couldn't test", r.error);
+      else setResult(r.result);
+    } catch {
+      toast.error("Couldn't test", "Something went wrong. Try again.");
+    } finally {
+      setTesting(false);
+    }
   }
 
   return (
@@ -217,23 +228,46 @@ function GroupModels({ value, onChange, hasBackup }: { value: NonNullable<AiArea
   );
 }
 
-export function AiAreaCard({ area, initial }: { area: AiArea; initial: AiAreaSettings }) {
-  const [primary, setPrimary] = useState<Draft>({ provider: initial.primary.provider, key: "", remove: false });
-  const [backup, setBackup] = useState<Draft>({ provider: initial.backup.provider, key: "", remove: false });
-  const [groups, setGroups] = useState(initial.groups);
-  const [models, setModels] = useState(initial.models ?? { primary: "", backup: "" });
+export function AiAreaCard({ area, initial: first }: { area: AiArea; initial: AiAreaSettings }) {
+  const [initial, setInitial] = useState(first);
+  // Bumped after a save so each key's panel starts again from the saved state.
+  const [version, setVersion] = useState(0);
+  const [primary, setPrimary] = useState<Draft>({ provider: first.primary.provider, key: "", remove: false });
+  const [backup, setBackup] = useState<Draft>({ provider: first.backup.provider, key: "", remove: false });
+  const [groups, setGroups] = useState(first.groups);
+  const [models, setModels] = useState(first.models ?? { primary: "", backup: "" });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
   const hasBackup = (!!initial.backup.keyLast4 && !backup.remove) || backup.key.trim().length >= 20;
 
   async function save() {
+    const typed = [primary.key, backup.key].find((k) => k && k.trim().length < 20);
+    if (typed) return setError("That doesn't look like a full API key.");
+    const names = area === "app" && groups ? Object.values(groups).flatMap((g) => [g.primary, g.backup]) : [models.primary, models.backup];
+    if (names.some((n) => !MODEL_NAME_RE.test(n.trim()))) return setError("Model names use letters, numbers and . _ / : - only, up to 120 characters.");
+    setError("");
     setBusy(true);
-    // Phase 1: nothing is stored yet.
-    await new Promise((r) => setTimeout(r, 500));
-    setBusy(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
-    toast.info("Preview", "Saving is wired with the new tables (phases 2 and 3).");
+    try {
+      const res = await saveAiAreaAction({
+        area,
+        primary: { provider: primary.provider, key: primary.key.trim(), remove: false },
+        backup: { provider: backup.provider, key: backup.key.trim(), remove: backup.remove },
+        ...(area === "app" ? { groups } : { models }),
+      });
+      if (!res.ok) return setError(res.error);
+      const next = res.areas[area];
+      setInitial(next);
+      setPrimary({ provider: next.primary.provider, key: "", remove: false });
+      setBackup({ provider: next.backup.provider, key: "", remove: false });
+      setVersion((v) => v + 1);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch {
+      setError("Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -259,6 +293,7 @@ export function AiAreaCard({ area, initial }: { area: AiArea; initial: AiAreaSet
 
       <div className="mt-4 grid gap-3 @2xl:grid-cols-2">
         <KeySlotEditor
+          key={`primary-${version}`}
           area={area}
           slot="primary"
           data={initial.primary}
@@ -268,6 +303,7 @@ export function AiAreaCard({ area, initial }: { area: AiArea; initial: AiAreaSet
           onModel={(v) => setModels((m) => ({ ...m, primary: v }))}
         />
         <KeySlotEditor
+          key={`backup-${version}`}
           area={area}
           slot="backup"
           data={initial.backup}
@@ -286,7 +322,7 @@ export function AiAreaCard({ area, initial }: { area: AiArea; initial: AiAreaSet
         />
       )}
 
-      <SaveRow busy={busy} saved={saved} error="" onSave={save} />
+      <SaveRow busy={busy} saved={saved} error={error} onSave={save} />
     </section>
   );
 }

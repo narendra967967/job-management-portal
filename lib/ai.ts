@@ -1,24 +1,28 @@
 import "server-only";
 
-// AI provider client. Reads the acting user's provider/model/key from
-// user_settings (the key is decrypted from ciphertext, per-user), then calls the
-// provider's REST API directly (no SDK dependency; supports OpenAI + Anthropic).
-// Admin-side AI (the knowledge base agent) uses the admin key in app_ai_config
-// instead, through adminAiComplete; users' features never touch it.
-// Server-only — the key never reaches the client.
+// AI provider client. Every call runs on the central keys admin sets in
+// Settings → AI (docs/central-ai/spec.md): the App AI keys for user features
+// and admin tools, the Mock interviews AI keys for interviews. Each area has a
+// primary and an optional backup key; a call tries the primary and moves to
+// the backup on the failures listed in D5, skipping a refused or out-of-credit
+// primary for 10 minutes (D6). App AI picks its model by the feature's group
+// (D4). Every attempt is logged in AI usage with the key that made it (D7).
+// Calls the providers' REST APIs directly (no SDK). Server-only: keys never
+// reach the client.
 
-import { eq } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { appAiConfig, mockInterviewConfig, userSettings as settingsT } from "@/db/schema";
-import { decryptSecret } from "@/lib/crypto";
-import { AI_PROVIDER_DEFAULT_MODEL, type AiProvider } from "@/lib/types";
+import { getAreaKeys, modelFor, skipPrimary, type AreaKey } from "@/lib/ai-keys";
+import { onAiBackupUsed, onAiKeysFailing } from "@/lib/ai-alerts";
 import { logAiUsage } from "@/lib/ai-usage";
 import { aiErrorKind, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
+import { featureGroup, type AiArea, type AiKeyTestResult, type AiSlot } from "@/lib/central-ai-model";
+import type { AiProvider } from "@/lib/types";
 
-/** Thrown when the user hasn't configured an AI key in Settings. */
+/** Thrown when App AI has no key (admin Settings → AI). */
 export const AI_NOT_CONFIGURED = "AI_NOT_CONFIGURED";
-/** Thrown when admin Settings → AI has no admin key. */
+/** Thrown by admin-side AI when App AI has no key. */
 export const ADMIN_AI_NOT_CONFIGURED = "ADMIN_AI_NOT_CONFIGURED";
+/** Thrown when Mock interviews AI has no key. */
+export const MODULE_AI_NOT_CONFIGURED = "MODULE_AI_NOT_CONFIGURED";
 
 interface UserAi {
   provider: AiProvider;
@@ -45,9 +49,24 @@ interface CallResult {
   tokensIn: number;
   tokensCached: number;
   tokensOut: number;
+  /** The model that answered, as the provider reports it. */
+  model?: string;
+}
+
+/** A provider answered with an error status. The message keeps the old "X error 429: …" shape. */
+class AiHttpError extends Error {
+  constructor(
+    label: string,
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`${label} error ${status}: ${body.slice(0, 200)}`);
+    this.name = "AiHttpError";
+  }
 }
 
 function usageFromOpenAi(data: {
+  model?: string;
   choices?: { message?: { content?: string } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 }): CallResult {
@@ -56,10 +75,12 @@ function usageFromOpenAi(data: {
     tokensIn: Number(data.usage?.prompt_tokens ?? 0),
     tokensCached: Number(data.usage?.prompt_tokens_details?.cached_tokens ?? 0),
     tokensOut: Number(data.usage?.completion_tokens ?? 0),
+    model: data.model,
   };
 }
 
 function usageFromAnthropic(data: {
+  model?: string;
   content?: { text?: string }[];
   usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number };
 }): CallResult {
@@ -69,15 +90,14 @@ function usageFromAnthropic(data: {
     tokensIn: Number(data.usage?.input_tokens ?? 0) + Number(data.usage?.cache_read_input_tokens ?? 0),
     tokensCached: Number(data.usage?.cache_read_input_tokens ?? 0),
     tokensOut: Number(data.usage?.output_tokens ?? 0),
+    model: data.model,
   };
 }
 
+type LogTag = { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null; keySlot?: AiSlot; fallbackReason?: string | null };
+
 /** Run one provider call and log it (ok or failed), then pass on the result or the error. */
-async function logged<T extends CallResult>(
-  ai: UserAi,
-  tag: { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null },
-  call: () => Promise<T>,
-): Promise<T> {
+async function logged<T extends CallResult>(ai: UserAi, tag: LogTag, call: () => Promise<T>): Promise<T> {
   const started = Date.now();
   try {
     const r = await call();
@@ -89,42 +109,100 @@ async function logged<T extends CallResult>(
   }
 }
 
-async function getUserAi(userId: string): Promise<UserAi> {
-  const [s] = await db
-    .select({
-      provider: settingsT.aiProvider,
-      model: settingsT.aiModel,
-      ciphertext: settingsT.aiKeyCiphertext,
-    })
-    .from(settingsT)
-    .where(eq(settingsT.userId, userId));
+/* ------------------------------------------------------------------ */
+/* Failover (D5, D6)                                                   */
+/* ------------------------------------------------------------------ */
 
-  if (!s?.ciphertext) throw new Error(AI_NOT_CONFIGURED);
-  const provider = s.provider ?? "openai";
-  return {
-    provider,
-    model: s.model?.trim() || AI_PROVIDER_DEFAULT_MODEL[provider],
-    key: decryptSecret(s.ciphertext),
-  };
+interface Failure {
+  /** Short reason, as AI usage shows it. */
+  kind: string;
+  /** Move to the backup key. */
+  switches: boolean;
+  /** Skip the primary for 10 minutes (refused or out of credit). */
+  skip: boolean;
+  /** A plain rate limit: retry the primary once first. */
+  rateLimited: boolean;
 }
 
-async function getAdminAi(): Promise<UserAi> {
-  const [c] = await db
-    .select({
-      provider: appAiConfig.adminProvider,
-      model: appAiConfig.adminModel,
-      ciphertext: appAiConfig.adminKeyCiphertext,
-    })
-    .from(appAiConfig)
-    .limit(1);
+const SKIP_MINUTES = 10;
+const RATE_RETRY_MS = 1500;
 
-  if (!c?.ciphertext) throw new Error(ADMIN_AI_NOT_CONFIGURED);
-  return {
-    provider: c.provider,
-    model: c.model?.trim() || AI_PROVIDER_DEFAULT_MODEL[c.provider],
-    key: decryptSecret(c.ciphertext),
-  };
+/** What a failed call means for failover (D5). */
+export function classifyAiFailure(err: unknown): Failure {
+  const kind = aiErrorKind(err);
+  const f = (switches: boolean, skip = false, rateLimited = false): Failure => ({ kind, switches, skip, rateLimited });
+  if (err instanceof AiHttpError) {
+    const s = err.status;
+    if (s === 401 || s === 403 || s === 402) return f(true, true);
+    if (s === 429) return /insufficient_quota|quota|credit|billing/i.test(err.body) ? f(true, true) : f(true, false, true);
+    if (s === 404 || s === 500 || s === 502 || s === 503 || s === 504 || s === 529) return f(true);
+    return f(false); // 400 and the rest: the backup would fail the same way
+  }
+  if (kind === "timeout" || kind === "network") return f(true);
+  return f(false);
 }
+
+/**
+ * Run a call on an area's keys: the primary first (unless it's being skipped),
+ * then the backup when the primary fails in a way that switches (D5).
+ * Returns the reply and which key and model answered.
+ */
+async function runArea<T extends CallResult>(
+  area: AiArea,
+  group: string,
+  tag: Omit<LogTag, "keySlot" | "fallbackReason">,
+  call: (ai: UserAi) => Promise<T>,
+  notConfigured: string,
+): Promise<{ r: T; ai: UserAi; slot: AiSlot }> {
+  const keys = await getAreaKeys(area);
+  if (!keys.primary && !keys.backup) throw new Error(notConfigured);
+  const resolve = (k: AreaKey): UserAi => ({ provider: k.provider, key: k.key, model: modelFor(k, group) });
+  const skipping = !!keys.primary && !!keys.backup && !!keys.skipPrimaryUntil && keys.skipPrimaryUntil.getTime() > Date.now();
+  let reason: string | null = !keys.primary ? "no_primary" : skipping ? "primary_skipped" : null;
+
+  if (keys.primary && !skipping) {
+    const ai = resolve(keys.primary);
+    const attempt = () => logged(ai, { ...tag, keySlot: "primary" }, () => call(ai));
+    try {
+      return { r: await attempt(), ai, slot: "primary" };
+    } catch (first) {
+      let err: unknown = first;
+      let f = classifyAiFailure(err);
+      if (f.rateLimited) {
+        await new Promise((res) => setTimeout(res, RATE_RETRY_MS));
+        try {
+          return { r: await attempt(), ai, slot: "primary" };
+        } catch (second) {
+          err = second;
+          f = classifyAiFailure(err);
+        }
+      }
+      if (!f.switches) throw err;
+      if (!keys.backup) {
+        void onAiKeysFailing(area, f.kind);
+        throw err;
+      }
+      if (f.skip) await skipPrimary(area, SKIP_MINUTES);
+      reason = f.kind;
+    }
+  }
+
+  const backup = keys.backup!;
+  const ai = resolve(backup);
+  try {
+    const r = await logged(ai, { ...tag, keySlot: "backup", fallbackReason: reason }, () => call(ai));
+    void onAiBackupUsed(area, reason ?? "primary_failed");
+    return { r, ai, slot: "backup" };
+  } catch (err) {
+    const f = classifyAiFailure(err);
+    if (f.switches) void onAiKeysFailing(area, f.kind);
+    throw err;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Providers                                                           */
+/* ------------------------------------------------------------------ */
 
 /**
  * The token and temperature fields for an OpenAI-style chat request. OpenAI's
@@ -141,14 +219,12 @@ export function generationFields(url: string, model: string, maxTokens: number, 
   return url.includes("openrouter") ? { max_tokens: limit, reasoning: { effort } } : { max_completion_tokens: limit, reasoning_effort: effort };
 }
 
-async function callOpenAI(
-  ai: UserAi,
-  system: string,
-  user: string,
-  maxTokens: number,
-  opts: AiCallOptions = {},
-): Promise<CallResult> {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_HEADERS = { "HTTP-Referer": "https://github.com/job-management-portal", "X-Title": "Jobtiva" };
+
+async function callOpenAI(ai: UserAi, system: string, user: string, maxTokens: number, opts: AiCallOptions = {}): Promise<CallResult> {
+  const res = await fetch(OPENAI_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -156,7 +232,7 @@ async function callOpenAI(
     },
     body: JSON.stringify({
       model: ai.model,
-      ...generationFields("https://api.openai.com/v1/chat/completions", ai.model, maxTokens, opts.temperature ?? 0.4),
+      ...generationFields(OPENAI_URL, ai.model, maxTokens, opts.temperature ?? 0.4),
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -164,33 +240,23 @@ async function callOpenAI(
     }),
     signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
   });
-  if (!res.ok) {
-    throw new Error(`OpenAI error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
-  const data = await res.json();
-  return usageFromOpenAi(data);
+  if (!res.ok) throw new AiHttpError("OpenAI", res.status, await res.text());
+  return usageFromOpenAi(await res.json());
 }
 
 // OpenRouter is OpenAI-compatible; same request/response shape, different base
 // URL + Bearer key. The Referer/Title headers are optional attribution only.
-async function callOpenRouter(
-  ai: UserAi,
-  system: string,
-  user: string,
-  maxTokens: number,
-  opts: AiCallOptions = {},
-): Promise<CallResult> {
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+async function callOpenRouter(ai: UserAi, system: string, user: string, maxTokens: number, opts: AiCallOptions = {}): Promise<CallResult> {
+  const res = await fetch(OPENROUTER_URL, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${ai.key}`,
-      "HTTP-Referer": "https://github.com/job-management-portal",
-      "X-Title": "Jobtiva",
+      ...OPENROUTER_HEADERS,
     },
     body: JSON.stringify({
       model: ai.model,
-      ...generationFields("https://openrouter.ai/api/v1/chat/completions", ai.model, maxTokens, opts.temperature ?? 0.4),
+      ...generationFields(OPENROUTER_URL, ai.model, maxTokens, opts.temperature ?? 0.4),
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -198,22 +264,11 @@ async function callOpenRouter(
     }),
     signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
   });
-  if (!res.ok) {
-    throw new Error(
-      `OpenRouter error ${res.status}: ${(await res.text()).slice(0, 200)}`,
-    );
-  }
-  const data = await res.json();
-  return usageFromOpenAi(data);
+  if (!res.ok) throw new AiHttpError("OpenRouter", res.status, await res.text());
+  return usageFromOpenAi(await res.json());
 }
 
-async function callAnthropic(
-  ai: UserAi,
-  system: string,
-  user: string,
-  maxTokens: number,
-  opts: AiCallOptions = {},
-): Promise<CallResult> {
+async function callAnthropic(ai: UserAi, system: string, user: string, maxTokens: number, opts: AiCallOptions = {}): Promise<CallResult> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -230,19 +285,11 @@ async function callAnthropic(
     }),
     signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
   });
-  if (!res.ok) {
-    throw new Error(`Anthropic error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
+  if (!res.ok) throw new AiHttpError("Anthropic", res.status, await res.text());
   return usageFromAnthropic(await res.json());
 }
 
-function complete(
-  ai: UserAi,
-  system: string,
-  user: string,
-  maxTokens: number,
-  opts: AiCallOptions,
-): Promise<CallResult> {
+function complete(ai: UserAi, system: string, user: string, maxTokens: number, opts: AiCallOptions): Promise<CallResult> {
   switch (ai.provider) {
     case "anthropic":
       return callAnthropic(ai, system, user, maxTokens, opts);
@@ -253,36 +300,43 @@ function complete(
   }
 }
 
-/** Run one system+user prompt against the user's configured provider. */
-export async function aiComplete(
-  userId: string,
-  system: string,
-  user: string,
-  maxTokens: number,
-  opts: AiCallOptions & AiUsageTag,
-): Promise<string> {
-  const ai = await getUserAi(userId);
-  return (await logged(ai, { feature: opts.feature, keyKind: "user", userId }, () => complete(ai, system, user, maxTokens, opts))).text;
+/* ------------------------------------------------------------------ */
+/* App AI                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Run one system+user prompt for a user's feature, on the App AI keys with its group's model. */
+export async function aiComplete(userId: string, system: string, user: string, maxTokens: number, opts: AiCallOptions & AiUsageTag): Promise<string> {
+  const { r } = await runArea(
+    "app",
+    featureGroup(opts.feature),
+    { feature: opts.feature, keyKind: "admin", userId },
+    (ai) => complete(ai, system, user, maxTokens, opts),
+    AI_NOT_CONFIGURED,
+  );
+  return r.text;
 }
 
-/** Run one system+user prompt on the admin key (admin Settings → AI). */
+/** Run one system+user prompt for an admin tool, on the App AI keys with the Admin group's model. */
 export async function adminAiComplete(
   system: string,
   user: string,
   maxTokens: number,
   opts: AiCallOptions & AiUsageTag & { userId?: string | null },
 ): Promise<string> {
-  const ai = await getAdminAi();
-  return (await logged(ai, { feature: opts.feature, keyKind: "admin", userId: opts.userId }, () => complete(ai, system, user, maxTokens, opts))).text;
+  const { r } = await runArea(
+    "app",
+    "admin",
+    { feature: opts.feature, keyKind: "admin", userId: opts.userId },
+    (ai) => complete(ai, system, user, maxTokens, opts),
+    ADMIN_AI_NOT_CONFIGURED,
+  );
+  return r.text;
 }
 
-/** Whether the user has saved an AI key (no decryption, no provider call). */
-export async function userHasAiKey(userId: string): Promise<boolean> {
-  const [s] = await db
-    .select({ ciphertext: settingsT.aiKeyCiphertext })
-    .from(settingsT)
-    .where(eq(settingsT.userId, userId));
-  return !!s?.ciphertext;
+/** Whether App AI has a key at all (no decryption, no provider call). */
+export async function aiAvailable(): Promise<boolean> {
+  const k = await getAreaKeys("app");
+  return !!(k.primary || k.backup);
 }
 
 /* ------------------------------------------------------------------ */
@@ -297,25 +351,13 @@ export interface VisionImage {
   mimeType: string;
 }
 
-async function callOpenAIVision(
-  ai: UserAi,
-  base: string,
-  system: string,
-  userText: string,
-  images: VisionImage[],
-  maxTokens: number,
-): Promise<CallResult> {
+async function callOpenAIVision(ai: UserAi, base: string, system: string, userText: string, images: VisionImage[], maxTokens: number): Promise<CallResult> {
   const res = await fetch(base, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${ai.key}`,
-      ...(base.includes("openrouter")
-        ? {
-            "HTTP-Referer": "https://github.com/job-management-portal",
-            "X-Title": "Jobtiva",
-          }
-        : {}),
+      ...(base.includes("openrouter") ? OPENROUTER_HEADERS : {}),
     },
     body: JSON.stringify({
       model: ai.model,
@@ -339,20 +381,11 @@ async function callOpenAIVision(
       ],
     }),
   });
-  if (!res.ok) {
-    throw new Error(`AI error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
-  const data = await res.json();
-  return usageFromOpenAi(data);
+  if (!res.ok) throw new AiHttpError("AI", res.status, await res.text());
+  return usageFromOpenAi(await res.json());
 }
 
-async function callAnthropicVision(
-  ai: UserAi,
-  system: string,
-  userText: string,
-  images: VisionImage[],
-  maxTokens: number,
-): Promise<CallResult> {
+async function callAnthropicVision(ai: UserAi, system: string, userText: string, images: VisionImage[], maxTokens: number): Promise<CallResult> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -382,18 +415,15 @@ async function callAnthropicVision(
       ],
     }),
   });
-  if (!res.ok) {
-    throw new Error(`Anthropic error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
+  if (!res.ok) throw new AiHttpError("Anthropic", res.status, await res.text());
   return usageFromAnthropic(await res.json());
 }
 
 /**
- * Run one system + (text + images) prompt against the user's provider. Several
- * images are sent in order in one message (e.g. slices of a long screenshot).
- * Requires
- * the configured model to be vision-capable (e.g. gpt-4o/-mini, Claude 5, or a
- * vision model on OpenRouter); a non-vision model surfaces the provider's error.
+ * Run one system + (text + images) prompt on the App AI keys, with the
+ * feature's group model (Reading). Several images are sent in order in one
+ * message (e.g. slices of a long screenshot). The model must be
+ * vision-capable; a non-vision model surfaces the provider's error.
  */
 export async function aiCompleteVision(
   userId: string,
@@ -403,29 +433,30 @@ export async function aiCompleteVision(
   maxTokens: number,
   tag: AiUsageTag,
 ): Promise<string> {
-  const ai = await getUserAi(userId);
-  const call = () => {
-    switch (ai.provider) {
-      case "anthropic":
-        return callAnthropicVision(ai, system, userText, images, maxTokens);
-      case "openrouter":
-        return callOpenAIVision(ai, "https://openrouter.ai/api/v1/chat/completions", system, userText, images, maxTokens);
-      default:
-        return callOpenAIVision(ai, "https://api.openai.com/v1/chat/completions", system, userText, images, maxTokens);
-    }
-  };
-  return (await logged(ai, { feature: tag.feature, keyKind: "user", userId }, call)).text;
+  const { r } = await runArea(
+    "app",
+    featureGroup(tag.feature),
+    { feature: tag.feature, keyKind: "admin", userId },
+    (ai) => {
+      switch (ai.provider) {
+        case "anthropic":
+          return callAnthropicVision(ai, system, userText, images, maxTokens);
+        case "openrouter":
+          return callOpenAIVision(ai, OPENROUTER_URL, system, userText, images, maxTokens);
+        default:
+          return callOpenAIVision(ai, OPENAI_URL, system, userText, images, maxTokens);
+      }
+    },
+    AI_NOT_CONFIGURED,
+  );
+  return r.text;
 }
 
 /* ------------------------------------------------------------------ */
-/* Mock interviews — the module's own key (Admin → Mock interviews →    */
-/* Module settings → AI service). Separate from users' keys and the     */
-/* admin key, so its use and cost are counted on their own. Returns the */
-/* tokens used with the text.                                          */
+/* Mock interviews AI — the interview area's own keys, so its use and  */
+/* cost are counted on their own. Returns the tokens used with the     */
+/* text, and the provider and model that answered.                     */
 /* ------------------------------------------------------------------ */
-
-/** Thrown when Module settings has no AI key. */
-export const MODULE_AI_NOT_CONFIGURED = "MODULE_AI_NOT_CONFIGURED";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -450,15 +481,6 @@ export interface ModuleAiOptions extends AiCallOptions, AiUsageTag {
   userId?: string | null;
 }
 
-async function getModuleAi(): Promise<UserAi> {
-  const [c] = await db
-    .select({ provider: mockInterviewConfig.aiProvider, model: mockInterviewConfig.aiModel, ciphertext: mockInterviewConfig.aiKeyCiphertext })
-    .from(mockInterviewConfig)
-    .where(eq(mockInterviewConfig.id, "app"));
-  if (!c?.ciphertext) throw new Error(MODULE_AI_NOT_CONFIGURED);
-  return { provider: c.provider, model: c.model?.trim() || AI_PROVIDER_DEFAULT_MODEL[c.provider], key: decryptSecret(c.ciphertext) };
-}
-
 /**
  * OpenAI's newer reasoning models (gpt-5…, gpt-6…, o-series) take
  * max_completion_tokens, no temperature, and a reasoning effort. Interviews
@@ -472,14 +494,14 @@ export function reasoningEffortFor(model: string): string | null {
   return null;
 }
 
-async function chatOpenAiLike(url: string, ai: UserAi, system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<Omit<ModuleAiResult, "provider" | "model">> {
+async function chatOpenAiLike(url: string, ai: UserAi, system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<CallResult> {
   const effort = reasoningEffortFor(ai.model);
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${ai.key}`,
-      ...(url.includes("openrouter") ? { "HTTP-Referer": "https://github.com/job-management-portal", "X-Title": "Jobtiva" } : {}),
+      ...(url.includes("openrouter") ? OPENROUTER_HEADERS : {}),
     },
     body: JSON.stringify({
       model: ai.model,
@@ -493,17 +515,11 @@ async function chatOpenAiLike(url: string, ai: UserAi, system: string, turns: Ch
     }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
   });
-  if (!res.ok) throw new Error(`AI error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
-  return {
-    text: (data.choices?.[0]?.message?.content ?? "").trim(),
-    tokensIn: Number(data.usage?.prompt_tokens ?? 0),
-    tokensCached: Number(data.usage?.prompt_tokens_details?.cached_tokens ?? 0),
-    tokensOut: Number(data.usage?.completion_tokens ?? 0),
-  };
+  if (!res.ok) throw new AiHttpError("AI", res.status, await res.text());
+  return usageFromOpenAi(await res.json());
 }
 
-async function chatAnthropic(ai: UserAi, system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<Omit<ModuleAiResult, "provider" | "model">> {
+async function chatAnthropic(ai: UserAi, system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<CallResult> {
   // Anthropic wants the conversation to start with the user.
   const messages = turns[0]?.role === "assistant" ? [{ role: "user" as const, content: "(The interview begins.)" }, ...turns] : turns;
   const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -518,43 +534,61 @@ async function chatAnthropic(ai: UserAi, system: string, turns: ChatTurn[], maxT
     }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
   });
-  if (!res.ok) throw new Error(`Anthropic error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
-  return {
-    text: (data.content?.[0]?.text ?? "").trim(),
-    // Anthropic reports cache reads separately from input_tokens.
-    tokensIn: Number(data.usage?.input_tokens ?? 0) + Number(data.usage?.cache_read_input_tokens ?? 0),
-    tokensCached: Number(data.usage?.cache_read_input_tokens ?? 0),
-    tokensOut: Number(data.usage?.output_tokens ?? 0),
-  };
+  if (!res.ok) throw new AiHttpError("Anthropic", res.status, await res.text());
+  return usageFromAnthropic(await res.json());
 }
 
-/** One call on the Mock interviews module key: a system prompt and the conversation so far. */
+/** One call on the Mock interviews AI keys: a system prompt and the conversation so far. */
 export async function moduleAiChat(system: string, turns: ChatTurn[], maxTokens: number, opts: ModuleAiOptions): Promise<ModuleAiResult> {
-  const ai = await getModuleAi();
-  const r = await logged(ai, { feature: opts.feature, keyKind: "module", userId: opts.userId }, () =>
-    ai.provider === "anthropic"
-      ? chatAnthropic(ai, system, turns, maxTokens, opts)
-      : chatOpenAiLike(
-          ai.provider === "openrouter" ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions",
-          ai,
-          system,
-          turns,
-          maxTokens,
-          opts,
-        ),
+  const { r, ai } = await runArea(
+    "interviews",
+    "default",
+    { feature: opts.feature, keyKind: "module", userId: opts.userId },
+    (k) =>
+      k.provider === "anthropic"
+        ? chatAnthropic(k, system, turns, maxTokens, opts)
+        : chatOpenAiLike(k.provider === "openrouter" ? OPENROUTER_URL : OPENAI_URL, k, system, turns, maxTokens, opts),
+    MODULE_AI_NOT_CONFIGURED,
   );
-  return { ...r, provider: ai.provider, model: ai.model };
+  return { text: r.text, tokensIn: r.tokensIn, tokensCached: r.tokensCached, tokensOut: r.tokensOut, provider: ai.provider, model: ai.model };
 }
 
-/** Module settings → Test connection: a tiny request with the saved key. */
-export async function testModuleAi(): Promise<{ ok: true; model: string } | { ok: false; error: string }> {
-  try {
-    const r = await moduleAiChat("Reply with the single word OK.", [{ role: "user", content: "Ping" }], 5, { timeoutMs: 20_000, temperature: 0, feature: "module_key_test" });
-    return { ok: true, model: r.model };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg === MODULE_AI_NOT_CONFIGURED) return { ok: false, error: "Save an API key first." };
-    return { ok: false, error: msg.replace(/sk-[A-Za-z0-9_-]+/g, "sk-…").slice(0, 200) };
+/* ------------------------------------------------------------------ */
+/* Key tests (D9)                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Thrown when the slot being tested has no saved key. */
+export const AI_KEY_NOT_SAVED = "AI_KEY_NOT_SAVED";
+
+/**
+ * Settings → AI → Test key: a tiny real call with one saved key, once for
+ * each different model it's set to use, so a wrong model name shows up too.
+ * No failover: this tests that key alone.
+ */
+export async function testAiKey(area: AiArea, slot: AiSlot): Promise<AiKeyTestResult> {
+  const keys = await getAreaKeys(area);
+  const k = slot === "primary" ? keys.primary : keys.backup;
+  if (!k) throw new Error(AI_KEY_NOT_SAVED);
+  const groups = area === "app" ? ["quick", "writing", "reading", "admin"] : ["default"];
+  const models = [...new Set(groups.map((g) => modelFor(k, g)))];
+  const started = Date.now();
+  let tokensIn = 0;
+  let tokensOut = 0;
+  const answered: string[] = [];
+  let reply: string | null = null;
+  for (const model of models) {
+    const ai: UserAi = { provider: k.provider, key: k.key, model };
+    try {
+      const r = await logged(ai, { feature: area === "app" ? "key_test" : "module_key_test", keyKind: area === "app" ? "admin" : "module", keySlot: slot }, () =>
+        complete(ai, "Reply with the single word OK.", "Test", 16, { timeoutMs: 20_000, temperature: 0 }),
+      );
+      tokensIn += r.tokensIn;
+      tokensOut += r.tokensOut;
+      answered.push(r.model || model);
+      reply = r.text.slice(0, 80);
+    } catch (err) {
+      return { ok: false, at: new Date().toISOString(), model, ms: Date.now() - started, tokensIn, tokensOut, reply: null, error: classifyAiFailure(err).kind };
+    }
   }
+  return { ok: true, at: new Date().toISOString(), model: answered.join(", "), ms: Date.now() - started, tokensIn, tokensOut, reply, error: null };
 }

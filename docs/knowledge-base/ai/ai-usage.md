@@ -11,11 +11,11 @@ When the OpenAI or OpenRouter bill is high one month, **Monitoring → AI usage*
 
 | Key | What uses it |
 |---|---|
-| User's own key | Everything a user runs from their own AI settings: fit scores, job summaries, outreach drafts, Add with AI, the résumé ATS check, salary insight, interview topic suggestions, and the AI reader for forwarded job alerts |
-| Admin key | The knowledge base assistant (Settings → AI) |
-| Mock interviews key | The question plan, the interviewer's replies and the report for each AI interview (Module settings) |
+| App key | Every user feature (fit scores, job summaries, outreach drafts, Add with AI, the résumé ATS check, salary insight, interview topic suggestions, the AI reader for forwarded job alerts) and the admin tools, on the App AI keys in Settings → AI |
+| Mock interviews key | The question plan, the interviewer's replies and the report for each AI interview, on the Mock interviews AI keys |
+| User's own key (before central AI) | Calls from before users stopped bringing their own key. Kept for history; nothing new is logged this way |
 
-Calls on a user's own key cost that user, not us. They're on the page so you can see which features people actually use and where AI fails for them.
+Each call also records whether the **primary** or **backup** key made it, and why the backup was used. Every call on the App and Mock interviews keys is ours to pay for.
 
 ## Reading the page
 

@@ -1,13 +1,13 @@
 ---
 title: How the knowledge base agent answers
 category: Settings and data
-summary: The Ask tab finds the articles and How-to guides that match a question and has AI answer from them alone, on the admin key in Settings → AI. When nothing covers it, the agent says so and adds the question to Unanswered.
+summary: The Ask tab finds the articles and How-to guides that match a question and has AI answer from them alone, on the App AI key in Settings → AI. When nothing covers it, the agent says so and adds the question to Unanswered.
 keywords: ask, agent, chatbot, assistant, wrong answer, ai answer, unanswered, sources, admin key, knowledge base
 ---
 
 The agent only knows what's written down. Each question is matched against published articles and live How-to guides, up to four of them go to AI with the question, and AI has to answer from those alone. It can't see users, leads or any other live data, and it won't fall back on general knowledge.
 
-It runs on the admin provider, model and key in **Settings → AI**. If the model field is blank, the provider's default is used, which for OpenRouter is a small, cheap model. Small models sometimes blur a condition, such as when something applies only in one case. If answers come out subtly wrong, try a stronger model there before rewriting the article.
+It runs on the App AI keys in **Settings → AI**, with the **Admin** group's model. If that model is blank, the provider's default is used, which for OpenRouter is a small, cheap model. Small models sometimes blur a condition, such as when something applies only in one case. If answers come out subtly wrong, try a stronger model there before rewriting the article.
 
 ## What you'll see
 
@@ -16,7 +16,7 @@ It runs on the admin provider, model and key in **Settings → AI**. If the mode
 | The articles answer it | Answers, with the articles it used listed under **Sources** |
 | They answer part of it | Answers that part, says what's missing, and adds the question to **Unanswered** marked Partly answered |
 | Nothing covers it | Says so and adds the question to **Unanswered**. Asking again counts up instead of adding a duplicate |
-| No admin key, a rejected key, no credit, or another AI failure | Says which, and shows the closest article's summary. If no article is a close enough match to show without AI, it links the nearest ones instead. Nothing goes to Unanswered, since the articles may well answer it |
+| No App AI key, a rejected key, no credit (on the primary and the backup), or another AI failure | Says which, and shows the closest article's summary. If no article is a close enough match to show without AI, it links the nearest ones instead. Nothing goes to Unanswered, since the articles may well answer it |
 
 Both kinds come with a **Write an article for this** link, which starts a new article titled with the question.
 

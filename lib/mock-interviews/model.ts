@@ -300,9 +300,6 @@ export interface ModuleSettings {
   humanState: PartState;
   applicationsOpen: boolean;
   pauseBookings: boolean;
-  provider: AiProviderId;
-  model: string;
-  keyLast4: string | null;
   /** What the provider charges, in paise per million tokens (admin-set). */
   inputCostPerMTokPaise: number;
   /** Cached input; 0 means charge it at the input price. */

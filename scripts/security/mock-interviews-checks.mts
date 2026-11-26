@@ -341,7 +341,8 @@ async function main() {
       "endInterviewAction",
       "emailMyInvoicesAction",
       "saveModuleSettingsAction",
-      "testModuleAiAction",
+      "saveAiAreaAction",
+      "testAiKeyAction",
       "getAiInterviewEventsAction",
       "creditAiInterviewAction",
       "listOtherAnswersAction",
@@ -402,7 +403,8 @@ async function main() {
         "endInterviewAction",
         "emailMyInvoicesAction",
         "saveModuleSettingsAction",
-        "testModuleAiAction",
+        "saveAiAreaAction",
+        "testAiKeyAction",
         "getAiInterviewEventsAction",
         "creditAiInterviewAction",
       ];
@@ -433,8 +435,16 @@ async function main() {
       const leaked: string[] = [];
       const s = await action("saveModuleSettingsAction", [{ section: "availability", aiState: "coming_soon", humanState: "coming_soon" }], userCookie);
       if (!refused(s)) leaked.push(`save ${val(s).slice(0, 60)}`);
-      for (const n of ["testModuleAiAction", "getAiInterviewEventsAction", "creditAiInterviewAction"]) {
-        const r = await action(n, [n === "creditAiInterviewAction" ? { id: fakeId, note: "a long enough reason" } : fakeId], userCookie);
+      for (const n of ["testAiKeyAction", "saveAiAreaAction", "getAiInterviewEventsAction", "creditAiInterviewAction"]) {
+        const arg =
+          n === "creditAiInterviewAction"
+            ? { id: fakeId, note: "a long enough reason" }
+            : n === "testAiKeyAction"
+              ? { area: "interviews", slot: "primary" }
+              : n === "saveAiAreaAction"
+                ? { area: "interviews", primary: { provider: "openai", key: "" }, backup: { provider: "openai", key: "" }, models: { primary: "", backup: "" } }
+                : fakeId;
+        const r = await action(n, [arg], userCookie);
         if (!refused(r) || /"events"|"model"/.test(r.body)) leaked.push(`${n} ${val(r).slice(0, 60)}`);
       }
       const after = (await q<{ updated_at: Date; ai_state: string }>("select updated_at, ai_state from mock_interview_config where id = 'app'"))[0];
@@ -1011,14 +1021,15 @@ async function main() {
       const viaAi = await suggestTopicsForLead(u.id, ownLead, "Project management");
       aiReplies.push("Sorry, no JSON here");
       const fallback = await suggestTopicsForLead(u.id, ownLead, "Project management");
-      const [{ key }] = await q<{ key: boolean }>("select ai_key_ciphertext is not null key from user_settings where user_id = $1", [u.id]);
+      // Central AI: suggestions use the App AI key whenever one is set.
+      const [{ key }] = await q<{ key: boolean }>("select exists (select 1 from ai_keys where area = 'app' and key_ciphertext is not null) key");
       check(
         "P3",
-        "suggestions use the user's own AI key when there is one, and fall back to keywords when the reply is unusable",
+        "suggestions use the App AI key when there is one, and fall back to keywords when the reply is unusable",
         key
           ? viaAi.ok && viaAi.source === "ai" && viaAi.topics[0] === "Payments domain" && fallback.ok && fallback.source === "keywords" && aiCalls.length - callsBefore === 2
           : viaAi.ok && viaAi.source === "keywords" && aiCalls.length === callsBefore,
-        key ? `${aiCalls.length - callsBefore} AI calls` : "ui-test has no AI key: keywords only, no AI call",
+        key ? `${aiCalls.length - callsBefore} AI calls` : "no App AI key: keywords only, no AI call",
       );
       while (aiReplies.length) aiReplies.shift();
       const foreign = await suggestTopicsForLead(u.id, otherLead, "Coding");
@@ -1147,11 +1158,12 @@ async function main() {
       check("F1", "no browser code imports the AI, key or interview server modules", offenders.length === 0 && guarded.length === 0, [...offenders, ...guarded.map((g) => `${g} lacks server-only`)].join(", ") || `${clientFiles.length} client files`);
     }
     {
-      const cipher = String(cfg.ai_key_ciphertext ?? "");
-      const key = cipher ? decryptSecret(cipher) : "";
-      const needles = [key, cipher].filter((s) => s.length > 8);
+      // Every central AI key (both areas, primary and backup), plain and encrypted.
+      const saved = await q<{ c: string }>("select key_ciphertext c from ai_keys where key_ciphertext is not null");
+      const needles = saved.flatMap(({ c }) => [c, decryptSecret(c)]).filter((s) => s.length > 8);
       const pages = [
         ["admin", "/jmp-admin/mock-interviews/settings?section=ai"],
+        ["admin", "/jmp-admin/settings?section=ai"],
         ["admin", "/jmp-admin/mock-interviews/ai"],
         ["user", "/mock-interviews/ai"],
         ["user", "/mock-interviews/ai/new"],
@@ -1163,7 +1175,7 @@ async function main() {
       for (const [who, p] of pages) {
         const r = await page(p, who === "admin" ? adminCookie : userCookie);
         if (p.includes("/settings")) {
-          settingsRendered = r.status === 200 && /Test connection/.test(r.html);
+          settingsRendered = r.status === 200 && /Test key/.test(r.html);
           settingsInfo = `settings page ${r.status}${r.location ? ` → ${r.location}` : ""}`;
         }
         if (needles.some((n) => r.html.includes(n))) leaks.push(p);

@@ -4,7 +4,7 @@
 // to the signed-in user; the address is created on first use.
 
 import { z } from "zod";
-import { userHasAiKey } from "@/lib/ai";
+import { aiAvailable } from "@/lib/ai";
 import { getCurrentUserId, getActiveUserId } from "@/lib/current-user";
 import { getFeatureAccess } from "@/lib/entitlements";
 import {
@@ -109,7 +109,7 @@ export async function listMyEmailLogAction(
     }),
     getRetentionConfig(),
     getFeatureAccess(userId),
-    userHasAiKey(userId),
+    aiAvailable(),
   ]);
   const now = { aiReading: access.aiEmailReading, hasAiKey };
   return {

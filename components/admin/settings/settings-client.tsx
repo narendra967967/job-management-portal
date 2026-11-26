@@ -53,7 +53,6 @@ import { EmailIntakeCard } from "@/components/admin/settings/email-intake-card";
 import { RetentionCard } from "@/components/admin/settings/retention-card";
 import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
-import { MOCK_AI_AREAS } from "@/lib/admin/central-ai-mock";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -96,11 +95,11 @@ const SECTION = {
     id: "ai",
     label: "AI",
     icon: Sparkles,
-    // Central AI phase 1 (docs/central-ai/spec.md): the key cards run on mock data until phase 3.
+    // Central AI (docs/central-ai/spec.md): both areas' keys, then the default prompts.
     render: (i: AdminSettings) => (
       <div className="space-y-4">
-        <AiAreaCard area="app" initial={MOCK_AI_AREAS.app} />
-        <AiAreaCard area="interviews" initial={MOCK_AI_AREAS.interviews} />
+        <AiAreaCard area="app" initial={i.aiAreas.app} />
+        <AiAreaCard area="interviews" initial={i.aiAreas.interviews} />
         <AiPromptsCard initial={i.ai} />
       </div>
     ),
@@ -871,8 +870,6 @@ function AiPromptsCard({ initial }: { initial: AdminSettings["ai"] }) {
         onSave={() =>
           sv.save(() =>
             updateAiAction({
-              // Keys are set in the cards above; this card saves only the prompts.
-              adminProvider: initial.adminProvider, adminModel: initial.adminModel,
               defaultPromptSummary: summary, defaultPromptDraft: draft, defaultPromptScore: score,
             }),
           )

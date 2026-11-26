@@ -13,11 +13,11 @@ keywords: admin settings, where is, branding, app name, logo, smtp, quiet hours,
 | Payments | Each payment gateway (Razorpay for now): on or off, test or live, key ID, key secret, webhook secret, the webhook URL to copy into Razorpay, and **Test connection**. Users pay online only while a gateway is on and Billing is complete |
 | Email delivery | Which service every email goes through (**SMTP** or **Amazon SES**), and a tab of settings for each, with tests |
 | Email intake | Forwarding on or off for everyone, the maximum email size, the AI job cap, and the Connect Gmail switch |
-| AI | The admin AI provider, model and key, used only by admin-side AI such as the knowledge base agent, plus default prompts for summaries, drafts and fit scores |
+| AI | The App AI and Mock interviews AI keys (primary and backup, with **Test key**), App AI's model per group of features, and default prompts for summaries, drafts and fit scores |
 | Cron & schedule | Quiet hours for background Gmail syncs, and Lead retention |
 | Security | Password rules, how long a sign-in lasts, and Google reCAPTCHA |
 | Data retention | How many days each kind of log is kept |
 
 Each section has its own address, like `/jmp-admin/settings?section=retention`.
 
-Settings that are per user, such as follow-up timing, cleanup rules and AI keys, are in each user's own Settings, not here.
+Settings that are per user, such as follow-up timing and cleanup rules, are in each user's own Settings, not here. AI keys aren't: every AI feature runs on the keys in Settings → AI.

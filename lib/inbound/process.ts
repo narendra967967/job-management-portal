@@ -34,7 +34,7 @@ import { getIntakeConfig, isForwardingOn, loadSenders, receivingDomain, userIdFo
 import type { InboundSender, InboundStatus } from "@/lib/email-intake-model";
 import { ALERT_PARSERS } from "@/lib/alert-parsers";
 import { ingestAlertDrafts } from "@/lib/lead-ingest";
-import { userHasAiKey } from "@/lib/ai";
+import { aiAvailable } from "@/lib/ai";
 import { getFeatureAccess } from "@/lib/entitlements";
 import { emailForAi } from "@/lib/inbound/ai-reader";
 import { enqueueAiRead } from "@/lib/inbound/ai-queue";
@@ -290,7 +290,7 @@ async function readJobs(ctx: {
   const why = sender.parser === "none" ? "no built-in reader" : "built-in reader found no jobs";
   // Reading these with AI is a plan feature, and runs on the user's own key.
   const aiAllowed = (await getFeatureAccess(userId)).aiEmailReading;
-  if (aiAllowed && (await userHasAiKey(userId))) {
+  if (aiAllowed && (await aiAvailable())) {
     const { body, links } = emailForAi(mail);
     if (body && links.length) {
       const logId = await log({ ...base, status: "queued", reason: `${label}Reading with AI (${why})` });

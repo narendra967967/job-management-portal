@@ -23,6 +23,9 @@ export interface AiUsageEntry {
   ok: boolean;
   error?: string | null;
   durationMs: number;
+  /** Central AI: which of the area's keys made the call, and why the backup was used. */
+  keySlot?: "primary" | "backup" | null;
+  fallbackReason?: string | null;
 }
 
 type Price = { inputPerMTok: number; cachedPerMTok: number; outputPerMTok: number };
@@ -81,6 +84,8 @@ export async function logAiUsage(e: AiUsageEntry): Promise<void> {
       error: e.error ? e.error.slice(0, 40) : null,
       durationMs: Math.max(0, Math.round(e.durationMs)),
       costPaise,
+      keySlot: e.keySlot ?? null,
+      fallbackReason: e.fallbackReason ? e.fallbackReason.slice(0, 40) : null,
     });
   } catch (err) {
     console.error("[ai-usage] couldn't log an AI call:", err instanceof Error ? err.message : err);

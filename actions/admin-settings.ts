@@ -338,9 +338,6 @@ export async function updateAiAction(input: unknown): Promise<Result> {
   await requireAdmin();
   const p = z
     .object({
-      adminProvider: z.enum(["openai", "anthropic", "openrouter"]),
-      adminModel: z.string().optional().default(""),
-      adminKey: z.string().optional().default(""),
       defaultPromptSummary: z.string().max(8000).optional().default(""),
       defaultPromptDraft: z.string().max(8000).optional().default(""),
       defaultPromptScore: z.string().max(8000).optional().default(""),
@@ -348,18 +345,12 @@ export async function updateAiAction(input: unknown): Promise<Result> {
     .safeParse(input);
   if (!p.success) return fail(p.error);
   const v = p.data;
-  if (v.adminKey && v.adminKey.trim().length < 8) return { ok: false, error: "Enter a valid API key." };
-  const data: Record<string, unknown> = {
-    adminProvider: v.adminProvider,
-    adminModel: v.adminModel || null,
+  // Default user prompts only: the AI keys are saved by actions/admin-ai-keys.ts.
+  const data = {
     defaultPromptSummary: v.defaultPromptSummary || null,
     defaultPromptDraft: v.defaultPromptDraft || null,
     defaultPromptScore: v.defaultPromptScore || null,
   };
-  if (v.adminKey) {
-    data.adminKeyCiphertext = encryptSecret(v.adminKey.trim());
-    data.adminKeyLast4 = v.adminKey.trim().slice(-4);
-  }
   await db.insert(appAiConfig).values({ id: "app", ...data }).onConflictDoUpdate({ target: appAiConfig.id, set: data });
   revalidate();
   return { ok: true };

@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { fitScores, jobLeadDetails, jobLeads } from "@/db/schema";
-import { aiComplete, userHasAiKey } from "@/lib/ai";
+import { aiComplete, aiAvailable } from "@/lib/ai";
 import { DEFAULT_TOPICS, TOPIC_SUGGESTIONS } from "./model";
 
 // "Suggest topics" on the booking form, for an interview booked from a lead
@@ -111,7 +111,7 @@ export async function suggestTopicsForLead(userId: string, leadId: string, categ
     .limit(2);
   const fitText = fits.map((f) => f.rationale?.trim()).filter(Boolean).join(" ");
 
-  if (await userHasAiKey(userId)) {
+  if (await aiAvailable()) {
     try {
       const system = [
         "You help a job seeker prepare for a real interview.",

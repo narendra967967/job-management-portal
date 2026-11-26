@@ -26,6 +26,7 @@ admin sets.
 | D16 | Users' saved AI keys are deleted and the columns dropped. No notice needed (the app isn't publicly launched yet). |
 | D17 | AI usage: calls on the app key are the "App key" kind (the old admin kind); rows from before the change keep "User's own key". |
 | D18 | Public pages, Privacy, Terms, llms.txt, guides, the knowledge base and the onboarding tour stop mentioning user keys. Privacy names the AI providers as service providers that process data on our account. |
+| D20 | The public pricing and upgrade pages show each plan's AI as an estimate, **"About N AI actions a month"**, worked out from the plan's monthly tokens and the real average tokens per call; unlimited plans say "Unlimited AI" (owner, 2026-11-26). |
 | D19 | The **"Add with AI per month"** plan limit is removed once token limits are enforced (phase 4). |
 
 ## Phases
@@ -34,7 +35,7 @@ admin sets.
 |---|---|---|
 | 1 | UI (mock data): Settings → AI with both areas, primary and backup keys, model groups, key test panel; plan editor per-day and per-month (Free: total) token limits with cost at full use; user meter (today and this month, as shares) | Done |
 | 2 | Schema: ai_keys (area, slot, provider, key, models, last test) with the current admin and module keys copied in; ai_settings (skip-primary and alert state); plans.ai_tokens_monthly; ai_usage_log key slot, fallback reason and Free-plan flag (the Free total sums a user's calls made on the Free plan). 0078: plans.ai_tokens_daily; the shared Free cap columns dropped. Nothing is dropped yet: old columns go when the code stops reading them (phases 4 and 5) | Done (migration 0077) |
-| 3 | Engine: central key, model groups, failover and skip, logging, real key tests, alerts and their email templates | Not started |
+| 3 | Engine: central key, model groups, failover and skip, logging, real key tests (3a, done); alerts on the dashboard and their email templates (3b) | In progress |
 | 4 | Per-day and per-month (Free: total) token limits enforced; user messages; plan editor and meter on real data; drop plans.limit_ai_add_monthly; raise the AI usage log's minimum retention to 35 days (monthly totals are summed from it) | Not started |
 | 5 | Remove user-side keys: Settings → AI provider, key actions, ATS/email log/salary/topic key states, admin Users column, dashboard funnel step; drop the user key columns and the old admin and module key columns | Not started |
 | 6 | Copy: homepage, pricing, AI mock interviews FAQ, llms.txt, Privacy, Terms, guides, knowledge base, onboarding tour | Not started |

@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
 import { resumeAtsChecks, resumes } from "@/db/schema";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
-import { userHasAiKey, AI_NOT_CONFIGURED } from "@/lib/ai";
+import { aiAvailable, AI_NOT_CONFIGURED } from "@/lib/ai";
 import { loadCareerProfile } from "@/lib/career-data";
 import { careerCompletion } from "@/lib/career-profile-model";
 import { MIN_RESUME_CHARS, profileHash, resumeHash, runAtsCheck } from "@/lib/ats";
@@ -21,7 +21,7 @@ export async function getAtsOverviewAction(): Promise<AtsOverview> {
   const userId = await getActiveUserId();
   const [access, hasAiKey, profile, rows] = await Promise.all([
     getFeatureAccess(userId),
-    userHasAiKey(userId),
+    aiAvailable(),
     loadCareerProfile(userId),
     db
       .select({
@@ -69,7 +69,7 @@ export async function runAtsCheckAction(
   }
   const [access, hasKey, profile, [resume]] = await Promise.all([
     getFeatureAccess(userId),
-    userHasAiKey(userId),
+    aiAvailable(),
     loadCareerProfile(userId),
     db
       .select({ text: resumes.resumeText })

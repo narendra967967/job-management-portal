@@ -6,13 +6,11 @@ import {
   Bot,
   CalendarClock,
   IndianRupee,
-  KeyRound,
   ListChecks,
   MessageSquareText,
   Plus,
   Power,
   Scale,
-  Wand2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -20,11 +18,13 @@ import { Button } from "@/components/admin/ui/button";
 import { Input } from "@/components/admin/ui/input";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { toast } from "@/components/admin/ui/toast";
-import { Field, SubHead, Toggle, selectCls } from "@/components/admin/settings/form-bits";
+import { Field, SubHead, Toggle } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { KIND_ICONS, KIND_ICON_KEYS, categoryIcon, kindIconKey, type KindIconKey } from "@/components/mock-interviews/category-icons";
-import { saveModuleSettingsAction, testModuleAiAction } from "@/actions/admin-mock-interviews";
+import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
+import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
+import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
   AI_DURATIONS,
   DEFAULT_PROMPTS,
@@ -61,7 +61,7 @@ const cardCls = "rounded-2xl border bg-card p-4 md:p-5";
 const textareaCls =
   "min-h-32 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function ModuleSettingsClient({ initial, section }: { initial: ModuleSettings; section?: string }) {
+export function ModuleSettingsClient({ initial, section, aiArea }: { initial: ModuleSettings; section?: string; aiArea: AiAreaSettings }) {
   const router = useRouter();
   const fromUrl = (section ?? null) as SectionId | null;
   const [active, setActive] = useState<SectionId>(SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as SectionId) : "availability");
@@ -97,7 +97,13 @@ export function ModuleSettingsClient({ initial, section }: { initial: ModuleSett
         </nav>
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           {active === "availability" && <Availability s={s} set={set} />}
-          {active === "ai" && <AiService s={s} set={set} />}
+          {active === "ai" && (
+            <div className="space-y-4">
+              {/* The same keys as admin Settings → AI (central AI D2). */}
+              <AiAreaCard area="interviews" initial={aiArea} />
+              <AiService s={s} set={set} />
+            </div>
+          )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "pricing" && <Pricing s={s} set={set} />}
           {active === "bookings" && <Bookings s={s} set={set} />}
@@ -112,7 +118,7 @@ export function ModuleSettingsClient({ initial, section }: { initial: ModuleSett
 type SectionProps = { s: ModuleSettings; set: <K extends keyof ModuleSettings>(k: K, v: ModuleSettings[K]) => void };
 
 /** Saves one section; the action validates again and keeps the other sections. */
-function Save({ error, payload, onSaved }: { error?: string; payload: () => Record<string, unknown> & { section: SectionId }; onSaved?: (r: { keyLast4?: string | null }) => void }) {
+function Save({ error, payload, onSaved }: { error?: string; payload: () => Record<string, unknown> & { section: SectionId }; onSaved?: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -121,7 +127,7 @@ function Save({ error, payload, onSaved }: { error?: string; payload: () => Reco
       const r = await saveModuleSettingsAction(payload());
       if (!r.ok) return toast.error("Not saved", r.error);
       toast.success("Settings saved");
-      onSaved?.(r);
+      onSaved?.();
       router.refresh();
     } catch {
       toast.error("Not saved", "Something went wrong. Try again.");
@@ -279,82 +285,28 @@ function TokenPrice({ label, paise, onChange }: { label: string; paise: number; 
 }
 
 function AiService({ s, set }: SectionProps) {
-  const [key, setKey] = useState("");
-  const [testing, setTesting] = useState(false);
   const priceBad = [s.inputCostPerMTokPaise, s.cachedInputCostPerMTokPaise, s.outputCostPerMTokPaise].some((p) => !Number.isFinite(p) || p < 0 || p > 10_000_000);
-  const keyError = key && key.trim().length < 20 ? "That doesn't look like a full API key." : priceBad ? "Fix the token prices marked in red." : "";
-  async function test() {
-    setTesting(true);
-    try {
-      const r = await testModuleAiAction();
-      if (r.ok) toast.success("Connected", `The saved key works with ${r.model}.`);
-      else toast.error("Couldn't connect", r.error);
-    } catch {
-      toast.error("Couldn't connect", "Something went wrong. Try again.");
-    } finally {
-      setTesting(false);
-    }
-  }
   return (
     <section className={cardCls}>
-      <h2 className="text-base font-semibold">AI service</h2>
+      <h2 className="flex items-center gap-1.5 text-base font-semibold">
+        AI token prices
+        <InfoTip label="About token prices">
+          Copy them from your provider&apos;s price list, in rupees. Cached input is the part of each request the provider has seen recently and charges less for; leave it at 0 to charge it at the input price. Admin → AI interviews works out each interview&apos;s AI cost from the tokens it used and these prices.
+        </InfoTip>
+      </h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field label="Provider">
-          <select className={cn(selectCls, "h-11 sm:h-9")} value={s.provider} onChange={(e) => set("provider", e.target.value as ModuleSettings["provider"])}>
-            <option value="openai">OpenAI</option>
-            <option value="openrouter">OpenRouter</option>
-            <option value="anthropic">Anthropic</option>
-          </select>
-        </Field>
-        <Field label="Model" hint="Blank uses the provider's default">
-          <Input value={s.model} onChange={(e) => set("model", e.target.value)} maxLength={120} className="h-11 sm:h-9" />
-        </Field>
-        <Field label="API key" className="sm:col-span-2" hint={s.keyLast4 ? `Saved key ends in ${s.keyLast4}. Type a new one to replace it.` : undefined}>
-          <div className="relative">
-            <KeyRound className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              type="password"
-              autoComplete="off"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder={s.keyLast4 ? "••••••••••••" : "Paste the key for this module"}
-              aria-invalid={!!keyError}
-              className="h-11 pl-8 sm:h-9"
-            />
-          </div>
-        </Field>
         <TokenPrice label="Input tokens" paise={s.inputCostPerMTokPaise} onChange={(v) => set("inputCostPerMTokPaise", v)} />
         <TokenPrice label="Cached input tokens" paise={s.cachedInputCostPerMTokPaise} onChange={(v) => set("cachedInputCostPerMTokPaise", v)} />
         <TokenPrice label="Output tokens" paise={s.outputCostPerMTokPaise} onChange={(v) => set("outputCostPerMTokPaise", v)} />
       </div>
-      {keyError && <p className="mt-2 text-xs text-destructive">{keyError}</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={test} disabled={testing || !s.keyLast4}>
-          <Wand2 className="size-4" aria-hidden />
-          {testing ? "Testing…" : "Test connection"}
-        </Button>
-        <InfoTip label="About token prices">
-          Copy them from your provider&apos;s price list, in rupees. Cached input is the part of each request the provider has seen recently and charges less for; leave it at 0 to charge it at the input price. Admin → AI interviews works out each interview&apos;s AI cost from the tokens it used and these prices.
-        </InfoTip>
-        <InfoTip label="About this key">
-          Used only for mock interviews, separate from users&apos; own keys and the knowledge base key, so its usage and cost are tracked on their own. Stored encrypted and never shown again.
-        </InfoTip>
-      </div>
       <Save
-        error={keyError}
+        error={priceBad ? "Fix the token prices marked in red." : ""}
         payload={() => ({
           section: "ai",
-          provider: s.provider,
-          model: s.model,
-          key,
           inputCostPerMTokPaise: s.inputCostPerMTokPaise,
           cachedInputCostPerMTokPaise: s.cachedInputCostPerMTokPaise,
           outputCostPerMTokPaise: s.outputCostPerMTokPaise,
         })}
-        onSaved={(r) => {
-          setKey("");
-          if (r.keyLast4 !== undefined) set("keyLast4", r.keyLast4);
-        }}
       />
     </section>
   );

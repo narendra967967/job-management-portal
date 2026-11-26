@@ -3,8 +3,8 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { aiModelPrices, aiPriceSync, appAiConfig } from "@/db/schema";
-import { adminAiComplete } from "@/lib/ai";
+import { aiModelPrices, aiPriceSync } from "@/db/schema";
+import { adminAiComplete, aiAvailable } from "@/lib/ai";
 import { clearAiPriceCache } from "@/lib/ai-usage";
 import { aiErrorKind } from "@/lib/ai-usage-model";
 import { loadAiPrices } from "@/lib/admin/ai-prices-data";
@@ -217,8 +217,7 @@ export async function runAiPriceSync(opts: PriceSyncOptions = {}): Promise<AiPri
 
   // Models the list doesn't have and nobody has priced: ask AI once.
   if (missing.length) {
-    const [cfg] = await db.select({ key: appAiConfig.adminKeyCiphertext }).from(appAiConfig).limit(1);
-    if (!cfg?.key && !opts.deps?.askAi) {
+    if (!(await aiAvailable()) && !opts.deps?.askAi) {
       summary.aiNote = "No admin AI key, so models missing from the list weren't estimated.";
       summary.notFound.push(...missing.map((m) => `${m.provider}:${m.model}`));
     } else {

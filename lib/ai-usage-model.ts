@@ -6,9 +6,12 @@
 
 export type AiKeyKind = "user" | "admin" | "module";
 
+// Central AI (docs/central-ai/spec.md D17): "admin" is the App AI key, used
+// for every user feature and the admin tools; "user" rows are from before,
+// when users brought their own key.
 export const AI_KEY_KIND_LABELS: Record<AiKeyKind, string> = {
-  user: "User's own key",
-  admin: "Admin key",
+  user: "User's own key (before central AI)",
+  admin: "App key",
   module: "Mock interviews key",
 };
 
@@ -24,22 +27,22 @@ export const AI_SECTION_LABELS: Record<AiSection, string> = {
 };
 
 export const AI_FEATURES = {
-  lead_summary: { label: "Job summary", section: "leads", key: "user" },
-  fit_score: { label: "Fit score", section: "leads", key: "user" },
-  outreach_draft: { label: "Outreach draft", section: "leads", key: "user" },
-  contact_parse: { label: "Contact from pasted text", section: "leads", key: "user" },
-  add_with_ai: { label: "Add with AI (text)", section: "leads", key: "user" },
-  add_with_ai_image: { label: "Add with AI (screenshot)", section: "leads", key: "user" },
-  salary_insight: { label: "Salary insight", section: "leads", key: "user" },
-  alert_reader: { label: "AI reads forwarded alerts", section: "intake", key: "user" },
-  ats_check: { label: "Résumé ATS check", section: "resumes", key: "user" },
-  topic_suggest: { label: "Interview topic suggestions", section: "interviews", key: "user" },
+  lead_summary: { label: "Job summary", section: "leads", key: "admin" },
+  fit_score: { label: "Fit score", section: "leads", key: "admin" },
+  outreach_draft: { label: "Outreach draft", section: "leads", key: "admin" },
+  contact_parse: { label: "Contact from pasted text", section: "leads", key: "admin" },
+  add_with_ai: { label: "Add with AI (text)", section: "leads", key: "admin" },
+  add_with_ai_image: { label: "Add with AI (screenshot)", section: "leads", key: "admin" },
+  salary_insight: { label: "Salary insight", section: "leads", key: "admin" },
+  alert_reader: { label: "AI reads forwarded alerts", section: "intake", key: "admin" },
+  ats_check: { label: "Résumé ATS check", section: "resumes", key: "admin" },
+  topic_suggest: { label: "Interview topic suggestions", section: "interviews", key: "admin" },
   interview_plan: { label: "Interview question plan", section: "interviews", key: "module" },
   interview_turn: { label: "Interviewer replies", section: "interviews", key: "module" },
   interview_report: { label: "Interview report", section: "interviews", key: "module" },
   module_key_test: { label: "Module key test", section: "interviews", key: "module" },
-  key_test: { label: "AI key test", section: "settings", key: "user" },
-  prompt_test: { label: "Custom prompt test", section: "settings", key: "user" },
+  key_test: { label: "AI key test", section: "settings", key: "admin" },
+  prompt_test: { label: "Custom prompt test", section: "settings", key: "admin" },
   kb_assistant: { label: "Knowledge base assistant", section: "knowledge", key: "admin" },
   price_lookup: { label: "AI model price lookup", section: "settings", key: "admin" },
 } as const satisfies Record<string, { label: string; section: AiSection; key: AiKeyKind }>;
@@ -67,6 +70,7 @@ export function aiCostPaise(
 export function aiErrorKind(err: unknown): string {
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
   if (/timeout|aborted/i.test(msg)) return "timeout";
+  if (/fetch failed|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|socket hang up/i.test(msg)) return "network";
   const status = msg.match(/error (\d{3})/i)?.[1];
   return status ? `http_${status}` : "failed";
 }

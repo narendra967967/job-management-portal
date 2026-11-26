@@ -9,8 +9,6 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
-import { encryptSecret } from "@/lib/crypto";
-import { testModuleAi } from "@/lib/ai";
 import { aiInterviewEvents, aiInterviews, mockInterviewConfig } from "@/db/schema";
 import { getModuleSettings, settingsSnapshot } from "@/lib/mock-interviews/config";
 import { DEFAULT_PROMPTS, DIFFICULTIES, METRICS, type ModuleSettings } from "@/lib/mock-interviews/model";
@@ -44,11 +42,8 @@ const sectionSchema = z.discriminatedUnion("section", [
     pauseBookings: z.boolean(),
   }),
   z.object({
+    // Token prices only: the keys and models are saved by actions/admin-ai-keys.ts.
     section: z.literal("ai"),
-    provider: z.enum(["openai", "anthropic", "openrouter"]),
-    model: z.string().trim().max(120, "Model name is too long."),
-    // Blank keeps the saved key.
-    key: z.string().trim().max(400).optional().default(""),
     inputCostPerMTokPaise: whole(0, 10_000_000, "Input token price"),
     cachedInputCostPerMTokPaise: whole(0, 10_000_000, "Cached input token price"),
     outputCostPerMTokPaise: whole(0, 10_000_000, "Output token price"),
@@ -93,27 +88,22 @@ const sectionSchema = z.discriminatedUnion("section", [
 ]);
 
 /** Save one section of Module settings. The other sections stay as they are. */
-export async function saveModuleSettingsAction(input: unknown): Promise<Result & { keyLast4?: string | null }> {
+export async function saveModuleSettingsAction(input: unknown): Promise<Result> {
   const adminId = await requireAdmin();
   const p = sectionSchema.safeParse(input);
   if (!p.success) return fail(p.error);
   const v = p.data;
   const cur = await getModuleSettings();
   const next: ModuleSettings = { ...cur };
-  let keyPatch: { aiKeyCiphertext: string; aiKeyLast4: string } | null = null;
 
   switch (v.section) {
     case "availability":
       Object.assign(next, { aiState: v.aiState, humanState: v.humanState, applicationsOpen: v.applicationsOpen, pauseBookings: v.pauseBookings });
       break;
     case "ai":
-      if (v.key && v.key.length < 20) return { ok: false, error: "That doesn't look like a full API key." };
-      next.provider = v.provider;
-      next.model = v.model;
       next.inputCostPerMTokPaise = v.inputCostPerMTokPaise;
       next.cachedInputCostPerMTokPaise = v.cachedInputCostPerMTokPaise;
       next.outputCostPerMTokPaise = v.outputCostPerMTokPaise;
-      if (v.key) keyPatch = { aiKeyCiphertext: encryptSecret(v.key), aiKeyLast4: v.key.slice(-4) };
       break;
     case "rules": {
       const seen = new Set<string>();
@@ -153,8 +143,6 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result &
     humanState: next.humanState,
     applicationsOpen: next.applicationsOpen,
     pauseBookings: next.pauseBookings,
-    aiProvider: next.provider,
-    aiModel: next.model || null,
     aiInputCostPerMTokPaise: next.inputCostPerMTokPaise,
     aiCachedInputCostPerMTokPaise: next.cachedInputCostPerMTokPaise,
     aiOutputCostPerMTokPaise: next.outputCostPerMTokPaise,
@@ -174,23 +162,11 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result &
     promptInterviewer: next.prompts.interviewer === DEFAULT_PROMPTS.interviewer ? null : next.prompts.interviewer,
     promptEvaluation: next.prompts.evaluation === DEFAULT_PROMPTS.evaluation ? null : next.prompts.evaluation,
     updatedBy: adminId,
-    ...(keyPatch ?? {}),
   };
   await db.insert(mockInterviewConfig).values({ id: "app", ...row }).onConflictDoUpdate({ target: mockInterviewConfig.id, set: row });
   revalidatePath("/jmp-admin/mock-interviews/settings");
   revalidatePath("/mock-interviews", "layout");
-  return { ok: true, keyLast4: keyPatch ? keyPatch.aiKeyLast4 : cur.keyLast4 };
-}
-
-/** Module settings → Test connection: a tiny request with the saved key. */
-export async function testModuleAiAction(): Promise<{ ok: true; model: string } | { ok: false; error: string }> {
-  await requireAdmin();
-  const r = await testModuleAi();
-  await db
-    .update(mockInterviewConfig)
-    .set({ aiLastTestOk: r.ok, aiLastTestAt: new Date() })
-    .where(eq(mockInterviewConfig.id, "app"));
-  return r;
+  return { ok: true };
 }
 
 /* ---------------- AI interview sessions ---------------- */

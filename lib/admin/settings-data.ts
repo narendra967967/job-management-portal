@@ -20,6 +20,8 @@ import { getBranding } from "@/lib/branding";
 import { getIntakeConfig, loadSenders } from "@/lib/email-intake-data";
 import { getRetentionConfig } from "@/lib/retention";
 import { loadAiPrices, type AiPricesData } from "@/lib/admin/ai-prices-data";
+import { loadAiAreas } from "@/lib/admin/ai-keys-data";
+import type { AiArea, AiAreaSettings } from "@/lib/central-ai-model";
 import type { RetentionConfig } from "@/lib/retention-model";
 import type { EmailIntakeConfig, InboundSender } from "@/lib/email-intake-model";
 import { listGatewaySettings } from "@/lib/payments/gateways";
@@ -71,11 +73,8 @@ export interface AdminSettings {
     businessState: string;
     invoiceTerms: { plan: string[]; ai_interview: string[] } | null;
   };
+  /** Default user prompts; the keys are in aiAreas (central AI). */
   ai: {
-    adminProvider: string;
-    adminModel: string;
-    hasKey: boolean;
-    keyLast4: string;
     defaultPromptSummary: string;
     defaultPromptDraft: string;
     defaultPromptScore: string;
@@ -96,6 +95,7 @@ export interface AdminSettings {
   retention: RetentionConfig;
   /** Settings → AI model prices (estimates on Monitoring → AI usage). */
   aiPrices: AiPricesData;
+  aiAreas: Record<AiArea, AiAreaSettings>;
   /** Settings → Payments (no secrets, only whether each is set). */
   gateways: GatewaySettings[];
   intake: {
@@ -107,7 +107,7 @@ export interface AdminSettings {
 }
 
 export async function loadAdminSettings(adminId: string): Promise<AdminSettings> {
-  const [u, gen, sec, cron, bill, ai, smtp, branding, intakeConfig, senders, google, retention, gateways, delivery, aiPrices] = await Promise.all([
+  const [u, gen, sec, cron, bill, ai, smtp, branding, intakeConfig, senders, google, retention, gateways, delivery, aiPrices, aiAreas] = await Promise.all([
     db.select({ name: user.name, email: user.email, mobile: user.mobile }).from(user).where(eq(user.id, adminId)).limit(1),
     db.select().from(appSettings).limit(1),
     db.select().from(securityConfig).limit(1),
@@ -123,6 +123,7 @@ export async function loadAdminSettings(adminId: string): Promise<AdminSettings>
     listGatewaySettings(),
     getEmailDelivery(),
     loadAiPrices(),
+    loadAiAreas(),
   ]);
   const g = gen[0];
   const s = sec[0];
@@ -182,10 +183,6 @@ export async function loadAdminSettings(adminId: string): Promise<AdminSettings>
       invoiceTerms: b?.invoiceTerms ?? null,
     },
     ai: {
-      adminProvider: a?.adminProvider ?? "openai",
-      adminModel: a?.adminModel ?? "",
-      hasKey: !!a?.adminKeyCiphertext,
-      keyLast4: a?.adminKeyLast4 ?? "",
       defaultPromptSummary: a?.defaultPromptSummary ?? "",
       defaultPromptDraft: a?.defaultPromptDraft ?? "",
       defaultPromptScore: a?.defaultPromptScore ?? "",
@@ -204,6 +201,7 @@ export async function loadAdminSettings(adminId: string): Promise<AdminSettings>
     delivery,
     retention,
     aiPrices,
+    aiAreas,
     gateways,
     intake: {
       config: { ...intakeConfig, gmailToggledBy: await toggledByName(intakeConfig.gmailToggledBy) },

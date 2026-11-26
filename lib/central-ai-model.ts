@@ -35,6 +35,14 @@ export const AI_MODEL_GROUPS: { key: AiModelGroup; label: string; features: AiFe
   { key: "admin", label: "Admin", features: ["kb_assistant", "price_lookup", "key_test"] },
 ];
 
+/** The App AI group a feature's calls use (D4). Admin-side features and anything unlisted use Admin. */
+export function featureGroup(feature: AiFeature): AiModelGroup {
+  return AI_MODEL_GROUPS.find((g) => g.features.includes(feature))?.key ?? "admin";
+}
+
+/** Model names admins can type: letters, digits and . _ / : - (e.g. openai/gpt-6-luna, claude-sonnet-5). */
+export const MODEL_NAME_RE = /^[A-Za-z0-9._/:-]{0,120}$/;
+
 /** The most a plan's token limit can be set to, as a typo guard. */
 export const AI_TOKENS_MAX = 10_000_000_000;
 
@@ -106,6 +114,8 @@ export function keyErrorAdvice(error: string | null): { title: string; fix: stri
     case "http_504":
     case "http_529":
       return { title: "The provider is having problems", fix: "It's on their side. Try again in a few minutes; the backup key takes over meanwhile.", switches: true };
+    case "network":
+      return { title: "Couldn't reach the provider", fix: "The connection failed before the provider answered. Check the server's internet access and the provider's status page.", switches: true };
     case "timeout":
       return { title: "No answer in time", fix: "The provider didn't reply within 20 seconds. Try again; if it keeps happening, check the provider's status page.", switches: true };
     case "http_400":
