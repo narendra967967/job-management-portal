@@ -9,6 +9,7 @@ export const JOBS = [
   { key: "sync", label: "Gmail sync", every: "Every 15 minutes", lateAfterMin: 60 },
   { key: "reminders", label: "Renewal reminders", every: "Daily", lateAfterMin: 26 * 60 },
   { key: "purge", label: "Daily cleanup", every: "Daily", lateAfterMin: 26 * 60 },
+  { key: "prices", label: "AI model prices", every: "Daily", lateAfterMin: 26 * 60 },
 ] as const;
 
 export type JobKey = (typeof JOBS)[number]["key"];

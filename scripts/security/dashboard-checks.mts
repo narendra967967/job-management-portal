@@ -306,7 +306,7 @@ if (first) {
   const src = read("actions/admin-ai-prices.ts");
   const actions = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)];
   const bad = actions.filter(([, , body]) => !/^\s*(const \w+ = )?await requireAdmin\(\)/.test(body)).map(([, name]) => name);
-  check("U1", "every AI model price action checks the admin first", actions.length === 2 && bad.length === 0, bad.join(", ") || `${actions.length} actions`);
+  check("U1", "every AI model price action checks the admin first", actions.length === 4 && bad.length === 0, bad.join(", ") || `${actions.length} actions`);
 }
 {
   const { aiCostPaise, aiErrorKind } = await import("../../lib/ai-usage-model.ts");
@@ -359,6 +359,84 @@ if (first) {
       d.setups.levels.reduce((a, p) => a + p.value, 0) === d.activity.booked,
     `${d.activity.booked} booked`,
   );
+}
+
+/* ---------------- P: the daily AI model price update ---------------- */
+
+{
+  const { listCandidates, parseListPricing, usdPerTokenToPaise, isSaneUsdInr } = await import("../../lib/ai-price-sync-model.ts");
+  check(
+    "P1",
+    "a model is found in OpenRouter's list under its usual names",
+    listCandidates("anthropic", "claude-sonnet-4-5-20250929").includes("anthropic/claude-sonnet-4.5") &&
+      listCandidates("openai", "gpt-4o-mini-2024-07-18").includes("openai/gpt-4o-mini") &&
+      listCandidates("openrouter", "gpt-6-luna")[0] === "openai/gpt-6-luna" &&
+      listCandidates("openrouter", "anthropic/claude-haiku-5.5")[0] === "anthropic/claude-haiku-5.5",
+  );
+  check(
+    "P1",
+    "dollar prices become paise per million tokens; variable or broken prices are skipped",
+    usdPerTokenToPaise(0.0000001, 92.24) === 922 &&
+      parseListPricing({ prompt: "-1", completion: "-1" }) === null &&
+      parseListPricing({ prompt: "0", completion: "0" }) === null &&
+      parseListPricing({ prompt: "0.000002", completion: "0.00001" })?.cached === 0 &&
+      isSaneUsdInr(92.2) && !isSaneUsdInr(0.012) && !isSaneUsdInr("92"),
+  );
+}
+{
+  // A run on test models only, with a fake list and a fake AI: a price typed by
+  // admin is kept with the newer one beside it, a list price follows the list,
+  // AI fills a gap as an estimate, and the real run's status is left alone.
+  const { runAiPriceSync, applyLatestAiPrice } = await import("../../lib/ai-price-sync.ts");
+  const tag = `check-price-${Date.now()}`;
+  const [a, b, c, d] = ["mine", "listed", "ai", "nowhere"].map((x) => `${tag}-${x}`);
+  const before = (await pool.query("select last_run_at from ai_price_sync where id = 'app'")).rows[0]?.last_run_at?.toISOString() ?? null;
+  await pool.query(
+    `insert into ai_model_prices (provider, model, source, input_per_mtok_paise, cached_per_mtok_paise, output_per_mtok_paise)
+     values ('openai', $1, 'manual', 100, 0, 400), ('openai', $2, 'list', 1, 0, 1)`,
+    [a, b],
+  );
+  let askedAi: string[] = [];
+  try {
+    const summary = await runAiPriceSync({
+      only: [a, b, c, d].map((model) => ({ provider: "openai" as const, model })),
+      deps: {
+        fetchRate: async () => ({ rate: 100, source: "test" }),
+        fetchList: async () =>
+          new Map([
+            [`openai/${a}`, { input: 0.000002, cached: 0, output: 0.00001 }],
+            [`openai/${b}`, { input: 0.000001, cached: 0.0000001, output: 0.000004 }],
+          ]),
+        askAi: async (models) => {
+          askedAi = models.map((m) => m.model);
+          return new Map([[`openai:${c}`, { input: 0.0000005, cached: 0, output: 0.000002 }]]);
+        },
+      },
+    });
+    const rows = Object.fromEntries(
+      (await pool.query("select * from ai_model_prices where model like $1", [`${tag}%`])).rows.map((r) => [r.model, r]),
+    );
+    check(
+      "P2",
+      "a price typed by admin is kept, with the list's newer one beside it",
+      rows[a]?.source === "manual" && rows[a].input_per_mtok_paise === 100 && rows[a].latest_input_paise === 20_000 && rows[a].latest_output_paise === 100_000,
+    );
+    check("P2", "a price from the list follows the list", rows[b]?.source === "list" && rows[b].input_per_mtok_paise === 10_000 && rows[b].cached_per_mtok_paise === 1000);
+    check(
+      "P2",
+      "only unpriced models missing from the list go to AI, saved as an estimate",
+      askedAi.join() === [c, d].join() && rows[c]?.source === "ai" && rows[c].input_per_mtok_paise === 5000 && !rows[d] && summary.notFound.includes(`openai:${d}`),
+      askedAi.join(),
+    );
+    check("P2", "the summary counts what changed", summary.updated === 1 && summary.newerForManual === 1 && summary.fromAi === 1, JSON.stringify(summary));
+    const after = (await pool.query("select last_run_at from ai_price_sync where id = 'app'")).rows[0]?.last_run_at?.toISOString() ?? null;
+    check("P2", "a test run doesn't replace the real run's status", after === before);
+    await applyLatestAiPrice("openai", a);
+    const [used] = (await pool.query("select * from ai_model_prices where model = $1", [a])).rows;
+    check("P3", "using the latest price puts it in place and lets it update daily", used.source === "list" && used.input_per_mtok_paise === 20_000 && used.latest_input_paise === null);
+  } finally {
+    await pool.query("delete from ai_model_prices where model like $1", [`${tag}%`]);
+  }
 }
 
 /* ---------------- H: signed out (APP_URL only) ---------------- */

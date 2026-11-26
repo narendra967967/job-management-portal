@@ -35,6 +35,7 @@ import {
 
 import { user } from "./auth-schema";
 import type { SalaryInsight } from "../lib/types";
+import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
 import type { InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
@@ -1334,6 +1335,16 @@ export const aiModelPrices = pgTable(
     inputPerMTokPaise: integer("input_per_mtok_paise").notNull().default(0),
     cachedPerMTokPaise: integer("cached_per_mtok_paise").notNull().default(0),
     outputPerMTokPaise: integer("output_per_mtok_paise").notNull().default(0),
+    // Where the price came from: typed by an admin (kept as is), the daily
+    // OpenRouter list (updated daily), or an AI estimate (unconfirmed).
+    source: text("source").notNull().default("manual"),
+    // For a manual price: what the daily update found, shown beside it with
+    // a button to use it. Null when it found nothing.
+    latestInputPaise: integer("latest_input_paise"),
+    latestCachedPaise: integer("latest_cached_paise"),
+    latestOutputPaise: integer("latest_output_paise"),
+    latestSource: text("latest_source"),
+    latestAt: timestamp("latest_at", { withTimezone: true }),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1342,12 +1353,24 @@ export const aiModelPrices = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.provider, t.model] }),
+    check("ai_model_prices_source_ck", sql`${t.source} in ('manual', 'list', 'ai') and (${t.latestSource} is null or ${t.latestSource} in ('list', 'ai'))`),
     check(
       "ai_model_prices_ck",
       sql`${t.inputPerMTokPaise} >= 0 and ${t.cachedPerMTokPaise} >= 0 and ${t.outputPerMTokPaise} >= 0`,
     ),
   ],
 );
+
+/** The daily AI model price update (one row, id "app"): the dollar-to-rupee
+ *  rate it last used and how its last run went (admin Settings → AI model prices). */
+export const aiPriceSync = pgTable("ai_price_sync", {
+  id: text("id").primaryKey().default("app"),
+  usdInr: real("usd_inr"),
+  rateSource: text("rate_source"),
+  rateAt: timestamp("rate_at", { withTimezone: true }),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastSummary: jsonb("last_summary").$type<AiPriceSyncSummary>(),
+});
 
 /** One row per email the app hands to a channel (admin Monitoring → Sent
  *  emails). Written by lib/sent-email-log.ts from lib/mailer.ts sendMailWith,

@@ -27,5 +27,9 @@
 0 21 * * *    /srv/jobtiva/cron-run.sh prod purge    >> /srv/jobtiva/logs/cron.log 2>&1
 10 21 * * *   /srv/jobtiva/cron-run.sh preprod purge >> /srv/jobtiva/logs/cron.log 2>&1
 
+# AI model prices from OpenRouter's public list + today's dollar rate, daily at 21:20 UTC.
+20 21 * * *   /srv/jobtiva/cron-run.sh prod prices    >> /srv/jobtiva/logs/cron.log 2>&1
+25 21 * * *   /srv/jobtiva/cron-run.sh preprod prices >> /srv/jobtiva/logs/cron.log 2>&1
+
 # Nightly backup → local + Google Drive.
 30 21 * * *   /srv/jobtiva/backup.sh                 >> /srv/jobtiva/logs/backup.log 2>&1

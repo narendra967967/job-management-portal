@@ -2,7 +2,7 @@
 title: AI usage page and AI model prices (cost per million tokens, by feature)
 category: AI
 summary: Monitoring → AI usage lists every AI call by section, feature and whose key paid, with tokens, failures and an estimated cost. Set each model's price per million tokens in Settings → AI model prices.
-keywords: ai cost, openai bill, high bill, monthly bill, tokens, ai spend, analytics, ai calls, model price, set price, per million tokens, failed ai calls, which feature uses ai, own key cost
+keywords: ai cost, update prices, exchange rate, dollar rate, openrouter price list, ai estimate, openai bill, high bill, monthly bill, tokens, ai spend, analytics, ai calls, model price, set price, per million tokens, failed ai calls, which feature uses ai, own key cost
 ---
 
 When the OpenAI or OpenRouter bill is high one month, **Monitoring → AI usage** is where to find out why. Every AI call the app makes leaves one line there: which feature made it, whose key paid, the model, the tokens in and out, how long it took, whether it worked and what it probably cost. The prompt and the answer are never kept, only those facts.
@@ -27,7 +27,17 @@ A failed call shows a short reason: **timeout**, **http 429** (the provider's ra
 
 ## Prices and the estimated cost
 
-**Settings → AI model prices** holds what each model costs in rupees per million tokens: input, cached input (leave it empty to charge it as input) and output, as the provider lists them. Models that appear in the log or are set up on our keys without a price are listed under **No price yet**; click one to fill in its prices. Until a model has a price, its calls show **No price** and the cost boxes say how many were unpriced.
+**Settings → AI model prices** holds what each model costs in rupees per million tokens: input, cached input (leave it empty to charge it as input) and output. You rarely need to type them. Once a day, at 21:20 UTC, the prices job reads OpenRouter's public model list, which carries OpenAI and Anthropic models too, and turns each dollar price into rupees at that day's rate. The rate comes from Frankfurter, or ExchangeRate-API when Frankfurter is down, or the last rate used if both fail. The box at the top of the card shows the rate, when the last update ran and what it changed. **Update now** runs it straight away.
+
+The **Source** column says where each price came from:
+
+| Source | Meaning |
+|---|---|
+| Daily update | From the list. It follows the list every day |
+| Set by admin | Typed in by you. The update never changes it. When the list has a different price, it shows beside yours as **Latest**, and **Use it** (or **Use latest price** in the Action menu) switches to it, after which it follows the list again |
+| AI estimate | The list didn't have this model, so the admin AI key was asked once. Check it against the provider's pricing page; changing it with **Change price** makes it yours |
+
+A model the list doesn't have, and that AI couldn't price or that has no admin AI key to ask, is named in the box as **No price found**. Models that appear in the log or are set up on our keys without a price are listed under **No price yet**; click one to fill in its prices. Until a model has a price, its calls show **No price** and the cost boxes say how many were unpriced.
 
 A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses the prices in Mock interviews → Module settings instead, the same ones each interview's cost uses.
 

@@ -45,3 +45,4 @@ information on the main admin dashboard.
 | 3 | Monitoring → AI usage page (totals by section, feature and key; daily chart; call table) | Done |
 | 4 | Dashboard interview blocks (activity, money, health, most-booked); AI interviews list takes filters from the link | Done |
 | 5 | Checks and knowledge base | Done |
+| 6 | Daily price update: OpenRouter's public list, AI on the admin key for models it lacks (saved as AI estimate), dollar rate from Frankfurter (ExchangeRate-API fallback); a price typed by admin is kept with the newer one beside it; cron job "prices", Update now; checks P1–P3 | Done |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Trigger a JMP cron route from the AWS host's scheduler (crontab / systemd timer).
 #
-#   Usage:   jmp-cron.sh <sync|purge|ai|broadcasts|reminders|interviews>
+#   Usage:   jmp-cron.sh <sync|purge|ai|broadcasts|reminders|interviews|prices>
 #   Needs:   APP_URL       e.g. https://app.example.com  (the app's base URL)
 #            CRON_SECRET   must match the server's CRON_SECRET
 #
@@ -12,6 +12,7 @@
 #   - broadcasts  starts due scheduled broadcasts and sends queued emails, paced.
 #   - reminders   emails plan-ending reminders (once per user per day; safe to repeat).
 #   - interviews  mock interview upkeep: closes dropped interviews, retries reports, expiry.
+#   - prices      daily AI model price update from OpenRouter's public list (safe to repeat).
 set -euo pipefail
 
 route="${1:-}"
@@ -22,7 +23,8 @@ case "$route" in
   broadcasts) path="/api/cron/broadcasts" ;;
   reminders) path="/api/cron/plan-reminders" ;;
   interviews) path="/api/cron/mock-interviews" ;;
-  *) echo "usage: $0 <sync|purge|ai|broadcasts|reminders|interviews>" >&2; exit 2 ;;
+  prices) path="/api/cron/ai-prices" ;;
+  *) echo "usage: $0 <sync|purge|ai|broadcasts|reminders|interviews|prices>" >&2; exit 2 ;;
 esac
 
 : "${APP_URL:?set APP_URL (e.g. https://app.example.com)}"

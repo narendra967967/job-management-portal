@@ -12,6 +12,8 @@ import { requireAdmin } from "@/lib/current-user";
 import { aiModelPrices } from "@/db/schema";
 import { clearAiPriceCache } from "@/lib/ai-usage";
 import { loadAiPrices, type AiPricesData } from "@/lib/admin/ai-prices-data";
+import { runAiPriceSync, applyLatestAiPrice } from "@/lib/ai-price-sync";
+import { runJob } from "@/lib/job-runs";
 
 // Each change sends back the updated list, so the card shows it at once.
 type Result = { ok: true; data: AiPricesData } | { ok: false; error: string };
@@ -39,7 +41,20 @@ export async function saveAiModelPriceAction(input: unknown): Promise<Result> {
   const p = priceSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the price." };
   const v = p.data;
-  const values = { inputPerMTokPaise: paise(v.input), cachedPerMTokPaise: paise(v.cached), outputPerMTokPaise: paise(v.output), updatedBy: adminId };
+  // A price typed here is the admin's own: the daily update keeps it and only
+  // shows what it finds beside it.
+  const values = {
+    inputPerMTokPaise: paise(v.input),
+    cachedPerMTokPaise: paise(v.cached),
+    outputPerMTokPaise: paise(v.output),
+    source: "manual",
+    latestInputPaise: null,
+    latestCachedPaise: null,
+    latestOutputPaise: null,
+    latestSource: null,
+    latestAt: null,
+    updatedBy: adminId,
+  };
   await db
     .insert(aiModelPrices)
     .values({ provider: v.provider, model: v.model, ...values })
@@ -55,6 +70,28 @@ export async function deleteAiModelPriceAction(input: unknown): Promise<Result> 
   if (!p.success) return { ok: false, error: "That price wasn't found." };
   await db.delete(aiModelPrices).where(and(eq(aiModelPrices.provider, p.data.provider), eq(aiModelPrices.model, p.data.model)));
   clearAiPriceCache();
+  revalidatePath("/jmp-admin/settings");
+  return { ok: true, data: await loadAiPrices() };
+}
+
+/** Uses the price the daily update found instead of the admin's own; it then updates daily. */
+export async function applyLatestAiModelPriceAction(input: unknown): Promise<Result> {
+  await requireAdmin();
+  const p = keySchema.safeParse(input);
+  if (!p.success) return { ok: false, error: "That price wasn't found." };
+  if (!(await applyLatestAiPrice(p.data.provider, p.data.model))) return { ok: false, error: "There's no newer price for this model." };
+  revalidatePath("/jmp-admin/settings");
+  return { ok: true, data: await loadAiPrices() };
+}
+
+/** "Update now": runs the daily price update straight away. */
+export async function runAiPriceSyncAction(): Promise<Result> {
+  await requireAdmin();
+  try {
+    await runJob("prices", () => runAiPriceSync());
+  } catch {
+    // The reason is saved with the run and shown on the card.
+  }
   revalidatePath("/jmp-admin/settings");
   return { ok: true, data: await loadAiPrices() };
 }

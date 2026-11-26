@@ -161,6 +161,7 @@ const answered: [string, string][] = [
   ["Why did a lead with an interview date not go stale?", "Interview practice on leads"],
   ["Why is our OpenAI bill so high this month?", "AI usage page"],
   ["Where do I set the price per million tokens for a model?", "AI usage page"],
+  ["Why does a model price say AI estimate?", "AI usage page"],
   ["How do I switch email sending to Amazon SES?", "Amazon SES"],
   ["SES test connection says sandbox", "Amazon SES"],
   ["discarding a lead", "discarding"],

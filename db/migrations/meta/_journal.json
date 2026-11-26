@@ -533,6 +533,13 @@
       "when": 1795625655228,
       "tag": "0075_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795664043793,
+      "tag": "0076_ai_price_sync",
+      "breakpoints": true
     }
   ]
 }
