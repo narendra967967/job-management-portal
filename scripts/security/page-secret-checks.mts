@@ -122,9 +122,17 @@ async function scan(id: string, page: string, cookie: string, secrets: Secret[])
   const found = new Set<string>();
   let status = 0;
   for (let i = 0; i < REPEAT; i++) {
-    const res = await fetch(`${APP}${page}`, { headers: cookie ? { cookie } : {}, redirect: "manual" });
-    status = res.status;
-    const html = await res.text();
+    let html: string;
+    try {
+      // One retry: the dev server sometimes drops a connection while it recompiles.
+      const get = () => fetch(`${APP}${page}`, { headers: cookie ? { cookie } : {}, redirect: "manual" });
+      const res = await get().catch(get);
+      status = res.status;
+      html = await res.text();
+    } catch (e) {
+      check(id, `${page} loads`, false, e instanceof Error ? e.message : String(e));
+      return 0;
+    }
     for (const s of secrets) if (s.values.some((v) => html.includes(v))) found.add(s.label);
     for (const m of html.matchAll(CIPHERTEXT_FIELD)) found.add(`a "${m[1]}" field`);
   }
