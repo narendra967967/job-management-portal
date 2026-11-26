@@ -139,8 +139,8 @@ export default async function AiMockInterviewsPage() {
       a: "Yes. End the interview whenever you like, and the answers you've already given are still scored in your report.",
     },
     {
-      q: "Do I need my own AI key?",
-      a: `No. ${appName}'s other AI features run on your own key, but mock interviews run on ours. You pay per minute, or use an interview your plan includes.`,
+      q: "Do mock interviews use my plan's AI allowance?",
+      a: `No. Mock interviews are paid per minute, or come from the interviews your plan includes, so the AI allowance for the rest of ${appName} stays untouched.`,
     },
   ];
 

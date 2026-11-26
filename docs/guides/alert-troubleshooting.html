@@ -1,0 +1,64 @@
+<p>You know the alert went out, but the job isn't in your list. Jobtiva records every email that reaches your address, so you don't have to guess what happened.</p>
+<figure>
+  <img src="/guides/alert-troubleshooting-check.svg" alt="Open Settings, Email log, and set the dates to cover the alert. If the email isn't listed, it never arrived, so check that your Gmail filter's From text includes this job site and that it forwards to your current address. If it is listed, read its status and the line under it, then use the table in this guide." width="460" height="424" loading="lazy" />
+</figure>
+
+<h2>Start with the Email log</h2>
+<p>Open <a href="/settings?tab=emaillog">Settings → Email log</a> and set <strong>From</strong> and <strong>To</strong> to cover the day the alert came in. Each row shows when an email arrived, which site it came from and what we did with it.</p>
+<figure>
+  <img src="/guides/alert-troubleshooting-log.webp" alt="The Email log with date and status filters, and rows marked Accepted or Already received." width="320" height="515" loading="lazy" />
+</figure>
+<p>We keep these rows for a limited time, shown at the bottom of the page, and we never store what your emails said.</p>
+
+<h2>If the email isn't there</h2>
+<p>Then it never reached us, and the problem is on the Gmail side. Open your filter and check two things: that its <strong>From</strong> text includes this job site, and that it forwards to your current address. If you've ever used <strong>Reset address</strong>, the old address no longer works and your filter needs the new one. New senders we've added won't be in an older filter either, so copy the latest text from your <a href="/settings?tab=forwarding">Email forwarding</a> page.</p>
+
+<h2>If it's there, read the status</h2>
+<table>
+  <thead><tr><th>Status</th><th>What it means</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Accepted</strong></td><td>It worked. The line underneath says how many jobs are new. "Renewed" means you already had that job, so we refreshed it and didn't add it twice</td></tr>
+    <tr><td><strong>Already received</strong></td><td>This same email came in before, so there's nothing to do</td></tr>
+    <tr><td><strong>No jobs found</strong></td><td>Jobtiva couldn't read any jobs from it. The line underneath says why, and the section below covers each case</td></tr>
+    <tr><td><strong>Reading with AI</strong></td><td>AI is still working through it. Check back shortly</td></tr>
+    <tr><td><strong>Rejected</strong></td><td>The reason is on the line underneath. See below</td></tr>
+    <tr><td><strong>Gmail confirmation</strong></td><td>Gmail's setup request. Approve it on your <a href="/settings?tab=forwarding">Email forwarding</a> page</td></tr>
+  </tbody>
+</table>
+
+<h2>Why an email gets rejected</h2>
+<p>We're strict about this on purpose, so nobody can fill your list with junk by emailing your address.</p>
+<table>
+  <thead><tr><th>Reason</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>We don't accept alerts from this site yet</td><td>Tap <strong>Ask us to add it</strong> under the message. It opens a support request with the site already filled in. If you want the job today, use <strong>Add lead</strong> while you wait</td></tr>
+    <tr><td>Hand-forwarded from a site we don't accept yet</td><td>Same as above. Tap <strong>Ask us to add it</strong></td></tr>
+    <tr><td>Couldn't confirm it really came from the job site</td><td>Let your Gmail filter forward the alert as it arrived, or use <strong>Add lead</strong></td></tr>
+    <tr><td>Hand-forwarded · original sender not found</td><td>Forward the original alert directly, not a forward of a forward</td></tr>
+    <tr><td>The email was too large, or couldn't be read</td><td>Add the job with <strong>Add lead</strong></td></tr>
+  </tbody>
+</table>
+
+<h2>When it says No jobs found</h2>
+<p>Jobtiva has its own readers for some job sites. Anything else goes to AI, on plans that include it. The row checks your plan as it is today and tells you what would get the email read.</p>
+<table>
+  <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>AI couldn't read this email at the time</td><td>AI wasn't available when it arrived. Forward the alert again by hand a little later</td></tr>
+    <tr><td>A link to <strong>See your plan</strong></td><td>AI reading isn't on your current plan. Compare what's available under <a href="/settings?tab=plan">Plan</a></td></tr>
+    <tr><td>AI can read this now, but only if it comes in again</td><td>Your key and plan are in place, but this alert arrived before they were. Forward it by hand from Gmail to the address on your <a href="/settings?tab=forwarding">Email forwarding</a> page</td></tr>
+    <tr><td>Arrived after your AI allowance was used up</td><td>Forward it again once your allowance resets: at midnight for the daily limit, on the 1st for the monthly one. <a href="/settings?tab=plan">Settings → Plan</a> shows how much you've used</td></tr>
+    <tr><td>AI couldn't read this email</td><td>AI tried and gave up. Check your key and credit, and if both are fine, use <strong>Add lead</strong></td></tr>
+    <tr><td>AI found no jobs</td><td>There was nothing it could turn into a lead. Use <strong>Add lead</strong> if the alert did have a job you want</td></tr>
+  </tbody>
+</table>
+<p>Fixing the key or the plan helps every alert from then on, but AI won't go back for ones already in the log. Those need forwarding by hand, once each. The old row keeps its message afterward, and the forwarded copy shows up as a new row above it, so look there for the result.</p>
+
+<h2>It says Accepted, but you can't find the lead</h2>
+<p>First, reload the page. New leads appear by themselves within about a minute and a half, or when you come back to the tab, and a reload shows them immediately.</p>
+<p>If it's still missing, a filter or stage tile may be hiding it on the <a href="/leads">Leads</a> page. Try searching for the company name. If the line says "renewed", you already had the job, so look in Archive too, in case it's closed, discarded or stale.</p>
+<p>The other possibility is your lead limit. If your plan limits active leads and you've reached it, new jobs aren't added, although alerts for jobs you already have still update them. Close or discard some old leads, or upgrade.</p>
+
+<h2>Alerts we couldn't read</h2>
+<p><a href="/settings?tab=issues">Settings → Ingestion issues</a> lists alert emails that couldn't be turned into leads. Tap <strong>Report to support</strong> and the details come straight to us.</p>
+<p>If none of this explains it, write to us through <a href="/settings?tab=help">Help &amp; support</a> with the date of the alert and the job site. That's all we need to look it up.</p>

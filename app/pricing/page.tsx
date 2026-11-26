@@ -104,8 +104,8 @@ export default async function PricingPage() {
     },
     {
       q: "Is AI usage included in the price?",
-      a: `${appName}'s AI features run on your own API key from OpenAI, Anthropic or OpenRouter. You choose the model and pay your provider directly, which for most job searches comes to very little. Your plan decides which AI features you can use.${
-        ai ? " AI mock interviews are the exception: they run on our AI, not your key, and are charged per minute unless your plan includes them." : ""
+      a: `Yes. AI is built into ${appName}, so there's no API key to set up or provider to pay. Each plan includes an AI allowance, shown on its card as about how many AI actions you get a month; one action is something like summarizing a job or scoring your fit. Your plan also decides which AI features you can use. If you use the whole allowance, AI pauses until it resets (at midnight for the daily limit, on the 1st for the monthly one) and everything else keeps working.${
+        ai ? " AI mock interviews are separate: they're charged per minute unless your plan includes them, and they don't use your AI allowance." : ""
       }`,
     },
     ...(ai

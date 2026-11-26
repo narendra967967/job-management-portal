@@ -7,10 +7,11 @@
 // come in by email forwarding; the FAQ says plainly that Jobtiva only sees what
 // users forward. While "Connect Gmail" is switched on (admin), the FAQ also
 // explains its Gmail access — Google's OAuth verification requires that.
-// AI features run on the user's OWN key (OpenAI / Anthropic / OpenRouter) — the
-// copy must never imply built-in AI. Premium features say "on supported plans".
-// The one exception is AI mock interviews (the module's own AI, paid per minute),
-// mentioned only while admin has them switched to Open.
+// AI is built in (central AI, docs/central-ai/spec.md): users never add a key,
+// and each plan includes an AI allowance, shown to buyers as "about N AI
+// actions". Premium features say "on supported plans". AI mock interviews are
+// paid per minute (or included in a plan) and mentioned only while admin has
+// them switched to Open.
 
 import Link from "next/link";
 import {
@@ -127,7 +128,7 @@ export default async function LandingPage() {
     },
     {
       q: `Which job sites does ${appName} work with?`,
-      a: `It reads job alerts from many popular job sites, for example ${sites}, and more are added over time. If a site isn't supported yet, your own AI key can read its alerts, and you can always add a job by pasting it.`,
+      a: `It reads job alerts from many popular job sites, for example ${sites}, and more are added over time. If a site isn't supported yet, AI can read its alerts on plans that include it, and you can always add a job by pasting it.`,
     },
     {
       q: `Does ${appName} read my email?`,
@@ -147,8 +148,8 @@ export default async function LandingPage() {
     },
     {
       q: `How does ${appName} use AI?`,
-      a: `AI summarizes job descriptions, scores how well each role fits your résumé, drafts applications and outreach, and fills in job details from a pasted post or screenshot. On supported plans it also estimates salaries and checks your résumé for ATS. It runs on your own API key from OpenAI, Anthropic or OpenRouter, so you choose the model and pay your provider directly.${
-        ai ? " AI mock interviews are the one exception: they run on our AI and are paid per minute, unless your plan includes them." : ""
+      a: `AI summarizes job descriptions, scores how well each role fits your résumé, drafts applications and outreach, and fills in job details from a pasted post or screenshot. On supported plans it also estimates salaries and checks your résumé for ATS. It's built in, with no API key to set up. Your plan includes an AI allowance; if you use it all, AI pauses until it resets and the rest of ${appName} keeps working.${
+        ai ? " AI mock interviews are separate: they're paid per minute unless your plan includes them, and they don't use your AI allowance." : ""
       }`,
     },
     {
@@ -447,7 +448,7 @@ export default async function LandingPage() {
                 {[
                   ["One list", "Every job you're tracking"],
                   ["You decide", "Where to apply"],
-                  ["Your key", "Your choice of AI provider"],
+                  ["No API key", "AI is built in and ready to use"],
                   ["Zero", "Applications sent for you"],
                 ].map(([big, small]) => (
                   <div key={small}>

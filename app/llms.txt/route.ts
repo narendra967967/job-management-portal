@@ -49,7 +49,7 @@ Job seekers who prefer to apply carefully to fewer, well-matched roles rather th
 
 - Not an auto-apply tool: the user always reviews and applies.
 - Privacy: it never connects to the user's mailbox; it only receives the job alerts they forward and keeps the job details, not the emails. Data is not sold or used for advertising.
-- AI runs on the user's own API key from OpenAI, Anthropic or OpenRouter.${ai ? " AI mock interviews are the exception: they run on the product's own AI." : ""}
+- AI is built in: users don't add an API key. Each plan includes an AI allowance (shown as about how many AI actions a month).${ai ? " AI mock interviews are paid per minute or included in a plan, and don't use that allowance." : ""}
 - Users can see every email that reached their address, export their leads, reset them, or request account deletion from Settings.
 - Plans: new accounts start with a ${freeStart.label}.${upgrade ? ` ${upgrade}` : ""} Prices are on the pricing page.
 

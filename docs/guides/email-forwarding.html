@@ -1,27 +1,59 @@
-<h2>Why forward your job alerts</h2>
-<p>You already get job alerts by email — from LinkedIn, Naukri and other job sites. Forward them to your <strong>private Jobtiva address</strong> and every job in them becomes a lead within seconds. Jobtiva never opens your mailbox: it only sees the emails you forward.</p>
-<h2>Set it up in Gmail (once, about 2 minutes)</h2>
+<p>You're probably getting job alerts by email already, and plenty of them sit unread. Forward them to your private Jobtiva address and each job becomes a lead, usually within seconds of the email landing.</p>
+<p>We can't see your mailbox. The only emails we ever receive are the ones your filter sends us.</p>
+<figure>
+  <img src="/guides/email-forwarding-how-it-works.svg" alt="How it works. A job site sends an alert. Your Gmail filter forwards job alerts only, and the original stays in your inbox. The alert reaches your private address and Jobtiva reads the jobs in it. Each job becomes a lead on your Leads page, and if a job comes in again, the existing lead is refreshed." width="460" height="515" loading="lazy" />
+</figure>
+<h2>Setting it up in Gmail</h2>
+<p>You'll need a computer for this, because the Gmail phone app doesn't have these settings. It takes about two minutes and you only do it once. Open your <a href="/settings?tab=forwarding">Email forwarding</a> page in one tab and Gmail in another, since you'll be going back and forth.</p>
+<h3>1. Copy your address</h3>
+<p>It's at the top of the Email forwarding page, with a copy button beside it.</p>
+<h3>2. Add it in Gmail</h3>
 <ol>
-<li><strong>Copy your address</strong><br />Open Settings → Email forwarding and click Copy address.</li>
-<li><strong>Add it in Gmail</strong><br />In Gmail, open Settings (the gear) → See all settings → Forwarding and POP/IMAP → Add a forwarding address. Paste your address, then Next → Proceed.</li>
-<li><strong>Confirm it</strong><br />Within a few seconds a Confirm forwarding button appears on your Email forwarding card. Click it, approve on Google's page, then come back and click I've confirmed it. Leave Gmail's own forwarding option on Disable forwarding — the filter in the next step does the forwarding.</li>
-<li><strong>Create the filter</strong><br />In Gmail's search bar, open Show search options. In From, paste the senders line from your card (use its Copy button). Click Create filter, tick Forward it to, choose your Jobtiva address, then Create filter.</li>
+<li>In Gmail, click the gear icon, then <strong>See all settings</strong>.</li>
+<li>Open the <strong>Forwarding and POP/IMAP</strong> tab.</li>
+<li>Click <strong>Add a forwarding address</strong> and paste your address.</li>
+<li>Click <strong>Next</strong>, then <strong>Proceed</strong>.</li>
 </ol>
-<p><a href="/settings?tab=forwarding">Open Settings → Email forwarding →</a></p>
-<h2>Check it's working</h2>
-<ul>
-<li>Your Email forwarding card says <strong>Working</strong> and shows when the last alert arrived.</li>
-<li>New jobs appear on Leads, labelled with the site they came from.</li>
-<li>Anything that couldn't be read is listed under Settings → Ingestion issues.</li>
-</ul>
-<p>Gmail filters only forward <em>new</em> email, so your first leads arrive with the next alert. Creating or editing a job alert on the job site usually sends one soon.</p>
+<h3>3. Approve the request</h3>
+<p>Go back to your Email forwarding tab. Within a few seconds an <strong>Approve forwarding</strong> box should appear at the top. Check it shows your own Gmail address, click <strong>Confirm forwarding</strong> and approve it on Google's page. Then come back and click <strong>I've confirmed it</strong>.</p>
+<figure>
+  <img src="/guides/email-forwarding-approve.webp" alt="The Approve forwarding box, with the Confirm forwarding button marked 1 and I've confirmed it marked 2." width="320" height="217" loading="lazy" />
+</figure>
+<p>This next bit catches people out. Gmail's forwarding setting should stay on <strong>Disable forwarding</strong>. It looks wrong, but turning it on would send us all your email, and we only want your job alerts. The filter handles those.</p>
+<h3>4. Create the filter</h3>
+<ol>
+<li>On your Email forwarding page, open <strong>Create a filter for job alerts</strong> and copy the filter text.</li>
+<li>In Gmail's search bar, click <strong>Show search options</strong> and paste the text into <strong>From</strong>.</li>
+<li>Click <strong>Create filter</strong>.</li>
+<li>Check <strong>Forward it to</strong> and choose your Jobtiva address.</li>
+<li>Click <strong>Create filter</strong> again.</li>
+</ol>
+<h2>How to tell it's working</h2>
+<p>The label at the top of your Email forwarding page tells you where things stand.</p>
+<table>
+<thead>
+<tr><th>Label</th><th>What it means</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Not set up</strong></td><td>Start at step 2</td></tr>
+<tr><td><strong>Confirm in Gmail</strong></td><td>Gmail's request has arrived, so do step 3</td></tr>
+<tr><td><strong>Waiting for first alert</strong></td><td>You're set. Your next job alert lands in Leads</td></tr>
+<tr><td><strong>Working</strong></td><td>Job alerts are arriving</td></tr>
+</tbody>
+</table>
+<figure>
+  <img src="/guides/email-forwarding-working.webp" alt="The Email forwarding page labeled Working, with the message that job alerts are arriving and all three setup steps marked Done." width="320" height="514" loading="lazy" />
+</figure>
+<p>Don't expect leads the moment you finish. Gmail filters only catch new email, so nothing happens until your next alert. If you'd rather not wait, create or edit an alert on the job site, which usually triggers one.</p>
+<p>An alert came in and no lead appeared? The <a href="/guides?topic=alert-troubleshooting">troubleshooting guide</a> walks you through finding out why.</p>
 <h2>Which job sites work</h2>
-<p>Alerts from the job sites listed on your card become leads automatically. Emails from other senders are ignored. If you add your own AI key (Settings → AI provider), Jobtiva can also read alerts from supported sites it can't read on its own.</p>
-<h2>Work or school account?</h2>
-<p>Some organisations block automatic forwarding. Forward an alert by hand instead — open it, click Forward and send it to your Jobtiva address — from the email you sign in with, or the Gmail you set forwarding up from. You can also use Add with AI on the Leads page.</p>
-<blockquote>
-<p><strong>Keep your address private</strong></p>
-<p>Job alerts sent to it become leads in your account. If it's shared by mistake, use Reset on your Email forwarding card — the old address stops working at once. Then update the address in your Gmail filter.</p>
-</blockquote>
-<h2>Stop forwarding</h2>
-<p>Delete the filter in Gmail (Settings → Filters and Blocked Addresses). Your leads stay in Jobtiva.</p>
+<p>The filter text lists every job-alert sender we accept right now, and email from anyone else is ignored. When we add a new site your filter won't know about it, so copy the text again every so often and update the filter in Gmail.</p>
+<p>Some sites send alerts Jobtiva can't read by itself. AI can read those, as long as your plan includes it. Each email it reads counts toward your plan's AI allowance.</p>
+<h2>If your work or school account blocks forwarding</h2>
+<p>Some organizations switch automatic forwarding off. You can still forward an alert by hand: open it, click Forward and send it to your Jobtiva address, from the email you sign in with or the Gmail you set forwarding up from. Or skip email altogether and paste the job into <strong>Add lead</strong>.</p>
+<h2>If your address gets out</h2>
+<p>Job alerts sent to your address become leads in your account, so treat it like a private inbox. If it's ever shared by mistake, use <strong>Reset address</strong>. The old one stops working immediately, which means your alerts stop too until you add the new address in Gmail and update your filter.</p>
+<h2>To stop forwarding</h2>
+<p>If you've found a job or want a break from new leads, turn off the switch at the top of the <strong>Email forwarding</strong> card in Settings. Jobtiva then ignores everything sent to your address, including alerts you forward by hand. Your leads stay where they are, and your address and Gmail setup are saved, so turning it back on later takes one click.</p>
+<p>Alerts that arrive while it's off aren't added when you turn it back on. If you spot one you want, turn the switch on and forward that email by hand. The <strong>Email log</strong> tab shows which ones came in while it was off.</p>
+<p>The switch doesn't change anything in Gmail, so your filter keeps sending alerts here. To stop that as well, go to Settings in Gmail, then <strong>Filters and Blocked Addresses</strong>, and delete the filter. Your job alerts stay in your inbox either way.</p>
