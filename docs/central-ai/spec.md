@@ -33,9 +33,9 @@ admin sets.
 | Phase | What | Status |
 |---|---|---|
 | 1 | UI (mock data): Settings → AI with both areas, primary and backup keys, model groups, key test panel; AI allowance card (Free plan token caps); plan editor tokens field with cost at full use; user meter (share used) | Done |
-| 2 | Schema: ai_keys (area, slot, provider, key, models, last test) with the current admin and module keys copied in; ai_settings (Free caps, skip-primary and alert state); plans.ai_tokens_monthly; ai_usage_log key slot, fallback reason and Free-plan flag. Nothing is dropped yet: old columns go when the code stops reading them (phases 4 and 5) | Not started |
+| 2 | Schema: ai_keys (area, slot, provider, key, models, last test) with the current admin and module keys copied in; ai_settings (Free caps, skip-primary and alert state); plans.ai_tokens_monthly; ai_usage_log key slot, fallback reason and Free-plan flag. Nothing is dropped yet: old columns go when the code stops reading them (phases 4 and 5) | Done (migration 0077) |
 | 3 | Engine: central key, model groups, failover and skip, logging, real key tests, alerts and their email templates | Not started |
-| 4 | Token allowance and the Free cap enforced; user messages; plan editor and meter on real data; drop plans.limit_ai_add_monthly | Not started |
+| 4 | Token allowance and the Free cap enforced; user messages; plan editor and meter on real data; drop plans.limit_ai_add_monthly; raise the AI usage log's minimum retention to 35 days (monthly totals are summed from it) | Not started |
 | 5 | Remove user-side keys: Settings → AI provider, key actions, ATS/email log/salary/topic key states, admin Users column, dashboard funnel step; drop the user key columns and the old admin and module key columns | Not started |
 | 6 | Copy: homepage, pricing, AI mock interviews FAQ, llms.txt, Privacy, Terms, guides, knowledge base, onboarding tour | Not started |
 | 7 | Checks | Not started |

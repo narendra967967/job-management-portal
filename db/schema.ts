@@ -19,6 +19,7 @@ import {
   text,
   boolean,
   integer,
+  bigint,
   smallint,
   real,
   uuid,
@@ -36,6 +37,7 @@ import {
 import { user } from "./auth-schema";
 import type { SalaryInsight } from "../lib/types";
 import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
+import type { AiKeyTestResult } from "../lib/central-ai-model";
 import type { InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
@@ -553,8 +555,12 @@ export const plans = pgTable("plans", {
   // Open (not archived) leads a user may hold; null = unlimited. Enforced on
   // manual add and alert intake (lib/entitlements.ts).
   limitActiveLeads: integer("limit_active_leads"),
-  // "Add with AI" extractions per calendar month; null = unlimited.
+  // "Add with AI" extractions per calendar month; null = unlimited. Retired by
+  // aiTokensMonthly (central AI D19); dropped in phase 4.
   limitAiAddMonthly: integer("limit_ai_add_monthly"),
+  // AI tokens (input + output) a user may use per calendar month, IST; null =
+  // unlimited (docs/central-ai/spec.md D11).
+  aiTokensMonthly: bigint("ai_tokens_monthly", { mode: "number" }),
   // AI outreach / application drafts.
   allowAiDrafts: boolean("allow_ai_drafts").notNull().default(false),
   // AI reads forwarded alerts from supported sites that have no built-in reader.
@@ -576,6 +582,7 @@ export const plans = pgTable("plans", {
 }, (t) => [
   // At most one default sign-up plan across all plans.
   uniqueIndex("plans_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
+  check("plans_ai_tokens_ck", sql`${t.aiTokensMonthly} is null or ${t.aiTokensMonthly} >= 0`),
 ]);
 
 /** Branding assets (logo, favicon) the admin can change anytime. One row per
@@ -1315,13 +1322,73 @@ export const aiUsageLog = pgTable(
     error: text("error"),
     durationMs: integer("duration_ms").notNull().default(0),
     costPaise: real("cost_paise"),
+    // Central AI (docs/central-ai/spec.md D7): which of the area's keys made
+    // the call (null before central AI), and why the backup was used.
+    keySlot: text("key_slot"),
+    fallbackReason: text("fallback_reason"),
+    // The user was on the Free plan when the call was made: counts toward the
+    // shared Free plan cap (D12).
+    freePlan: boolean("free_plan").notNull().default(false),
   },
   (t) => [
     index("ai_usage_log_created_idx").on(t.createdAt.desc()),
     index("ai_usage_log_feature_created_idx").on(t.feature, t.createdAt.desc()),
     index("ai_usage_log_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("ai_usage_log_free_created_idx").on(t.createdAt.desc()).where(sql`${t.freePlan}`),
     check("ai_usage_log_key_kind_ck", sql`${t.keyKind} in ('user', 'admin', 'module')`),
+    check("ai_usage_log_key_slot_ck", sql`${t.keySlot} is null or ${t.keySlot} in ('primary', 'backup')`),
   ],
+);
+
+/** Central AI keys (docs/central-ai/spec.md D2–D9): one row per area (app,
+ *  interviews) and slot (primary, backup). The key is encrypted with
+ *  APP_ENCRYPTION_KEY and never leaves the server. Models: for App AI, one per
+ *  group (quick, writing, reading, admin); for Mock interviews AI, "default".
+ *  Blank = the provider's default. The last key test is kept for the card. */
+export const aiKeys = pgTable(
+  "ai_keys",
+  {
+    area: text("area").notNull(),
+    slot: text("slot").notNull(),
+    provider: aiProvider("provider").notNull().default("openai"),
+    keyCiphertext: text("key_ciphertext"),
+    keyLast4: text("key_last4"),
+    models: jsonb("models").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+    lastTest: jsonb("last_test").$type<AiKeyTestResult>(),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.area, t.slot] }),
+    check("ai_keys_area_ck", sql`${t.area} in ('app', 'interviews')`),
+    check("ai_keys_slot_ck", sql`${t.slot} in ('primary', 'backup')`),
+  ],
+);
+
+/** Central AI settings and state (one row, id "app"): the Free plan's shared
+ *  token cap (D12), and per area the skip-primary window after a key-level
+ *  failure (D6) and the last alert sent (D8). */
+export const aiSettings = pgTable(
+  "ai_settings",
+  {
+    id: text("id").primaryKey().default("app"),
+    freeTokensPerDay: bigint("free_tokens_per_day", { mode: "number" }).notNull().default(1_300_000),
+    freeTokensPerMonth: bigint("free_tokens_per_month", { mode: "number" }).notNull().default(20_000_000),
+    appSkipPrimaryUntil: timestamp("app_skip_primary_until", { withTimezone: true }),
+    interviewsSkipPrimaryUntil: timestamp("interviews_skip_primary_until", { withTimezone: true }),
+    appAlertAt: timestamp("app_alert_at", { withTimezone: true }),
+    appAlertKind: text("app_alert_kind"),
+    interviewsAlertAt: timestamp("interviews_alert_at", { withTimezone: true }),
+    interviewsAlertKind: text("interviews_alert_kind"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [check("ai_settings_caps_ck", sql`${t.freeTokensPerDay} >= 0 and ${t.freeTokensPerMonth} >= 0`)],
 );
 
 /** What a model costs, set by admin (Settings → AI model prices), in paise per
