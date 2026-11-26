@@ -96,6 +96,27 @@ export interface AiKeyTestResult {
 }
 
 
+/** A failure in a few plain words, for alert emails and messages: "the key was refused (401)". */
+export function aiReasonText(kind: string): string {
+  const status = kind.match(/^http_(d{3})$/)?.[1];
+  switch (kind) {
+    case "primary_skipped":
+      return "the primary key failed recently and is being skipped for a few minutes";
+    case "no_primary":
+      return "there's no primary key";
+    case "timeout":
+      return "the provider didn't answer in time";
+    case "network":
+      return "the provider couldn't be reached";
+  }
+  if (status === "401" || status === "403") return `the key was refused (${status})`;
+  if (status === "402") return "the account is out of credit (402)";
+  if (status === "429") return "the provider is rate limiting or the account is over its quota (429)";
+  if (status === "404") return "the model wasn't found (404)";
+  if (status && status >= "500") return `the provider had a problem of its own (${status})`;
+  return status ? `the call failed (${status})` : "the call failed";
+}
+
 /** What a failed key test means and what to do, from its error kind (D5, D9). */
 export function keyErrorAdvice(error: string | null): { title: string; fix: string; switches: boolean } {
   switch (error) {

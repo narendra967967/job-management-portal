@@ -5,7 +5,7 @@ summary: Engagement → Email templates holds the wording of all 15 emails the a
 keywords: email template, email wording, edit email text, password reset email text, welcome email text, receipt wording, invoice email, placeholder, merge tag, variables, change subject line, automatic emails
 ---
 
-Every email the app sends by itself lives under **Engagement → Email templates**: sign-in emails, confirmation codes, account notices, plan reminders, payment emails, the invoice copy, the old-leads cleanup notice, support replies and the reactivation request that comes to your own support inbox. There are 19, in seven groups. Whatever you save there is what the next email uses. There's no publish step.
+Every email the app sends by itself lives under **Engagement → Email templates**: sign-in emails, confirmation codes, account notices, plan reminders, payment emails, the invoice copy, the old-leads cleanup notice, support replies, the reactivation request that comes to your own support inbox, and two AI alerts that go to every admin (running on the backup key, and AI not working). There are 21, in eight groups. Whatever you save there is what the next email uses. There's no publish step.
 
 Two kinds of email aren't here. Broadcasts are written each time you send one, and the two test emails in Settings → Email delivery (SMTP and Amazon SES) are fixed.
 

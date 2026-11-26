@@ -1,9 +1,11 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiSettings } from "@/db/schema";
-import type { AiArea } from "@/lib/central-ai-model";
+import { aiSettings, user } from "@/db/schema";
+import { AI_AREA_LABELS, aiReasonText, type AiArea } from "@/lib/central-ai-model";
+import { sendTemplateEmail } from "@/lib/email-templates";
+import { siteUrl } from "@/lib/site-url";
 
 // Central AI alerts (docs/central-ai/spec.md D8): an area running on its
 // backup key, or with no working key at all. The state is kept on ai_settings
@@ -43,9 +45,24 @@ async function raise(area: AiArea, kind: AiAlertKind, reason: string): Promise<v
   }
 }
 
-/** Emails the admins (phase 3b registers the email in Email templates). */
+/** Emails every admin, with the wording set in Engagement → Email templates. */
 async function notifyAdmins(area: AiArea, kind: AiAlertKind, reason: string): Promise<void> {
   console.warn(`[ai-alerts] ${area}: ${kind === "backup" ? "running on the backup key" : "no working AI key"} (${reason})`);
+  const admins = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(and(eq(user.role, "admin"), eq(user.status, "active")));
+  for (const a of admins) {
+    try {
+      await sendTemplateEmail(kind === "backup" ? "ai_backup_used" : "ai_keys_failing", {
+        to: a.email,
+        values: { area_name: AI_AREA_LABELS[area], reason: aiReasonText(reason) },
+        buttonUrl: `${siteUrl()}/jmp-admin/settings?section=ai`,
+      });
+    } catch (e) {
+      console.error("[ai-alerts] couldn't email an admin:", e instanceof Error ? e.message : e);
+    }
+  }
 }
 
 /** A call on this area was answered by the backup key. */

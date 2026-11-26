@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 
-export type EmailTemplateGroup = "Sign-in" | "Confirmation codes" | "Account" | "Plans and payments" | "Mock interviews" | "Leads" | "Support";
+export type EmailTemplateGroup = "Sign-in" | "Confirmation codes" | "Account" | "Plans and payments" | "Mock interviews" | "Leads" | "Support" | "System";
 
 export const EMAIL_TEMPLATE_GROUPS: EmailTemplateGroup[] = [
   "Sign-in",
@@ -20,6 +20,7 @@ export const EMAIL_TEMPLATE_GROUPS: EmailTemplateGroup[] = [
   "Mock interviews",
   "Leads",
   "Support",
+  "System",
 ];
 
 export interface TemplatePlaceholder {
@@ -63,7 +64,9 @@ export type EmailTemplateKey =
   | "old_leads_cleared"
   | "ticket_received"
   | "ticket_resolved"
-  | "reactivation_request";
+  | "reactivation_request"
+  | "ai_backup_used"
+  | "ai_keys_failing";
 
 export interface EmailTemplateDef {
   key: EmailTemplateKey;
@@ -71,7 +74,8 @@ export interface EmailTemplateDef {
   name: string;
   /** When it goes out, in a few words. */
   trigger: string;
-  recipient: "user" | "support";
+  /** "admins": every admin account's email. */
+  recipient: "user" | "support" | "admins";
   placeholders: TemplatePlaceholder[];
   defaults: EmailTemplateContent;
 }
@@ -548,6 +552,52 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       bodyHtml: "<p><strong>{{user_name}}</strong> has asked for their account to be reactivated.</p>{{user_details}}<p><strong>Message</strong></p>{{message}}",
       buttonLabel: null,
       footerNote: "",
+    },
+  },
+  {
+    key: "ai_backup_used",
+    group: "System",
+    name: "AI running on the backup key (to admins)",
+    trigger: "An AI call had to use the backup key; at most once every 6 hours per area",
+    recipient: "admins",
+    placeholders: [
+      APP,
+      { key: "area_name", label: "\"App AI\" or \"Mock interviews AI\"", sample: "App AI" },
+      { key: "reason", label: "What went wrong with the primary key", sample: "the key was refused (401)" },
+    ],
+    defaults: {
+      subject: "{{app_name}}: {{area_name}} is running on the backup key",
+      heading: "{{area_name}} switched to the backup key",
+      bodyHtml: p(
+        "The primary key for {{area_name}} failed, so AI calls are going to the backup key. Users shouldn't notice, but there's nothing left to fall back on if the backup fails too.",
+        "What happened: {{reason}}.",
+        "Open AI settings, run Test key on the primary and fix or replace it. Saving the card sends calls back to the primary straight away.",
+      ),
+      buttonLabel: "Open AI settings",
+      footerNote: "You get this at most once every 6 hours while it lasts.",
+    },
+  },
+  {
+    key: "ai_keys_failing",
+    group: "System",
+    name: "AI not working (to admins)",
+    trigger: "Every key of an AI area failed on a call; at most once every 6 hours per area",
+    recipient: "admins",
+    placeholders: [
+      APP,
+      { key: "area_name", label: "\"App AI\" or \"Mock interviews AI\"", sample: "App AI" },
+      { key: "reason", label: "What went wrong", sample: "the account is out of credit (402)" },
+    ],
+    defaults: {
+      subject: "{{app_name}}: {{area_name}} isn't working",
+      heading: "No AI key is answering for {{area_name}}",
+      bodyHtml: p(
+        "Every key set for {{area_name}} failed on a recent call, so the AI features that use it are failing for users right now.",
+        "What happened: {{reason}}.",
+        "Open AI settings and run Test key on each key to see which needs fixing. A backup key from a different provider keeps AI running the next time one key fails.",
+      ),
+      buttonLabel: "Open AI settings",
+      footerNote: "You get this at most once every 6 hours while it lasts.",
     },
   },
 ];

@@ -32,6 +32,8 @@ import type { SesAccountInfo } from "@/lib/email-delivery-model";
 import { getSesAccount } from "@/lib/ses";
 import { JOBS, isLate } from "@/lib/job-runs-model";
 import { loadInterviewsDashboard } from "@/lib/admin/dashboard-interviews";
+import { loadAiHealth } from "@/lib/admin/ai-health";
+import { AI_AREA_LABELS } from "@/lib/central-ai-model";
 
 
 
@@ -133,6 +135,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export async function loadDashboard(range: DayRange, tz: string, today: string): Promise<DashboardData> {
   // The interview blocks run alongside everything else.
   const interviewsP = loadInterviewsDashboard(range, tz);
+  const aiHealthP = loadAiHealth();
   const prev = previousRange(range);
   const now = Date.now();
   const nowSql = sql`now()`;
@@ -435,6 +438,33 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     text: "Email isn't set up, so the app can't send any",
     href: links.settings("email"),
   });
+  // Central AI (docs/central-ai/spec.md D8): no key, every key failing, or running on the backup.
+  const aiHealth = await aiHealthP;
+  for (const area of ["app", "interviews"] as const) {
+    const h = aiHealth[area];
+    const label = AI_AREA_LABELS[area];
+    add(h.noKey, {
+      key: `ai-no-key-${area}`,
+      severity: "critical",
+      count: 1,
+      text: area === "app" ? "App AI has no key, so AI features are off for everyone" : "Mock interviews AI has no key, so interviews can't run",
+      href: links.settings("ai"),
+    });
+    add(h.failing, {
+      key: `ai-failing-${area}`,
+      severity: "critical",
+      count: 1,
+      text: `${label} isn't working: every key failed on a recent call`,
+      href: links.settings("ai"),
+    });
+    add(h.onBackup, {
+      key: `ai-backup-${area}`,
+      severity: "warning",
+      count: 1,
+      text: `${label} is running on the backup key; check the primary`,
+      href: links.settings("ai"),
+    });
+  }
   add(failedJobs.length > 0, {
     key: "jobs-failed",
     severity: "critical",

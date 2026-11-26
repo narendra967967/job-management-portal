@@ -158,7 +158,7 @@ export function TemplatesList({ appName, states }: { appName: string; states: Te
                 <p className="line-clamp-1 text-xs text-muted-foreground">{r.def.trigger}</p>
               </td>
               <td className="px-3 py-2.5 text-xs text-muted-foreground">{r.def.group}</td>
-              <td className="px-3 py-2.5 text-xs text-muted-foreground">{r.def.recipient === "user" ? "The user" : "Support inbox"}</td>
+              <td className="px-3 py-2.5 text-xs text-muted-foreground">{r.def.recipient === "user" ? "The user" : r.def.recipient === "admins" ? "Admins" : "Support inbox"}</td>
               <td className="px-3 py-2.5">
                 <WordingBadge edited={r.edited} />
               </td>

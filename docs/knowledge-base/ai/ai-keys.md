@@ -48,6 +48,15 @@ Quick and Reading run the most often, so a cheap model there saves the most. Rea
 
 Keys are stored encrypted and never shown again, only their last four characters. Typing a new key replaces the old one when you save; leaving the box empty keeps it. The primary can be replaced but not removed; the backup has **Remove backup key**.
 
+## When something goes wrong
+
+Two things tell you without anyone having to look:
+
+| Signal | When |
+|---|---|
+| **Needs attention** on the dashboard | App AI has no key (critical); an area isn't working because every key failed and nothing has worked since (critical); an area is running on its backup key (warning). Each clears on its own once a call on the primary works again |
+| An email to every admin | "Running on the backup key" or "AI not working", at most once every 6 hours per area. The wording is in Engagement → Email templates, under System |
+
 ## Where calls show up
 
 Monitoring → AI usage lists every call with the key that made it, primary or backup, and why the backup was used. A run of backup calls or failures there usually means the primary needs attention.
