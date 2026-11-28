@@ -29,7 +29,7 @@ export default async function TermsPage() {
     aiInterviewsInPrivacyPolicy(),
   ]);
   return (
-    <LegalLayout title="Terms & conditions" updated="November 22, 2026">
+    <LegalLayout title="Terms & conditions" updated="November 27, 2026">
       <p>
         These Terms &amp; Conditions (&ldquo;Terms&rdquo;) apply to your use of {appName} (the
         &ldquo;Service&rdquo;). By creating an account or using the Service, you agree to them. If you
@@ -143,8 +143,11 @@ export default async function TermsPage() {
       <h2>AI features</h2>
       <ul>
         <li>
-          AI features run on your own API key from an AI provider you choose (OpenAI, Anthropic or
-          OpenRouter). You are responsible for that account, its charges and its terms.
+          AI features run on AI providers we choose and pay for; you don&rsquo;t need an account or key of your
+          own. Your plan includes an AI allowance, shown on the pricing page. You keep the allowance shown when
+          you bought or renewed until that term ends, even if we change the plan later. When it&rsquo;s used up,
+          AI features pause until it resets, and the rest of the Service keeps working. We may change the
+          providers and models we use.
         </li>
         <li>
           AI output can be wrong or incomplete. That includes summaries, fit scores, salary estimates,
@@ -175,10 +178,9 @@ export default async function TermsPage() {
       <h2>Third-party services</h2>
       <p>
         The Service works with third parties you choose to use, including the job sites whose alerts you
-        forward{gmailOn ? ", Google (read-only Gmail, if you connect it)" : ""}{captchaKey ? ", Google reCAPTCHA (the security check on the sign-in pages)" : ""} and AI providers. Your use of
-        those services is also subject to their terms. If you add your own AI key, AI features (including
-        reading job emails we can&rsquo;t read automatically) run on your account with that provider, and
-        its charges apply. Our handling of your data is described in our{" "}
+        forward{gmailOn ? ", Google (read-only Gmail, if you connect it)" : ""}{captchaKey ? ", Google reCAPTCHA (the security check on the sign-in pages)" : ""}. Your use of
+        those services is also subject to their terms. The AI providers we use process what you send to AI
+        features on our behalf. Our handling of your data is described in our{" "}
         <a href="/privacy">Privacy Policy</a>.
       </p>
 

@@ -40,7 +40,7 @@ export default async function PrivacyPage() {
   ]);
   const contact = supportEmail || "our support address";
   return (
-    <LegalLayout title="Privacy policy" updated="November 22, 2026">
+    <LegalLayout title="Privacy policy" updated="November 27, 2026">
       <p>
         This Privacy Policy explains what information {appName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects
         when you use our job search tracker (the &ldquo;Service&rdquo;), how we use it and how we keep it
@@ -53,8 +53,8 @@ export default async function PrivacyPage() {
         <li><strong>Content you add:</strong> job leads, contacts, notes, outreach messages, and résumés (the file and the text we extract from it).</li>
         <li>
           <strong>Jobs you add with AI:</strong> the job post text or screenshot you paste into &ldquo;Add
-          with AI&rdquo;. It is sent to your AI provider to fill in the form; we keep only the job details you
-          save, not the screenshot.
+          with AI&rdquo;. It is sent to one of the AI providers we use to fill in the form; we keep only the job
+          details you save, not the screenshot.
         </li>
         <li>
           <strong>Career profile:</strong> what you choose to tell us about your career and job preferences:
@@ -219,8 +219,9 @@ export default async function PrivacyPage() {
 
       <h2>AI processing</h2>
       <p>
-        AI features run only when you request them, on the AI provider and API key you add in Settings
-        (OpenAI, Anthropic or OpenRouter). For each feature we send only what it needs:
+        AI features run only when you request them. We send the request to an AI provider we use, such as
+        OpenAI, Anthropic or OpenRouter, on our own account; you don&rsquo;t need an account or key of your own.
+        For each feature we send only what it needs:
       </p>
       <ul>
         <li><strong>Summaries:</strong> the job description.</li>
@@ -241,28 +242,32 @@ export default async function PrivacyPage() {
         </li>
         <li><strong>Add with AI:</strong> the job post text or screenshot you paste.</li>
         <li><strong>Structure with AI:</strong> the hiring-team or referral text you paste to add a contact.</li>
-        <li><strong>Testing a prompt or your key:</strong> the prompt and sample text you test. Testing your key sends only a short test message.</li>
+        <li><strong>Testing a prompt:</strong> the prompt and sample text you test.</li>
       </ul>
       <p>Your pay details and your answers to the optional questions are never sent.</p>
       <p>
-        The provider uses this only to produce the result we show you, under its own terms and charges.
-        We send nothing else, and we never use your data to train AI models.
+        The provider uses this only to produce the result we show you, under its terms with us. We send
+        nothing else, and we never use your data to train AI models.
       </p>
       <p>
-        <strong>Reading forwarded emails with AI:</strong> if you have added your own AI key and a
-        forwarded email comes from a supported site we can&rsquo;t read automatically, we send that
-        email&rsquo;s text (without attachments or images) to your AI provider to pick out the jobs.
-        This uses your key, so your provider&rsquo;s terms and charges apply. We keep the text only until it
-        has been read, then delete it.
+        For each AI request we keep a short record: which feature it was for, the model, how much text went
+        in and out, whether it worked and when. It never includes what was sent or the answer. We use it to
+        count your plan&rsquo;s AI allowance and to keep AI working and its costs in check.
+      </p>
+      <p>
+        <strong>Reading forwarded emails with AI:</strong> if your plan includes it and a forwarded email
+        comes from a supported site we can&rsquo;t read automatically, we send that email&rsquo;s text (without
+        attachments or images) to the AI provider to pick out the jobs. We keep the text only until it has
+        been read, then delete it.
       </p>
       {interviews && (
         <>
           <p>
-            <strong>AI mock interviews</strong> are the exception to using your key: they run on an AI service
-            we pay for. To plan your questions, run the interview and write your report, we send it the interview
-            setup, your résumé text, the job description, the same parts of your career profile as for fit scores,
-            and the questions and answers so far. The service processes them to produce your interview and
-            report, under its own terms. We send nothing else, and we never use your interviews to train AI models.
+            <strong>AI mock interviews</strong> run the same way, on an AI provider we use. To plan your questions,
+            run the interview and write your report, we send it the interview setup, your résumé text, the job
+            description, the same parts of your career profile as for fit scores, and the questions and answers so
+            far. The provider processes them only to produce your interview and report, under its terms with us. We
+            send nothing else, and we never use your interviews to train AI models.
           </p>
           <p>
             <strong>Speaking your answers:</strong> if you use the mic during an interview, your browser turns
@@ -315,7 +320,7 @@ export default async function PrivacyPage() {
       <p>
         We do <strong>not</strong> sell your personal information. We share data only with the service
         providers we need to run {appName}, such as {gmailOn ? "Google (for Gmail access you authorize), " : ""}
-        the AI provider you use, {interviews ? "the AI service that runs mock interviews, " : ""}Razorpay (to take payments, under{" "}
+        the AI providers we use (such as OpenAI, Anthropic or OpenRouter), Razorpay (to take payments, under{" "}
         <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener noreferrer">its privacy policy</a>) and our
         hosting and email providers, and only as far as needed to deliver the Service or comply with the
         law.
@@ -352,8 +357,9 @@ export default async function PrivacyPage() {
         an email twice after {days(retention.processedLedgerDays)}, notifications after{" "}
         {days(retention.notificationDays)}, the record of who our messages to everyone were emailed to after{" "}
         {days(retention.broadcastQueueDays)}, the record of each email we send you after{" "}
-        {days(retention.sentEmailLogDays)}, and the history of automatic status changes on your leads
-        after {days(retention.autoActionDays)}, except changes you undid, which stay with the lead.
+        {days(retention.sentEmailLogDays)}, the record of each AI request after {days(retention.aiUsageLogDays)},
+        and the history of automatic status changes on your leads after {days(retention.autoActionDays)}, except
+        changes you undid, which stay with the lead.
         {interviews
           ? ` AI mock interviews and their reports stay in your account until it's deleted; the log of each interview's events is deleted after ${days(retention.aiInterviewEventDays)}.`
           : ""}
