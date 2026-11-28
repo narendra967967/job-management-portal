@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { paymentOrders, plans, user } from "@/db/schema";
 import { getBillingProfile } from "@/lib/billing-data";
 import { toPublicPlan } from "@/lib/pricing";
+import { planAiLimits } from "@/lib/plans";
 import {
   PERIOD_LABELS,
   billingReady,
@@ -293,7 +294,11 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
       creditDays = q.creditDays;
       if (o.planId) {
         // The period decides which AI interview allowance applies (monthly or yearly count).
-        await tx.update(user).set({ planId: o.planId, planExpiresAt: termEnd, planPeriod: o.period }).where(eq(user.id, o.userId));
+        // Every purchase (new plan or renewal) takes the plan's AI limits as they are now.
+        await tx
+          .update(user)
+          .set({ planId: o.planId, planExpiresAt: termEnd, planPeriod: o.period, ...(await planAiLimits(o.planId, tx)) })
+          .where(eq(user.id, o.userId));
       }
     }
 

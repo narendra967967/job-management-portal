@@ -15,7 +15,7 @@ import { auth } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { provisionUserDefaults } from "@/lib/provision";
 import { getSignupAllowed } from "@/lib/branding";
-import { getDefaultPlan, expiryFromAccessDays } from "@/lib/plans";
+import { getDefaultPlan, expiryFromAccessDays, planAiLimits } from "@/lib/plans";
 import { validatePassword } from "@/lib/admin/password-policy-server";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -90,6 +90,7 @@ export async function signUpAction(input: unknown): Promise<Result> {
     status: "active",
     planId: def.id,
     planExpiresAt: expiryFromAccessDays(def.freeDurationDays),
+    ...(await planAiLimits(def.id)),
     createdAt: now,
     updatedAt: now,
   });

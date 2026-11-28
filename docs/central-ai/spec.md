@@ -27,6 +27,7 @@ admin sets.
 | D17 | AI usage: calls on the app key are the "App key" kind (the old admin kind); rows from before the change keep "User's own key". |
 | D18 | Public pages, Privacy, Terms, llms.txt, guides, the knowledge base and the onboarding tour stop mentioning user keys. Privacy names the AI providers as service providers that process data on our account. |
 | D20 | The public pricing and upgrade pages show each plan's AI as an estimate, **"About N AI actions a month"**, worked out from the plan's monthly tokens and the real average tokens per call; unlimited plans say "Unlimited AI" (owner, 2026-11-26). |
+| D21 | **Limits are bought, not live** (owner, 2026-11-28): a user's AI limits are copied from the plan onto the user (`user.ai_limits_set`, `ai_tokens_daily`, `ai_tokens_monthly`, migration 0081) when they buy or renew it, sign up, or an admin gives them a plan. A later edit to the plan reaches only new purchases; current subscribers keep theirs until the term ends. Users with no copy (set up earlier) follow the plan's limits until their next purchase. The Terms say so |
 | D19 | The **"Add with AI per month"** plan limit is removed once token limits are enforced (phase 4). |
 
 ## Phases

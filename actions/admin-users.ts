@@ -14,7 +14,7 @@ import { requireAdmin } from "@/lib/current-user";
 import { hashPassword } from "@/lib/password";
 import { validatePassword } from "@/lib/admin/password-policy-server";
 import { provisionUserDefaults } from "@/lib/provision";
-import { getDefaultPlan, planExpiryFromNow } from "@/lib/plans";
+import { getDefaultPlan, planAiLimits, planExpiryFromNow } from "@/lib/plans";
 import { account, plans, supportTickets, user } from "@/db/schema";
 import {
   DELETION_CATEGORY,
@@ -111,6 +111,7 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
     planExpiresAt,
     // An admin-assigned plan runs a month (planExpiryFromNow), so it's monthly.
     planPeriod: "monthly",
+    ...(await planAiLimits(planId)),
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -162,7 +163,10 @@ export async function updateAdminUserAction(input: unknown): Promise<ActionResul
       status: v.status,
       planId,
       // A plan assigned here runs a month, so it uses the monthly allowance.
-      ...(planChanged ? { planExpiresAt: await planExpiryFromNow(planId), planPeriod: planId ? "monthly" : null } : {}),
+      // A new plan also brings that plan's AI limits as they are today.
+      ...(planChanged
+        ? { planExpiresAt: await planExpiryFromNow(planId), planPeriod: planId ? "monthly" : null, ...(await planAiLimits(planId)) }
+        : {}),
     })
     .where(eq(user.id, v.id));
 

@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, index, bigint } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -28,6 +28,13 @@ export const user = pgTable("user", {
   // plan or a plan set before this existed (counts as monthly). Decides which
   // AI interview allowance applies. Server-only, so not a Better Auth field.
   planPeriod: text("plan_period"),
+  // The AI token limits this user bought (central AI D11), copied from the plan
+  // when a plan is bought, renewed or assigned, so a later plan edit applies only
+  // to new purchases. aiLimitsSet false = not copied yet: use the plan's own.
+  // Null limit = unlimited. Server-only, so not Better Auth fields.
+  aiLimitsSet: boolean("ai_limits_set").notNull().default(false),
+  aiTokensDaily: bigint("ai_tokens_daily", { mode: "number" }),
+  aiTokensMonthly: bigint("ai_tokens_monthly", { mode: "number" }),
   // Stamped on every successful login (session create) so "last login" survives
   // logout/expiry, unlike the session table.
   lastLoginAt: timestamp("last_login_at"),

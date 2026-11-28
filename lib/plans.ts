@@ -58,6 +58,25 @@ export async function planExpiryFromNow(planId: string | null): Promise<Date | n
   return d;
 }
 
+/** The AI token limits a user gets with a plan, to store on the user row when the
+ *  plan is bought, renewed or assigned (central AI D11). Copying them means an
+ *  admin's later edit to the plan reaches only new purchases: current
+ *  subscribers keep what they bought until their term ends. Pass the
+ *  transaction when called inside one. */
+export async function planAiLimits(
+  planId: string | null,
+  exec: Pick<typeof db, "select"> = db,
+): Promise<{ aiLimitsSet: boolean; aiTokensDaily: number | null; aiTokensMonthly: number | null }> {
+  const [p] = planId
+    ? await exec
+        .select({ daily: plans.aiTokensDaily, monthly: plans.aiTokensMonthly })
+        .from(plans)
+        .where(eq(plans.id, planId))
+    : [];
+  if (!p) return { aiLimitsSet: false, aiTokensDaily: null, aiTokensMonthly: null };
+  return { aiLimitsSet: true, aiTokensDaily: p.daily, aiTokensMonthly: p.monthly };
+}
+
 /** How a new account starts, for public copy: "14-day free trial" when the
  *  default plan expires, else "free plan". Follows admin Plans & Pricing. */
 export async function freeStartLabel(): Promise<{ label: string; trialDays: number }> {

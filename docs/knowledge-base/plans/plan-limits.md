@@ -2,7 +2,7 @@
 title: Plan limits (leads, résumés, AI actions and tokens) and what happens when a user reaches one
 category: Plans and billing
 summary: Plans can limit active leads, résumé uploads and AI tokens (a day, and a month or the free plan's total). At the lead limit, new jobs from alerts aren't added; at an AI limit, AI features stop until it resets.
-keywords: limit, active leads, lead limit reached, résumé uploads, ai actions, ai actions included, ai tokens, ai allowance, ai limit reached, used today's ai, free plan ai, unlimited, usage, add with ai
+keywords: limit, change plan ai tokens, existing subscribers, active leads, lead limit reached, résumé uploads, ai actions, ai actions included, ai tokens, ai allowance, ai limit reached, used today's ai, free plan ai, unlimited, usage, add with ai
 ---
 
 Each plan can set these limits, or leave any of them Unlimited:
@@ -29,6 +29,8 @@ Yearly plans get the same allowance each month as monthly plans. A call is allow
 | The free plan's total | "You've used the AI included with the free plan. Upgrade to keep using AI features." |
 
 A forwarded alert waiting for AI when the limit is reached isn't read; its line in the email log says why and asks the user to forward it again later. Add with AI shows the message before the user starts, and says so from 80% used.
+
+A user's AI limits are copied from the plan when they buy it, renew it, sign up on it or an admin gives it to them. Editing a plan's AI tokens later reaches only those new purchases: people already on the plan keep the limits they bought until their term ends, and get the new ones when they renew. Accounts set up before this existed have no copy yet and follow the plan's current limits until their next purchase. Renewing early takes the new limits right away, not when the new term starts. An admin's "Renew" by days on the Users page isn't a purchase, so it keeps the limits the user has.
 
 In the plan editor, each token field shows what it costs: the most a user could spend in AI a day, and at full use a month (or the free total), with the share of the price after GST and fees. The rate comes from the last 30 days of real AI usage, or an estimate of ₹15 per million tokens until there are enough calls. Buyers never see tokens: the pricing page shows "About N AI actions a month" (or "included" on the free plan), worked out from the monthly limit and the average tokens of a real action.
 

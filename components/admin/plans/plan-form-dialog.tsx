@@ -431,6 +431,15 @@ export function PlanFormDialog({
             {!aiDailyUnlimited && !aiTokensUnlimited && Number(limitAiDaily) > Number(limitAiTokens) && (
               <p className="text-[11px] text-destructive">The daily limit is higher than the {isFree ? "total" : "monthly"} one, so it never applies.</p>
             )}
+            {plan && (
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                Changes to AI tokens apply to new purchases
+                <InfoTip label="About changing AI tokens">
+                  People get this plan&apos;s AI tokens when they buy it, renew it or are given it. Anyone already on it
+                  keeps the limits they bought until their current term ends.
+                </InfoTip>
+              </div>
+            )}
             <Field label="Résumé uploads">
               <div className="flex items-center gap-3">
                 <Input

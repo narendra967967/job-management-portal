@@ -42,13 +42,24 @@ export const NO_LIMITS: PlanLimits = { activeLeads: null, resumes: null };
 
 async function loadPlan(userId: string) {
   const [u] = await db
-    .select({ role: user.role, planId: user.planId, planExpiresAt: user.planExpiresAt })
+    .select({
+      role: user.role,
+      planId: user.planId,
+      planExpiresAt: user.planExpiresAt,
+      aiLimitsSet: user.aiLimitsSet,
+      aiTokensDaily: user.aiTokensDaily,
+      aiTokensMonthly: user.aiTokensMonthly,
+    })
     .from(user)
     .where(eq(user.id, userId));
   if (!u) return null;
   const [pl] = u.planId ? await db.select().from(plans).where(eq(plans.id, u.planId)) : [];
   const expired = !!u.planExpiresAt && u.planExpiresAt.getTime() < Date.now();
-  return { isAdmin: u.role === "admin", expired, plan: pl ?? null };
+  // The AI limits bought with the plan (copied at purchase); older rows fall back to the plan's.
+  const ai = u.aiLimitsSet
+    ? { daily: u.aiTokensDaily, monthly: u.aiTokensMonthly }
+    : { daily: pl?.aiTokensDaily ?? null, monthly: pl?.aiTokensMonthly ?? null };
+  return { isAdmin: u.role === "admin", expired, plan: pl ?? null, ai };
 }
 
 export async function getFeatureAccess(userId: string): Promise<FeatureAccess> {
@@ -84,7 +95,7 @@ export async function getPlanLimits(userId: string): Promise<PlanLimits> {
 export async function getAiPlanLimits(userId: string): Promise<{ exempt: boolean; isFree: boolean; daily: number | null; monthly: number | null }> {
   const p = await loadPlan(userId);
   if (!p || p.isAdmin || !p.plan) return { exempt: true, isFree: false, daily: null, monthly: null };
-  return { exempt: false, isFree: p.plan.isFree, daily: p.plan.aiTokensDaily, monthly: p.plan.aiTokensMonthly };
+  return { exempt: false, isFree: p.plan.isFree, daily: p.ai.daily, monthly: p.ai.monthly };
 }
 
 /** Message shown when a premium action is attempted without access. */
