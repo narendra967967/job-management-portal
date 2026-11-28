@@ -63,6 +63,18 @@ It confirms signed-out visitors and candidate accounts are turned away from ever
 
 It never calls OpenAI, Razorpay or a mail server: inside the script those are stand-ins, and its HTTP requests are all ones that must be refused before any of that happens. It flips Module settings, the Razorpay row, the Free plan's allowance and ui-test's plan while it runs, then puts every one back exactly and deletes the bookings and orders it made. The price checks need Billing complete locally and fewer than 7 payment orders on ui-test in the last hour.
 
+## Before deploying AI changes
+
+Anything that touches how AI is called (the keys in Settings → AI, failover to the backup, the model groups, plan AI tokens, or the alerts) gets the central AI check. Run it with the app running locally:
+
+```bash
+APP_URL=http://localhost:3000 node --env-file=.env.local --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/central-ai-checks.mts
+```
+
+It walks the primary key through every error that should or shouldn't hand the call to the backup: 401, 402 and 403 and running out of quota switch and park the primary for 10 minutes, a plain 429 retries once first, 404 and server errors switch for that call only, and a 400 or an unreadable reply never switches. It confirms both alerts are raised, that the day, month and free-plan limits stop a call before it reaches the provider, that subscribers keep the limits they bought when a plan is edited, that only admins can save or test keys, and that no key or its ciphertext appears in either settings page. Users must never see a provider's own error text.
+
+No AI provider is called: the script answers in their place and adds a fake backup key for the run. Admins are set inactive while alerts can fire, so no email goes out. It puts back the backup key row, the skip and alert state, ui-test's plan and limits, the plan's AI tokens and the free total, and deletes the usage rows it made.
+
 ## Before deploying payment or invoice changes
 
 Anything that touches checkout, billing details, orders or invoices gets the invoice check. Run it with the app running locally:

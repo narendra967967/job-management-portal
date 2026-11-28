@@ -358,7 +358,7 @@ function InsertPanel({
     const u = url.trim();
     if (kind === "link") {
       if (!(isAppPath(u) || isHttpUrl(u) || /^mailto:[^\s@]+@[^\s@]+$/i.test(u))) {
-        return setError("Use an app path like /settings?tab=ai, an https:// link, or mailto:");
+        return setError("Use an app path like /settings?tab=plan, an https:// link, or mailto:");
       }
       const label = text.trim() || u;
       return onInsert(`<a href="${esc(u)}">${esc(label)}</a>&nbsp;`, u);
@@ -380,7 +380,7 @@ function InsertPanel({
   }
 
   const copy = {
-    link: { url: "Link — /settings?tab=ai or https://…", text: "Text to show (optional if text is selected)" },
+    link: { url: "Link — /settings?tab=plan or https://…", text: "Text to show (optional if text is selected)" },
     image: { url: "Image URL — https://… or /guides/screenshot.png", text: "What the image shows (alt text)" },
     video: { url: "YouTube / Vimeo / Loom link, or an https .mp4", text: "Video title (optional)" },
   }[kind];

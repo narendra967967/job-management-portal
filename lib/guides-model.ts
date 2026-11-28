@@ -88,7 +88,7 @@ export function videoEmbedUrl(url: string): string | null {
   return null;
 }
 
-/** In-app path ("/settings?tab=ai") — not protocol-relative ("//evil.com"). */
+/** In-app path ("/settings?tab=plan") — not protocol-relative ("//evil.com"). */
 export function isAppPath(href: string): boolean {
   return /^\/(?!\/)/.test(href);
 }

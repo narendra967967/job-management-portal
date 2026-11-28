@@ -39,5 +39,5 @@ admin sets.
 | 3 | Engine: central key, model groups, failover and skip, logging, real key tests (3a); alerts on the dashboard (Needs attention) and to every admin by email, registered in Email templates under System (3b) | Done |
 | 4 | Per-day and per-month (Free: total, kept in ai_free_usage) token limits enforced in aiComplete/aiCompleteVision; user messages (actions, Add lead dialog, alert reader); plan editor saves the limits with the real cost rate (lib/ai-rates.ts); user meter on real shares; pricing cards and comparison show "About N AI actions"; the Add with AI limit and its column dropped (migration 0079); AI usage log minimum retention 35 days | Done |
 | 5 | Remove user-side keys: Settings → AI provider, key actions, ATS/email log/salary/topic key states, admin Users column, dashboard funnel step; drop the user key columns and the old admin and module key columns | Done (migration 0080) |
-| 6 | Copy: homepage, pricing, AI mock interviews FAQ, llms.txt, Privacy, Terms, guides, knowledge base, onboarding tour | Not started |
-| 7 | Checks | Not started |
+| 6 | Copy: homepage, pricing, AI mock interviews FAQ, llms.txt, Privacy, Terms, guides, knowledge base, onboarding tour | Done (c93b5fe, 4e5b462) |
+| 7 | Checks: scripts/security/central-ai-checks.mts (code and schema, user messages, admin-only actions and no key in pages, plan limits and bought limits, failover by error type and alerts) | Done |
