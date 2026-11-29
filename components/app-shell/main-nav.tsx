@@ -266,6 +266,7 @@ function MainMenu({ area }: { area: NavArea }) {
             href={href}
             onClick={() => freshNavigation(href)}
             aria-current={current ? "true" : undefined}
+            data-tour={`menu-${a}`}
             className={cn(
               "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors",
               current
@@ -374,6 +375,7 @@ export function SidebarFooter() {
       <div className="my-2 border-t" aria-hidden />
       <Link
         href="/orders"
+        data-tour="nav-orders"
         onClick={() => freshNavigation("/orders")}
         className={cn(
           "relative mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",

@@ -5,13 +5,14 @@
 // the URL has ?tour=1 ("Take the tour" in the sidebar / phone menu). Desktop
 // and phone get different steps; a step whose element isn't on screen (no
 // leads yet, view switch hidden…) is skipped. Finishing or skipping stores the
-// version (actions/tour.ts), so it never nags.
+// version (actions/tour.ts), so it never nags. Mock interview practice is only
+// mentioned while AI interviews are open. Refreshed November 29, 2026.
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { driver, type DriveStep } from "driver.js";
 import "driver.js/dist/driver.css";
-import { useFeatures, useProfile } from "@/lib/mock-store";
+import { useFeatures, usePractice, useProfile } from "@/lib/mock-store";
 import { markTourSeenAction } from "@/actions/tour";
 import { NOTES_DESKTOP_QUERY } from "@/lib/notes-floating";
 
@@ -63,12 +64,13 @@ const SUPPORT_STEP: DriveStep = {
   },
 };
 
-function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
+function desktopSteps(firstName: string, hasNotes: boolean, practiceOpen: boolean): DriveStep[] {
   return [
     {
       popover: {
         title: `Welcome to Jobtiva${firstName ? `, ${firstName}` : ""}`,
-        description: "Here's a quick tour of the essentials. It takes about a minute.",
+        description:
+          "Here's a quick tour of the essentials. It takes a minute or two. AI summaries, fit scores and drafts work from the start, with nothing to set up.",
         nextBtnText: "Start tour",
         showButtons: ["next", "close"],
       },
@@ -111,8 +113,9 @@ function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
       element: sel("lead-card"),
       popover: {
         title: "One card per job",
-        description:
-          "Change the status, set a reminder, add a contact or draft a message right from the card. Open it to read the full job description, the AI summary and your fit score.",
+        description: `Change the status, set a reminder, add a contact or draft a message right from the card. Open it to read the full job description, the AI summary and your fit score.${
+          practiceOpen ? " You can also practice a mock interview built from that job." : ""
+        }`,
         side: "bottom",
       },
     },
@@ -122,10 +125,23 @@ function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
       popover: {
         title: "Two main menus",
         description:
-          "Lead management holds everything for tracking jobs. Mock interviews is where you practice for the interview itself. Switch between them here.",
+          "Lead management holds everything for tracking jobs. Mock interviews is where you prepare for the interview itself. Switch between them here.",
         side: "right",
       },
     },
+    ...(practiceOpen
+      ? [
+          {
+            element: sel("menu-mock"),
+            popover: {
+              title: "Practice before the real one",
+              description:
+                "An AI interviewer asks questions built from the job and your résumé, then scores your answers in a report. Interview history and Performance show how you're improving. Your plan may include some interviews; others are paid per minute.",
+              side: "right" as const,
+            },
+          },
+        ]
+      : []),
     {
       element: sel("group-leads"),
       popover: {
@@ -162,6 +178,15 @@ function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
     notesStep(hasNotes),
     NOTIFICATIONS_STEP,
     {
+      element: sel("nav-orders"),
+      popover: {
+        title: "Orders & payments",
+        description: "Every payment you make, for plans and mock interviews, with its invoice to download.",
+        side: "right",
+        align: "end",
+      },
+    },
+    {
       element: sel("nav-settings"),
       popover: {
         title: "Settings",
@@ -191,8 +216,9 @@ function desktopSteps(firstName: string, hasNotes: boolean): DriveStep[] {
   ];
 }
 
-function mobileSteps(firstName: string, hasNotes: boolean): DriveStep[] {
-  const all = desktopSteps(firstName, hasNotes);
+function mobileSteps(firstName: string, hasNotes: boolean, practiceOpen: boolean): DriveStep[] {
+  // Positions 0, 2 and 5 (welcome, add a job, lead card) and the last are reused.
+  const all = desktopSteps(firstName, hasNotes, practiceOpen);
   return [
     all[0],
     {
@@ -211,8 +237,9 @@ function mobileSteps(firstName: string, hasNotes: boolean): DriveStep[] {
       element: sel("menu"),
       popover: {
         title: "Everything else",
-        description:
-          "Open the menu to switch between Lead management and Mock interviews, and for Contacts, Outreach, Settings, guides and support. Take the tour lives there too.",
+        description: `Open the menu to switch between Lead management and Mock interviews${
+          practiceOpen ? ", where an AI interviewer helps you practice" : ""
+        }. Contacts, Outreach, Orders & payments, Settings, guides and support are there too, along with Take the tour.`,
         side: "bottom",
         align: "start",
       },
@@ -228,6 +255,7 @@ export function OnboardingTour({ autoStart }: { autoStart: boolean }) {
   const router = useRouter();
   const { name } = useProfile();
   const { notes: hasNotes } = useFeatures();
+  const { open: practiceOpen } = usePractice();
   const running = useRef(false);
   const autoDone = useRef(!autoStart);
 
@@ -247,7 +275,7 @@ export function OnboardingTour({ autoStart }: { autoStart: boolean }) {
       const firstName = (name || "").trim().split(/\s+/)[0] ?? "";
       const isDesktop = window.matchMedia("(min-width: 768px)").matches;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const steps = (isDesktop ? desktopSteps(firstName, hasNotes) : mobileSteps(firstName, hasNotes))
+      const steps = (isDesktop ? desktopSteps(firstName, hasNotes, practiceOpen) : mobileSteps(firstName, hasNotes, practiceOpen))
         .filter((s) => !s.element || visible(s.element as string))
         .map((s) => (s.element ? { ...s, element: () => visible(s.element as string)! } : s));
       const last = steps.length - 1;
@@ -302,7 +330,7 @@ export function OnboardingTour({ autoStart }: { autoStart: boolean }) {
       tour.drive();
     }, 600);
     return () => clearTimeout(t);
-  }, [pathname, requested, router, name, hasNotes]);
+  }, [pathname, requested, router, name, hasNotes, practiceOpen]);
 
   return null;
 }
