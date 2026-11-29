@@ -232,6 +232,8 @@ export async function structureContactAction(
 
 // Enough for the draft to pick out real experience without a huge prompt.
 const DRAFT_RESUME_CHARS = 8000;
+// The job description sent for a fit score.
+const FIT_JD_CHARS = 12000;
 
 export async function draftOutreachAction(input: {
   leadId: string;
@@ -329,7 +331,9 @@ export async function scoreFitAction(
     .select({ jdText: detailsT.jdText, aiSummary: detailsT.aiSummary })
     .from(detailsT)
     .where(and(eq(detailsT.leadId, input.leadId), eq(detailsT.userId, userId)));
-  const jd = detail?.aiSummary?.trim() || detail?.jdText?.trim();
+  // Score against the full job description, not the short summary, so no
+  // requirement is lost (owner, November 29, 2026). Capped like salary insight.
+  const jd = (detail?.jdText?.trim() || detail?.aiSummary?.trim())?.slice(0, FIT_JD_CHARS);
   if (!jd) {
     return { ok: false, error: "Add a job description for this lead first." };
   }
@@ -358,7 +362,7 @@ export async function scoreFitAction(
     const system = `${base}\n\nReply with ONLY minified JSON: {"score": <integer 0-100>, "rationale": "<one sentence>"}. No other text.`;
     const context = [
       `Role: ${lead.title} at ${lead.company}`,
-      `Job description / summary:\n${jd}`,
+      `Job description:\n${jd}`,
       `Candidate resume (${resume.label}):\n${resumeText}`,
       ...(career ? [`Candidate's career profile (their stated goals and skills; the resume is the evidence):\n${career}`] : []),
     ].join("\n\n");

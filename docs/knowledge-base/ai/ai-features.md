@@ -21,6 +21,8 @@ Users don't bring their own AI key: every feature below runs on the App AI keys 
 
 ## The career profile
 
+The fit score reads the job's full description (the first 12,000 characters), not the AI summary, so no requirement is lost; outreach drafts still use the summary when there is one.
+
 **Settings → Career profile** feeds the fit score and outreach drafts: target roles, title, years of experience, seniority, skills, tools, industries, work mode and locations. Drafts also get the professional summary and the selected résumé's text. Pay, work eligibility and the optional diversity questions never go to AI. Changing the profile doesn't change existing fit scores until the lead is rescored.
 
 The ATS check needs the profile complete: title, years, at least 3 skills, at least one target role, a summary and at least one job. Until then it shows how complete the profile is.
