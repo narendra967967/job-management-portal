@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Gauge, Loader2, Lock, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
 import { cn, formatDateTime } from "@/lib/utils";
 import { getAtsOverviewAction, runAtsCheckAction } from "@/actions/ats";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import { atsTone, type AtsCheckView, type AtsOverview } from "@/lib/ats-model";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -171,6 +172,7 @@ export function ResumeAtsStrip({
           {busy ? "Checking…" : "Check ATS score"}
         </Button>
       )}
+      <AiTriesLeft action="ats_check" version={busy} className="basis-full text-right" />
       {check && (
         <AtsDetailsDialog
           open={details}

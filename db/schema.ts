@@ -1385,11 +1385,30 @@ export const aiSettings = pgTable(
     appAlertKind: text("app_alert_kind"),
     interviewsAlertAt: timestamp("interviews_alert_at", { withTimezone: true }),
     interviewsAlertKind: text("interviews_alert_kind"),
+    // Tries per AI button for Free and paid users (lib/ai-action-limits-model.ts); null = defaults.
+    actionLimits: jsonb("action_limits").$type<Record<"free" | "paid", Record<string, number | null>>>(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
+);
+
+/** One try of a limited AI button (a job's id for the per-job ones). Only tries
+ *  that worked are kept; the daily purge removes old rows. */
+export const aiActionUses = pgTable(
+  "ai_action_uses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    // No FK: deleting and re-adding a job shouldn't hand back tries.
+    leadId: uuid("lead_id"),
+    usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_action_uses_user_idx").on(t.userId, t.action, t.usedAt)],
 );
 
 /** What a model costs, set by admin (Settings → AI model prices), in paise per

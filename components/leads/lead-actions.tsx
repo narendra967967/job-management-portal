@@ -46,6 +46,7 @@ import {
 } from "@/lib/mock-store";
 import { PremiumLockedDialog } from "@/components/premium/premium-locked-dialog";
 import { Button } from "@/components/ui/button";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -830,6 +831,7 @@ function DraftOutreachDialog({
               </Button>
             )}
           </div>
+          {aiDrafts && <AiTriesLeft action="outreach_draft" leadId={lead.id} version={busy} />}
 
           {(draft || writing) && (
             <div>

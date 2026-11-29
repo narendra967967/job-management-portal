@@ -56,6 +56,7 @@ import { ReminderActions } from "@/components/leads/reminder-actions";
 import { LeadTimeline } from "@/components/leads/lead-timeline";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MarkdownEditor } from "@/components/ui/markdown-editor";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Select,
@@ -407,6 +408,7 @@ export function LeadDetailContent({
               </Button>
             </div>
           )}
+          {resumes.length > 0 && <AiTriesLeft action="fit_score" leadId={lead.id} version={scoring} className="mt-2" />}
           {scoreError && (
             <p className="mt-2 text-xs text-destructive">{scoreError}</p>
           )}

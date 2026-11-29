@@ -55,6 +55,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MarkdownEditor } from "@/components/ui/markdown-editor";
 import { toast } from "@/components/ui/toast";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -808,6 +809,7 @@ function AiExtractPanel({
         )}
         {busy ? "Extracting…" : "Extract details"}
       </Button>
+      <AiTriesLeft action="add_with_ai" version={busy} />
     </div>
   );
 }

@@ -21,6 +21,8 @@ import { getIntakeConfig, loadSenders } from "@/lib/email-intake-data";
 import { getRetentionConfig } from "@/lib/retention";
 import { loadAiPrices, type AiPricesData } from "@/lib/admin/ai-prices-data";
 import { loadAiAreas } from "@/lib/admin/ai-keys-data";
+import { getActionLimits } from "@/lib/ai-action-limits";
+import type { ActionLimits } from "@/lib/ai-action-limits-model";
 import type { AiArea, AiAreaSettings } from "@/lib/central-ai-model";
 import type { RetentionConfig } from "@/lib/retention-model";
 import type { EmailIntakeConfig, InboundSender } from "@/lib/email-intake-model";
@@ -73,6 +75,8 @@ export interface AdminSettings {
     businessState: string;
     invoiceTerms: { plan: string[]; ai_interview: string[] } | null;
   };
+  /** Tries per AI button (Settings → AI → Button limits). */
+  aiActionLimits: ActionLimits;
   /** Default user prompts; the keys are in aiAreas (central AI). */
   ai: {
     defaultPromptSummary: string;
@@ -240,6 +244,7 @@ export async function loadAdminSettings(adminId: string): Promise<AdminSettings>
     retention,
     aiPrices,
     aiAreas,
+    aiActionLimits: await getActionLimits(),
     gateways,
     intake: {
       config: { ...intakeConfig, gmailToggledBy: await toggledByName(intakeConfig.gmailToggledBy) },

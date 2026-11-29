@@ -9,6 +9,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
+import { withAiActionLimit } from "@/lib/ai-action-limits";
 import { aiComplete } from "@/lib/ai";
 import { aiUserMessage } from "@/lib/central-ai-model";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
@@ -128,6 +129,8 @@ Currency (FIXED — do not change): ${market.currency}`,
   ].join("\n\n");
 
   const label = resumeText && resume ? resume.label : null;
+  // Limited per job per week.
+  return withAiActionLimit(userId, "salary_insight", id, async (): Promise<Result> => {
   let insight: SalaryInsight;
   try {
     try {
@@ -153,4 +156,5 @@ Currency (FIXED — do not change): ${market.currency}`,
       set: { salaryInsight: insight, salaryInsightAt: now },
     });
   return { ok: true, insight };
+  });
 }

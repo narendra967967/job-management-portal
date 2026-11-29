@@ -89,6 +89,8 @@ const { getAiAllowance, addFreeTokens } = await import("../../lib/ai-allowance.t
 const { getAiPlanLimits } = await import("../../lib/entitlements.ts");
 const { planAiLimits } = await import("../../lib/plans.ts");
 const { db: appDb } = await import("../../lib/db.ts");
+const { withAiActionLimit, aiTriesLeft, getActionLimits, saveActionLimits } = await import("../../lib/ai-action-limits.ts");
+const al = await import("../../lib/ai-action-limits-model.ts");
 const cm = await import("../../lib/central-ai-model.ts");
 const { AI_FEATURES } = await import("../../lib/ai-usage-model.ts");
 
@@ -347,6 +349,69 @@ try {
   check("L10", "the limits copy works inside a payment's transaction", !!got?.aiLimitsSet && got.aiTokensDaily === 5 && got.aiTokensMonthly === 50, JSON.stringify(got));
 
   void base;
+
+  /* ---------------- B: button limits ---------------- */
+
+  const savedLimits = (await q<{ action_limits: unknown }>(`select action_limits from ai_settings where id = 'app'`))[0]?.action_limits ?? null;
+  const jobA = "00000000-0000-4000-8000-00000000000a";
+  const jobB = "00000000-0000-4000-8000-00000000000b";
+  try {
+    await setUserLimits(null, null, paidPlanId);
+    const mine = { ...al.DEFAULT_ACTION_LIMITS.paid, fit_score: 2, prompt_test: 1 };
+    await saveActionLimits({ free: { ...al.DEFAULT_ACTION_LIMITS.free, fit_score: 1 }, paid: mine });
+    await q(`delete from ai_action_uses where user_id = $1`, [tuser.id]);
+    const ok = async () => ({ ok: true as const });
+    const bad = async () => ({ ok: false as const, error: "provider failed" });
+
+    const d = al.DEFAULT_ACTION_LIMITS.paid;
+    check("B1", "defaults are the agreed numbers", d.prompt_test === 5 && d.ats_check === 3 && d.salary_insight === 7 && d.outreach_draft === 7 && d.fit_score === 7 && d.add_with_ai === 50);
+
+    await withAiActionLimit(tuser.id, "fit_score", jobA, bad);
+    const t0 = await aiTriesLeft(tuser.id, "fit_score", jobA);
+    check("B2", "a failed try is given back", t0?.left === 2 && t0.limit === 2, JSON.stringify(t0));
+
+    await withAiActionLimit(tuser.id, "fit_score", jobA, ok);
+    await withAiActionLimit(tuser.id, "fit_score", jobA, ok);
+    let ran = false;
+    const third = await withAiActionLimit(tuser.id, "fit_score", jobA, async () => ((ran = true), { ok: true as const }));
+    check("B3", "at the limit the work isn't run, with a plain message", !third.ok && !ran && "error" in third && /reset on Monday/.test(String(third.error)), JSON.stringify(third));
+
+    const other = await withAiActionLimit(tuser.id, "fit_score", jobB, ok);
+    check("B4", "per-job limits count each job on its own", other.ok);
+
+    await q(`delete from ai_action_uses where user_id = $1`, [tuser.id]);
+    const results = await Promise.all(Array.from({ length: 5 }, () => withAiActionLimit(tuser.id, "prompt_test", null, ok)));
+    check("B5", "parallel clicks can't get past the limit", results.filter((x) => x.ok).length === 1, String(results.filter((x) => x.ok).length));
+
+    // Yesterday doesn't count toward a daily limit; last week doesn't toward a weekly one.
+    await q(`update ai_action_uses set used_at = (date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') - interval '1 minute' where user_id = $1`, [tuser.id]);
+    const day = await aiTriesLeft(tuser.id, "prompt_test");
+    await q(`insert into ai_action_uses (user_id, action, lead_id, used_at) values ($1, 'fit_score', $2, (date_trunc('week', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') - interval '1 minute')`, [tuser.id, jobA]);
+    const week = await aiTriesLeft(tuser.id, "fit_score", jobA);
+    check("B6", "days reset at midnight and weeks on Monday, India time", day?.left === 1 && week?.left === 2, `${JSON.stringify(day)} ${JSON.stringify(week)}`);
+
+    if (freePlan) {
+      await setUserLimits(null, null, freePlan.id);
+      const f = await aiTriesLeft(tuser.id, "fit_score", jobB);
+      check("B7", "a free plan uses the Free column", f?.limit === 1, JSON.stringify(f));
+    }
+    const adminLeft = await aiTriesLeft(admin.id, "prompt_test");
+    check("B8", "admins aren't limited", adminLeft === null);
+
+    await saveActionLimits({ free: al.DEFAULT_ACTION_LIMITS.free, paid: { ...al.DEFAULT_ACTION_LIMITS.paid, ats_check: null } });
+    await setUserLimits(null, null, paidPlanId);
+    const blank = await aiTriesLeft(tuser.id, "ats_check");
+    check("B9", "a blank box means no limit", blank === null && (await getActionLimits()).paid.ats_check === null);
+
+    const src = read("actions/ai.ts") + read("actions/salary.ts") + read("actions/ats.ts");
+    const wrapped = al.AI_ACTION_KEYS.filter((k) => !src.includes(`withAiActionLimit(userId, "${k}"`));
+    check("B10", "every limited button is wrapped on the server", !wrapped.length, wrapped.join(", "));
+    const preview = read("actions/ai.ts").split("export async function previewPromptAction")[1] ?? "";
+    check("B11", "prompt Test needs the custom prompts plan feature", /customPrompts\) return \{ ok: false, error: PREMIUM_REQUIRED \}/.test(preview));
+  } finally {
+    await q(`delete from ai_action_uses where user_id = $1 and used_at >= $2`, [tuser.id, new Date(new Date(startedAt).getTime() - 8 * 86_400_000)]);
+    await q(`update ai_settings set action_limits = $1 where id = 'app'`, [savedLimits === null ? null : JSON.stringify(savedLimits)]);
+  }
 
   /* ---------------- F: failover between keys ---------------- */
 

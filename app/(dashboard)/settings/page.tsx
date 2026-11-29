@@ -89,6 +89,7 @@ import {
 } from "@/lib/ai-prompts";
 import { signOutToHome, connectGoogle, changePassword } from "@/lib/auth-client";
 import { previewPromptAction } from "@/actions/ai";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import { getMyPlanAction, type MyPlanDetails } from "@/actions/plan";
 import { planGradientClass } from "@/lib/plan-accent";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -1378,6 +1379,7 @@ function AiPromptsEditor() {
                       : "Summarize & test"}
             </Button>
 
+            <AiTriesLeft action="prompt_test" version={testing} />
             {testError && (
               <p className="text-xs text-destructive">{testError}</p>
             )}

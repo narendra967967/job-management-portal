@@ -28,6 +28,7 @@ admin sets.
 | D18 | Public pages, Privacy, Terms, llms.txt, guides, the knowledge base and the onboarding tour stop mentioning user keys. Privacy names the AI providers as service providers that process data on our account. |
 | D20 | The public pricing and upgrade pages show each plan's AI as an estimate, **"About N AI actions a month"**, worked out from the plan's monthly tokens and the real average tokens per call; unlimited plans say "Unlimited AI" (owner, 2026-11-26). |
 | D21 | **Limits are bought, not live** (owner, 2026-11-28): a user's AI limits are copied from the plan onto the user (`user.ai_limits_set`, `ai_tokens_daily`, `ai_tokens_monthly`, migration 0081) when they buy or renew it, sign up, or an admin gives them a plan. A later edit to the plan reaches only new purchases; current subscribers keep theirs until the term ends. Users with no copy (set up earlier) follow the plan's limits until their next purchase. The Terms say so |
+| D22 | **Button limits** (owner, 2026-11-29): to stop repeated clicking, six AI buttons have their own limits, Free and paid columns in Settings → AI: prompt Test 5/day, ATS check 3/day, salary insight, outreach draft and fit score 7 per job per week (Monday, IST), Add with AI 50/day. Only tries that work count (`ai_action_uses`, migration 0082) |
 | D19 | The **"Add with AI per month"** plan limit is removed once token limits are enforced (phase 4). |
 
 ## Phases

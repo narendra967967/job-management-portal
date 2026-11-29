@@ -18,6 +18,7 @@ import {
   leadPurgeLog,
   notifications,
   retentionConfig,
+  aiActionUses,
   sentEmailLog,
 } from "@/db/schema";
 import { RETENTION_DEFAULTS, RETENTION_TYPES, type RetentionConfig, type RetentionKey } from "@/lib/retention-model";
@@ -50,6 +51,8 @@ export async function runRetention(): Promise<Record<RetentionKey, number>> {
   const c = await getRetentionConfig();
   // Expired one-time confirmation codes (lib/action-codes.ts) — no setting needed.
   await db.delete(actionCodes).where(lt(actionCodes.expiresAt, new Date()));
+  // AI button counters only matter for the current day or week (a fixed window, not a log).
+  await db.delete(aiActionUses).where(lt(aiActionUses.usedAt, new Date(Date.now() - 15 * 24 * 60 * 60 * 1000)));
   const removed = async (q: Promise<{ id?: unknown }[]>) => (await q).length;
   return {
     inboundLogDays: await removed(

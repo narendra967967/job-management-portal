@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db } from "@/lib/db";
 import { getActiveUserId } from "@/lib/current-user";
+import { withAiActionLimit } from "@/lib/ai-action-limits";
 import { resumeAtsChecks, resumes } from "@/db/schema";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { aiAvailable } from "@/lib/ai";
@@ -87,6 +88,7 @@ export async function runAtsCheckAction(
     };
   }
 
+  return withAiActionLimit(userId, "ats_check", null, async (): Promise<{ ok: true; check: AtsCheckView } | { ok: false; error: string }> => {
   let result: AtsResult;
   try {
     result = await runAtsCheck(userId, text, profile);
@@ -108,4 +110,5 @@ export async function runAtsCheckAction(
     .values({ resumeId, userId, ...values })
     .onConflictDoUpdate({ target: resumeAtsChecks.resumeId, set: values });
   return { ok: true, check: { checkedAt: now.toISOString(), result, outdated: false } };
+  });
 }

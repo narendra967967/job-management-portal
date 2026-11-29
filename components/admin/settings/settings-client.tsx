@@ -54,6 +54,7 @@ import { EmailIntakeCard } from "@/components/admin/settings/email-intake-card";
 import { RetentionCard } from "@/components/admin/settings/retention-card";
 import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
+import { AiActionLimitsCard } from "@/components/admin/settings/ai-action-limits-card";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -101,6 +102,7 @@ const SECTION = {
       <div className="space-y-4">
         <AiAreaCard area="app" initial={i.aiAreas.app} />
         <AiAreaCard area="interviews" initial={i.aiAreas.interviews} />
+        <AiActionLimitsCard initial={i.aiActionLimits} />
         <AiPromptsCard initial={i.ai} />
       </div>
     ),

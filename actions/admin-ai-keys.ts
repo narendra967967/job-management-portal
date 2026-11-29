@@ -15,6 +15,8 @@ import { encryptSecret } from "@/lib/crypto";
 import { clearAiKeyCache } from "@/lib/ai-keys";
 import { AI_KEY_NOT_SAVED, testAiKey } from "@/lib/ai";
 import { loadAiAreas } from "@/lib/admin/ai-keys-data";
+import { saveActionLimits } from "@/lib/ai-action-limits";
+import { ACTION_LIMIT_MAX, AI_ACTION_KEYS, type AiAction } from "@/lib/ai-action-limits-model";
 import { AI_MODEL_GROUPS, MODEL_NAME_RE, type AiArea, type AiAreaSettings, type AiKeyTestResult, type AiSlot } from "@/lib/central-ai-model";
 
 type AreasResult = { ok: true; areas: Record<AiArea, AiAreaSettings> } | { ok: false; error: string };
@@ -93,6 +95,20 @@ export async function saveAiAreaAction(input: unknown): Promise<AreasResult> {
   clearAiKeyCache();
   revalidate();
   return { ok: true, areas: await loadAiAreas() };
+}
+
+const actionLimit = z.number().int().min(0).max(ACTION_LIMIT_MAX, `Use ${ACTION_LIMIT_MAX} or less.`).nullable();
+const tierSchema = z.object(Object.fromEntries(AI_ACTION_KEYS.map((a) => [a, actionLimit])) as Record<AiAction, typeof actionLimit>);
+const actionLimitsSchema = z.object({ free: tierSchema, paid: tierSchema });
+
+/** Settings → AI → Button limits: tries per AI button for Free and paid users. */
+export async function saveAiActionLimitsAction(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin();
+  const p = actionLimitsSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the limits." };
+  await saveActionLimits(p.data);
+  revalidatePath("/jmp-admin/settings");
+  return { ok: true };
 }
 
 const testSchema = z.object({ area: z.enum(["app", "interviews"]), slot: z.enum(["primary", "backup"]) });

@@ -29,6 +29,7 @@ import {
 import { resolveSalaryMarket, type MarketSource } from "@/lib/geo";
 import { PremiumLockedDialog } from "@/components/premium/premium-locked-dialog";
 import { Button } from "@/components/ui/button";
+import { AiTriesLeft } from "@/components/ai/ai-tries-left";
 import {
   Dialog,
   DialogContent,
@@ -375,6 +376,7 @@ export function SalaryInsightDialog({ lead, onClose }: { lead: JobLead; onClose:
           </p>
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
+        <AiTriesLeft action="salary_insight" leadId={lead.id} version={busy} className="text-right" />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Close
@@ -424,6 +426,7 @@ export function SalaryInsightSection({ lead }: { lead: JobLead }) {
           </p>
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
+        {allowed && <AiTriesLeft action="salary_insight" leadId={lead.id} version={busy} />}
       </div>
       {lockedOpen && (
         <PremiumLockedDialog

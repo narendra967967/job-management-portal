@@ -12,6 +12,7 @@ import { touchLead } from "@/lib/auto-status";
 import { db } from "@/lib/db";
 import { careerBriefFor } from "@/lib/career-data";
 import { getActiveUserId } from "@/lib/current-user";
+import { withAiActionLimit } from "@/lib/ai-action-limits";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { getAiAllowance } from "@/lib/ai-allowance";
 import { AI_LIMIT_MESSAGES, aiUsedPercent, aiUserMessage } from "@/lib/central-ai-model";
@@ -287,13 +288,15 @@ export async function draftOutreachAction(input: {
     ...(career ? [`My career profile:\n${career}`] : []),
   ].join("\n");
 
-  try {
-    const system = await effectivePrompt(userId, "draft");
-    const draft = await aiComplete(userId, system, context, 500, { feature: "outreach_draft" });
-    return { ok: true, draft };
-  } catch (err) {
-    return { ok: false, error: friendly(err) };
-  }
+  return withAiActionLimit(userId, "outreach_draft", input.leadId, async () => {
+    try {
+      const system = await effectivePrompt(userId, "draft");
+      const draft = await aiComplete(userId, system, context, 500, { feature: "outreach_draft" });
+      return { ok: true as const, draft };
+    } catch (err) {
+      return { ok: false as const, error: friendly(err) };
+    }
+  });
 }
 
 /* ---------------- Fit scoring (FR — AI, on demand) ------------------------ */
@@ -344,6 +347,10 @@ export async function scoreFitAction(
     };
   }
 
+  // Limited per job, whichever résumé is picked.
+  return withAiActionLimit(userId, "fit_score", input.leadId, async (): Promise<
+    { ok: true; score: number; rationale: string; autoStatus: AutoStatusChange | null } | { ok: false; error: string }
+  > => {
   try {
     const career = await careerBriefFor(userId);
     const base = await effectivePrompt(userId, "score");
@@ -407,6 +414,7 @@ export async function scoreFitAction(
   } catch (err) {
     return { ok: false, error: friendly(err) };
   }
+  });
 }
 
 /* ---------------- Lead extraction (Add-lead "Add with AI" tab) ------------ */
@@ -519,17 +527,18 @@ export async function extractLeadFromTextAction(
   } catch (err) {
     return { ok: false, error: friendly(err) };
   }
-  try {
-    // Temperature 0: copying, not writing.
-    const raw = await aiComplete(userId, LEAD_EXTRACT_SYSTEM, clean, EXTRACT_TEXT_MAX_TOKENS, {
-      temperature: 0,
-      feature: "add_with_ai",
-    });
-    const lead = sanitizeExtracted(raw);
-    return { ok: true, lead };
-  } catch (err) {
-    return extractFailure(err);
-  }
+  return withAiActionLimit(userId, "add_with_ai", null, async () => {
+    try {
+      // Temperature 0: copying, not writing.
+      const raw = await aiComplete(userId, LEAD_EXTRACT_SYSTEM, clean, EXTRACT_TEXT_MAX_TOKENS, {
+        temperature: 0,
+        feature: "add_with_ai",
+      });
+      return { ok: true as const, lead: sanitizeExtracted(raw) };
+    } catch (err) {
+      return extractFailure(err);
+    }
+  });
 }
 
 /** Extract lead fields from a pasted / uploaded screenshot (vision model). */
@@ -565,43 +574,49 @@ export async function extractLeadFromImageAction(
       ? "Extract the job lead from this screenshot."
       : `These ${images.length} images are consecutive slices of ONE long screenshot, in order from top to bottom. Neighboring slices overlap a little — include overlapping lines only once. Extract the job lead from the whole screenshot.`;
 
-  try {
-    const raw = await aiCompleteVision(
-      userId,
-      LEAD_EXTRACT_SYSTEM,
-      prompt,
-      images,
-      EXTRACT_IMAGE_MAX_TOKENS,
-      { feature: "add_with_ai_image" },
-    );
-    const lead = sanitizeExtracted(raw);
-    return { ok: true, lead };
-  } catch (err) {
-    return extractFailure(err);
-  }
+  // Text and screenshots share one daily limit.
+  return withAiActionLimit(userId, "add_with_ai", null, async () => {
+    try {
+      const raw = await aiCompleteVision(
+        userId,
+        LEAD_EXTRACT_SYSTEM,
+        prompt,
+        images,
+        EXTRACT_IMAGE_MAX_TOKENS,
+        { feature: "add_with_ai_image" },
+      );
+      return { ok: true as const, lead: sanitizeExtracted(raw) };
+    } catch (err) {
+      return extractFailure(err);
+    }
+  });
 }
 
 /* ---------------- Prompt preview / test (no DB write) --------------------- */
 
 // Run an unsaved prompt against sample input so the user can eyeball the result
-// before saving it in Settings → AI prompts. Uses the current user's key.
+// before saving it in Settings → AI prompts. A plan feature (custom prompts),
+// limited per day, since the user writes the instructions.
 export async function previewPromptAction(
   system: string,
   input: string,
 ): Promise<{ ok: true; output: string } | { ok: false; error: string }> {
   const userId = await getActiveUserId();
+  if (!(await getFeatureAccess(userId)).customPrompts) return { ok: false, error: PREMIUM_REQUIRED };
   let parsed: { system: string; input: string };
   try {
     parsed = parseInput(promptPreviewSchema, { system, input });
   } catch (err) {
     return { ok: false, error: friendly(err) };
   }
-  try {
-    const output = await aiComplete(userId, parsed.system, parsed.input, 500, { feature: "prompt_test" });
-    return { ok: true, output };
-  } catch (err) {
-    return { ok: false, error: friendly(err) };
-  }
+  return withAiActionLimit(userId, "prompt_test", null, async () => {
+    try {
+      const output = await aiComplete(userId, parsed.system, parsed.input, 500, { feature: "prompt_test" });
+      return { ok: true as const, output };
+    } catch (err) {
+      return { ok: false as const, error: friendly(err) };
+    }
+  });
 }
 
 /** The user's AI allowance for the Add lead dialog: the message when it's used
