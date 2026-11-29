@@ -308,9 +308,6 @@ export async function updateBillingAction(input: unknown): Promise<Result> {
       companyAddress: z.string().optional().default(""),
       invoicePrefix: z.string().optional().default(""),
       businessState: z.string().max(2).optional().default(""),
-      invoiceTerms: z
-        .object({ plan: zTerms, ai_interview: zTerms })
-        .optional(),
     })
     .safeParse(input);
   if (!p.success) return fail(p.error);
@@ -339,15 +336,16 @@ export async function updateBillingAction(input: unknown): Promise<Result> {
     companyAddress: v.companyAddress || null,
     invoicePrefix: v.invoicePrefix.trim() || "JOB-",
     businessState: v.businessState || null,
-    ...(v.invoiceTerms ? { invoiceTerms: v.invoiceTerms } : {}),
+
   };
   await db.insert(billingConfig).values({ id: "app", ...data }).onConflictDoUpdate({ target: billingConfig.id, set: data });
   revalidate();
   return { ok: true };
 }
 
-/** Update one kind of sale's invoice terms on its own, leaving the rest of
- *  Billing as it is (Settings → Billing → Invoice terms → Update). */
+/** Save one kind of sale's invoice terms, leaving the rest of Billing as it is
+ *  (Settings → Billing → Invoice terms → Save terms). The only way terms are
+ *  written: updateBillingAction saves the business and tax details. */
 export async function updateInvoiceTermsAction(input: unknown): Promise<Result> {
   await requireAdmin();
   const p = z.object({ kind: z.enum(["plan", "ai_interview"]), terms: zTerms }).safeParse(input);

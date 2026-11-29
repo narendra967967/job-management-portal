@@ -59,7 +59,7 @@ import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
 import { Badge } from "@/components/admin/ui/badge";
 import { billingMissing, isValidGstin, isValidPan, isValidSac } from "@/lib/billing-model";
-import { InvoiceTermsEditor, invoiceTermsError } from "@/components/admin/settings/invoice-terms-editor";
+import { InvoiceTermsEditor } from "@/components/admin/settings/invoice-terms-editor";
 import { INDIA_STATES } from "@/lib/india-states";
 import { DEFAULT_AI_INTERVIEW_TERMS, DEFAULT_INVOICE_TERMS, INVOICE_PREFIX_MAX, financialYear, formatInvoiceNumber, invoicePrefixError } from "@/lib/invoices/model";
 
@@ -538,7 +538,7 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
   const [savedPlanTerms, setSavedPlanTerms] = useState(planTerms);
   const [savedInterviewTerms, setSavedInterviewTerms] = useState(interviewTerms);
   const prefixError = invoicePrefixError(invoicePrefix);
-  const termsError = invoiceTermsError("Plans", planTerms) || invoiceTermsError("AI mock interviews", interviewTerms);
+
   const sv = useSaver();
 
   const profile = {
@@ -690,6 +690,38 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
             </div>
           )}
 
+        </>
+      )}
+
+      {/* Business and tax details only; each terms list below saves itself. */}
+      <SaveRow
+        label="Save business details"
+        busy={sv.busy}
+        saved={sv.saved}
+        error={sv.error}
+        onSave={() =>
+          sv.save(async () =>
+            prefixError
+              ? { ok: false, error: prefixError }
+              : updateBillingAction({
+                  currency,
+                  gstRegistered,
+                  pan,
+                  gstin,
+                  sacCode,
+                  taxRate: Number(taxRate),
+                  pricesIncludeTax,
+                  companyName,
+                  companyAddress,
+                  invoicePrefix,
+                  businessState,
+                }),
+          )
+        }
+      />
+
+      {gstRegistered !== null && (
+        <div className="mt-5 border-t">
           <SubHead>Invoice terms</SubHead>
           <div className="space-y-3">
             <InvoiceTermsEditor
@@ -716,40 +748,9 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
               }}
               emptyNote="Interview invoices print no terms."
             />
-            {termsError && <p className="text-xs text-destructive">{termsError}</p>}
           </div>
-        </>
+        </div>
       )}
-
-      <SaveRow
-        busy={sv.busy}
-        saved={sv.saved}
-        error={sv.error}
-        onSave={() =>
-          sv.save(async () => {
-            if (prefixError || termsError) return { ok: false, error: prefixError || termsError };
-            const res = await updateBillingAction({
-              currency,
-              gstRegistered,
-              pan,
-              gstin,
-              sacCode,
-              taxRate: Number(taxRate),
-              pricesIncludeTax,
-              companyName,
-              companyAddress,
-              invoicePrefix,
-              businessState,
-              invoiceTerms: { plan: planTerms, ai_interview: interviewTerms },
-            });
-            if (res.ok) {
-              setSavedPlanTerms(planTerms);
-              setSavedInterviewTerms(interviewTerms);
-            }
-            return res;
-          })
-        }
-      />
     </section>
   );
 }

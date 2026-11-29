@@ -3,9 +3,9 @@
 // Admin Settings → Billing → Invoice terms (docs/invoices/spec.md, section 10a):
 // up to INVOICE_TERMS_MAX short points printed under every invoice, one set per
 // kind of sale. Each list shows how many of the points are used, can add or
-// remove points, and updates on its own (the card's Save changes saves them
-// too). Each invoice keeps the terms it was issued with, so edits here only
-// reach invoices issued afterwards.
+// remove points, and is saved only by its own Save terms button (Save business
+// details doesn't touch terms). Each invoice keeps the terms it was issued
+// with, so edits here only reach invoices issued afterwards.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const textareaCls =
   "field-sizing-content min-h-16 w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** One kind of sale's points: numbered boxes, add up to the limit, remove any, update. */
+/** One kind of sale's points: numbered boxes, add up to the limit, remove any, save. */
 export function InvoiceTermsEditor({
   label,
   terms,
@@ -51,9 +51,9 @@ export function InvoiceTermsEditor({
     setBusy(true);
     setError("");
     setDone(false);
-    const res = await onUpdate(terms).catch(() => ({ ok: false, error: "Couldn't update. Try again." }));
+    const res = await onUpdate(terms).catch(() => ({ ok: false, error: "Couldn't save the terms. Try again." }));
     setBusy(false);
-    if (!res.ok) return setError(res.error ?? "Couldn't update. Try again.");
+    if (!res.ok) return setError(res.error ?? "Couldn't save the terms. Try again.");
     setDone(true);
     router.refresh();
   }
@@ -126,13 +126,13 @@ export function InvoiceTermsEditor({
           Add a point
         </Button>
         <Button type="button" size="sm" className="min-h-11 sm:min-h-9" disabled={!changed || !!problem || busy} onClick={update}>
-          {busy ? "Updating…" : "Update"}
+          {busy ? "Saving…" : "Save terms"}
         </Button>
         <span className="text-xs" role="status">
           {changed ? (
-            <span className="text-muted-foreground">Not updated yet</span>
+            <span className="text-muted-foreground">Not saved yet</span>
           ) : done ? (
-            <span className="text-status-applied-foreground">Updated</span>
+            <span className="text-status-applied-foreground">Saved</span>
           ) : null}
         </span>
       </div>
