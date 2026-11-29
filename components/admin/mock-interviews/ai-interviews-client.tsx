@@ -32,6 +32,7 @@ import {
   ymd,
 } from "@/components/admin/ui/data-table";
 import { InfoTip } from "@/components/ui/info-tip";
+import { TokenCount } from "@/components/admin/ui/token-count";
 import { creditAiInterviewAction, getAiInterviewEventsAction } from "@/actions/admin-mock-interviews";
 import { clockLabel, type AdminSession, type AdminSessionStatus, type SessionEvent } from "@/lib/mock-interviews/admin-model";
 import { DIFFICULTIES, rupees, type Difficulty } from "@/lib/mock-interviews/model";
@@ -238,7 +239,7 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Money label="Paid by candidates" value={rupees(totals.revenue)} tone="text-emerald-700" />
         <Money label="AI cost" value={rupees(totals.cost)} tone="text-rose-700" note="What the AI service charged for these sessions, from the tokens used." />
-        <Money label="Tokens used" value={totals.tokens.toLocaleString("en-IN")} />
+        <Money label="Tokens used" value={<TokenCount value={totals.tokens} />} />
         <Money label="Minutes completed" value={totals.minutes.toLocaleString("en-IN")} />
       </div>
 
@@ -363,7 +364,7 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
   );
 }
 
-function Money({ label, value, tone, note }: { label: string; value: string; tone?: string; note?: string }) {
+function Money({ label, value, tone, note }: { label: string; value: React.ReactNode; tone?: string; note?: string }) {
   return (
     <div className="rounded-xl border bg-card px-3 py-2.5">
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -433,7 +434,7 @@ function SessionDialog({
               <dd>{payText(s)}</dd>
               <dt className="text-muted-foreground">Tokens</dt>
               <dd className="tabular-nums">
-                {s.tokensIn.toLocaleString("en-IN")} in, {s.tokensOut.toLocaleString("en-IN")} out
+                <TokenCount value={s.tokensIn} /> in, <TokenCount value={s.tokensOut} /> out
               </dd>
               <dt className="text-muted-foreground">AI cost</dt>
               <dd>{rupees(s.costPaise)}</dd>

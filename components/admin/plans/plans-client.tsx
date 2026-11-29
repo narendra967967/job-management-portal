@@ -21,8 +21,8 @@ import {
 } from "@/actions/admin-plans";
 import { ACCENTS, formatMoney, yearlySavingsPct, type Plan } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
-import { formatTokens } from "@/lib/central-ai-model";
 import { toast } from "@/components/admin/ui/toast";
+import { TokenCount } from "@/components/admin/ui/token-count";
 
 export function PlansClient({ initial, costPerMTok }: { initial: Plan[]; costPerMTok: number }) {
   const router = useRouter();
@@ -292,8 +292,8 @@ function PlanCard({
           <span>
             AI tokens:{" "}
             <span className="font-medium text-foreground">
-              {plan.aiTokensDaily === null ? "unlimited" : formatTokens(plan.aiTokensDaily)}/day ·{" "}
-              {plan.aiTokensMonthly === null ? "unlimited" : formatTokens(plan.aiTokensMonthly)}
+              {plan.aiTokensDaily === null ? "unlimited" : <TokenCount value={plan.aiTokensDaily} />}/day ·{" "}
+              {plan.aiTokensMonthly === null ? "unlimited" : <TokenCount value={plan.aiTokensMonthly} />}
               {plan.isFree ? " in total" : "/month"}
             </span>
           </span>

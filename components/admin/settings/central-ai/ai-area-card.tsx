@@ -13,6 +13,7 @@ import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Field, SaveRow, SubHead, selectCls } from "@/components/admin/settings/form-bits";
+import { TokenCount } from "@/components/admin/ui/token-count";
 import { saveAiAreaAction, testAiAreaKeyAction } from "@/actions/admin-ai-keys";
 import { AI_FEATURES } from "@/lib/ai-usage-model";
 import {
@@ -67,7 +68,7 @@ export function KeyTestResultPanel({ result, slot }: { result: AiKeyTestResult |
               <dd className="tabular-nums">{(result.ms / 1000).toFixed(1)} s</dd>
               <dt className="text-muted-foreground">Tokens</dt>
               <dd className="tabular-nums">
-                {result.tokensIn} in, {result.tokensOut} out
+                <TokenCount value={result.tokensIn ?? 0} /> in, <TokenCount value={result.tokensOut ?? 0} /> out
               </dd>
               <dt className="text-muted-foreground">Reply</dt>
               <dd className="break-words">&ldquo;{result.reply ?? ""}&rdquo;</dd>

@@ -27,7 +27,8 @@ import {
 } from "@/lib/admin/plans-model";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ui/info-tip";
-import { AI_TOKENS_MAX, DEFAULT_COST_PER_MTOK, formatTokens } from "@/lib/central-ai-model";
+import { TokenCount } from "@/components/admin/ui/token-count";
+import { AI_TOKENS_MAX, DEFAULT_COST_PER_MTOK } from "@/lib/central-ai-model";
 
 export interface PlanFormValues {
   name: string;
@@ -654,12 +655,12 @@ function AiTokensCost({
   const cost = (tokens / 1_000_000) * costPerMTok;
   const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
   if (kind === "day") {
-    return <p className="mt-1.5 text-[11px] text-muted-foreground">{formatTokens(tokens)} tokens. At most about {fmt(cost)} of AI a day per user.</p>;
+    return <p className="mt-1.5 text-[11px] text-muted-foreground"><TokenCount value={tokens} /> tokens. At most about {fmt(cost)} of AI a day per user.</p>;
   }
   if (isFree || monthlyPrice <= 0) {
     return (
       <p className="mt-1.5 text-[11px] text-muted-foreground">
-        {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI per user, once, for the whole free access.
+        <TokenCount value={tokens} /> tokens. At full use: about {fmt(cost)} of AI per user, once, for the whole free access.
       </p>
     );
   }
@@ -668,7 +669,7 @@ function AiTokensCost({
   const share = net > 0 ? Math.round((cost / net) * 100) : 0;
   return (
     <p className={cn("mt-1.5 text-[11px]", share > 30 ? "text-destructive" : "text-muted-foreground")}>
-      {formatTokens(tokens)} tokens. At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(costPerMTok)} per million tokens).
+      <TokenCount value={tokens} /> tokens. At full use: about {fmt(cost)} of AI a month, {share}% of the monthly price after GST and fees (at {fmt(costPerMTok)} per million tokens).
     </p>
   );
 }

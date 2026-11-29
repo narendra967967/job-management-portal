@@ -16,6 +16,7 @@ import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
 import { BarChart, VizStyle } from "@/components/admin/ui/charts";
 import { InfoTip } from "@/components/ui/info-tip";
+import { TokenCount } from "@/components/admin/ui/token-count";
 import {
   BulkBar,
   DateRangeFields,
@@ -230,7 +231,13 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
           active={false}
           onClick={() => router.push("/jmp-admin/settings?section=ai-prices")}
         />
-        <StatBox label="Tokens in / out" value={`${n(sum((t) => t.tokensIn))} / ${n(sum((t) => t.tokensOut))}`} active={false} onClick={() => setStatus("all")} />
+        {/* Not a filter: each number opens its exact count. */}
+        <div className="rounded-xl border bg-card px-3 py-2.5">
+          <p className="text-[11px] text-muted-foreground">Tokens in / out</p>
+          <p className="mt-0.5 text-base font-semibold tabular-nums">
+            <TokenCount value={sum((t) => t.tokensIn)} /> / <TokenCount value={sum((t) => t.tokensOut)} />
+          </p>
+        </div>
         {KEY_KINDS.map((k) => {
           const list = byKey(k);
           return (
@@ -286,7 +293,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
                   <td className={cn("px-3 py-2 text-right tabular-nums", t.failed && "text-destructive")}>{n(t.failed)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{n(t.users)}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                    {n(t.tokensIn)} / {n(t.tokensOut)}
+                    <TokenCount value={t.tokensIn} /> / <TokenCount value={t.tokensOut} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {rupees(t.costPaise)}
@@ -356,7 +363,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
                   <span className="block truncate text-xs text-muted-foreground">{c.provider}</span>
                 </td>
                 <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
-                  {n(c.tokensIn)} / {n(c.tokensOut)}
+                  <TokenCount value={c.tokensIn} /> / <TokenCount value={c.tokensOut} />
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{c.costPaise === null ? <span className="text-muted-foreground">No price</span> : rupees(c.costPaise)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{seconds(c.durationMs)}</td>

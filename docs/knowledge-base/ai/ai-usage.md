@@ -21,6 +21,8 @@ Each call also records whether the **primary** or **backup** key made it, and wh
 
 The dates at the top pick the period, the last 7 days by default, in your own time zone, up to a year at a time. Changing them reads the page again, because the totals are counted in the database for the whole range. The boxes under the filters show calls, failures, the estimated cost and tokens, and calls and cost per key. Click a key's box to see only that key.
 
+Token counts are shortened, here and on the AI interviews page, in plan cards and in key test results: 7,289 shows as 7.3K, 22 lakh as 2.2M and a thousand million as 1B. Hover over one, or tap it, for the exact number. The CSV export always has exact numbers.
+
 **By feature** is the useful table when a bill jumps: each feature's calls, failures, users, tokens, estimated cost and average time. **Calls** filters the call list to that feature. The call list itself holds the newest 2,000 calls in the range, with search, filters, CSV export of the rows you tick, and **View user** in the Action menu. When there are more than 2,000 calls, a note says so; the totals still count all of them.
 
 A failed call shows a short reason: **timeout**, **http 429** (the provider's rate limit or an empty balance), **http 401** (a bad key), **http 500** (the provider's own problem) or **failed**.

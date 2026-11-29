@@ -104,10 +104,10 @@ export const MODEL_NAME_RE = /^[A-Za-z0-9._/:-]{0,120}$/;
 /** The most a plan's token limit can be set to, as a typo guard. */
 export const AI_TOKENS_MAX = 10_000_000_000;
 
-/** "2.2 million", "350,000": tokens for admins. */
+/** Tokens in short form for admins: 999, 274.7K, 2.2M, 10B. Show the exact
+ *  number with it (components/admin/ui/token-count.tsx). */
 export function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: n >= 10_000_000 ? 0 : 1 })} million`;
-  return n.toLocaleString("en-US");
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
 /** A user's share of this month's AI, as a whole percent (D14). */
