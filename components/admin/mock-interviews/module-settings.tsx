@@ -222,9 +222,9 @@ function Availability({ s, set }: SectionProps) {
           note="Coming soon shows candidates a coming-soon page instead. Open lets them book and start AI interviews. Changes apply right away."
         />
         <PartSwitch
-          label="Human interviews"
+          label="Expert interviews"
           value={s.humanState}
-          onChange={(v) => !busy && v !== s.humanState && void apply({ humanState: v }, v === "open" ? "Human interviews are open" : "Human interviews show Coming soon")}
+          onChange={(v) => !busy && v !== s.humanState && void apply({ humanState: v }, v === "open" ? "Expert interviews are open" : "Expert interviews show Coming soon")}
           note="For Release 2. Keep it on Coming soon until interviewers are set up."
         />
       </div>

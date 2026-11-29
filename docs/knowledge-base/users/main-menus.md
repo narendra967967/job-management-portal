@@ -10,7 +10,7 @@ The top of the user sidebar has two main menus. Clicking one opens its first pag
 | Main menu | Opens on | Menus under it |
 |---|---|---|
 | **Lead management** | Leads | Leads, Ready to action, Outreached, Archive, To-do, Reminders, Contacts, Outreach (all the menus users had before) |
-| **Mock interviews** | AI mock interviews | AI mock interviews, Human interviews, Interview history, Performance |
+| **Mock interviews** | AI mock interviews | AI mock interviews, Expert interviews, Interview history, Performance |
 
 Settings, Help & support, How-to guides and notifications belong to neither. When a user opens one of those, the sidebar keeps showing whichever main menu they were last in.
 

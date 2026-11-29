@@ -5,7 +5,7 @@ summary: Admin → Mock interviews holds the module's settings and every AI inte
 keywords: mock interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings
 ---
 
-AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Module settings** and **AI interviews**. Interviewers, Bookings and Payouts are for the human-interviewer release and show "soon".
+AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Module settings** and **AI interviews**. Interviewers, Bookings and Payouts are for the expert interview release and show "soon".
 
 ## What candidates see right now
 
@@ -36,7 +36,7 @@ Each section has its own **Save changes** button and only saves that section.
 
 | Section | What it sets |
 |---|---|
-| Availability | Open or Coming soon for AI interviews and for human interviews. Changing the AI switch asks you to confirm. Interviewer applications and Pause new bookings are for the human release |
+| Availability | Open or Coming soon for AI interviews and for expert interviews. Changing the AI switch asks you to confirm. Interviewer applications and Pause new bookings are for the expert interview release |
 | AI service | The Mock interviews AI keys (primary and backup, with a model each), the same card as in Settings → AI, and what the provider charges in ₹ per million input and output tokens. See the AI keys article for how the backup takes over and what **Test key** shows |
 | Interview rules | Kinds of interview, the lengths candidates can pick (15, 30, 45, 60 minutes), minutes per question (sets how many questions are planned), wrap-up extension, **Time away allowed** (in total, across every disconnection) and the pace grace period |
 | Pricing | A rate per minute for Easy, Medium and Hard, each with its own discount switch and percentage. The preview shows what each length costs |

@@ -2,7 +2,7 @@
 // It exists only while admin has AI interviews switched to Open (Module
 // settings → Availability); on Coming soon it's a 404 and every link to it is
 // hidden. Kinds of interview, lengths and prices come from the module settings,
-// so the page always matches what booking charges. Human interviewers (Release
+// so the page always matches what booking charges. Interviewers (Release
 // 2) aren't mentioned until they exist.
 
 import Link from "next/link";

@@ -93,7 +93,7 @@ const MOCK_GROUPS: NavGroupDef[] = [
     label: "Practice",
     items: [
       { href: "/mock-interviews/ai", label: "AI mock interviews", icon: Bot },
-      { href: "/mock-interviews/human", label: "Human interviews", icon: UserRound },
+      { href: "/mock-interviews/expert", label: "Expert interviews", icon: UserRound },
     ],
   },
   {
@@ -118,7 +118,7 @@ const BOTTOM_NAV: Record<NavArea, NavItem[]> = {
   ],
   mock: [
     { href: "/mock-interviews/ai", label: "AI interview", icon: Bot },
-    { href: "/mock-interviews/human", label: "Human", icon: UserRound },
+    { href: "/mock-interviews/expert", label: "Expert", icon: UserRound },
     { href: "/mock-interviews/history", label: "History", icon: History },
     { href: "/mock-interviews/performance", label: "Performance", icon: TrendingUp },
   ],

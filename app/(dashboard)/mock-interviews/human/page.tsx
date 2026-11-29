@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { HumanComingSoon } from "@/components/mock-interviews/coming-soon";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Human interviews" };
-
-// Human interviews arrive in Release 2 (docs/interview-prep/roadmap.md).
-export default function HumanInterviewsPage() {
-  return <HumanComingSoon />;
+// The old address of Expert interviews, for saved links.
+export default function OldExpertInterviewsPage() {
+  redirect("/mock-interviews/expert");
 }

@@ -14,11 +14,11 @@ those early keeps the build from stalling.
 | Now | Nothing until the owner says go | Apply for RazorpayX. Book the CA. Follow up AWS SES production access |
 | Release 1 | AI mock interviews (text) | Enter the module AI key in admin. Set the per-minute price from measured cost |
 | GST | GST panel, billing details, invoices, credit notes | CA answers the GST questions (needed before GST is switched on, not before it's built) |
-| Release 2 | Human mock interviews marketplace | Lawyer reviews the agreement and policies. Workspace trial at R2.0. RazorpayX approved |
+| Release 2 | Expert mock interviews marketplace | Lawyer reviews the agreement and policies. Workspace trial at R2.0. RazorpayX approved |
 | Later | Voice, recommendations, packages | As needed |
 
 **Why this order.** Release 1 needs no money rules beyond the existing checkout, no legal pages and no outside
-approval. It also builds the shared report format that human interviews must use. GST comes next because
+approval. It also builds the shared report format that expert interviews must use. GST comes next because
 Release 2 sells to the public and its invoices and refunds depend on it. Release 2 comes last because it waits
 on RazorpayX, the CA, the lawyer and the Meet test.
 
@@ -50,7 +50,7 @@ A phase isn't done until all of these hold (from `CLAUDE.md` and the standing ru
 - Any AI interview outside the allowance is **priced per minute**: admin sets a rate **for each difficulty**
   (Easy, Medium, Hard), each with its own discount on or off and percentage. The price is the minutes times the
   level's rate, less its discount, rounded to the nearest rupee.
-- Each part of the module has an **Open / Coming soon** switch for candidates (AI interviews, human interviews),
+- Each part of the module has an **Open / Coming soon** switch for candidates (AI interviews, expert interviews),
   plus the separate switch for interviewer applications.
 - The module's AI provider and model are chosen at R1.6, after comparing two models on quality and cost.
 
@@ -79,11 +79,11 @@ lead pages locked and Mock interviews open; nothing else in the job tracker chan
 - Interrupted interview: Resume within 15 minutes, from the bookings list.
 - Briefing page before every start or resume (spec D13e).
 - The shared report page: five scores, the overall score out of 100, the five written parts, the source label.
-- Interview history (a table) and Performance (a trend chart per metric, filter by AI or human).
+- Interview history (a table) and Performance (a trend chart per metric, filter by AI or expert).
 - "Prepare for this interview" on leads with status Interview.
 - Coming-soon page for when AI interviews are switched to Coming soon.
 
-**Owner checks:** the whole journey at 375 and 768 px. The report page matters most: human interviewers fill in
+**Owner checks:** the whole journey at 375 and 768 px. The report page matters most: interviewers fill in
 the same format later.
 
 ### R1.3 Admin screens on sample data (M)
@@ -98,7 +98,7 @@ the same format later.
 ### R1.4 Database (M)
 
 Needs R1.2 and R1.3 approved. Tables written from the approved screens: module settings; AI sessions, messages
-and events; evaluations (shared later with human interviews); plan columns; AI interview purchases and credits.
+and events; evaluations (shared later with expert interviews); plan columns; AI interview purchases and credits.
 A settings snapshot on each session (D36). The event log goes into Data retention. Server Actions behind every
 screen. Sample data removed.
 
@@ -157,7 +157,7 @@ CA; the CA's answers are needed only before switching it on.
 | G.4 Safety | S | Split adds up to the tax; tax plus taxable value equals the price; no gaps in numbering; past sales never change; reports total to the orders |
 | G.5 Rollout | S | Knowledge-base articles, Privacy line for billing details, owner deploys with GST off. Also written here: a short **TDS spec** for interviewer payouts from the CA's answer |
 
-## 6. Release 2: human mock interviews
+## 6. Release 2: expert mock interviews
 
 ### Gates before it starts
 
@@ -242,9 +242,9 @@ details); landing page update; knowledge-base articles; user guides.
 
 ### R2.8 Rollout in two steps (M)
 
-1. The owner deploys with **interviewer applications on** and **human interviews set to Coming soon** for
+1. The owner deploys with **interviewer applications on** and **expert interviews set to Coming soon** for
    candidates. The owner approves the first interviewers, who set up profiles, services and availability.
-2. When enough interviewers are live (the owner picks the number), the owner switches human interviews to
+2. When enough interviewers are live (the owner picks the number), the owner switches expert interviews to
    **Open**.
 
 Before step 2: one real booking end to end on preprod with live keys and a small real payment, refunded
@@ -298,4 +298,4 @@ expires, and whether codes also discount plans.
 | 8 | R2.1 to R2.3 | Every marketplace screen; reschedule limit; onboarding fields |
 | 9 | R2.4 | Slot-locking approach |
 | 10 | R2.5 | A try-out after each wiring step |
-| 11 | R2.7, R2.8 | Legal sign-off; the first interviewers; switching human interviews to Open |
+| 11 | R2.7, R2.8 | Legal sign-off; the first interviewers; switching expert interviews to Open |

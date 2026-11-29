@@ -43,11 +43,11 @@ export function AiComingSoon() {
   );
 }
 
-export function HumanComingSoon() {
+export function ExpertComingSoon() {
   return (
-    <ComingSoon title="Human interviews" icon={UserRound}>
+    <ComingSoon title="Expert interviews" icon={UserRound}>
       Book a mock interview with someone who has done the job you want. Choose an interviewer by role, experience and
-      price, meet on a video call, and get the same kind of scored report afterwards.
+      price, meet on a video call, and get the same kind of scored report afterward.
     </ComingSoon>
   );
 }

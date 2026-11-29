@@ -1,7 +1,7 @@
 # GST: spec
 
 Status: **scope agreed with the owner, November 13, 2026.** Nothing is built yet. This covers **all of
-Jobtiva** (plans, AI interviews, human interviews, cancellation charges and anything sold later), not only the
+Jobtiva** (plans, AI interviews, expert interviews, cancellation charges and anything sold later), not only the
 Interview Preparation module. It's built **before Release 2** of that module, together with the invoice feature
 already planned (see the invoice requirements in memory and `docs/interview-prep/spec.md`).
 
@@ -22,7 +22,7 @@ by the owner's CA before GST is switched on.
 | G8 | **India only for now.** Billing addresses must be in India. Exports, SEZ supplies and LUT are out of scope. |
 | G9 | **Buyers may add a GSTIN or PAN** (optional) for business invoices. A GSTIN makes it a business (B2B) invoice. |
 | G10 | **Interviewers must give a GSTIN or PAN** at onboarding (plus their address). A GSTIN supplies the PAN. How a GST-registered interviewer's payout is treated is for the CA (section 7). |
-| G11 | **Each product has its own tax row:** SAC code and rate. Products: plans, AI interviews, human interviews, candidate cancellation charges, and interviewer fees (withdrawal fee). Rates and codes come from the CA. |
+| G11 | **Each product has its own tax row:** SAC code and rate. Products: plans, AI interviews, expert interviews, candidate cancellation charges, and interviewer fees (withdrawal fee). Rates and codes come from the CA. |
 
 ## 2. How a sale is taxed
 

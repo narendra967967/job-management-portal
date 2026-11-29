@@ -8,7 +8,7 @@ The module adds two things to Jobtiva:
 
 1. **AI mock interviews** (Release 1): a candidate practises a text interview with an AI interviewer and gets a
    scored report.
-2. **Human mock interviews** (Release 2): a marketplace where candidates find an experienced professional, book a
+2. **Expert mock interviews** (Release 2; the name candidates see is **Expert interviews**, never "human" (owner, November 29, 2026), though code and data still use `human`): a marketplace where candidates find an experienced professional, book a
    slot, pay, meet on Google Meet and get a scored report in the same format.
 
 It sits inside the existing app and account. It doesn't change how the job tracker works.
@@ -42,7 +42,7 @@ It sits inside the existing app and account. It doesn't change how the job track
 | D13a | **AI interviews are booked first, then started** (owner, November 17, 2026). "Book interview" (or "Pay ₹X and book") spends the allowance or takes the payment and creates a **booking**; the candidate lands on AI mock interviews with the new booking highlighted and starts it whenever they're ready. Included and paid interviews work the same way. |
 | D13b | **A booking is valid for a set number of days** (admin setting, 30 to start) with a reminder email before it expires (admin setting, 3 days before). A booking made from a plan allowance stays usable until it expires, even if the plan ends. Unstarted bookings past the date are marked Expired. |
 | D13c | **Before starting, the setup can be edited** (role, industry, kind, resume, job description, topics). Difficulty and length are locked, because they set the price. **Bookings can't be cancelled for now**; cancellation is to be decided later. |
-| D13d | **Bookings list** on AI mock interviews: a table (project rule) with stat boxes as filters (Ready to start, In progress, Expiring soon, Completed this month), search and filters for status, payment and difficulty, and pagination. Two agreed exceptions to the table rule: the **action column comes first** (Start, Resume, View report), so phones see it without scrolling sideways, and there's **no 7-day default**: the list opens on bookings still to do. No multi-select, since there's no bulk action (nothing can be cancelled or deleted). Human interview bookings get their own list on Human interviews (Release 2). |
+| D13d | **Bookings list** on AI mock interviews: a table (project rule) with stat boxes as filters (Ready to start, In progress, Expiring soon, Completed this month), search and filters for status, payment and difficulty, and pagination. Two agreed exceptions to the table rule: the **action column comes first** (Start, Resume, View report), so phones see it without scrolling sideways, and there's **no 7-day default**: the list opens on bookings still to do. No multi-select, since there's no bulk action (nothing can be cancelled or deleted). Expert interview bookings get their own list on Expert interviews (Release 2). |
 | D13e | **A briefing page before every start or resume** (owner, November 17, 2026). Start and Resume open it first: what to expect (question count, timer and wrap-up, typing or speaking, the report), an optional "before you start" checklist, the rules that matter (resume within 15 minutes, ending early, a started booking is used), the setup with Edit setup (not when resuming) and the five scored skills. When resuming it also shows where the candidate is: the question, answers given, time used, minutes left to resume and the question waiting. Its final Start interview / Resume interview button opens the interview screen. **The clock pauses on any disconnection** (owner, November 17, 2026): offline, a closed tab, a crashed browser or a dropped network all stop it, and it picks up exactly where it stopped. Time is counted on the server from the live connection; the screen shows "You're offline. The clock is paused." while it's paused. |
 | D13f | **Time away is one allowance per interview, not a fresh window per drop** (owner, November 22, 2026). The admin setting (now labelled Time away allowed, 15 minutes by default) is the total time a candidate can be disconnected across the whole interview. Each drop spends from it; when it runs out, the interview closes with the answers so far. This stops the clock pause being used as unlimited thinking time. A paused interview shows as **Paused** in the bookings list with a live countdown and the time to be back by, in place of Valid until. Leaving the interview screen pauses it at once (owner, November 23, 2026); without that signal (a crash, a lost connection) it shows as paused after 20 seconds without a heartbeat and is marked at 45. |
 
@@ -110,11 +110,11 @@ It sits inside the existing app and account. It doesn't change how the job track
 
 | # | Decision |
 |---|---|
-| D49 | **One report format for AI and human interviews.** Five metrics scored 1 to 10 (communication, technical knowledge, confidence and clarity, problem-solving, answer relevance), an overall score out of 100 from admin-set weights, and five written parts (strengths, areas to improve, questions answered wrongly or partly, better answers, what to prepare next). Every report is labeled **AI evaluation** or **Interviewer evaluation**, never mixed. **Each written point has a short headline and its full text** (owner, November 17, 2026): the report shows headlines, charts and tables first, and the full text opens in a pop-up, so nothing is left out but candidates aren't faced with walls of text. The AI evaluation produces both; the interviewer's form asks for both. |
+| D49 | **One report format for AI and expert interviews.** Five metrics scored 1 to 10 (communication, technical knowledge, confidence and clarity, problem-solving, answer relevance), an overall score out of 100 from admin-set weights, and five written parts (strengths, areas to improve, questions answered wrongly or partly, better answers, what to prepare next). Every report is labeled **AI evaluation** or **Interviewer evaluation**, never mixed. **Each written point has a short headline and its full text** (owner, November 17, 2026): the report shows headlines, charts and tables first, and the full text opens in a pop-up, so nothing is left out but candidates aren't faced with walls of text. The AI evaluation produces both; the interviewer's form asks for both. |
 | D50 | The interviewer has **48 hours** to submit (admin setting), with reminders at 24 and 40 hours. After 40 hours the candidate can also **ping** for it (email plus in-app notification to the interviewer). After the deadline, admin sees it as overdue. |
 | D51 | **Submitting is deliberate and final:** the interviewer types a confirmation word, then enters an emailed code. No edits afterwards. The form autosaves a draft until then. |
 | D52 | The candidate can flag an evaluation to support; it changes the money only if admin finds misconduct. |
-| D53 | Performance page: a trend chart per metric across attempts, filterable by AI or human. **Interview records can't be deleted** (owner, November 17, 2026), so Interview history has no delete action and no multi-select. |
+| D53 | Performance page: a trend chart per metric across attempts, filterable by AI or expert. **Interview records can't be deleted** (owner, November 17, 2026), so Interview history has no delete action and no multi-select. |
 | D54 | **Reviews:** one per completed booking, any time after completion. Interviewers can reply once, publicly. Stars show from the first review. A **"New"** tag shows until N bookings or N days (both admin settings, 10 and 10 to start). Admin moderates. The review rating is separate from the candidate's performance scores. |
 
 ### Admin, legal and content
@@ -139,7 +139,7 @@ It sits inside the existing app and account. It doesn't change how the job track
 5. **If the connection drops,** the candidate can resume within 15 minutes from where it stopped.
 6. **Results.** The evaluation appears on the shared report page and in Interview history; Performance updates.
 
-### 2b. Candidate: human mock interview (Release 2)
+### 2b. Candidate: expert mock interview (Release 2)
 
 1. **Find an interviewer:** filters (D20), sorted per D19.
 2. **Profile:** experience, skills, rating and reviews, and the list of services.
@@ -203,7 +203,7 @@ Saved onto each booking or session when it's created (D36). Defaults in brackets
 
 | Area | Settings |
 |---|---|
-| Switches | AI interviews: **Open** or **Coming soon**; human interviews (the marketplace, for candidates): **Open** or **Coming soon**; new interviewer applications on/off; pause new bookings. "Coming soon" keeps the menu visible with a coming-soon page instead of the feature |
+| Switches | AI interviews: **Open** or **Coming soon**; expert interviews (the marketplace, for candidates): **Open** or **Coming soon**; new interviewer applications on/off; pause new bookings. "Coming soon" keeps the menu visible with a coming-soon page instead of the feature |
 | AI interviews | AI provider, model and key for this module; categories; difficulty levels; allowed durations (15, 30, 45, 60); minutes per question (2); pace grace period, before the pace meter gives a verdict (5 min); wrap-up extension (10 min); resume window (15 min); booking valid for (30 days); expiry reminder (3 days before); **price per minute for each difficulty** (Easy, Medium, Hard), each with a **discount on/off and percentage** (for any interview outside the plan allowance); prompts; metric weights |
 | Plans (in the plan editor) | AI interviews included (per plan period, no carry-over) |
 | Commission | First-time % ; returning % |
@@ -269,7 +269,7 @@ submission code (D51).
 **Tickets.** `createSupportTicket` (`lib/tickets.ts`) is used for no-show reports, complaints and D23.
 
 **Data model.** Written in each release's database phase, from what the screens need (project rule). Expected
-tables: module settings; AI sessions, messages and events; evaluations (shared by AI and human); interviewer
+tables: module settings; AI sessions, messages and events; evaluations (shared by AI and expert); interviewer
 profiles, services, availability and blocked dates; bookings and booking events; join clicks and attendance;
 ledger entries; withdrawal requests and payouts; release reviews; reviews; strikes; catalog lists. New log
 tables are added to Data retention.
@@ -307,7 +307,7 @@ tables are added to Data retention.
 
 The detailed roadmap, approved by the owner on November 17, 2026, is in **`docs/interview-prep/roadmap.md`**.
 In short: Release 1 (AI mock interviews, text) in eight steps, then the GST stage from `docs/gst/spec.md`
-(shipped with GST off), then Release 2 (human mock interviews) in nine steps, rolled out in two steps behind the
+(shipped with GST off), then Release 2 (expert mock interviews) in nine steps, rolled out in two steps behind the
 "Open / Coming soon" switches. Each step ends at an owner checkpoint.
 
 ---
