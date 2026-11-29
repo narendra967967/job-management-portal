@@ -255,6 +255,21 @@ afterwards.
 Voice AI interviews; suggesting interviewers from tracked leads; packages and bundles; finance-only admin roles;
 Meet attendance reports (needs a higher Workspace plan).
 
+### Coupon and promo codes (owner, November 29, 2026)
+
+A whole section to be built later, in the admin's Coupons & discounts slot:
+
+- Codes that people can use to market Jobtiva.
+- A code can make a mock interview completely free.
+- When support or admin decide someone should get one interview free, they create a code that works once, for that
+  interview, and the person books it without paying.
+
+This is also how cases like a completed interview whose report never got written will be handled. The give-back rule
+stays as it is (only interviews that stopped early or failed), so nothing extra is built for it now.
+
+To decide when this is built: whether a code is tied to one person, whether it fixes the level and length, when it
+expires, and whether codes also discount plans.
+
 ## 8. Risks and fallbacks
 
 | Risk | Fallback |
