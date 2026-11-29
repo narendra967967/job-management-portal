@@ -40,6 +40,7 @@ import {
   updateSecurityAction,
   updateCronAction,
   updateBillingAction,
+  updateInvoiceTermsAction,
   updateAiAction,
   updateEmailAction,
   sendTestEmailAction,
@@ -533,6 +534,9 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
   const [businessState, setBusinessState] = useState(initial.businessState);
   const [planTerms, setPlanTerms] = useState<string[]>(initial.invoiceTerms?.plan ?? DEFAULT_INVOICE_TERMS);
   const [interviewTerms, setInterviewTerms] = useState<string[]>(initial.invoiceTerms?.ai_interview ?? DEFAULT_AI_INTERVIEW_TERMS);
+  // What's saved, so each list knows whether it has changes to update.
+  const [savedPlanTerms, setSavedPlanTerms] = useState(planTerms);
+  const [savedInterviewTerms, setSavedInterviewTerms] = useState(interviewTerms);
   const prefixError = invoicePrefixError(invoicePrefix);
   const termsError = invoiceTermsError("Plans", planTerms) || invoiceTermsError("AI mock interviews", interviewTerms);
   const sv = useSaver();
@@ -691,13 +695,25 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
             <InvoiceTermsEditor
               label="Plans"
               terms={planTerms}
+              saved={savedPlanTerms}
               onChange={setPlanTerms}
+              onUpdate={async (terms) => {
+                const res = await updateInvoiceTermsAction({ kind: "plan", terms });
+                if (res.ok) setSavedPlanTerms(terms);
+                return res;
+              }}
               emptyNote="Plan invoices print no terms."
             />
             <InvoiceTermsEditor
               label="AI mock interviews"
               terms={interviewTerms}
+              saved={savedInterviewTerms}
               onChange={setInterviewTerms}
+              onUpdate={async (terms) => {
+                const res = await updateInvoiceTermsAction({ kind: "ai_interview", terms });
+                if (res.ok) setSavedInterviewTerms(terms);
+                return res;
+              }}
               emptyNote="Interview invoices print no terms."
             />
             {termsError && <p className="text-xs text-destructive">{termsError}</p>}
@@ -710,10 +726,9 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
         saved={sv.saved}
         error={sv.error}
         onSave={() =>
-          sv.save(() =>
-            prefixError || termsError
-              ? Promise.resolve({ ok: false, error: prefixError || termsError })
-              : updateBillingAction({
+          sv.save(async () => {
+            if (prefixError || termsError) return { ok: false, error: prefixError || termsError };
+            const res = await updateBillingAction({
               currency,
               gstRegistered,
               pan,
@@ -726,8 +741,13 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
               invoicePrefix,
               businessState,
               invoiceTerms: { plan: planTerms, ai_interview: interviewTerms },
-            }),
-          )
+            });
+            if (res.ok) {
+              setSavedPlanTerms(planTerms);
+              setSavedInterviewTerms(interviewTerms);
+            }
+            return res;
+          })
         }
       />
     </section>

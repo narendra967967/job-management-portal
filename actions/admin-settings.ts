@@ -27,11 +27,25 @@ import {
   smtpConfig,
   user,
 } from "@/db/schema";
-import { invoicePrefixError } from "@/lib/invoices/model";
+import {
+  DEFAULT_AI_INTERVIEW_TERMS,
+  DEFAULT_INVOICE_TERMS,
+  INVOICE_TERMS_MAX,
+  INVOICE_TERM_MAX_CHARS,
+  invoicePrefixError,
+} from "@/lib/invoices/model";
 import { stateByCode } from "@/lib/india-states";
 
-// Up to 5 points of up to 300 characters, printed under invoices (docs/invoices/spec.md 10a).
-const zTerms = z.array(z.string().trim().min(1, "An invoice term is empty. Write it or remove it.").max(300, "Keep each invoice term under 300 characters.")).max(5, "At most 5 invoice terms for each kind of sale.");
+// Points printed under invoices (docs/invoices/spec.md 10a).
+const zTerms = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "An invoice term is empty. Write it or remove it.")
+      .max(INVOICE_TERM_MAX_CHARS, `Keep each invoice term under ${INVOICE_TERM_MAX_CHARS} characters.`),
+  )
+  .max(INVOICE_TERMS_MAX, `At most ${INVOICE_TERMS_MAX} invoice terms for each kind of sale.`);
 import { isValidGstin, isValidPan, isValidSac } from "@/lib/billing-model";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -328,6 +342,23 @@ export async function updateBillingAction(input: unknown): Promise<Result> {
     ...(v.invoiceTerms ? { invoiceTerms: v.invoiceTerms } : {}),
   };
   await db.insert(billingConfig).values({ id: "app", ...data }).onConflictDoUpdate({ target: billingConfig.id, set: data });
+  revalidate();
+  return { ok: true };
+}
+
+/** Update one kind of sale's invoice terms on its own, leaving the rest of
+ *  Billing as it is (Settings → Billing → Invoice terms → Update). */
+export async function updateInvoiceTermsAction(input: unknown): Promise<Result> {
+  await requireAdmin();
+  const p = z.object({ kind: z.enum(["plan", "ai_interview"]), terms: zTerms }).safeParse(input);
+  if (!p.success) return fail(p.error);
+  const [row] = await db.select({ terms: billingConfig.invoiceTerms }).from(billingConfig).where(eq(billingConfig.id, "app"));
+  const invoiceTerms = {
+    plan: row?.terms?.plan ?? DEFAULT_INVOICE_TERMS,
+    ai_interview: row?.terms?.ai_interview ?? DEFAULT_AI_INTERVIEW_TERMS,
+    [p.data.kind]: p.data.terms,
+  };
+  await db.insert(billingConfig).values({ id: "app", invoiceTerms }).onConflictDoUpdate({ target: billingConfig.id, set: { invoiceTerms } });
   revalidate();
   return { ok: true };
 }

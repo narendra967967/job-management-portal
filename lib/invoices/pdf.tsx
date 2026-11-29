@@ -14,7 +14,7 @@ import "server-only";
 
 import path from "node:path";
 import { Document, Font, Image, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { amountInWords, formatPaise, invoiceDate, invoiceTitle, type InvoiceDoc } from "@/lib/invoices/model";
+import { INVOICE_TERMS_MAX, amountInWords, formatPaise, invoiceDate, invoiceTitle, type InvoiceDoc } from "@/lib/invoices/model";
 
 const FONT_DIR = path.join(process.cwd(), "node_modules", "@fontsource", "noto-sans-devanagari", "files");
 Font.register({
@@ -268,7 +268,7 @@ export function InvoicePdf({ doc }: { doc: InvoiceDoc }) {
         {doc.terms.length > 0 ? (
           <View style={s.section} wrap={false}>
             <Text style={s.h}>Terms and conditions</Text>
-            {doc.terms.slice(0, 5).map((t, i) => (
+            {doc.terms.slice(0, INVOICE_TERMS_MAX).map((t, i) => (
               <View key={i} style={s.term}>
                 <Text style={s.termNo}>{i + 1}.</Text>
                 <Text style={s.termText}>{t}</Text>

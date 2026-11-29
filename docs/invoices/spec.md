@@ -154,7 +154,8 @@ drawn with `scripts/invoices/render-samples.mts`.
 - The item table (SAC and taxable value columns only on a tax invoice), amount in words, and the totals: the
   CGST and SGST lines for a same-state buyer, IGST for another state.
 - A payment box: paid on, method, payment ID, processed by.
-- The declaration line, then **Terms and conditions** (up to 5 points).
+- The declaration line, then **Terms and conditions** (up to 7 points; owner raised it from 5, November 29, 2026).
+  With 6 or more, the terms usually move together to page 2.
 - Footer on every page: links to Terms & conditions, Privacy policy and Refund & cancellation policy (full
   `https://jobtiva.in/...` addresses, clickable), the app name, site, support email, "This is a
   computer-generated invoice.", and page numbers.

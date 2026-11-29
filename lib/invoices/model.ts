@@ -70,7 +70,7 @@ export interface InvoiceDoc {
   lines: InvoiceLine[];
   totals: { taxable: number; cgst: number; sgst: number; igst: number; total: number };
   payment: { paidAt: string; method: string | null; paymentId: string; orderNumber: string; gateway: string };
-  /** Up to 5 short terms printed under the invoice, as they were at payment. */
+  /** Up to INVOICE_TERMS_MAX short terms printed under the invoice, as they were at payment. */
   terms: string[];
   links: { terms: string; privacy: string; refunds: string };
   /** The exact declaration line(s) printed, as decided at payment. */
@@ -105,6 +105,10 @@ export function invoicePrefixError(prefix: string): string {
   if (prefix.length > INVOICE_PREFIX_MAX) return `Keep it to ${INVOICE_PREFIX_MAX} characters, so the full number fits the 16-character limit.`;
   return "";
 }
+
+/** Points per kind of sale, and characters per point, printed under invoices. */
+export const INVOICE_TERMS_MAX = 7;
+export const INVOICE_TERM_MAX_CHARS = 300;
 
 /**
  * The terms printed under every invoice until admin can edit them (phase 3).
