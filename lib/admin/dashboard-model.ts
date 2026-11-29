@@ -267,10 +267,10 @@ export const BLOCKS = [
   { id: "broadcasts", title: "Broadcasts", size: "third" },
   { id: "gmail", title: "Gmail health", size: "third" },
   // AI mock interviews (docs/ai-usage/spec.md, owner November 25, 2026).
-  { id: "interviews", title: "Interview activity", size: "half" },
+  { id: "interviews", title: "Interview activity", size: "wide" },
   { id: "interview-money", title: "Interview money", size: "third" },
   { id: "interview-health", title: "Interview health", size: "third" },
-  { id: "interview-setups", title: "Most-booked interviews", size: "third" },
+  { id: "interview-setups", title: "Most-booked interviews", size: "wide" },
   { id: "system", title: "System", size: "full" },
 ] as const satisfies readonly { id: string; title: string; size: BlockSize }[];
 

@@ -76,18 +76,21 @@ const RENDER: Record<BlockId, (p: BlockProps) => React.ReactNode> = {
 };
 
 // Phone: one column. Tablet: tiles two to a row, everything else full width
-// (the sidebar leaves ~500px). Small laptop: two columns. Wide screens: a
-// 12-column grid.
+// (the sidebar leaves ~500px). Small laptop: two to a row. Wide screens: each
+// size is that many twelfths of the row. Blocks wrap in the admin's order and
+// stretch to fill their row, so no order or hidden block leaves a gap.
+const HALF_ROW = "basis-[calc(50%_-_0.5rem_-_1px)]";
 const SPAN: Record<BlockSize, string> = {
-  tile: "xl:col-span-3",
-  third: "sm:col-span-2 lg:col-span-1 xl:col-span-4",
-  half: "sm:col-span-2 xl:col-span-6",
-  wide: "sm:col-span-2 xl:col-span-8",
-  full: "sm:col-span-2 xl:col-span-12",
+  tile: `${HALF_ROW} xl:basis-[calc((100%_+_1rem)_*_3_/_12_-_1rem_-_1px)] xl:grow-[3]`,
+  third: "basis-full lg:basis-[calc(50%_-_0.5rem_-_1px)] xl:basis-[calc((100%_+_1rem)_*_4_/_12_-_1rem_-_1px)] xl:grow-[4]",
+  half: "basis-full xl:basis-[calc((100%_+_1rem)_*_6_/_12_-_1rem_-_1px)] xl:grow-[6]",
+  wide: "basis-full xl:basis-[calc((100%_+_1rem)_*_8_/_12_-_1rem_-_1px)] xl:grow-[8]",
+  full: "basis-full xl:grow-[12]",
 };
 
 const SIZE = Object.fromEntries(BLOCKS.map((b) => [b.id, b.size])) as Record<BlockId, BlockSize>;
-const spanOf = (id: BlockId) => SPAN[SIZE[id]];
+// Under sm everything is one column.
+const spanOf = (id: BlockId) => cn("grow max-sm:basis-full", SPAN[SIZE[id]]);
 
 /** Blocks that only make sense in some setups. */
 function shown(id: BlockId, data: DashboardData): boolean {
@@ -212,7 +215,7 @@ export function DashboardView({
           <HiddenTray hidden={hidden} onShow={(id) => change({ ...layout, hidden: layout.hidden.filter((h) => h !== id) })} />
         </>
       ) : (
-        <div className="grid grid-flow-row-dense grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        <div className="flex flex-wrap gap-4">
           {visible.map((id) => (
             <section key={id} id={`block-${id}`} aria-label={blockLabel(id)} className={cn("min-w-0 scroll-mt-4", spanOf(id))}>
               {render(id)}

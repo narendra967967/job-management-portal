@@ -73,8 +73,8 @@ export function EditableGrid({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={visible} strategy={rectSortingStrategy}>
-        {/* No dense packing while editing, so what you see is the real order. */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        {/* The same wrapping as the dashboard, so what you see is what you get. */}
+        <div className="flex flex-wrap gap-4">
           {visible.map((id, i) => (
             <SortableBlock
               key={id}

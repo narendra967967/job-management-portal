@@ -54,4 +54,6 @@ Four blocks cover AI mock interviews. **Interview activity** counts interviews b
 
 **Edit dashboard** lets you drag blocks (on a laptop), move them with the arrows, hide them, and bring hidden ones back from the tray at the bottom. **Reset to default** undoes everything. Changes save as you make them.
 
+On a wide screen, blocks sit side by side in your order and stretch to fill their row, so moving or hiding one never leaves an empty space beside the others. A block can look a bit wider or narrower depending on its neighbors.
+
 The layout belongs to your admin account, not the browser, so it follows you to your phone and any other device. Each admin has their own; changing yours never moves anything for another admin. Blocks added to the dashboard later appear in their usual place, even in a layout you've changed. If a change can't be saved, a message says so, and your next change saves the whole layout again.

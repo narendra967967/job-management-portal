@@ -14,6 +14,7 @@ import type { BlockProps } from "./blocks-growth";
 
 /** AI cost, often a fraction of a rupee. */
 function cost(paise: number): string {
+  if (paise < 0) return `-${cost(-paise)}`;
   const r = paise / 100;
   if (r === 0) return "₹0";
   if (r >= 100) return `₹${Math.round(r).toLocaleString("en-IN")}`;
@@ -141,9 +142,12 @@ export function InterviewSetupsBlock({ data, range }: BlockProps) {
       {empty ? (
         <Empty>No interviews booked in this period.</Empty>
       ) : (
-        <div className="space-y-4">
-          <Ranked title="Kind of interview" items={s.kinds} />
-          <div className="grid gap-4 sm:grid-cols-2">
+        // Three lists side by side when the block is wide enough, else stacked.
+        <div className="@container">
+          <div className="grid gap-x-6 gap-y-4 @md:grid-cols-2 @2xl:grid-cols-3">
+            <div className="min-w-0 @md:col-span-2 @2xl:col-span-1">
+              <Ranked title="Kind of interview" items={s.kinds} />
+            </div>
             <Ranked
               title="Level"
               items={s.levels}
