@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { aiInterviews, user } from "@/db/schema";
+import { MAX_EVALUATION_TRIES } from "./model";
 import type { AdminSession, AdminSessionStatus } from "./admin-model";
 import type { Difficulty } from "./model";
 
@@ -26,6 +27,10 @@ export async function loadAdminSessions(): Promise<{ rows: AdminSession[]; cappe
       name: user.name,
       email: user.email,
       creditNote: replacement.creditNote,
+      // The same rule as the dashboard's "Reports that failed".
+      reportFailed: sql<boolean>`${aiInterviews.status} in ('completed', 'stopped')
+        and not exists (select 1 from interview_evaluations v where v.ai_interview_id = ${aiInterviews.id} and v.status = 'submitted')
+        and (select count(*) from ai_interview_events e where e.interview_id = ${aiInterviews.id} and e.kind = 'evaluation_failed') >= ${MAX_EVALUATION_TRIES}`,
     })
     .from(aiInterviews)
     .innerJoin(user, eq(user.id, aiInterviews.userId))
@@ -34,7 +39,7 @@ export async function loadAdminSessions(): Promise<{ rows: AdminSession[]; cappe
     .orderBy(desc(aiInterviews.startedAt))
     .limit(MAX_ROWS + 1);
 
-  const rows = list.slice(0, MAX_ROWS).flatMap(({ i, name, email, creditNote }): AdminSession[] => {
+  const rows = list.slice(0, MAX_ROWS).flatMap(({ i, name, email, creditNote, reportFailed }): AdminSession[] => {
     const status = STATUS[i.status];
     if (!status || !i.startedAt) return [];
     const payment: AdminSession["payment"] =
@@ -55,6 +60,9 @@ export async function loadAdminSessions(): Promise<{ rows: AdminSession[]; cappe
         costPaise: i.aiCostPaise,
         payment,
         ...(creditNote ? { credited: { note: creditNote } } : {}),
+        paused: i.status === "interrupted",
+        problem: i.status === "failed" && !(i.endReason ?? "").endsWith("_no_answers") && i.endReason !== "abandoned",
+        reportFailed: !!reportFailed,
       },
     ];
   });

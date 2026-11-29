@@ -43,15 +43,16 @@ import { pick, replaceQuery, useInitialQuery, useQuerySync } from "@/lib/admin/u
 const DAY_MS = 86_400_000;
 
 type Tab = "upcoming" | "reminders";
-type Window = "7" | "30" | "90" | "ended30" | "ended";
+type Window = "7" | "30" | "90" | "ended7" | "ended30" | "ended";
 type Kind = "all" | "paid" | "trial";
 
-const isEnded = (w: Window) => w === "ended" || w === "ended30";
+const isEnded = (w: Window) => w === "ended" || w === "ended30" || w === "ended7";
 
 const WINDOW_LABELS: Record<Window, string> = {
   "7": "Ending in 7 days",
   "30": "Ending in 30 days",
   "90": "Ending in 90 days",
+  ended7: "Ended in the last 7 days",
   ended30: "Ended in the last 30 days",
   ended: "Ended in the last 90 days",
 };
@@ -153,7 +154,7 @@ function Upcoming({ onSeeReminders }: { onSeeReminders: (email: string) => void 
   const [query, setQuery] = useState(sp.get("q") ?? "");
   const [plan, setPlan] = useState(sp.get("plan") || "all");
   const [kind, setKind] = useState<Kind>(() => pick(sp.get("kind"), ["all", "paid", "trial"] as const, "all"));
-  const [win, setWin] = useState<Window>(() => pick(sp.get("due") === "expired" ? "ended" : sp.get("due"), ["7", "30", "90", "ended30", "ended"] as const, "7"));
+  const [win, setWin] = useState<Window>(() => pick(sp.get("due") === "expired" ? "ended" : sp.get("due"), ["7", "30", "90", "ended7", "ended30", "ended"] as const, "7"));
   useQuerySync({ q: query.trim(), plan, kind, due: win }, { plan: "all", kind: "all", due: "7" });
 
   useEffect(() => {
@@ -168,6 +169,7 @@ function Upcoming({ onSeeReminders }: { onSeeReminders: (email: string) => void 
     const left = new Date(r.expiresAt).getTime() - Date.now();
     if (w === "ended") return left <= 0;
     if (w === "ended30") return left <= 0 && left > -30 * DAY_MS;
+    if (w === "ended7") return left <= 0 && left > -7 * DAY_MS;
     return left > 0 && left <= Number(w) * DAY_MS;
   };
 

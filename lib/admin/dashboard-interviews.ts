@@ -3,6 +3,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { candidateAiOpen } from "@/lib/mock-interviews/config";
+import { MAX_EVALUATION_TRIES } from "@/lib/mock-interviews/model";
 import type { DayRange, InterviewsDashboard } from "@/lib/admin/dashboard-model";
 import type { Point } from "@/components/admin/ui/charts";
 
@@ -11,8 +12,6 @@ import type { Point } from "@/components/admin/ui/charts";
 // in the database for the period, with days in the admin's time zone. Unpaid
 // bookings (pending_payment) never count as booked.
 
-// After this many failed tries the retry job leaves a report alone (engine.ts).
-const MAX_EVALUATION_TRIES = 6;
 
 type Row = Record<string, unknown>;
 const num = (v: unknown) => Number(v ?? 0);

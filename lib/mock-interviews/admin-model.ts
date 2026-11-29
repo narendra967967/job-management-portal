@@ -21,6 +21,12 @@ export interface AdminSession {
   payment: { kind: "paid"; paise: number } | { kind: "plan" } | { kind: "free" } | { kind: "credit" };
   /** This interview was given back: the reason on the replacement booking. */
   credited?: { note: string };
+  /** Disconnected and waiting to be resumed (shown as In progress). */
+  paused?: boolean;
+  /** Stopped by a problem (not abandoned or left without answers), as the dashboard counts it. */
+  problem?: boolean;
+  /** Finished, but every try at writing the report failed. */
+  reportFailed?: boolean;
 }
 
 export interface SessionEvent {

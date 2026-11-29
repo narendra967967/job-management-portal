@@ -4,6 +4,7 @@
 
 import type { Point } from "@/components/admin/ui/charts";
 import type { EmailProvider } from "@/lib/email-delivery-model";
+import type { JobKey } from "@/lib/job-runs-model";
 
 /* ---------------- period ---------------- */
 
@@ -145,14 +146,29 @@ const q = (params: Record<string, string | undefined>) => {
  */
 export const links = {
   /**
-   * plan: a plan id, "paid" or "free". expiry: "soon", "expired" or "none". step: a FUNNEL_STEPS key.
-   * Always customers only (role=user), like every number on the dashboard.
+   * plan: a plan id, "paid" or "free". expiry: "active" (not expired), "soon", "expired" or "none".
+   * step: a FUNNEL_STEPS key. gmail: "failing" = a Gmail sync error. inactiveSince: deactivated on or
+   * after this date. Always customers only (role=user), like every number on the dashboard.
    */
   users: (
-    f: { joinedFrom?: string; joinedTo?: string; signedInFrom?: string; signedInTo?: string; plan?: string; expiry?: string; step?: FunnelKey; status?: string } = {},
+    f: {
+      joinedFrom?: string;
+      joinedTo?: string;
+      signedInFrom?: string;
+      signedInTo?: string;
+      plan?: string;
+      expiry?: string;
+      step?: FunnelKey;
+      status?: string;
+      gmail?: "failing";
+      inactiveSince?: string;
+      /** A name or email to search for. */
+      who?: string;
+    } = {},
   ) =>
     `/jmp-admin/users${q({
       role: "user",
+      q: f.who,
       joinedFrom: f.joinedFrom,
       joinedTo: f.joinedTo,
       signedInFrom: f.signedInFrom,
@@ -161,22 +177,33 @@ export const links = {
       expiry: f.expiry,
       step: f.step,
       status: f.status,
+      gmail: f.gmail,
+      inactiveSince: f.inactiveSince,
     })}`,
   /** status: open, in_progress, resolved or unresolved. waitingHours: unresolved and older than this. */
   tickets: (f: { status?: string; waitingHours?: number; open?: string } = {}) =>
     `/jmp-admin/tickets${q({ status: f.status, waiting: f.waitingHours ? String(f.waitingHours) : undefined, open: f.open })}`,
-  /** status: paid, failed, created, cancelled or unfinished (created + failed). plan: plan name. mode: live or test. */
-  orders: (f: { status?: string; from?: string; to?: string; plan?: string; mode?: string } = {}) =>
-    `/jmp-admin/orders${q({ status: f.status, from: f.from, to: f.to, plan: f.plan, mode: f.mode })}`,
-  /** due: 7, 30 or 90 days ahead, "ended30" (ended in the last 30 days) or "ended" (last 90). */
-  renewals: (f: { due?: "7" | "30" | "90" | "ended30" | "ended" } = {}) => `/jmp-admin/renewals${q({ due: f.due })}`,
+  /** status: paid, failed, created, cancelled or unfinished (created + failed). plan: plan name. mode: live or test. type: ai_interview. */
+  orders: (f: { status?: string; from?: string; to?: string; plan?: string; mode?: string; type?: "ai_interview" } = {}) =>
+    `/jmp-admin/orders${q({ status: f.status, from: f.from, to: f.to, plan: f.plan, mode: f.mode, type: f.type })}`,
+  /**
+   * due: 7, 30 or 90 days ahead, or ended in the last 7, 30 or 90 days ("ended7", "ended30", "ended").
+   * kind: paid or trial. who: a name or email to search for. tab: "reminders" opens the reminder log.
+   */
+  renewals: (f: { due?: "7" | "30" | "90" | "ended7" | "ended30" | "ended"; kind?: "paid" | "trial"; who?: string; tab?: "reminders" } = {}) =>
+    `/jmp-admin/renewals${q({ due: f.due, kind: f.kind, q: f.who, tab: f.tab })}`,
   broadcasts: (f: { status?: string; id?: string } = {}) =>
     f.id ? `/jmp-admin/broadcasts/${f.id}` : `/jmp-admin/broadcasts${q({ status: f.status })}`,
   inbound: (f: { status?: string; from?: string; to?: string } = {}) =>
     `/jmp-admin/inbound-log${q({ status: f.status, from: f.from, to: f.to })}`,
-  /** status: completed, stopped, in_progress or failed. pay: paid, plan, free or credit. level: Easy, Medium or Hard. */
-  aiInterviews: (f: { status?: string; pay?: string; level?: string; from?: string; to?: string } = {}) =>
-    `/jmp-admin/mock-interviews/ai${q({ status: f.status, pay: f.pay, level: f.level, from: f.from, to: f.to })}`,
+  /**
+   * status: completed, stopped, in_progress or failed. pay: paid, plan, free, credit or included (all but paid).
+   * level: Easy, Medium or Hard. issue: what a "now" or health number counts; without dates the page
+   * shows all of them.
+   */
+  aiInterviews: (
+    f: { status?: string; pay?: string; level?: string; from?: string; to?: string; issue?: "problem" | "report" | "running" | "paused" } = {},
+  ) => `/jmp-admin/mock-interviews/ai${q({ status: f.status, pay: f.pay, level: f.level, from: f.from, to: f.to, issue: f.issue })}`,
   /** key: user, admin or module. status: ok or failed. */
   aiUsage: (f: { key?: string; status?: string; section?: string; from?: string; to?: string } = {}) =>
     `/jmp-admin/ai-usage${q({ key: f.key, status: f.status, section: f.section, from: f.from, to: f.to })}`,
@@ -184,6 +211,18 @@ export const links = {
   settings: (section: string) => `/jmp-admin/settings${q({ section })}`,
   /** The System block on the dashboard, where each job's last run and error are. */
   systemBlock: () => "/jmp-admin/dashboard#block-system",
+  /** The page where a scheduled job's work shows up (and, for prices, can be run by hand). */
+  job: (key: JobKey, gmailOn = true): string =>
+    ({
+      ai: links.inbound({ status: "queued" }),
+      broadcasts: links.broadcasts(),
+      interviews: links.aiInterviews(),
+      // The sync interval is under Cron; with Gmail off, it's switched on under Email intake.
+      sync: links.settings(gmailOn ? "cron" : "intake"),
+      reminders: links.renewals({ tab: "reminders" }),
+      purge: links.settings("retention"),
+      prices: links.settings("ai-prices"),
+    })[key],
   /** status: sent or failed. channel: as stored, e.g. "Amazon SES". kind: template, broadcast or test. */
   sentEmails: (f: { status?: string; channel?: string; kind?: string; from?: string; to?: string } = {}) =>
     `/jmp-admin/sent-emails${q({ status: f.status, channel: f.channel, kind: f.kind, from: f.from, to: f.to })}`,
@@ -420,7 +459,7 @@ export interface BroadcastSummary {
 }
 
 export interface JobRun {
-  key: string;
+  key: JobKey;
   label: string;
   /** How often the crontab runs it, as shown. */
   every: string;

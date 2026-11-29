@@ -114,10 +114,10 @@ export function InboundLogClient({
     setTo(filters.to);
   }, [filters.from, filters.to, filters.page, filters.size, filters.user, filters.status, filters.q, rows]);
 
-  // First visit: the last 7 days.
+  // First visit: the link's dates, else the last 7 days.
   useEffect(() => {
     if (!needsDates) return;
-    const range = lastDays(7);
+    const range = filters.from && filters.to ? { from: filters.from, to: filters.to } : lastDays(7);
     go({ from: range.from, to: range.to, page: 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsDates]);

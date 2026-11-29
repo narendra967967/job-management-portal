@@ -2,7 +2,7 @@
 title: What the admin dashboard numbers mean
 category: Settings and data
 summary: The dashboard counts customers only, for the period picked at the top (Last 30 days by default), in your own time zone. Revenue is live payments before GST. Every number opens the matching list, already filtered.
-keywords: dashboard, home, stats, metrics, kpi, numbers wrong, conversion, funnel, revenue, signed in, needs attention, period, edit layout, hide block, system, deployed commit, version, job failed, job late, layout other device, layout reset, layout not saved
+keywords: dashboard links, opens wrong page, where does this number lead, update prices from dashboard, dashboard, home, stats, metrics, kpi, numbers wrong, conversion, funnel, revenue, signed in, needs attention, period, edit layout, hide block, system, deployed commit, version, job failed, job late, layout other device, layout reset, layout not saved
 ---
 
 Every number on the dashboard leaves admin accounts out, so it matches what customers did. Click any number and the list behind it opens with the same filter, including **Customers only** on the Users page.
@@ -26,7 +26,7 @@ The charts keep their own Daily, Monthly and Yearly switch, because growth needs
 
 ## The onboarding funnel
 
-It covers people who signed up in the period: Signed up, Verified email, Set up forwarding (a forwarded job alert has arrived), Added AI key, Added a résumé, Saved 5+ leads, and Paid. Each step shows how many reached it, and "stopped" is how many reached it but not the next step. Clicking a step lists exactly those people.
+It covers people who signed up in the period: Signed up, Verified email, Set up forwarding (a forwarded job alert has arrived), Added a résumé, Saved 5+ leads, and Paid. Each step shows how many reached it, and "stopped" is how many reached it but not the next step. Clicking a step lists exactly those people.
 
 ## Support averages
 
@@ -36,13 +36,28 @@ It covers people who signed up in the period: Signed up, Verified email, Set up 
 
 This strip shows only what needs you, most urgent first, and says "All clear" otherwise. It covers email not set up, scheduled jobs that failed on their last run (urgent) or haven't run on schedule, tickets waiting more than 24 hours, failed payments in the last 7 days, forwarding switched off, paid plans that ended in the last 7 days without renewal, account deletion requests, job alerts stuck in the AI queue for over an hour, failing Gmail syncs, Amazon SES still in the sandbox, failed emails in the last broadcast, unanswered knowledge base questions, and accounts deactivated in the last 7 days. It can't be moved or hidden.
 
-A job line opens the System block further down, where each job's error is shown. If you've hidden System with Edit dashboard, the line still appears but has nowhere to go, so show the block again from the tray. A job that has never run, as on a fresh setup, isn't flagged.
+When only the AI model prices job is late or failed, its line opens **Settings → AI model prices**, where **Update now** runs it by hand and clears the warning. If it comes back the next day, the server's daily schedule isn't running that job. Other job lines open the System block further down, where each job's error is shown. If you've hidden System with Edit dashboard, the line still appears but has nowhere to go, so show the block again from the tray. A job that has never run, as on a fresh setup, isn't flagged.
+
+Every other line opens its list already filtered to what it counted: Renewals for plans that ended in the last 7 days, Users with failing Gmail syncs or the accounts deactivated in the last 7 days, and so on.
+
+## Where the links lead
+
+Clicking a number keeps its filter as a chip or selected option on the page, and the boxes at the top of that page count within the same filter. Some links need a note:
+
+| Clicked | Opens |
+|---|---|
+| A "Next due" person in Renewals | Renewals searched for them, or Users if their plan ends more than 90 days out |
+| Interview money | Orders showing interview payments only |
+| AI cost of included interviews | AI interviews that weren't paid per minute |
+| Running now, Paused now, Stopped by a problem, Reports that failed | AI interviews filtered to just those sessions |
+| Signed in, or a bar in Active users | Everyone who signed in on those days, not only those whose last sign-in was then |
+| A job in the System block | The page where its work shows: the AI queue, broadcasts, AI interviews, Cron or Email intake settings, renewal reminders, data retention, or AI model prices |
 
 ## Interview blocks
 
 Four blocks cover AI mock interviews. **Interview activity** counts interviews booked in the period, split into plan-included, free, paid and given back, with a trend, plus how many started, completed, ended early or expired unused, and how many are running or paused right now. **Interview money** puts what paid interviews brought in (before GST, live payments only, so test payments don't count) next to what their AI calls cost, the margin, and the AI cost of interviews that were included in a plan, free or given back. The AI cost is for interviews started in the period, at the prices in Module settings.
 
-**Interview health** shows interviews stopped by a problem in the period, reports still being written, reports whose retries ran out (give those interviews back), paused interviews and failed AI calls on the interview key. **Most-booked interviews** ranks the kinds of interview, levels and lengths booked in the period; a level opens the list filtered to it. The interview figures open Mock interviews → AI interviews, Orders or Monitoring → AI usage, already filtered. While AI interviews are set to Coming soon, the activity block says so.
+**Interview health** shows interviews stopped by a problem in the period, reports still being written, reports whose retries ran out, paused interviews and failed AI calls on the interview key. **Most-booked interviews** ranks the kinds of interview, levels and lengths booked in the period; a level opens the list filtered to it. The interview figures open Mock interviews → AI interviews, Orders or Monitoring → AI usage, already filtered. While AI interviews are set to Coming soon, the activity block says so.
 
 ## Other blocks
 

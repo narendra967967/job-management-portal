@@ -340,7 +340,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     one(sql`
       select
         (select count(*)::int from support_tickets where status <> 'resolved' and created_at < now() - interval '24 hours') as tickets_waiting,
-        (select count(*)::int from payment_orders where status = 'failed' and mode = 'live' and failed_at > now() - interval '7 days') as failed_payments,
+        (select count(*)::int from payment_orders where status = 'failed' and mode = 'live' and created_at >= ${startOf(addDays(today, -6), tz)}) as failed_payments,
         (select count(*)::int from "user" u left join plans p on p.id::text = u.plan_id
           where u.role = 'user' and not coalesce(p.is_free, true)
             and u.plan_expires_at <= now() and u.plan_expires_at > now() - interval '7 days') as expired_plans,
@@ -349,7 +349,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
         (select count(*)::int from inbound_ai_queue where created_at < now() - interval '1 hour') as ai_stuck,
         (select count(*)::int from kb_questions where status = 'open') as kb_open,
         (select count(*)::int from "user"
-          where role = 'user' and status = 'inactive' and updated_at > now() - interval '7 days') as deactivated`),
+          where role = 'user' and status = 'inactive' and updated_at >= ${startOf(addDays(today, -6), tz)}) as deactivated`),
     getEmailDelivery(),
     getEmailProvider(),
     providersReady(),
@@ -481,6 +481,9 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       href: links.settings("ai"),
     });
   }
+  // A job with its own run button (AI model prices: Update now) opens there;
+  // otherwise the System block, which shows each job's last run and error.
+  const jobsHref = (list: JobRun[]) => (list.length === 1 && list[0].key === "prices" ? links.job("prices") : links.systemBlock());
   add(failedJobs.length > 0, {
     key: "jobs-failed",
     severity: "critical",
@@ -489,7 +492,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       failedJobs.length === 1
         ? `${failedJobs[0].label} failed on its last run`
         : `${failedJobs.length} scheduled jobs failed on their last run: ${names(failedJobs)}`,
-    href: links.systemBlock(),
+    href: jobsHref(failedJobs),
   });
   add(num(a.tickets_waiting) > 0, {
     key: "tickets-waiting",
@@ -520,14 +523,14 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       lateJobs.length === 1
         ? `${lateJobs[0].label} hasn't run on schedule`
         : `${lateJobs.length} scheduled jobs haven't run on schedule: ${names(lateJobs)}`,
-    href: links.systemBlock(),
+    href: jobsHref(lateJobs),
   });
   add(num(a.expired_plans) > 0, {
     key: "expired-plans",
     severity: "warning",
     count: num(a.expired_plans),
     text: `${plural(num(a.expired_plans), "paid plan", "paid plans")} ended in the last 7 days without renewal`,
-    href: links.renewals({ due: "ended30" }),
+    href: links.renewals({ due: "ended7", kind: "paid" }),
   });
   add(num(a.deletion_requests) > 0, {
     key: "deletion-requests",
@@ -548,7 +551,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     severity: "warning",
     count: num(gmail.failing),
     text: `${plural(num(gmail.failing), "Gmail sync is", "Gmail syncs are")} failing`,
-    href: links.users(),
+    href: links.users({ gmail: "failing" }),
   });
   add(provider === "ses" && account !== null && !account.productionAccess, {
     key: "ses-sandbox",
@@ -576,7 +579,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     severity: "info",
     count: num(a.deactivated),
     text: `${plural(num(a.deactivated), "account", "accounts")} deactivated in the last 7 days`,
-    href: links.users({ status: "inactive" }),
+    href: links.users({ status: "inactive", inactiveSince: last7.from }),
   });
 
   const conv = (paidN: unknown, joinedN: unknown) => (num(joinedN) > 0 ? Math.round((num(paidN) / num(joinedN)) * 100) : 0);

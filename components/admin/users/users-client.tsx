@@ -104,17 +104,20 @@ export function UsersClient({
   initialUsers,
   plans,
   initialQuery = "",
+  signedInIds = null,
 }: {
   initialUsers: AdminUserRow[];
   plans: PlanOption[];
   initialQuery?: string;
+  /** Who signed in during the link's dates (worked out on the server, as the dashboard counts it). */
+  signedInIds?: string[] | null;
 }) {
   const router = useRouter();
   const users = initialUsers;
 
   // Filters can arrive in the link (dashboard numbers, bookmarks) and are kept
   // in it as they change: ?q=&status=&plan=&expiry=&joinedFrom=&joinedTo=
-  // &signedInFrom=&signedInTo=&step=
+  // &signedInFrom=&signedInTo=&step=&gmail=&inactiveSince=
   const sp = useInitialQuery();
   const [query, setQuery] = useState(sp.get("q") ?? initialQuery);
   const [fStatus, setFStatus] = useState(() => pick(sp.get("status"), ["all", "active", "inactive"] as const, "all"));
@@ -122,7 +125,11 @@ export function UsersClient({
     const p = sp.get("plan");
     return p === "paid" || p === "free" || plans.some((o) => o.id === p) ? (p as string) : "all";
   });
-  const [fExpiry, setFExpiry] = useState(() => pick(sp.get("expiry"), ["all", "soon", "expired", "none"] as const, "all"));
+  const [fExpiry, setFExpiry] = useState(() => pick(sp.get("expiry"), ["all", "active", "soon", "expired", "none"] as const, "all"));
+  // Only from dashboard links, shown as chips.
+  const [gmail, setGmail] = useState(() => pick(sp.get("gmail"), ["all", "failing"] as const, "all"));
+  const [inactiveSince, setInactiveSince] = useState(() => dateParam(sp.get("inactiveSince")));
+  const signedInSet = useMemo(() => (signedInIds ? new Set(signedInIds) : null), [signedInIds]);
   const [joined, setJoined] = useState({ from: dateParam(sp.get("joinedFrom")), to: dateParam(sp.get("joinedTo")) });
   const [signedIn, setSignedIn] = useState({ from: dateParam(sp.get("signedInFrom")), to: dateParam(sp.get("signedInTo")) });
   // role=user (dashboard links) or role=admin: the dashboard counts customers only.
@@ -143,8 +150,10 @@ export function UsersClient({
       signedInTo: signedIn.to,
       step,
       role,
+      gmail,
+      inactiveSince,
     },
-    { status: "all", plan: "all", expiry: "all", role: "all" },
+    { status: "all", plan: "all", expiry: "all", role: "all", gmail: "all" },
   );
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -186,7 +195,9 @@ export function UsersClient({
       if (role !== "all" && u.role !== role) return false;
       if (fPlan === "paid" ? u.planFree : fPlan === "free" ? !u.planFree : fPlan !== "all" && u.planId !== fPlan) return false;
       if ((joined.from || joined.to) && !inDays(u.createdAt, joined)) return false;
-      if ((signedIn.from || signedIn.to) && !(u.lastLoginAt && inDays(u.lastLoginAt, signedIn))) return false;
+      if ((signedIn.from || signedIn.to) && !(signedInSet ? signedInSet.has(u.id) : u.lastLoginAt && inDays(u.lastLoginAt, signedIn))) return false;
+      if (gmail === "failing" && !u.gmailFailing) return false;
+      if (inactiveSince && !(u.status === "inactive" && inDays(u.updatedAt, { from: inactiveSince, to: "" }))) return false;
       if (
         step &&
         !stoppedAt(step, {
@@ -203,12 +214,13 @@ export function UsersClient({
         if (fExpiry === "none" && u.expiresAt !== null) return false;
         if (fExpiry === "expired" && !(d !== null && d < 0)) return false;
         if (fExpiry === "soon" && !(d !== null && d >= 0 && d <= 30)) return false;
+        if (fExpiry === "active" && d !== null && d < 0) return false;
       }
       return true;
     });
-  }, [users, query, fStatus, fPlan, fExpiry, joined, signedIn, step, role]);
+  }, [users, query, fStatus, fPlan, fExpiry, joined, signedIn, signedInSet, step, role, gmail, inactiveSince]);
 
-  useEffect(() => setPage(1), [query, fStatus, fPlan, fExpiry, joined, signedIn, step, role, pageSize]);
+  useEffect(() => setPage(1), [query, fStatus, fPlan, fExpiry, joined, signedIn, step, role, gmail, inactiveSince, pageSize]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pageCount);
@@ -359,6 +371,7 @@ export function UsersClient({
         </select>
         <select className={selectCls} value={fExpiry} onChange={(e) => setFExpiry(e.target.value as typeof fExpiry)} aria-label="Filter expiry">
           <option value="all">Any expiry</option>
+          <option value="active">Not expired</option>
           <option value="soon">Expiring ≤30d</option>
           <option value="expired">Expired</option>
           <option value="none">No expiry</option>
@@ -369,7 +382,7 @@ export function UsersClient({
         </Button>
       </div>
 
-      {(joined.from || joined.to || signedIn.from || signedIn.to || step || role !== "all") && (
+      {(joined.from || joined.to || signedIn.from || signedIn.to || step || role !== "all" || gmail !== "all" || inactiveSince) && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Filters from the link">
           {(joined.from || joined.to) && (
             <FilterChip label={`Joined ${rangeLabel(joined.from, joined.to)}`} onClear={() => setJoined({ from: "", to: "" })} />
@@ -378,6 +391,10 @@ export function UsersClient({
             <FilterChip label={`Signed in ${rangeLabel(signedIn.from, signedIn.to)}`} onClear={() => setSignedIn({ from: "", to: "" })} />
           )}
           {step && <FilterChip label={`Stopped at: ${funnelLabel(step)}`} onClear={() => setStep(null)} />}
+          {gmail === "failing" && <FilterChip label="Gmail sync failing" onClear={() => setGmail("all")} />}
+          {inactiveSince && (
+            <FilterChip label={`Deactivated since ${rangeLabel(inactiveSince, inactiveSince)}`} onClear={() => setInactiveSince("")} />
+          )}
           {role !== "all" && <FilterChip label={role === "user" ? "Customers only" : "Admins only"} onClear={() => setRole("all")} />}
         </div>
       )}

@@ -46,8 +46,9 @@ export default async function AdminInboundLogPage({
 
   let since = localMidnight(filters.from, tzo);
   let until = localMidnight(filters.to, tzo);
-  if (since === null || until === null) {
-    // No (valid) dates yet: the client sets the last 7 days and fetches.
+  if (since === null || until === null || sp.tzo === undefined) {
+    // No (valid) dates yet, or a link without the viewer's time zone (the
+    // dashboard's): the client adds them (keeping the link's dates) and fetches.
     return <InboundLogClient filters={filters} rows={[]} total={0} retentionDays={retention.inboundLogDays} needsDates />;
   }
   if (since > until) [since, until] = [until, since];

@@ -121,7 +121,10 @@ export function SentEmailsClient({ rows, keepDays, capped }: { rows: SentEmailRo
 
   const selection = useRowSelection(filtered.map((r) => r.id));
   const paging = usePagination(filtered, `${query}|${status}|${channel}|${kind}|${range.from}|${range.to}`);
-  const count = (f: (r: SentEmailRow) => boolean) => String(inRange.filter(f).length);
+  // Status boxes count within kind and channel; channel boxes within kind.
+  const ofKind = inRange.filter((r) => kind === "all" || r.kind === kind);
+  const count = (f: (r: SentEmailRow) => boolean) => String(ofKind.filter(f).length);
+  const countStatus = (s: SentEmailStatus) => count((r) => r.status === s && (channel === "all" || r.channel === channel));
 
   function exportSelected() {
     const chosen = rows.filter((r) => selection.isSelected(r.id));
@@ -182,8 +185,8 @@ export function SentEmailsClient({ rows, keepDays, capped }: { rows: SentEmailRo
       {rangeError && <p className="-mt-2 text-xs text-destructive">{rangeError}</p>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatBox label="Sent" value={count((r) => r.status === "sent")} active={status === "sent"} onClick={() => setStatus(status === "sent" ? "all" : "sent")} />
-        <StatBox label="Failed" value={count((r) => r.status === "failed")} active={status === "failed"} onClick={() => setStatus(status === "failed" ? "all" : "failed")} />
+        <StatBox label="Sent" value={countStatus("sent")} active={status === "sent"} onClick={() => setStatus(status === "sent" ? "all" : "sent")} />
+        <StatBox label="Failed" value={countStatus("failed")} active={status === "failed"} onClick={() => setStatus(status === "failed" ? "all" : "failed")} />
         {channels.slice(0, 2).map((c) => (
           <StatBox key={c} label={`Via ${c}`} value={count((r) => r.channel === c)} active={channel === c} onClick={() => setChannel(channel === c ? "all" : c)} />
         ))}

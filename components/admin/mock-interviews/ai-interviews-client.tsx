@@ -18,6 +18,7 @@ import { toast } from "@/components/admin/ui/toast";
 import {
   BulkBar,
   DateRangeFields,
+  FilterChip,
   RowActions,
   RowCheckbox,
   SelectAllCheckbox,
@@ -49,6 +50,15 @@ const STATUS: Record<AdminSessionStatus, { label: string; variant: "success" | "
 const STATUSES = Object.keys(STATUS) as AdminSessionStatus[];
 type PayKind = AdminSession["payment"]["kind"];
 const PAY_LABEL: Record<PayKind, string> = { paid: "Paid", plan: "Plan", free: "Free trial", credit: "Given back" };
+
+/** Filters that only come in with a dashboard link (?issue=), shown as a removable chip. */
+const ISSUES = {
+  running: { label: "Running now", has: (r: AdminSession) => r.status === "in_progress" && !r.paused },
+  paused: { label: "Paused now", has: (r: AdminSession) => !!r.paused },
+  problem: { label: "Stopped by a problem", has: (r: AdminSession) => !!r.problem },
+  report: { label: "Report failed", has: (r: AdminSession) => !!r.reportFailed },
+} as const;
+type Issue = keyof typeof ISSUES;
 
 const EVENT_DOT: Record<string, string> = {
   start: "bg-primary",
@@ -90,12 +100,22 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
   const [query, setQuery] = useState(sp.get("q") ?? "");
   const [status, setStatus] = useState<"all" | AdminSessionStatus>(() => pick(sp.get("status"), ["all", ...STATUSES], "all"));
   const [level, setLevel] = useState<"all" | Difficulty>(() => pick(sp.get("level"), ["all", "Easy", "Medium", "Hard"] as const, "all"));
-  const [pay, setPay] = useState<"all" | PayKind>(() => pick(sp.get("pay"), ["all", "paid", "plan", "free", "credit"] as const, "all"));
+  // "included" (from the dashboard) means every way of paying except paid per minute.
+  const [pay, setPay] = useState<"all" | "included" | PayKind>(() => pick(sp.get("pay"), ["all", "included", "paid", "plan", "free", "credit"] as const, "all"));
+  const [issue, setIssue] = useState<"all" | Issue>(() => pick(sp.get("issue"), ["all", "running", "paused", "problem", "report"] as const, "all"));
   const initial = useMemo(() => {
     const from = dateParam(sp.get("from"));
     const to = dateParam(sp.get("to"));
-    return from && to && from <= to ? { from, to } : lastDays(7);
-  }, [sp]);
+    if (from && to && from <= to) return { from, to };
+    // A "now" or "all time" number links without dates: open wide enough to show every one.
+    const v = sp.get("issue");
+    const flagged = v && v in ISSUES ? rows.filter(ISSUES[v as Issue].has) : [];
+    if (flagged.length) {
+      const first = flagged.reduce((a, r) => (r.startedAt < a ? r.startedAt : a), flagged[0].startedAt);
+      return { from: ymd(new Date(first)), to: lastDays(7).to };
+    }
+    return lastDays(7);
+  }, [sp, rows]);
   const [fromInput, setFromInput] = useState(initial.from);
   const [toInput, setToInput] = useState(initial.to);
   const [range, setRange] = useState(initial);
@@ -108,7 +128,7 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
     if (!rangeError) setRange({ from: fromInput, to: toInput });
   }, [fromInput, toInput, rangeError]);
 
-  useQuerySync({ q: query.trim(), status, level, pay, from: range.from, to: range.to }, { status: "all", level: "all", pay: "all" });
+  useQuerySync({ q: query.trim(), status, level, pay, issue, from: range.from, to: range.to }, { status: "all", level: "all", pay: "all", issue: "all" });
 
   const inRange = useMemo(
     () =>
@@ -119,30 +139,44 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
     [rows, range],
   );
 
+  // The boxes and chart count within level, payment and the link's filter
+  // (status is what the boxes themselves pick).
+  const scoped = useMemo(
+    () =>
+      inRange.filter(
+        (r) =>
+          (level === "all" || r.difficulty === level) &&
+          (pay === "included" ? r.payment.kind !== "paid" : pay === "all" || r.payment.kind === pay) &&
+          (issue === "all" || ISSUES[issue].has(r)),
+      ),
+    [inRange, level, pay, issue],
+  );
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return inRange
       .filter((r) => {
         if (status !== "all" && r.status !== status) return false;
         if (level !== "all" && r.difficulty !== level) return false;
-        if (pay !== "all" && r.payment.kind !== pay) return false;
+        if (pay === "included" ? r.payment.kind === "paid" : pay !== "all" && r.payment.kind !== pay) return false;
+        if (issue !== "all" && !ISSUES[issue].has(r)) return false;
         if (!needle) return true;
         return [r.user.name, r.user.email, r.role, r.category, r.id].some((v) => v.toLowerCase().includes(needle));
       })
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  }, [inRange, query, status, level, pay]);
+  }, [inRange, query, status, level, pay, issue]);
 
   const selection = useRowSelection(filtered.map((r) => r.id));
-  const paging = usePagination(filtered, `${query}|${status}|${level}|${pay}|${range.from}|${range.to}`);
-  const count = (f: (r: AdminSession) => boolean) => String(inRange.filter(f).length);
+  const paging = usePagination(filtered, `${query}|${status}|${level}|${pay}|${issue}|${range.from}|${range.to}`);
+  const count = (f: (r: AdminSession) => boolean) => String(scoped.filter(f).length);
 
   const totals = useMemo(() => {
-    const revenue = inRange.reduce((n, r) => n + (r.payment.kind === "paid" ? r.payment.paise : 0), 0);
-    const cost = inRange.reduce((n, r) => n + r.costPaise, 0);
-    const tokens = inRange.reduce((n, r) => n + r.tokensIn + r.tokensOut, 0);
-    const minutes = inRange.reduce((n, r) => n + (r.status === "completed" ? r.durationMin : 0), 0);
+    const revenue = scoped.reduce((n, r) => n + (r.payment.kind === "paid" ? r.payment.paise : 0), 0);
+    const cost = scoped.reduce((n, r) => n + r.costPaise, 0);
+    const tokens = scoped.reduce((n, r) => n + r.tokensIn + r.tokensOut, 0);
+    const minutes = scoped.reduce((n, r) => n + (r.status === "completed" ? r.durationMin : 0), 0);
     return { revenue, cost, tokens, minutes };
-  }, [inRange]);
+  }, [scoped]);
 
   // One point per day in the range, so quiet days show as zero.
   const chart: Point[] = useMemo(() => {
@@ -152,14 +186,14 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
     const end = new Date(`${range.to}T00:00:00`);
     for (let i = 0; d <= end && i < 120; i++, d.setDate(d.getDate() + 1)) {
       const key = ymd(d);
-      const day = inRange.filter((r) => ymd(new Date(r.startedAt)) === key);
+      const day = scoped.filter((r) => ymd(new Date(r.startedAt)) === key);
       out.push({
         label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
         value: chartBy === "sessions" ? day.length : Math.round(day.reduce((n, r) => n + r.costPaise, 0) / 100),
       });
     }
     return out;
-  }, [inRange, range, chartBy, mounted]);
+  }, [scoped, range, chartBy, mounted]);
 
   function exportSelected() {
     const chosen = rows.filter((r) => selection.isSelected(r.id));
@@ -219,6 +253,7 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
         </select>
         <select aria-label="Paid by" className={tableSelectCls} value={pay} onChange={(e) => setPay(e.target.value as typeof pay)}>
           <option value="all">Any payment</option>
+          <option value="included">Not paid per minute</option>
           {(Object.keys(PAY_LABEL) as PayKind[]).map((k) => (
             <option key={k} value={k}>
               {PAY_LABEL[k]}
@@ -226,11 +261,12 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
           ))}
         </select>
         <DateRangeFields from={fromInput} to={toInput} onFrom={setFromInput} onTo={setToInput} error={rangeError} />
+        {issue !== "all" && <FilterChip label={ISSUES[issue].label} onClear={() => setIssue("all")} />}
       </div>
       {rangeError && <p className="-mt-2 text-xs text-destructive">{rangeError}</p>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <StatBox label="Sessions" value={String(inRange.length)} active={status === "all"} onClick={() => setStatus("all")} />
+        <StatBox label="Sessions" value={String(scoped.length)} active={status === "all"} onClick={() => setStatus("all")} />
         {STATUSES.map((s) => (
           <StatBox key={s} label={STATUS[s].label} value={count((r) => r.status === s)} active={status === s} onClick={() => setStatus(status === s ? "all" : s)} />
         ))}

@@ -111,7 +111,7 @@ export function PaidUsersTile({ data }: BlockProps) {
       value={formatCount(p.count)}
       sub={joined === 0 ? "No new sign-ups in this period" : `${p.conversionPct}% of new sign-ups paid`}
       change={diff === null ? null : { text: diff === 0 ? "Same as previous period" : `${diff > 0 ? "+" : ""}${diff} points vs previous period`, up: diff >= 0 }}
-      href={links.users({ plan: "paid" })}
+      href={links.users({ plan: "paid", expiry: "active" })}
     />
   );
 }
@@ -203,7 +203,13 @@ export function PlansBlock({ data }: BlockProps) {
       <DonutChart
         data={data.planMix}
         centerLabel="Users"
-        hrefs={data.planMix.map((p) => (p.plan === "expired" ? links.users({ expiry: "expired" }) : links.users({ plan: p.plan })))}
+        hrefs={data.planMix.map((p) =>
+          p.plan === "expired"
+            ? links.users({ plan: "paid", expiry: "expired" })
+            : p.plan === "free"
+              ? links.users({ plan: "free" })
+              : links.users({ plan: p.plan, expiry: "active" }),
+        )}
       />
     </BlockCard>
   );
@@ -317,20 +323,20 @@ export function IncompleteOrdersBlock({ data, range }: BlockProps) {
     <BlockCard
       title="Unfinished orders"
       icon={ReceiptText}
-      href={links.orders({ status: "unfinished", from: range.from, to: range.to })}
+      href={links.orders({ status: "unfinished", from: range.from, to: range.to, mode: "live" })}
       info="Orders that were started but never paid, and payments that failed. A sudden jump usually means a checkout problem, such as wrong gateway keys or a price."
     >
       <StatRow
         label="Started, never paid"
         value={formatCount(o.unpaid)}
         tone={o.unpaid > 0 ? "warn" : "good"}
-        href={links.orders({ status: "created", from: range.from, to: range.to })}
+        href={links.orders({ status: "created", from: range.from, to: range.to, mode: "live" })}
       />
       <StatRow
         label="Payment failed"
         value={formatCount(o.failed)}
         tone={o.failed > 0 ? "bad" : "good"}
-        href={links.orders({ status: "failed", from: range.from, to: range.to })}
+        href={links.orders({ status: "failed", from: range.from, to: range.to, mode: "live" })}
       />
       <StatRow label="Last failure" value={mounted && o.lastFailedAt ? timeAgo(o.lastFailedAt) : o.lastFailedAt ? "…" : "None"} />
     </BlockCard>

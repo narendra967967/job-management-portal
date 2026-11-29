@@ -3,9 +3,9 @@ import "server-only";
 // Read side of the admin Users screen — assembled from the real DB. Mutations
 // live in actions/admin-users.ts.
 
-import { ne, sql } from "drizzle-orm";
+import { isNotNull, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { user, plans, jobLeads, resumes } from "@/db/schema";
+import { user, plans, jobLeads, resumes, gmailSyncState } from "@/db/schema";
 import { userForwardingStatuses } from "@/lib/email-intake-data";
 import type { UserForwardingStatus } from "@/lib/email-intake-model";
 
@@ -35,6 +35,10 @@ export interface AdminUserRow {
   lastLoginAt: string | null;
   /** On a plan marked free (or no plan at all). */
   planFree: boolean;
+  /** ISO datetime of the last change to the account, e.g. when it was deactivated. */
+  updatedAt: string;
+  /** A Gmail sync for this user ended in an error. */
+  gmailFailing: boolean;
   hasResume: boolean;
   leads: number;
   /** Email forwarding progress; null until the user first opens the app. */
@@ -73,8 +77,18 @@ export async function listPlanOptions(): Promise<PlanOption[]> {
 
 /** All users for the admin grid, optionally excluding one id (the logged-in admin,
  *  so they can't accidentally deactivate/delete themselves). */
+/** Who started a session between two dates (YYYY-MM-DD, either may be "") in the
+ *  viewer's time zone: the same count as the dashboard's "Signed in". */
+export async function signedInUserIds(from: string, to: string, tz: string): Promise<string[]> {
+  const r = await db.execute(sql`
+    select distinct user_id from session
+    where ${from ? sql`created_at >= ((${from}::date)::timestamp at time zone ${tz})` : sql`true`}
+      and ${to ? sql`created_at < (((${to}::date) + 1)::timestamp at time zone ${tz})` : sql`true`}`);
+  return (r.rows as { user_id: string }[]).map((x) => x.user_id);
+}
+
 export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]> {
-  const [users, planRows, leadCounts, forwarding, resumeOwners] = await Promise.all([
+  const [users, planRows, leadCounts, forwarding, resumeOwners, gmailErrors] = await Promise.all([
     db
       .select({
         id: user.id,
@@ -88,6 +102,7 @@ export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]
         planExpiresAt: user.planExpiresAt,
         createdAt: user.createdAt,
         lastLoginAt: user.lastLoginAt,
+        updatedAt: user.updatedAt,
       })
       .from(user)
       .where(excludeId ? ne(user.id, excludeId) : undefined)
@@ -99,8 +114,10 @@ export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]
       .groupBy(jobLeads.userId),
     userForwardingStatuses(),
     db.selectDistinct({ userId: resumes.userId }).from(resumes),
+    db.selectDistinct({ userId: gmailSyncState.userId }).from(gmailSyncState).where(isNotNull(gmailSyncState.lastError)),
   ]);
   const withResume = new Set(resumeOwners.map((r) => r.userId));
+  const gmailBroken = new Set(gmailErrors.map((r) => r.userId));
 
   const planById = new Map(planRows.map((p) => [p.id, p]));
   const leadsByUser = new Map(leadCounts.map((r) => [r.userId, r.n]));
@@ -122,6 +139,8 @@ export async function listAdminUsers(excludeId?: string): Promise<AdminUserRow[]
     lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : null,
     planFree: u.planId ? (planById.get(u.planId)?.free ?? false) : true,
     hasResume: withResume.has(u.id),
+    updatedAt: new Date(u.updatedAt).toISOString(),
+    gmailFailing: gmailBroken.has(u.id),
     leads: leadsByUser.get(u.id) ?? 0,
     forwarding: forwarding[u.id] ?? null,
   }));

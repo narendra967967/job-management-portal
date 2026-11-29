@@ -93,6 +93,36 @@ for (const href of sample) {
   const path = href.split(/[?#]/)[0].replace("/jmp-admin/", "");
   check("S6", `link target ${path} exists`, existsSync(`${PANEL}/${path}/page.tsx`));
 }
+
+// Every filter a link sends is one the target page reads, so a number never
+// opens an unfiltered list.
+{
+  const L = model.links;
+  const all: [string, string[]][] = [
+    [
+      L.users({ joinedFrom: "2026-01-01", joinedTo: "2026-01-02", signedInFrom: "2026-01-01", signedInTo: "2026-01-02", plan: "paid", expiry: "active", step: "paid", status: "inactive", gmail: "failing", inactiveSince: "2026-01-01", who: "x" }),
+      ["components/admin/users/users-client.tsx"],
+    ],
+    [L.tickets({ status: "open", waitingHours: 24, open: "x" }), ["components/admin/tickets/tickets-client.tsx"]],
+    [L.orders({ status: "paid", from: "2026-01-01", to: "2026-01-02", plan: "Pro", mode: "live", type: "ai_interview" }), ["components/admin/orders/orders-client.tsx"]],
+    [L.renewals({ due: "ended7", kind: "paid", who: "x", tab: "reminders" }), ["components/admin/renewals/renewals-client.tsx"]],
+    [L.broadcasts({ status: "sent" }), ["components/admin/broadcasts/broadcasts-list.tsx"]],
+    [L.inbound({ status: "rejected", from: "2026-01-01", to: "2026-01-02" }), [`${PANEL}/inbound-log/page.tsx`]],
+    [L.aiInterviews({ status: "failed", pay: "included", level: "Easy", from: "2026-01-01", to: "2026-01-02", issue: "report" }), ["components/admin/mock-interviews/ai-interviews-client.tsx"]],
+    [L.aiUsage({ key: "module", status: "failed", section: "leads", from: "2026-01-01", to: "2026-01-02" }), ["components/admin/ai-usage/ai-usage-client.tsx", `${PANEL}/ai-usage/page.tsx`]],
+    [L.sentEmails({ status: "sent", channel: "x", kind: "test", from: "2026-01-01", to: "2026-01-02" }), ["components/admin/sent-emails/sent-emails-client.tsx"]],
+    [L.settings("email"), ["components/admin/settings/settings-client.tsx"]],
+  ];
+  for (const [href, files] of all) {
+    const src = files.map(read).join("\n");
+    const params = [...new URL(href, "http://x").searchParams.keys()].filter((k) => k !== "role" || src.includes('sp.get("role")'));
+    const ignored = params.filter((k) => !new RegExp(`(sp\\.get\\("${k}"\\)|sp\\.${k}\\b|searchParams\\.get\\("${k}"\\))`).test(src));
+    check("S7", `${href.split("?")[0].replace("/jmp-admin/", "")} reads every filter its links send`, !ignored.length, ignored.join(", "));
+  }
+  const { JOBS: jobList } = await import("../../lib/job-runs-model.ts");
+  const missing = jobList.filter((j) => !existsSync(`${PANEL}/${model.links.job(j.key).split(/[?#]/)[0].replace("/jmp-admin/", "")}/page.tsx`));
+  check("S7", "every scheduled job has a page to open", !missing.length, missing.map((j) => j.key).join(", "));
+}
 {
   const settingsSrc = read("components/admin/settings/settings-client.tsx");
   const used = new Set(
@@ -284,7 +314,12 @@ if (first) {
     check("D4", "a job that failed isn't also reported late", late?.count === 1 && late.text.includes("Renewal reminders") && !late.text.includes("Daily cleanup"), late?.text);
     check("D4", "both open the System block", failed?.href === model.links.systemBlock() && late?.href === model.links.systemBlock());
     check("D4", "a healthy job isn't flagged", !att.some((a) => a.text.includes("AI alert reader")));
-    await pool.query("delete from job_runs where job <> 'broadcasts'");
+    await pool.query("delete from job_runs");
+    await pool.query(`insert into job_runs values ('prices', now() - interval '3 days', now() - interval '3 days', true, null, 5, now() - interval '3 days', 0)`);
+    att = await keys();
+    check("D4", "a late prices job opens AI model prices (Update now)", att.find((a) => a.key === "jobs-late")?.href === model.links.settings("ai-prices"));
+    await pool.query("delete from job_runs");
+    await pool.query(`insert into job_runs values ('broadcasts', now(), now(), false, 'boom', 5, null, 2)`);
     att = await keys();
     check("D4", "one failed job reads as a sentence", att.find((a) => a.key === "jobs-failed")?.text === "Broadcast sender failed on its last run");
   } finally {

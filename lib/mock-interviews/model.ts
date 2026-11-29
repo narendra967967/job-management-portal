@@ -9,6 +9,9 @@
  * analytics and Case study were dropped because the real rounds need code, a
  * diagram or a chart.
  */
+/** Report attempts before the retry job gives up on an interview. */
+export const MAX_EVALUATION_TRIES = 6;
+
 export const INTERVIEW_CATEGORIES = [
   "HR interview",
   "Recruiter screen",

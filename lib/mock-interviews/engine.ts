@@ -11,7 +11,7 @@ import { absoluteUrl } from "@/lib/site-url";
 import { careerBriefFor } from "@/lib/career-data";
 import { getModuleSettings } from "./config";
 import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview";
-import { industryShown, overallScore, plannedQuestions, type PlannedQuestion } from "./model";
+import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type PlannedQuestion } from "./model";
 import {
   evaluationFormat,
   evaluationSchema,
@@ -50,8 +50,7 @@ export const DISCONNECT_SEC = 45;
  */
 export const AWAY_SHOWN_SEC = 20;
 const MAX_FOLLOW_UPS = 2;
-/** Report attempts before the cron job gives up on an interview. */
-const MAX_EVALUATION_TRIES = 6;
+
 
 type Row = typeof aiInterviews.$inferSelect;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

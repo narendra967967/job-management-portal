@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/admin/ui/dropdown-menu";
 import { OrderDetailsDialog } from "@/components/admin/orders/order-details-dialog";
+import { FilterChip } from "@/components/admin/ui/data-table";
 import { invoiceHref, sendInvoice } from "@/components/admin/orders/invoice-links";
 import {
   GATEWAY_LABELS,
@@ -90,6 +91,8 @@ export function OrdersClient() {
   const [plan, setPlan] = useState(sp.get("plan") || "all");
   const [gateway, setGateway] = useState(sp.get("gateway") || "all");
   const [mode, setMode] = useState(() => pick(sp.get("mode"), ["all", "live", "test"] as const, "all"));
+  // ?type=ai_interview (from the dashboard's Interview money): interview payments only.
+  const [type, setType] = useState(() => pick(sp.get("type"), ["all", "ai_interview"] as const, "all"));
   const [fromInput, setFromInput] = useState(linkRange.from);
   const [toInput, setToInput] = useState(linkRange.to);
   const [range, setRange] = useState(linkRange);
@@ -142,17 +145,18 @@ export function OrdersClient() {
       if (plan !== "all" && r.planName !== plan) return false;
       if (gateway !== "all" && r.gateway !== gateway) return false;
       if (mode !== "all" && r.mode !== mode) return false;
+      if (type !== "all" && r.kind !== type) return false;
       if (!needle) return true;
       return [r.user?.name, r.user?.email, r.planName, r.gatewayOrderId, r.gatewayPaymentId]
         .filter(Boolean)
         .some((v) => (v as string).toLowerCase().includes(needle));
     });
-  }, [inRange, query, status, plan, gateway, mode]);
+  }, [inRange, query, status, plan, gateway, mode, type]);
 
-  useEffect(() => setPage(1), [query, status, plan, gateway, mode, range, pageSize]);
+  useEffect(() => setPage(1), [query, status, plan, gateway, mode, type, range, pageSize]);
   useQuerySync(
-    { q: query.trim(), status, plan, gateway, mode, from: range.from, to: range.to },
-    { status: "all", plan: "all", gateway: "all", mode: "all" },
+    { q: query.trim(), status, plan, gateway, mode, type, from: range.from, to: range.to },
+    { status: "all", plan: "all", gateway: "all", mode: "all", type: "all" },
   );
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -188,13 +192,22 @@ export function OrdersClient() {
   const plans = useMemo(() => [...new Set(rows.map((r) => r.planName))].sort(), [rows]);
   const gateways = useMemo(() => [...new Set(rows.map((r) => r.gateway))].sort(), [rows]);
 
-  const paid = inRange.filter((r) => r.status === "paid");
+  // The boxes are status filters: they count within the other filters, so a
+  // link that narrows to live or interview payments shows matching totals.
+  const scoped = inRange.filter(
+    (r) =>
+      (plan === "all" || r.planName === plan) &&
+      (gateway === "all" || r.gateway === gateway) &&
+      (mode === "all" || r.mode === mode) &&
+      (type === "all" || r.kind === type),
+  );
+  const paid = scoped.filter((r) => r.status === "paid");
   const stats: { label: string; value: string; status: OrderStatus }[] = [
     { label: "Paid", value: formatPaise(paid.reduce((s, r) => s + r.total, 0), "INR"), status: "paid" },
     { label: "Paid orders", value: String(paid.length), status: "paid" },
-    { label: "Failed", value: String(inRange.filter((r) => r.status === "failed").length), status: "failed" },
-    { label: "Pending", value: String(inRange.filter((r) => r.status === "created").length), status: "created" },
-    { label: "Cancelled", value: String(inRange.filter((r) => r.status === "cancelled").length), status: "cancelled" },
+    { label: "Failed", value: String(scoped.filter((r) => r.status === "failed").length), status: "failed" },
+    { label: "Pending", value: String(scoped.filter((r) => r.status === "created").length), status: "created" },
+    { label: "Cancelled", value: String(scoped.filter((r) => r.status === "cancelled").length), status: "cancelled" },
   ];
 
   async function copy(value: string | null, what: string) {
@@ -273,6 +286,7 @@ export function OrdersClient() {
             </option>
           ))}
         </select>
+        {type === "ai_interview" && <FilterChip label="AI interview payments only" onClear={() => setType("all")} />}
         <select aria-label="Payment mode" className={selectCls} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
           <option value="all">Live and test</option>
           <option value="live">Live payments</option>

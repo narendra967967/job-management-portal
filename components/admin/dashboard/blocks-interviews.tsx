@@ -46,8 +46,8 @@ export function InterviewActivityBlock({ data, range }: BlockProps) {
           <StatRow label="Completed" value={formatCount(a.completed)} tone="good" href={links.aiInterviews({ status: "completed", from: range.from, to: range.to })} />
           <StatRow label="Ended early" value={formatCount(a.endedEarly)} href={links.aiInterviews({ status: "stopped", from: range.from, to: range.to })} />
           <StatRow label="Expired unused" value={formatCount(a.expired)} tone={a.expired ? "warn" : "default"} />
-          <StatRow label="Running now" value={formatCount(a.runningNow)} href={links.aiInterviews({ status: "in_progress" })} />
-          <StatRow label="Paused now" value={formatCount(a.pausedNow)} href={links.aiInterviews({ status: "in_progress" })} />
+          <StatRow label="Running now" value={formatCount(a.runningNow)} href={links.aiInterviews({ issue: "running" })} />
+          <StatRow label="Paused now" value={formatCount(a.pausedNow)} href={links.aiInterviews({ issue: "paused" })} />
         </div>
       </div>
     </BlockCard>
@@ -61,7 +61,7 @@ export function InterviewMoneyBlock({ data, range }: BlockProps) {
     <BlockCard
       title="Interview money"
       icon={IndianRupee}
-      href={links.orders({ status: "paid", from: range.from, to: range.to, mode: "live" })}
+      href={links.orders({ status: "paid", from: range.from, to: range.to, mode: "live", type: "ai_interview" })}
       cta="Orders"
       info="Revenue is paid interviews in the period, before GST. AI cost is what the AI calls of interviews started in the period cost, at the prices in Module settings."
     >
@@ -75,7 +75,7 @@ export function InterviewMoneyBlock({ data, range }: BlockProps) {
           label="AI cost of included interviews"
           hint="In a plan, free or given back"
           value={cost(m.costIncluded)}
-          href={links.aiUsage({ key: "module", from: range.from, to: range.to })}
+          href={links.aiInterviews({ pay: "included", from: range.from, to: range.to })}
         />
       </div>
     </BlockCard>
@@ -90,11 +90,11 @@ export function InterviewHealthBlock({ data, range }: BlockProps) {
         label="Stopped by a problem"
         value={formatCount(h.problems)}
         tone={h.problems ? "bad" : "good"}
-        href={links.aiInterviews({ status: "failed", from: range.from, to: range.to })}
+        href={links.aiInterviews({ issue: "problem", from: range.from, to: range.to })}
       />
       <StatRow label="Reports being written" hint="Now" value={formatCount(h.reportsPending)} tone={h.reportsPending ? "warn" : "default"} />
-      <StatRow label="Reports that failed" hint="Retries used up; give the interview back" value={formatCount(h.reportsFailed)} tone={h.reportsFailed ? "bad" : "good"} href={links.aiInterviews({ status: "completed" })} />
-      <StatRow label="Paused now" value={formatCount(h.pausedNow)} href={links.aiInterviews({ status: "in_progress" })} />
+      <StatRow label="Reports that failed" hint="All retries used up" value={formatCount(h.reportsFailed)} tone={h.reportsFailed ? "bad" : "good"} href={links.aiInterviews({ issue: "report" })} />
+      <StatRow label="Paused now" value={formatCount(h.pausedNow)} href={links.aiInterviews({ issue: "paused" })} />
       <StatRow
         label="Failed AI calls"
         hint="On the interview key"

@@ -110,6 +110,13 @@ export function SupportBlock({ data }: BlockProps) {
 
 /* ---------------- renewals ---------------- */
 
+/** Opens the person: in Renewals within its 90 days, else in Users. */
+function nextDueHref(n: { name: string; endsAt: string }): string {
+  const days = (new Date(n.endsAt).getTime() - Date.now()) / 86_400_000;
+  if (days > 90) return links.users({ who: n.name });
+  return links.renewals({ due: days <= 7 ? "7" : days <= 30 ? "30" : "90", who: n.name });
+}
+
 export function RenewalsBlock({ data }: BlockProps) {
   const r = data.renewals;
   const mounted = useMounted();
@@ -128,7 +135,7 @@ export function RenewalsBlock({ data }: BlockProps) {
         <ul>
           {r.next.map((n) => (
             <li key={n.userId}>
-              <Link href={links.renewals({ due: "7" })} className={ROW}>
+              <Link href={nextDueHref(n)} className={ROW}>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{n.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{n.plan}</p>
@@ -294,7 +301,12 @@ export function GmailBlock({ data }: BlockProps) {
       <StatRow label="Connected accounts" value={`${formatCount(g.connected)} / ${formatCount(g.totalUsers)}`} />
       <StatRow label="Last sync" value={mounted && g.lastSyncAt ? timeAgo(g.lastSyncAt) : g.lastSyncAt ? "…" : "Never"} />
       <StatRow label="Ingest errors" value={formatCount(g.ingestErrors)} tone={g.ingestErrors > 0 ? "bad" : "good"} />
-      <StatRow label="Failing syncs" value={formatCount(g.failingSyncs)} tone={g.failingSyncs > 0 ? "bad" : "good"} />
+      <StatRow
+        label="Failing syncs"
+        value={formatCount(g.failingSyncs)}
+        tone={g.failingSyncs > 0 ? "bad" : "good"}
+        href={g.failingSyncs > 0 ? links.users({ gmail: "failing" }) : undefined}
+      />
     </BlockCard>
   );
 }
@@ -324,7 +336,6 @@ export function SystemBlock({ data }: BlockProps) {
           <StatRow
             label="Résumés"
             value={`${formatCount(s.resumeFiles)} ${s.resumeFiles === 1 ? "file" : "files"} · ${formatBytes(s.resumeBytes)}`}
-            href={links.settings("retention")}
           />
           <StatRow label="App images" value={formatBytes(s.assetBytes)} href={links.settings("general")} />
         </div>
@@ -334,7 +345,8 @@ export function SystemBlock({ data }: BlockProps) {
             {s.jobs.map((j) => {
               const state = j.ok === null ? "none" : j.ok === false ? "failed" : j.late ? "late" : "ok";
               return (
-                <li key={j.key} className="flex min-h-9 items-center gap-2 py-1 text-sm">
+                <li key={j.key}>
+                  <Link href={links.job(j.key, data.gmail.enabled)} className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted/60">
                   <span className="min-w-0 flex-1 text-muted-foreground">
                     {j.label}
                     {state === "failed" ? (
@@ -350,6 +362,8 @@ export function SystemBlock({ data }: BlockProps) {
                   <Badge variant={state === "none" ? "neutral" : state === "failed" ? "danger" : state === "late" ? "warning" : "success"}>
                     {state === "none" ? "Not run" : state === "failed" ? "Failed" : state === "late" ? "Late" : "OK"}
                   </Badge>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </Link>
                 </li>
               );
             })}
