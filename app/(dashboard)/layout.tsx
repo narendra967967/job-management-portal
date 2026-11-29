@@ -14,6 +14,7 @@ import {
 } from "@/components/app-shell/top-bar";
 import { AutoSync } from "@/components/app-shell/auto-sync";
 import { NotesButton } from "@/components/notes/notes-button";
+import { NotesFloating } from "@/components/notes/notes-floating";
 import { Toaster } from "@/components/ui/toast";
 import {
   AddLeadProvider,
@@ -90,7 +91,8 @@ export default async function DashboardLayout({
         (select menus scrolling their option into view nudged the whole frame up).
         Clip doesn't let a flex item shrink below its content the way hidden does,
         hence min-h-0 on the content column below. */}
-    <div className="app-glass relative isolate flex h-dvh flex-col overflow-clip md:flex-row">
+    {/* --notes-dock: the docked notepad's width, so the page makes room for it. */}
+    <div className="app-glass relative isolate flex h-dvh flex-col overflow-clip pr-[var(--notes-dock,0px)] md:flex-row">
       {/* Fixed colour field behind the glass surfaces; <main> scrolls over it. */}
       <GlassBackdrop variant="app" />
       {/* Desktop sidebar */}
@@ -155,6 +157,13 @@ export default async function DashboardLayout({
         </LeadAreaOnly>
       </NotLimited>
       </div>
+      {/* Floating notepad (desktop): edge tab and window. Not on the live
+          interview screen, so practice stays like a real interview. */}
+      <NotLimited>
+        <HideDuringInterview>
+          <NotesFloating />
+        </HideDuringInterview>
+      </NotLimited>
       {/* Floating help launcher + panel (bottom-right, all dashboard pages). */}
       <HideDuringInterview>
         <SupportWidget />

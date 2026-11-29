@@ -4,11 +4,23 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { useNotesWindowOpen } from "@/lib/notes-floating"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ modal, disablePointerDismissal, ...props }: DialogPrimitive.Root.Props) {
+  // While the floating notepad is open, a dialog must not lock it out: no focus
+  // trap, and pressing outside (on the notepad) doesn't close the dialog. Its
+  // close button and Esc work as usual.
+  const notesOpen = useNotesWindowOpen()
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      modal={notesOpen ? false : modal}
+      disablePointerDismissal={notesOpen || disablePointerDismissal}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -57,7 +69,8 @@ function DialogContent({
           // `min-w-0` + `[&>*]:min-w-0` stop grid min-content from overriding the
           // max-width cap (which would make the modal wider than the screen and
           // overflow on the x-axis). Content wraps; overflow-x is clipped as a net.
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none [&>*]:min-w-0 sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // --notes-dock: room the docked notepad takes on the right.
+          "fixed top-1/2 left-[calc(50%_-_var(--notes-dock,0px)/2)] z-50 grid max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none [&>*]:min-w-0 sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}

@@ -13,6 +13,7 @@ import { driver, type DriveStep } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useFeatures, useProfile } from "@/lib/mock-store";
 import { markTourSeenAction } from "@/actions/tour";
+import { NOTES_DESKTOP_QUERY } from "@/lib/notes-floating";
 
 const sel = (id: string) => `[data-tour="${id}"]`;
 
@@ -24,17 +25,20 @@ function visible(selector: string): Element | null {
   return null;
 }
 
-/** The notes step differs by plan: the button shows a lock when notes aren't included. */
+/** The notes step differs by plan (a lock when notes aren't included) and by
+ *  screen: desktop has the tab on the right edge, phones the header button. */
 function notesStep(hasNotes: boolean): DriveStep {
+  const tab = window.matchMedia(NOTES_DESKTOP_QUERY).matches;
+  const where = tab ? " Open it from this tab or press Alt + N, and drag it wherever it suits you." : "";
   return {
     element: sel("notes"),
     popover: {
       title: "Your notes",
       description: hasNotes
-        ? "A private notepad for interview prep, questions to ask and anything else you don't want to lose. It saves as you type."
+        ? `A private notepad for interview prep, questions to ask and anything else you don't want to lose. It saves as you type.${where}`
         : "A private notepad for interview prep and questions to ask. It's on higher plans, so you'll see a lock here until you upgrade.",
-      side: "bottom",
-      align: "end",
+      side: tab ? "left" : "bottom",
+      align: tab ? "center" : "end",
     },
   };
 }

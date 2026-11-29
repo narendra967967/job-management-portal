@@ -21,7 +21,7 @@ A plan someone is on can't be deactivated, the default plan can't be deleted, an
 | Switch | Turns on |
 |---|---|
 | Allow custom AI prompts on this plan | Users can write their own AI prompts in Settings → AI prompts |
-| Notes (personal notepad) | The notes panel in the top bar |
+| Notes (personal notepad) | The Notes tab on the right edge (computers) or the notebook button in the top bar (phones and tablets) |
 | AI salary insight on jobs | **Estimate my salary** on a lead |
 | Résumé ATS score check | The ATS check on each résumé |
 | AI outreach drafts | AI-written outreach messages |
