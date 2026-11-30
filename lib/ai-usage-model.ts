@@ -45,6 +45,7 @@ export const AI_FEATURES = {
   prompt_test: { label: "Custom prompt test", section: "settings", key: "admin" },
   kb_assistant: { label: "Knowledge base assistant", section: "knowledge", key: "admin" },
   price_lookup: { label: "AI model price lookup", section: "settings", key: "admin" },
+  prompt_compare: { label: "Prompt comparison", section: "settings", key: "admin" },
 } as const satisfies Record<string, { label: string; section: AiSection; key: AiKeyKind }>;
 
 export type AiFeature = keyof typeof AI_FEATURES;

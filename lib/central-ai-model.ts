@@ -32,7 +32,7 @@ export const AI_MODEL_GROUPS: { key: AiModelGroup; label: string; features: AiFe
   { key: "quick", label: "Quick", features: ["lead_summary", "fit_score", "topic_suggest", "contact_parse"] },
   { key: "writing", label: "Writing", features: ["outreach_draft", "salary_insight", "ats_check", "prompt_test"] },
   { key: "reading", label: "Reading", features: ["alert_reader", "add_with_ai", "add_with_ai_image"] },
-  { key: "admin", label: "Admin", features: ["kb_assistant", "price_lookup", "key_test"] },
+  { key: "admin", label: "Admin", features: ["kb_assistant", "price_lookup", "key_test", "prompt_compare"] },
 ];
 
 /** The App AI group a feature's calls use (D4). Admin-side features and anything unlisted use Admin. */

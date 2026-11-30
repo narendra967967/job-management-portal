@@ -14,7 +14,7 @@ import { getAreaKeys, modelFor, skipPrimary, type AreaKey } from "@/lib/ai-keys"
 import { onAiBackupUsed, onAiKeysFailing } from "@/lib/ai-alerts";
 import { logAiUsage } from "@/lib/ai-usage";
 import { aiErrorKind, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
-import { countsTowardPlan, featureGroup, type AiArea, type AiKeyTestResult, type AiSlot } from "@/lib/central-ai-model";
+import { countsTowardPlan, featureGroup, type AiArea, type AiKeyTestResult, type AiModelGroup, type AiSlot } from "@/lib/central-ai-model";
 import { assertAiAllowance } from "@/lib/ai-allowance";
 import type { AiProvider } from "@/lib/types";
 
@@ -323,16 +323,20 @@ export async function aiComplete(userId: string, system: string, user: string, m
   return r.text;
 }
 
-/** Run one system+user prompt for an admin tool, on the App AI keys with the Admin group's model. */
+/**
+ * Run one system+user prompt for an admin tool, on the App AI keys with the
+ * Admin group's model, or another group's (`group`) when the tool imitates a
+ * user feature, as prompt comparison does. Never counts toward a user's plan.
+ */
 export async function adminAiComplete(
   system: string,
   user: string,
   maxTokens: number,
-  opts: AiCallOptions & AiUsageTag & { userId?: string | null },
+  opts: AiCallOptions & AiUsageTag & { userId?: string | null; group?: AiModelGroup },
 ): Promise<string> {
   const { r } = await runArea(
     "app",
-    "admin",
+    opts.group ?? "admin",
     { feature: opts.feature, keyKind: "admin", userId: opts.userId },
     (ai) => complete(ai, system, user, maxTokens, opts),
     ADMIN_AI_NOT_CONFIGURED,

@@ -156,6 +156,47 @@ const SRC = ["app", "components", "lib", "actions", "docs"].flatMap((d) => walk(
   check("S9", "AI providers are called only from lib/ai.ts", !direct.length, direct.join(", "));
 }
 
+/* ---------------- C: prompt comparison ---------------- */
+
+{
+  const ctx = await import("../../lib/ai-contexts.ts");
+  // The exact strings the features sent before the builders were shared.
+  const oldScore = [
+    "Role: PM at Acme",
+    "Job description:\nShip things",
+    "Candidate resume (Main):\nDid things",
+    "Candidate's career profile (their stated goals and skills; the resume is the evidence):\nWants PM roles",
+  ].join("\n\n");
+  const newScore = ctx.fitScoreContext({ title: "PM", company: "Acme", jd: "Ship things", resumeLabel: "Main", resumeText: "Did things", career: "Wants PM roles" });
+  const oldDraft = [
+    "Message type: Referral ask",
+    "Recipient: Asha, Recruiter (Recruiter)",
+    "Role: PM at Acme",
+    "Job context: Ship things",
+    "My resume (Main):\nDid things",
+  ].join("\n");
+  const newDraft = ctx.draftContext({
+    messageType: "Referral ask",
+    recipientName: "Asha",
+    recipientTitle: "Recruiter",
+    connection: "Recruiter",
+    title: "PM",
+    company: "Acme",
+    jobContext: "Ship things",
+    resume: { label: "Main", text: "Did things" },
+  });
+  check("C1", "shared builders send exactly what the features sent before", newScore === oldScore && newDraft === oldDraft);
+  const a = ctx.parseFitScore('```json\n{"score": 72.4, "rationale": "Missing SQL."}\n```');
+  const b = ctx.parseFitScore("I'd give this a 64 because of gaps.");
+  const c = ctx.parseFitScore("No idea.");
+  check("C2", "scores are read from JSON, from plain text, or refused", a?.score === 72 && a.rationale === "Missing SQL." && b?.score === 64 && c === null);
+  check("C3", "the fit score system prompt keeps the reply format", ctx.fitScoreSystem("Base").startsWith("Base\n\n") && ctx.fitScoreSystem("Base").includes('"score"'));
+  const action = read("actions/admin-prompt-compare.ts");
+  const body = action.split("export async function comparePromptsAction")[1] ?? "";
+  check("C4", "comparison is admin-only and never counts toward a plan", body.includes("await requireAdmin()") && body.indexOf("await requireAdmin()") < body.indexOf("safeParse(") && /feature: "prompt_compare"/.test(action) && !cm.countsTowardPlan("prompt_compare" as never));
+  check("C5", "each side uses the real feature's model group", /group: featureGroup\(FEATURE\[kind\]\)/.test(action) && /lead_summary/.test(action) && /fit_score/.test(action) && /outreach_draft/.test(action));
+}
+
 /* ---------------- M: messages users see ---------------- */
 
 {

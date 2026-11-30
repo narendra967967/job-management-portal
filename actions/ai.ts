@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { careerBriefFor } from "@/lib/career-data";
 import { getActiveUserId } from "@/lib/current-user";
 import { withAiActionLimit } from "@/lib/ai-action-limits";
+import { FIT_JD_CHARS, draftContext, fitScoreContext, fitScoreSystem, parseFitScore } from "@/lib/ai-contexts";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { getAiAllowance } from "@/lib/ai-allowance";
 import { AI_LIMIT_MESSAGES, aiUsedPercent, aiUserMessage } from "@/lib/central-ai-model";
@@ -230,10 +231,6 @@ export async function structureContactAction(
 
 /* ---------------- Draft outreach (FR-4.1 / FR-4.2) ------------------------- */
 
-// Enough for the draft to pick out real experience without a huge prompt.
-const DRAFT_RESUME_CHARS = 8000;
-// The job description sent for a fit score.
-const FIT_JD_CHARS = 12000;
 
 export async function draftOutreachAction(input: {
   leadId: string;
@@ -278,17 +275,19 @@ export async function draftOutreachAction(input: {
         .from(resumesT)
         .where(and(eq(resumesT.id, input.resumeId), eq(resumesT.userId, userId)))
     : [];
-  const resumeText = resume?.text?.trim();
   const career = await careerBriefFor(userId, { includeSummary: true });
 
-  const context = [
-    `Message type: ${OUTREACH_KIND_LABELS[input.kind]}`,
-    `Recipient: ${contact.name}${contact.title ? `, ${contact.title}` : ""} (${CONNECTION_TYPE_LABELS[contact.connectionType]})`,
-    `Role: ${lead.title} at ${lead.company}`,
-    `Job context: ${jd}`,
-    ...(resumeText ? [`My resume (${resume.label}):\n${resumeText.slice(0, DRAFT_RESUME_CHARS)}`] : []),
-    ...(career ? [`My career profile:\n${career}`] : []),
-  ].join("\n");
+  const context = draftContext({
+    messageType: OUTREACH_KIND_LABELS[input.kind],
+    recipientName: contact.name,
+    recipientTitle: contact.title,
+    connection: CONNECTION_TYPE_LABELS[contact.connectionType],
+    title: lead.title,
+    company: lead.company,
+    jobContext: jd,
+    resume: resume ? { label: resume.label, text: resume.text ?? "" } : null,
+    career,
+  });
 
   return withAiActionLimit(userId, "outreach_draft", input.leadId, async () => {
     try {
@@ -359,39 +358,19 @@ export async function scoreFitAction(
     const career = await careerBriefFor(userId);
     const base = await effectivePrompt(userId, "score");
     // Enforce a parseable output regardless of the (possibly custom) prompt.
-    const system = `${base}\n\nReply with ONLY minified JSON: {"score": <integer 0-100>, "rationale": "<one sentence>"}. No other text.`;
-    const context = [
-      `Role: ${lead.title} at ${lead.company}`,
-      `Job description:\n${jd}`,
-      `Candidate resume (${resume.label}):\n${resumeText}`,
-      ...(career ? [`Candidate's career profile (their stated goals and skills; the resume is the evidence):\n${career}`] : []),
-    ].join("\n\n");
+    const system = fitScoreSystem(base);
+    const context = fitScoreContext({ title: lead.title, company: lead.company, jd, resumeLabel: resume.label, resumeText, career });
 
     const raw = await aiComplete(userId, system, context, 300, { feature: "fit_score" });
-    const json = raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-
-    let score: number | undefined;
-    let rationale = "";
-    try {
-      const parsed = JSON.parse(json) as { score?: unknown; rationale?: unknown };
-      score = Math.round(Number(parsed.score));
-      rationale = (parsed.rationale ?? "").toString();
-    } catch {
-      // Fallback for a non-JSON custom prompt: take the first 0–100 number.
-      const m = raw.match(/\b(100|\d{1,2})\b/);
-      if (m) {
-        score = Number(m[1]);
-        rationale = raw.trim().slice(0, 300);
-      }
-    }
-    if (score === undefined || !Number.isFinite(score)) {
+    const parsedScore = parseFitScore(raw);
+    if (!parsedScore) {
       return {
         ok: false,
         error:
           "Couldn't read a score from the AI response — try again or adjust the score prompt.",
       };
     }
-    score = Math.max(0, Math.min(100, score));
+    const { score, rationale } = parsedScore;
 
     await db
       .insert(fitScoresT)

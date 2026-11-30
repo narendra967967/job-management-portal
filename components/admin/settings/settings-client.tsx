@@ -26,6 +26,7 @@ import {
   Image as ImageIcon,
   Inbox,
   type LucideIcon,
+  GitCompare,
 } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
 import { Input } from "@/components/admin/ui/input";
@@ -55,6 +56,8 @@ import { RetentionCard } from "@/components/admin/settings/retention-card";
 import { AiPricesCard } from "@/components/admin/settings/ai-prices-card";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
 import { AiActionLimitsCard } from "@/components/admin/settings/ai-action-limits-card";
+import { PromptCompare } from "@/components/admin/settings/prompt-compare";
+import type { CompareKind } from "@/lib/prompt-compare-model";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
@@ -870,7 +873,22 @@ function AiPromptsCard({ initial }: { initial: AdminSettings["ai"] }) {
   const [summary, setSummary] = useState(initial.defaultPromptSummary);
   const [draft, setDraft] = useState(initial.defaultPromptDraft);
   const [score, setScore] = useState(initial.defaultPromptScore);
+  const [comparing, setComparing] = useState<CompareKind | null>(null);
   const sv = useSaver();
+  const compareBtn = (kind: CompareKind, value: string) => (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="min-h-11 gap-1.5 sm:min-h-8"
+      onClick={() => setComparing(kind)}
+      disabled={!value.trim()}
+      title={value.trim() ? "Compare with the built-in prompt" : "Write a prompt to compare"}
+    >
+      <GitCompare className="size-3.5" aria-hidden />
+      Compare
+    </Button>
+  );
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Default user prompts</h2>
@@ -878,13 +896,21 @@ function AiPromptsCard({ initial }: { initial: AdminSettings["ai"] }) {
         <Field label="Summarize job description" hint="Fallback users can override in their own settings">
           <textarea className={textareaCls} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Instructions for summarizing a job description…" />
         </Field>
+        {compareBtn("summary", summary)}
         <Field label="Draft outreach" hint="Fallback users can override">
           <textarea className={textareaCls} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Instructions for drafting outreach…" />
         </Field>
+        {compareBtn("draft", draft)}
         <Field label="Fit score" hint="Fallback users can override">
           <textarea className={textareaCls} value={score} onChange={(e) => setScore(e.target.value)} placeholder="Instructions for scoring résumé/job fit…" />
         </Field>
+        {compareBtn("score", score)}
       </div>
+      <PromptCompare
+        kind={comparing}
+        prompt={comparing === "summary" ? summary : comparing === "draft" ? draft : score}
+        onClose={() => setComparing(null)}
+      />
 
       <SaveRow
         busy={sv.busy}
