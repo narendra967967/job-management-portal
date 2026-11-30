@@ -195,6 +195,34 @@ const SRC = ["app", "components", "lib", "actions", "docs"].flatMap((d) => walk(
   const body = action.split("export async function comparePromptsAction")[1] ?? "";
   check("C4", "comparison is admin-only and never counts toward a plan", body.includes("await requireAdmin()") && body.indexOf("await requireAdmin()") < body.indexOf("safeParse(") && /feature: "prompt_compare"/.test(action) && !cm.countsTowardPlan("prompt_compare" as never));
   check("C5", "each side uses the real feature's model group", /group: featureGroup\(FEATURE\[kind\]\)/.test(action) && /lead_summary/.test(action) && /fit_score/.test(action) && /outreach_draft/.test(action));
+
+  // Users compare their own prompt with Jobtiva's in Settings → AI prompts.
+  const userAi = read("actions/ai.ts");
+  const userCmp = (userAi.split("export async function comparePromptAction")[1] ?? "").split("\nexport ")[0];
+  check(
+    "C6",
+    "a user comparison returns outputs only, never Jobtiva's prompt",
+    /return \{ ok: true as const, mine, jobtiva \}/.test(userCmp) && (userCmp.match(/\btheirs\b/g) ?? []).length === 2,
+  );
+  check(
+    "C7",
+    "one user comparison is one prompt test, both calls on the real feature's model",
+    /withAiActionLimit\(userId, "prompt_test", null,/.test(userCmp) && /feature: "prompt_test",\s*group: featureGroup\(FEATURE_FOR\[kind\]\)/.test(userCmp),
+  );
+  check("C8", "a user comparison saves nothing", !/\.insert\(|\.update\(|\.delete\(|advanceLeadStatus|touchLead/.test(userCmp));
+  const scoreSrc = (userAi.split("export async function scoreFitAction")[1] ?? "").split("\nexport ")[0];
+  const draftSrc = (userAi.split("export async function draftOutreachAction")[1] ?? "").split("\nexport ")[0];
+  check(
+    "C9",
+    "a user comparison builds the same request as the real buttons",
+    /fitScoreMessage\(/.test(userCmp) && /fitScoreMessage\(/.test(scoreSrc) && /draftMessage\(/.test(userCmp) && /draftMessage\(/.test(draftSrc),
+  );
+  const { promptCompareSchema } = await import("../../lib/schemas.ts");
+  const okText = promptCompareSchema.safeParse({ kind: "summary", prompt: "Be brief.", source: { mode: "text", text: "A job." } }).success;
+  const noPrompt = promptCompareSchema.safeParse({ kind: "summary", prompt: "  ", source: { mode: "text", text: "A job." } }).success;
+  const badLead = promptCompareSchema.safeParse({ kind: "score", prompt: "Be strict.", source: { mode: "lead", leadId: " " } }).success;
+  const badKind = promptCompareSchema.safeParse({ kind: "salary", prompt: "x", source: { mode: "text", text: "y" } }).success;
+  check("C10", "comparison input is checked (prompt, job id, kind)", okText && !noPrompt && !badLead && !badKind);
 }
 
 /* ---------------- M: messages users see ---------------- */
@@ -447,8 +475,8 @@ try {
     const src = read("actions/ai.ts") + read("actions/salary.ts") + read("actions/ats.ts");
     const wrapped = al.AI_ACTION_KEYS.filter((k) => !src.includes(`withAiActionLimit(userId, "${k}"`));
     check("B10", "every limited button is wrapped on the server", !wrapped.length, wrapped.join(", "));
-    const preview = read("actions/ai.ts").split("export async function previewPromptAction")[1] ?? "";
-    check("B11", "prompt Test needs the custom prompts plan feature", /customPrompts\) return \{ ok: false, error: PREMIUM_REQUIRED \}/.test(preview));
+    const compareSrc = read("actions/ai.ts").split("export async function comparePromptAction")[1] ?? "";
+    check("B11", "prompt Compare needs the custom prompts plan feature", /customPrompts\) return \{ ok: false, error: PREMIUM_REQUIRED \}/.test(compareSrc));
   } finally {
     await q(`delete from ai_action_uses where user_id = $1 and used_at >= $2`, [tuser.id, new Date(new Date(startedAt).getTime() - 8 * 86_400_000)]);
     await q(`update ai_settings set action_limits = $1 where id = 'app'`, [savedLimits === null ? null : JSON.stringify(savedLimits)]);

@@ -42,7 +42,7 @@ export const AI_FEATURES = {
   interview_report: { label: "Interview report", section: "interviews", key: "module" },
   module_key_test: { label: "Module key test", section: "interviews", key: "module" },
   key_test: { label: "AI key test", section: "settings", key: "admin" },
-  prompt_test: { label: "Custom prompt test", section: "settings", key: "admin" },
+  prompt_test: { label: "Custom prompt comparison", section: "settings", key: "admin" },
   kb_assistant: { label: "Knowledge base assistant", section: "knowledge", key: "admin" },
   price_lookup: { label: "AI model price lookup", section: "settings", key: "admin" },
   prompt_compare: { label: "Prompt comparison", section: "settings", key: "admin" },

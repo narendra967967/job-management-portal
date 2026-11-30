@@ -82,21 +82,14 @@ import {
   validateMobile,
   MIN_PASSWORD_LENGTH,
 } from "@/lib/validation";
-import {
-  DEFAULT_SUMMARY_PROMPT,
-  DEFAULT_DRAFT_PROMPT,
-  DEFAULT_SCORE_PROMPT,
-} from "@/lib/ai-prompts";
 import { signOutToHome, connectGoogle, changePassword } from "@/lib/auth-client";
-import { previewPromptAction } from "@/actions/ai";
-import { AiTriesLeft } from "@/components/ai/ai-tries-left";
+import { PromptCompareDialog } from "@/components/ai/prompt-compare-dialog";
 import { getMyPlanAction, type MyPlanDetails } from "@/actions/plan";
 import { planGradientClass } from "@/lib/plan-accent";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PasswordStrength } from "@/components/ui/password-strength";
 import { PlanBadge } from "@/components/ui/plan-badge";
 import { toast } from "@/components/ui/toast";
-import { MarkdownLite, looksLikeMarkdown } from "@/components/ui/markdown-lite";
 import { Textarea } from "@/components/ui/textarea";
 import { RESUME_ACCEPT, RESUME_ALLOWED_EXT, RESUME_MAX_BYTES, type Resume } from "@/lib/types";
 import { Button, ACTION_BUTTON_BG, buttonVariants } from "@/components/ui/button";
@@ -1160,19 +1153,6 @@ function IngestionIssuesCard() {
 
 type PromptType = "summary" | "draft" | "score";
 
-const SAMPLE_DRAFT_CONTEXT = `Message type: Cold outreach
-Recipient: Priya Nair, Staff Product Manager (Referral)
-Role: Senior Product Manager at Stripe
-My resume: PM — Payments focus
-Job context: Own the payments acceptance experience at scale — reliability, cross-functional leadership, remote (US).`;
-
-const SAMPLE_SCORE_CONTEXT = `Role: Senior Product Manager at Stripe
-Job description / summary:
-Own the payments acceptance experience at scale — reliability, cross-functional leadership, remote (US).
-
-Candidate resume (PM — Payments focus):
-Product manager, 6 yrs in fintech/payments. Led acceptance & checkout at a mid-size PSP. Strong cross-functional leadership; some large-scale reliability exposure.`;
-
 /** Custom prompts are a plan feature: plans without it see what it does + Plan link. */
 function AiPromptsCard() {
   const { customPrompts } = useFeatures();
@@ -1206,12 +1186,8 @@ function AiPromptsEditor() {
   const prev = useRef(prompts);
   const [savedType, setSavedType] = useState<PromptType | null>(null);
 
-  // Test modal state.
-  const [testType, setTestType] = useState<PromptType | null>(null);
-  const [testInput, setTestInput] = useState("");
-  const [testResult, setTestResult] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [testError, setTestError] = useState("");
+  // Which prompt the Compare window is open for.
+  const [compareType, setCompareType] = useState<PromptType | null>(null);
 
   // Only reset a field when its *saved* value changes, so saving one prompt
   // (which refreshes the store) doesn't wipe an unsaved edit to the other.
@@ -1222,67 +1198,37 @@ function AiPromptsEditor() {
     prev.current = prompts;
   }, [prompts]);
 
-  const valueOf = (t: PromptType) =>
-    t === "summary" ? summary : t === "draft" ? draft : score;
-  const defaultOf = (t: PromptType) =>
-    t === "summary"
-      ? DEFAULT_SUMMARY_PROMPT
-      : t === "draft"
-        ? DEFAULT_DRAFT_PROMPT
-        : DEFAULT_SCORE_PROMPT;
+  const valueOf = (t: PromptType) => (t === "summary" ? summary : t === "draft" ? draft : score);
+  const setterOf = (t: PromptType) => (t === "summary" ? setSummary : t === "draft" ? setDraft : setScore);
 
-  // Save just one prompt; keep the others at their currently-saved value.
-  function saveOne(t: PromptType) {
-    updateAiPrompts({
-      summary: t === "summary" ? summary : prompts.summary,
-      draft: t === "draft" ? draft : prompts.draft,
-      score: t === "score" ? score : prompts.score,
-    });
+  // Save one prompt (its box, or the value given); keep the others at their saved value.
+  function saveOne(t: PromptType, value?: string) {
+    const v = (k: PromptType, box: string) => (k === t ? (value ?? box) : prompts[k]);
+    updateAiPrompts({ summary: v("summary", summary), draft: v("draft", draft), score: v("score", score) });
     setSavedType(t);
     setTimeout(() => setSavedType((s) => (s === t ? null : s)), 1500);
   }
 
-  function openTest(t: PromptType) {
-    setTestType(t);
-    setTestResult("");
-    setTestError("");
-    setTestInput(
-      t === "draft"
-        ? SAMPLE_DRAFT_CONTEXT
-        : t === "score"
-          ? SAMPLE_SCORE_CONTEXT
-          : "",
-    );
+  function keepMine(t: PromptType) {
+    saveOne(t);
+    setCompareType(null);
   }
 
-  async function runTest() {
-    if (!testType) return;
-    setTesting(true);
-    setTestError("");
-    setTestResult("");
-    // Test the current (unsaved) prompt, falling back to the default if empty.
-    const system = valueOf(testType).trim() || defaultOf(testType);
-    const res = await previewPromptAction(system, testInput);
-    if (res.ok) setTestResult(res.output);
-    else setTestError(res.error);
-    setTesting(false);
-  }
-
-  function saveFromTest() {
-    if (!testType) return;
-    saveOne(testType);
-    setTestType(null);
+  // Jobtiva's prompt is used whenever the user's box is empty.
+  function useJobtiva(t: PromptType) {
+    setterOf(t)("");
+    saveOne(t, "");
+    setCompareType(null);
   }
 
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">AI prompts</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Customize the instructions used by “Summarize with AI”, “Draft with AI”,
-        and fit scoring. Leave blank to use the default. Write instructions only
-        — the job description, resume, and lead/contact details are added
-        automatically. Use <span className="font-medium">Test</span> to preview a
-        prompt before saving it.
+        Change how “Summarize with AI”, “Draft with AI” and fit scoring write. Leave a box
+        empty to use {"Jobtiva's"} prompt. Write instructions only; the job, your résumé and
+        the contact are added for you. Use <span className="font-medium">Compare</span> to see
+        your prompt and {"Jobtiva's"} side by side on one of your jobs before you save.
       </p>
 
       <div className="mt-4 space-y-6">
@@ -1291,10 +1237,10 @@ function AiPromptsEditor() {
           value={summary}
           onChange={setSummary}
           onReset={() => setSummary("")}
-          onTest={() => openTest("summary")}
+          onCompare={() => setCompareType("summary")}
           onSave={() => saveOne("summary")}
           saved={savedType === "summary"}
-          placeholder={DEFAULT_SUMMARY_PROMPT}
+          placeholder="Empty, so Jobtiva's prompt is used. Write your own instructions here, for example: three bullets, under 60 words."
           minHeight="min-h-24"
         />
         <PromptEditor
@@ -1302,10 +1248,10 @@ function AiPromptsEditor() {
           value={draft}
           onChange={setDraft}
           onReset={() => setDraft("")}
-          onTest={() => openTest("draft")}
+          onCompare={() => setCompareType("draft")}
           onSave={() => saveOne("draft")}
           saved={savedType === "draft"}
-          placeholder={DEFAULT_DRAFT_PROMPT}
+          placeholder="Empty, so Jobtiva's prompt is used. Write your own instructions here, for example: under 100 words, no exclamation marks."
           minHeight="min-h-32"
         />
         <PromptEditor
@@ -1313,109 +1259,22 @@ function AiPromptsEditor() {
           value={score}
           onChange={setScore}
           onReset={() => setScore("")}
-          onTest={() => openTest("score")}
+          onCompare={() => setCompareType("score")}
           onSave={() => saveOne("score")}
           saved={savedType === "score"}
-          placeholder={DEFAULT_SCORE_PROMPT}
+          placeholder="Empty, so Jobtiva's prompt is used. Write your own instructions here, for example: weigh hands-on SQL more than tools."
           minHeight="min-h-24"
         />
       </div>
 
-      <Dialog
-        open={testType !== null}
-        onOpenChange={(o) => !o && !testing && setTestType(null)}
-      >
-        <DialogContent className="sm:max-w-xl lg:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>
-              Test{" "}
-              {testType === "draft"
-                ? "draft outreach"
-                : testType === "score"
-                  ? "fit score"
-                  : "summarize"}{" "}
-              prompt
-            </DialogTitle>
-            <DialogDescription>
-              Run your prompt against sample text and review the result. Nothing
-              is saved until you approve it.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-1">
-            <div className="space-y-1.5">
-              <Label htmlFor="prompt-test-input">
-                {testType === "draft"
-                  ? "Sample context"
-                  : testType === "score"
-                    ? "Sample job + resume"
-                    : "Sample job description"}
-              </Label>
-              <Textarea
-                id="prompt-test-input"
-                value={testInput}
-                onChange={(e) => setTestInput(e.target.value)}
-                placeholder={
-                  testType === "draft"
-                    ? "Recipient, role, resume, job context…"
-                    : testType === "score"
-                      ? "Job description + candidate resume…"
-                      : "Paste a job description to summarize…"
-                }
-                className="min-h-28"
-              />
-            </div>
-
-            <Button variant="action" onClick={runTest} disabled={testing || !testInput.trim()}>
-              <Sparkles className="size-4" aria-hidden />
-              {testing
-                ? "Running…"
-                : testResult
-                  ? "Run again"
-                  : testType === "draft"
-                    ? "Draft & test"
-                    : testType === "score"
-                      ? "Score & test"
-                      : "Summarize & test"}
-            </Button>
-
-            <AiTriesLeft action="prompt_test" version={testing} />
-            {testError && (
-              <p className="text-xs text-destructive">{testError}</p>
-            )}
-            {testResult && (
-              <div className="space-y-1.5">
-                <Label>Generated result</Label>
-                <div className="max-h-64 overflow-y-auto rounded-lg border bg-muted/40 p-3">
-                  {looksLikeMarkdown(testResult) ? (
-                    <MarkdownLite text={testResult} />
-                  ) : (
-                    <p className="text-sm whitespace-pre-wrap">{testResult}</p>
-                  )}
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Happy with this? Save the prompt. Otherwise close, tweak it,
-                  and test again.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setTestType(null)}
-              disabled={testing}
-            >
-              Cancel
-            </Button>
-            <Button onClick={saveFromTest} disabled={!testResult || testing}>
-              <Check className="size-4" aria-hidden />
-              Looks good — save prompt
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PromptCompareDialog
+        key={compareType ?? "closed"}
+        kind={compareType}
+        prompt={compareType ? valueOf(compareType) : ""}
+        onClose={() => setCompareType(null)}
+        onKeepMine={keepMine}
+        onUseJobtiva={useJobtiva}
+      />
     </section>
   );
 }
@@ -1425,7 +1284,7 @@ function PromptEditor({
   value,
   onChange,
   onReset,
-  onTest,
+  onCompare,
   onSave,
   saved,
   placeholder,
@@ -1435,7 +1294,7 @@ function PromptEditor({
   value: string;
   onChange: (v: string) => void;
   onReset: () => void;
-  onTest: () => void;
+  onCompare: () => void;
   onSave: () => void;
   saved: boolean;
   placeholder: string;
@@ -1462,9 +1321,14 @@ function PromptEditor({
         className={cn("mt-1.5", minHeight)}
       />
       <div className="mt-2 flex items-center gap-2">
-        <Button variant="outline" onClick={onTest}>
+        <Button
+          variant="outline"
+          onClick={onCompare}
+          disabled={!value.trim()}
+          title={value.trim() ? undefined : "Write a prompt to compare it with Jobtiva's"}
+        >
           <Sparkles className="size-4" aria-hidden />
-          Test
+          Compare
         </Button>
         <Button onClick={onSave}>Save</Button>
         {saved && (

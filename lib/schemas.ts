@@ -145,10 +145,23 @@ export const draftInputSchema = z.object({
   resumeId: zId.optional(),
 });
 
-/** Test an unsaved prompt against sample input (no DB write). */
-export const promptPreviewSchema = z.object({
-  system: z.string().trim().min(1, "Enter a prompt to test.").max(8000),
-  input: z.string().trim().min(1, "Add some sample text to test against.").max(50000),
+/** Compare an unsaved prompt with Jobtiva's on one of the user's jobs or on pasted text (no DB write). */
+export const promptCompareSchema = z.object({
+  kind: z.enum(["summary", "draft", "score"]),
+  prompt: z.string().trim().min(1, "Write your prompt first.").max(8000, "Keep the prompt under 8,000 characters."),
+  source: z.discriminatedUnion("mode", [
+    z.object({
+      mode: z.literal("lead"),
+      leadId: zId,
+      resumeId: zId.optional(),
+      contactId: zId.optional(),
+      messageType: z.enum(["referral-ask", "cold-outreach", "follow-up"]).optional(),
+    }),
+    z.object({
+      mode: z.literal("text"),
+      text: z.string().trim().min(1, "Add some text to compare on.").max(50000),
+    }),
+  ]),
 });
 
 /* ---------------- data / leads ---------------- */

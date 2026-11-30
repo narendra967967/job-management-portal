@@ -310,12 +310,22 @@ async function allowance(userId: string, feature: AiFeature): Promise<{ freePlan
   return countsTowardPlan(feature) ? assertAiAllowance(userId) : { freePlan: false };
 }
 
-/** Run one system+user prompt for a user's feature, on the App AI keys with its group's model. */
-export async function aiComplete(userId: string, system: string, user: string, maxTokens: number, opts: AiCallOptions & AiUsageTag): Promise<string> {
+/**
+ * Run one system+user prompt for a user's feature, on the App AI keys with its
+ * group's model, or another group's (`group`) when a call imitates a feature,
+ * as prompt comparison does.
+ */
+export async function aiComplete(
+  userId: string,
+  system: string,
+  user: string,
+  maxTokens: number,
+  opts: AiCallOptions & AiUsageTag & { group?: AiModelGroup },
+): Promise<string> {
   const { freePlan } = await allowance(userId, opts.feature);
   const { r } = await runArea(
     "app",
-    featureGroup(opts.feature),
+    opts.group ?? featureGroup(opts.feature),
     { feature: opts.feature, keyKind: "admin", userId, freePlan },
     (ai) => complete(ai, system, user, maxTokens, opts),
     AI_NOT_CONFIGURED,

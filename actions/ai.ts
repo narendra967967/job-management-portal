@@ -16,7 +16,9 @@ import { withAiActionLimit } from "@/lib/ai-action-limits";
 import { FIT_JD_CHARS, draftContext, fitScoreContext, fitScoreSystem, parseFitScore } from "@/lib/ai-contexts";
 import { getFeatureAccess, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { getAiAllowance } from "@/lib/ai-allowance";
-import { AI_LIMIT_MESSAGES, aiUsedPercent, aiUserMessage } from "@/lib/central-ai-model";
+import { AI_LIMIT_MESSAGES, aiUsedPercent, aiUserMessage, featureGroup } from "@/lib/central-ai-model";
+import type { CompareSide } from "@/lib/prompt-compare-model";
+import type { z } from "zod";
 import {
   aiComplete,
   aiCompleteVision,
@@ -33,7 +35,7 @@ import {
   jdInputSchema,
   leadExtractTextSchema,
   parseInput,
-  promptPreviewSchema,
+  promptCompareSchema,
   scoreFitSchema,
 } from "@/lib/schemas";
 import {
@@ -77,7 +79,11 @@ async function effectivePrompt(userId: string, kind: PromptKind): Promise<string
   const ownPrompt = (kind === "summary" ? own?.summary : kind === "draft" ? own?.draft : own?.score)?.trim();
   // A saved custom prompt applies only while the plan includes custom prompts.
   if (ownPrompt && (await getFeatureAccess(userId)).customPrompts) return ownPrompt;
+  return jobtivaPrompt(kind);
+}
 
+/** What a user gets without a prompt of their own: the admin default, else the built-in. */
+async function jobtivaPrompt(kind: PromptKind): Promise<string> {
   const [admin] = await db
     .select({
       summary: appAiConfig.defaultPromptSummary,
@@ -231,21 +237,13 @@ export async function structureContactAction(
 
 /* ---------------- Draft outreach (FR-4.1 / FR-4.2) ------------------------- */
 
+type Built = { ok: true; message: string } | { ok: false; error: string };
 
-export async function draftOutreachAction(input: {
-  leadId: string;
-  contactId: string;
-  kind: OutreachKind;
-  resumeId?: string;
-}): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
-  const userId = await getActiveUserId();
-  if (!(await getFeatureAccess(userId)).aiDrafts) return { ok: false, error: PREMIUM_REQUIRED };
-  try {
-    input = parseInput(draftInputSchema, input) as typeof input;
-  } catch (err) {
-    return { ok: false, error: friendly(err) };
-  }
-
+/** The user's own job, contact and résumé as an outreach draft request (also used by prompt comparison). */
+async function draftMessage(
+  userId: string,
+  input: { leadId: string; contactId: string; kind: OutreachKind; resumeId?: string },
+): Promise<Built> {
   const [lead] = await db
     .select({ title: leadsT.title, company: leadsT.company })
     .from(leadsT)
@@ -277,17 +275,72 @@ export async function draftOutreachAction(input: {
     : [];
   const career = await careerBriefFor(userId, { includeSummary: true });
 
-  const context = draftContext({
-    messageType: OUTREACH_KIND_LABELS[input.kind],
-    recipientName: contact.name,
-    recipientTitle: contact.title,
-    connection: CONNECTION_TYPE_LABELS[contact.connectionType],
-    title: lead.title,
-    company: lead.company,
-    jobContext: jd,
-    resume: resume ? { label: resume.label, text: resume.text ?? "" } : null,
-    career,
-  });
+  return {
+    ok: true,
+    message: draftContext({
+      messageType: OUTREACH_KIND_LABELS[input.kind],
+      recipientName: contact.name,
+      recipientTitle: contact.title,
+      connection: CONNECTION_TYPE_LABELS[contact.connectionType],
+      title: lead.title,
+      company: lead.company,
+      jobContext: jd,
+      resume: resume ? { label: resume.label, text: resume.text ?? "" } : null,
+      career,
+    }),
+  };
+}
+
+/** The user's own job and résumé as a fit score request (also used by prompt comparison). */
+async function fitScoreMessage(userId: string, leadId: string, resumeId: string): Promise<Built> {
+  const [lead] = await db
+    .select({ title: leadsT.title, company: leadsT.company })
+    .from(leadsT)
+    .where(and(eq(leadsT.id, leadId), eq(leadsT.userId, userId)));
+  if (!lead) return { ok: false, error: "Lead not found." };
+
+  const [detail] = await db
+    .select({ jdText: detailsT.jdText, aiSummary: detailsT.aiSummary })
+    .from(detailsT)
+    .where(and(eq(detailsT.leadId, leadId), eq(detailsT.userId, userId)));
+  // Score against the full job description, not the short summary, so no
+  // requirement is lost (owner, November 29, 2026). Capped like salary insight.
+  const jd = (detail?.jdText?.trim() || detail?.aiSummary?.trim())?.slice(0, FIT_JD_CHARS);
+  if (!jd) {
+    return { ok: false, error: "Add a job description for this lead first." };
+  }
+
+  const [resume] = await db
+    .select({ label: resumesT.label, text: resumesT.resumeText })
+    .from(resumesT)
+    .where(and(eq(resumesT.id, resumeId), eq(resumesT.userId, userId)));
+  if (!resume) return { ok: false, error: "Resume not found." };
+  const resumeText = resume.text?.trim();
+  if (!resumeText) {
+    return { ok: false, error: `Add the résumé text for "${resume.label}" in Settings → Resumes first.` };
+  }
+  const career = await careerBriefFor(userId);
+  return { ok: true, message: fitScoreContext({ title: lead.title, company: lead.company, jd, resumeLabel: resume.label, resumeText, career }) };
+}
+
+
+export async function draftOutreachAction(input: {
+  leadId: string;
+  contactId: string;
+  kind: OutreachKind;
+  resumeId?: string;
+}): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
+  const userId = await getActiveUserId();
+  if (!(await getFeatureAccess(userId)).aiDrafts) return { ok: false, error: PREMIUM_REQUIRED };
+  try {
+    input = parseInput(draftInputSchema, input) as typeof input;
+  } catch (err) {
+    return { ok: false, error: friendly(err) };
+  }
+
+  const built = await draftMessage(userId, input);
+  if (!built.ok) return built;
+  const context = built.message;
 
   return withAiActionLimit(userId, "outreach_draft", input.leadId, async () => {
     try {
@@ -320,48 +373,18 @@ export async function scoreFitAction(
     return { ok: false, error: friendly(err) };
   }
 
-  const [lead] = await db
-    .select({ title: leadsT.title, company: leadsT.company })
-    .from(leadsT)
-    .where(and(eq(leadsT.id, input.leadId), eq(leadsT.userId, userId)));
-  if (!lead) return { ok: false, error: "Lead not found." };
-
-  const [detail] = await db
-    .select({ jdText: detailsT.jdText, aiSummary: detailsT.aiSummary })
-    .from(detailsT)
-    .where(and(eq(detailsT.leadId, input.leadId), eq(detailsT.userId, userId)));
-  // Score against the full job description, not the short summary, so no
-  // requirement is lost (owner, November 29, 2026). Capped like salary insight.
-  const jd = (detail?.jdText?.trim() || detail?.aiSummary?.trim())?.slice(0, FIT_JD_CHARS);
-  if (!jd) {
-    return { ok: false, error: "Add a job description for this lead first." };
-  }
-
-  const [resume] = await db
-    .select({ label: resumesT.label, text: resumesT.resumeText })
-    .from(resumesT)
-    .where(and(eq(resumesT.id, input.resumeId), eq(resumesT.userId, userId)));
-  if (!resume) return { ok: false, error: "Resume not found." };
-  const resumeText = resume.text?.trim();
-  if (!resumeText) {
-    return {
-      ok: false,
-      error: `Add the résumé text for "${resume.label}" in Settings → Resumes first.`,
-    };
-  }
+  const built = await fitScoreMessage(userId, input.leadId, input.resumeId);
+  if (!built.ok) return built;
 
   // Limited per job, whichever résumé is picked.
   return withAiActionLimit(userId, "fit_score", input.leadId, async (): Promise<
     { ok: true; score: number; rationale: string; autoStatus: AutoStatusChange | null } | { ok: false; error: string }
   > => {
   try {
-    const career = await careerBriefFor(userId);
     const base = await effectivePrompt(userId, "score");
     // Enforce a parseable output regardless of the (possibly custom) prompt.
     const system = fitScoreSystem(base);
-    const context = fitScoreContext({ title: lead.title, company: lead.company, jd, resumeLabel: resume.label, resumeText, career });
-
-    const raw = await aiComplete(userId, system, context, 300, { feature: "fit_score" });
+    const raw = await aiComplete(userId, system, built.message, 300, { feature: "fit_score" });
     const parsedScore = parseFitScore(raw);
     if (!parsedScore) {
       return {
@@ -577,28 +600,78 @@ export async function extractLeadFromImageAction(
 
 /* ---------------- Prompt preview / test (no DB write) --------------------- */
 
-// Run an unsaved prompt against sample input so the user can eyeball the result
-// before saving it in Settings → AI prompts. A plan feature (custom prompts),
-// limited per day, since the user writes the instructions.
-export async function previewPromptAction(
-  system: string,
-  input: string,
-): Promise<{ ok: true; output: string } | { ok: false; error: string }> {
+// Settings → AI prompts → Compare: the user's unsaved prompt beside what they'd
+// get without it (the admin default, else the built-in), on one of their own
+// jobs or on pasted text. Only the outputs are shown, never Jobtiva's prompt.
+// Built exactly like the real feature, on its model; nothing is saved and no
+// rule runs. A plan feature (custom prompts); one comparison is one of the
+// day's prompt comparisons, and both calls count toward the AI allowance.
+const FEATURE_FOR = { summary: "lead_summary", draft: "outreach_draft", score: "fit_score" } as const;
+const MAX_TOKENS_FOR = { summary: 300, draft: 500, score: 300 } as const;
+
+export async function comparePromptAction(
+  input: unknown,
+): Promise<{ ok: true; mine: CompareSide; jobtiva: CompareSide } | { ok: false; error: string }> {
   const userId = await getActiveUserId();
   if (!(await getFeatureAccess(userId)).customPrompts) return { ok: false, error: PREMIUM_REQUIRED };
-  let parsed: { system: string; input: string };
+  let p: z.infer<typeof promptCompareSchema>;
   try {
-    parsed = parseInput(promptPreviewSchema, { system, input });
+    p = parseInput(promptCompareSchema, input);
   } catch (err) {
     return { ok: false, error: friendly(err) };
   }
-  return withAiActionLimit(userId, "prompt_test", null, async () => {
+
+  let message: string;
+  const src = p.source;
+  if (src.mode === "text") {
+    message = src.text;
+  } else if (p.kind === "summary") {
+    const [detail] = await db
+      .select({ jdText: detailsT.jdText })
+      .from(detailsT)
+      .where(and(eq(detailsT.leadId, src.leadId), eq(detailsT.userId, userId)));
+    if (!detail?.jdText?.trim()) return { ok: false, error: "This job has no description yet. Pick another job or paste text." };
+    message = detail.jdText;
+  } else if (p.kind === "score") {
+    if (!src.resumeId) return { ok: false, error: "Pick a résumé to score against." };
+    const built = await fitScoreMessage(userId, src.leadId, src.resumeId);
+    if (!built.ok) return built;
+    message = built.message;
+  } else {
+    if (!src.contactId) return { ok: false, error: "Pick a contact on this job, or paste text." };
+    const built = await draftMessage(userId, {
+      leadId: src.leadId,
+      contactId: src.contactId,
+      kind: src.messageType ?? "cold-outreach",
+      resumeId: src.resumeId,
+    });
+    if (!built.ok) return built;
+    message = built.message;
+  }
+
+  const kind = p.kind;
+  const theirs = await jobtivaPrompt(kind);
+  const run = async (prompt: string): Promise<CompareSide> => {
+    const started = Date.now();
     try {
-      const output = await aiComplete(userId, parsed.system, parsed.input, 500, { feature: "prompt_test" });
-      return { ok: true as const, output };
+      const raw = await aiComplete(userId, kind === "score" ? fitScoreSystem(prompt) : prompt, message, MAX_TOKENS_FOR[kind], {
+        feature: "prompt_test",
+        group: featureGroup(FEATURE_FOR[kind]),
+      });
+      const ms = Date.now() - started;
+      if (kind !== "score") return { ok: true, text: raw, ms };
+      const s = parseFitScore(raw);
+      return s ? { ok: true, text: s.rationale, score: s.score, ms } : { ok: false, error: "No score could be read from the reply." };
     } catch (err) {
-      return { ok: false as const, error: friendly(err) };
+      return { ok: false, error: friendly(err) };
     }
+  };
+
+  return withAiActionLimit(userId, "prompt_test", null, async () => {
+    const [mine, jobtiva] = await Promise.all([run(p.prompt), run(theirs)]);
+    // Both failing (AI down, allowance used up) gives the try back.
+    if (!mine.ok && !jobtiva.ok) return { ok: false as const, error: mine.error };
+    return { ok: true as const, mine, jobtiva };
   });
 }
 

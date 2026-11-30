@@ -1,4 +1,5 @@
-// Shapes for admin's prompt comparison (actions/admin-prompt-compare.ts). Client-safe.
+// Shapes for prompt comparison: admin (actions/admin-prompt-compare.ts) and
+// users in Settings → AI prompts (comparePromptAction in actions/ai.ts). Client-safe.
 
 export type CompareKind = "summary" | "draft" | "score";
 

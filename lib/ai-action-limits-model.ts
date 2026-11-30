@@ -4,7 +4,7 @@
 // Settings → AI. Client-safe.
 
 export const AI_ACTIONS = {
-  prompt_test: { label: "AI prompts: Test", period: "day", perJob: false, noun: "prompt tests" },
+  prompt_test: { label: "AI prompts: Compare", period: "day", perJob: false, noun: "prompt comparisons" },
   ats_check: { label: "Résumé ATS check", period: "day", perJob: false, noun: "ATS checks" },
   salary_insight: { label: "Salary insight", period: "week", perJob: true, noun: "salary estimates" },
   outreach_draft: { label: "Outreach draft", period: "week", perJob: true, noun: "drafts" },
