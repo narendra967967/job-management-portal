@@ -25,6 +25,7 @@ import { KIND_ICONS, KIND_ICON_KEYS, categoryIcon, kindIconKey, type KindIconKey
 import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
 import { InterviewModelPrices } from "@/components/admin/mock-interviews/interview-model-prices";
+import { InterviewPromptCompare } from "@/components/admin/mock-interviews/interview-prompt-compare";
 import type { AiPricesData } from "@/lib/admin/ai-prices-data";
 import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
@@ -683,6 +684,7 @@ function Prompts({ s, set }: SectionProps) {
     { key: "evaluation", label: "Evaluation" },
   ];
   const error = items.find((i) => s.prompts[i.key].trim().length < 20) ? "Each prompt needs at least 20 characters." : "";
+  const [comparing, setComparing] = useState<keyof ModuleSettings["prompts"] | null>(null);
   return (
     <section className={cardCls}>
       <div className="flex items-center gap-2">
@@ -700,18 +702,29 @@ function Prompts({ s, set }: SectionProps) {
             />
             <span className="flex items-center justify-between text-[11px] text-muted-foreground">
               <span>{s.prompts[key].length}/4000</span>
-              <button
-                type="button"
-                onClick={() => set("prompts", { ...s.prompts, [key]: DEFAULT_PROMPTS[key] })}
-                className="min-h-11 text-primary hover:underline sm:min-h-0"
-              >
-                Reset to default
-              </button>
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setComparing(key)}
+                  disabled={s.prompts[key].trim().length < 20}
+                  className="min-h-11 font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline sm:min-h-0"
+                >
+                  Compare
+                </button>
+                <button
+                  type="button"
+                  onClick={() => set("prompts", { ...s.prompts, [key]: DEFAULT_PROMPTS[key] })}
+                  className="min-h-11 text-primary hover:underline sm:min-h-0"
+                >
+                  Reset to default
+                </button>
+              </span>
             </span>
           </Field>
         ))}
       </div>
       <Save error={error} payload={() => ({ section: "prompts", ...s.prompts })} />
+      <InterviewPromptCompare key={comparing ?? "closed"} kind={comparing} prompt={comparing ? s.prompts[comparing] : ""} onClose={() => setComparing(null)} />
     </section>
   );
 }

@@ -294,6 +294,35 @@ async function main() {
   if (!cfg || !gw || !u || !other || !freePlan) throw new Error("missing module settings / gateway / test users / Free plan");
   const settings = await getModuleSettings();
   CATEGORY = settings.categories[0];
+
+  // Module settings → Prompts → Compare: admin-only, fictional samples, same requests as a real interview.
+  {
+    const P = await import("../../lib/mock-interviews/prompts.ts");
+    const { COMPARE_SAMPLES } = await import("../../lib/mock-interviews/compare-samples.ts");
+    const actionFile = "actions/admin-interview-prompt-compare.ts";
+    const action = readFileSync(actionFile, "utf8");
+    const engine = readFileSync("lib/mock-interviews/engine.ts", "utf8");
+    const g = unguardedActions(actionFile);
+    check("Q1", "interview prompt Compare is admin-only", g.total === 1 && g.unguarded.length === 0, g.unguarded.join(", "));
+    const v = { role: "Analyst", industry: "Banking and finance", category: "HR interview", difficulty: "Easy", question_count: 3, topics: P.NO_TOPICS, resume: "R", job_description: "J", career_profile: "", company: "Acme" };
+    const plan = [{ no: 1, question: "Q one" }];
+    const sameStrings =
+      P.planSystem("Plan {{role}}", v, 3, []) === `${P.fillPrompt("Plan {{role}}", v)}\n\n${P.planFormat(3, [])}` &&
+      P.turnSystem("Ask {{role}}", v, plan) === `${P.fillPrompt("Ask {{role}}", v)}\n\n${P.companyNote("Acme")}\n\nThe planned questions:\n1. Q one\n\n${P.turnRules(P.MAX_FOLLOW_UPS)}` &&
+      P.evaluationUser(v, "T") === `${P.materialBlock(v)}\n\nTranscript:\n\nT`;
+    const shared = ["planSystem(", "turnSystem(", "evaluationSystem(", "evaluationUser(", "INTERVIEW_CALLS."].every((n) => engine.includes(n) && action.includes(n));
+    check("Q2", "Compare builds each request exactly like a real interview", sameStrings && shared && !engine.includes("fillPrompt("));
+    check("Q3", "Compare saves nothing and never reads a real interview", !/\.insert\(|\.update\(|\.delete\(|aiInterviews|aiInterviewMessages|addUsage|from "@\/lib\/db"/.test(action));
+    const wellFormed = COMPARE_SAMPLES.every(
+      (s) =>
+        s.messages[0]?.sender === "ai" &&
+        s.messages.at(-1)?.sender === "candidate" &&
+        s.messages.every((m) => (m.questionNo ?? 0) <= s.plan.length) &&
+        s.messages.filter((m) => m.sender === "candidate").length >= 3 &&
+        s.messages.every((m, n) => n === 0 || m.sender !== s.messages[n - 1].sender),
+    );
+    check("Q4", "sample interviews alternate turns and only use their own planned questions", wellFormed, `${COMPARE_SAMPLES.length} samples`);
+  }
   const tempPlanIds: string[] = [];
   // Invoices (docs/invoices/spec.md): every paid order gets an invoice and a
   // number from its series, and paying needs billing details. Keep the

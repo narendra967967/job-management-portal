@@ -14,20 +14,23 @@ import { getModuleSettings } from "./config";
 import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview";
 import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type PlannedQuestion } from "./model";
 import {
-  evaluationFormat,
   evaluationSchema,
-  fillPrompt,
+  evaluationSystem,
+  evaluationUser,
+  INTERVIEW_CALLS,
   materialBlock,
+  MAX_FOLLOW_UPS,
   NO_COMPANY,
   NO_TOPICS,
-  companyNote,
   parseJsonObject,
-  planFormat,
+  planMaxTokens,
   planSchema,
+  planSystem,
   toWriting,
+  transcriptText,
   turnNote,
-  turnRules,
   turnSchema,
+  turnSystem,
   type PromptValues,
 } from "./prompts";
 
@@ -50,7 +53,7 @@ export const DISCONNECT_SEC = 45;
  * DISCONNECT_SEC. Coming back after this long counts the gap as time away.
  */
 export const AWAY_SHOWN_SEC = 20;
-const MAX_FOLLOW_UPS = 2;
+
 
 
 type Row = typeof aiInterviews.$inferSelect;
@@ -249,14 +252,13 @@ async function writePlan(i: Row): Promise<PlannedQuestion[]> {
   const s = await getModuleSettings();
   const count = plannedQuestions(i.durationMin, i.settings.minutesPerQuestion);
   const values = await promptValuesWithProfile(i, null);
-  const system = `${fillPrompt(s.prompts.questionPlan, values)}\n\n${planFormat(count, i.topics)}`;
+  const system = planSystem(s.prompts.questionPlan, values, count, i.topics);
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await moduleAiChat(system, [{ role: "user", content: materialBlock(values) }], Math.min(4000, 400 + count * 160), {
+      const r = await moduleAiChat(system, [{ role: "user", content: materialBlock(values) }], planMaxTokens(count), {
         json: true,
-        temperature: 0.6,
-        timeoutMs: 90_000,
+        ...INTERVIEW_CALLS.plan,
         feature: "interview_plan",
         userId: i.userId,
       });
@@ -476,14 +478,11 @@ async function interviewerTurn(i: Row, plan: PlannedQuestion[], history: ChatTur
     wrappingUp,
     minutesLeft: Math.max(0, Math.round((i.durationMin * 60 - i.activeSeconds) / 60)),
   };
-  const planText = plan.map((q) => `${q.no}. ${q.question}`).join("\n");
   // The system prompt and earlier turns stay identical from turn to turn, so
   // the provider can serve them from its cache; only the note on the latest
   // answer changes. The whole conversation is sent (an hour is ~60 messages):
   // trimming its start would change the prefix and lose the cache.
-  const turnValues = promptValues(i, plan);
-  const note = companyNote(turnValues.company);
-  const system = `${fillPrompt(s.prompts.interviewer, turnValues)}${note ? `\n\n${note}` : ""}\n\nThe planned questions:\n${planText}\n\n${turnRules(MAX_FOLLOW_UPS)}`;
+  const system = turnSystem(s.prompts.interviewer, promptValues(i, plan), plan);
   const turns = history.slice(-120);
   const last = turns.at(-1);
   if (last?.role === "user") turns[turns.length - 1] = { ...last, content: `${last.content}\n\n${turnNote(state)}` };
@@ -491,7 +490,8 @@ async function interviewerTurn(i: Row, plan: PlannedQuestion[], history: ChatTur
   let decision: Decision | null = null;
   for (let attempt = 0; attempt < 2 && !decision; attempt++) {
     try {
-      const r = await moduleAiChat(system, turns, 500, { json: true, temperature: 0.5, timeoutMs: 45_000, feature: "interview_turn", userId: i.userId });
+      const { maxTokens, ...call } = INTERVIEW_CALLS.turn;
+      const r = await moduleAiChat(system, turns, maxTokens, { json: true, ...call, feature: "interview_turn", userId: i.userId });
       await addUsage(db, i.id, r);
       decision = turnSchema.parse(parseJsonObject(r.text));
     } catch (err) {
@@ -681,18 +681,17 @@ export async function evaluateInterview(id: string): Promise<boolean> {
 
   const msgs = await db.select().from(aiInterviewMessages).where(eq(aiInterviewMessages.interviewId, id)).orderBy(asc(aiInterviewMessages.seq));
   if (!msgs.some((m) => m.sender === "candidate")) return false;
-  const transcript = msgs
-    .map((m) => (m.sender === "ai" ? `Interviewer${m.questionNo ? ` (question ${m.questionNo})` : ""}: ${m.text}` : `Candidate: ${m.text}`))
-    .join("\n\n");
+  const transcript = transcriptText(msgs);
   const s = await getModuleSettings();
   const values = await promptValuesWithProfile(i, i.questionPlan);
-  const system = `${fillPrompt(s.prompts.evaluation, values)}\n\n${evaluationFormat()}`;
-  const user = `${materialBlock(values)}\n\nTranscript:\n\n${transcript.slice(0, 60_000)}`;
+  const system = evaluationSystem(s.prompts.evaluation, values);
+  const user = evaluationUser(values, transcript);
 
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const r = await moduleAiChat(system, [{ role: "user", content: user }], 3500, { json: true, temperature: 0.2, timeoutMs: 120_000, feature: "interview_report", userId: i.userId });
+      const { maxTokens, ...call } = INTERVIEW_CALLS.report;
+      const r = await moduleAiChat(system, [{ role: "user", content: user }], maxTokens, { json: true, ...call, feature: "interview_report", userId: i.userId });
       await addUsage(db, id, r);
       const e = evaluationSchema.parse(parseJsonObject(r.text));
       const overall = overallScore(e.scores, i.settings.weights);

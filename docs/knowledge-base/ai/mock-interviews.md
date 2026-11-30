@@ -2,7 +2,7 @@
 title: AI mock interviews (Module settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: mock interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings
+keywords: mock interview, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Module settings** and **AI interviews**. Interviewers, Bookings and Payouts are for the expert interview release and show "soon".
@@ -37,14 +37,26 @@ Each section has its own **Save changes** button and only saves that section.
 | Section | What it sets |
 |---|---|
 | Availability | Open or Coming soon for AI interviews and for expert interviews. Changing the AI switch asks you to confirm. Interviewer applications and Pause new bookings are for the expert interview release |
-| AI service | The Mock interviews AI keys (primary and backup, with a model each), the same card as in Settings → AI, and what the provider charges in ₹ per million input and output tokens. See the AI keys article for how the backup takes over and what **Test key** shows |
+| AI service | The Mock interviews AI keys (primary and backup, with a model each), the same card as in Settings → AI, and below it the price of each key's model, read from Settings → AI model prices (read only here, with the same **Update now**). See the AI keys article for how the backup takes over and what **Test key** shows |
 | Interview rules | Kinds of interview, the lengths candidates can pick (15, 30, 45, 60 minutes), minutes per question (sets how many questions are planned), wrap-up extension, **Time away allowed** (in total, across every disconnection) and the pace grace period |
 | Pricing | A rate per minute for Easy, Medium and Hard, each with its own discount switch and percentage. The preview shows what each length costs |
 | Bookings | How many days a booking stays valid, and how many days before expiry the reminder goes out (0 sends none) |
 | Scoring | The weight of each of the five skills in the overall score. They must add up to 100% |
-| Prompts | The question plan, interviewer and evaluation prompts. **Reset to default** puts the built-in wording back |
+| Prompts | The question plan, interviewer and evaluation prompts. **Reset to default** puts the built-in wording back, and **Compare** tries the wording in the box against the built-in one (below) |
 
 **Kinds of interview** should all be rounds that work as a spoken one-on-one conversation, because that's what the interviewer does: no code editor, whiteboard or uploads during the interview. Coding, System design, Data analytics and Case study were taken out on November 24, 2026 for that reason. The list for new environments is HR interview, Recruiter screen, Behavioral interview, Managerial interview, Technical concepts, Product management, Project management, Leadership, Stakeholder and client communication, Sales and account management, Customer success and support, Guesstimates and problem-solving, Salary and offer discussion, and Final round. The name is passed to the interviewer as written, so a descriptive name gets better questions. Each kind shows with an icon on the booking form and the public page. Tap a kind's icon in Interview rules to choose another from the picker, and pick one with the button beside **Add a kind of interview** when adding a new kind, then **Save changes**. A kind without a chosen icon uses its built-in default, or a speech bubble for one you added. The built-in kinds also come with suggested topics; a kind you add gets the general topics.
+
+### Comparing an interview prompt with the built-in one
+
+Each prompt in Module settings → Prompts has a **Compare** link (grayed out under 20 characters). It runs the built-in prompt and whatever is in the box, saved or not, side by side, on a **sample interview**. Both get exactly what a real interview would send, built by the same code, on the Mock interviews key, so the only difference is the prompt. Nothing is saved, and no real interview is touched.
+
+The samples are made up, never real candidates' interviews, because admins don't see interview transcripts. There are three: a data analyst with strong answers, the same job and questions with weak answers, and a customer success manager with mixed answers.
+
+- **Question plan** shows each side's opening and planned questions, with topics and tips.
+- **Interviewer** replays one moment: pick an answer in **Reply to** and see what each prompt says next (Follow-up, Next question or Ends the interview). The candidate's answer is shown above the results.
+- **Evaluation** shows each side's overall score (with the current Scoring weights), the five scores, the strengths and what to improve (tap one for the full text) and how many questions it marked missed. Each sample says roughly where a fair report should land. Run both data analyst samples: a good evaluation prompt scores them far apart.
+
+**Run again** adds runs, up to three, and evaluations show each side's average and spread. Each run is two AI calls on the Mock interviews key, listed in AI usage as **Interview prompt comparison**, and a report run costs about as much as a real report.
 
 **Changes never touch existing bookings.** When a candidate books, the booking keeps a copy of the timing rules, its level's price and the weights in force at that moment. So raising a price or changing the wrap-up time only affects bookings made after you save.
 

@@ -147,6 +147,47 @@ export const turnSchema = z.object({
   message: z.string().trim().min(1).max(1500),
 });
 
+/* ---------------- the requests, shared by the interview and Compare ---------------- */
+
+/** Most follow-ups on one planned question (unlimited once the plan is done). */
+export const MAX_FOLLOW_UPS = 2;
+
+/** Call settings per step: the real interview and Module settings → Prompts → Compare use the same. */
+export const INTERVIEW_CALLS = {
+  plan: { temperature: 0.6, timeoutMs: 90_000 },
+  turn: { temperature: 0.5, timeoutMs: 45_000, maxTokens: 500 },
+  report: { temperature: 0.2, timeoutMs: 120_000, maxTokens: 3500 },
+} as const;
+
+export const planMaxTokens = (count: number) => Math.min(4000, 400 + count * 160);
+
+/** The question plan's system prompt: the admin's wording, then the reply format. Its user message is materialBlock(). */
+export function planSystem(prompt: string, v: PromptValues, count: number, topics: string[]): string {
+  return `${fillPrompt(prompt, v)}\n\n${planFormat(count, topics)}`;
+}
+
+/** The interviewer's system prompt for every turn. */
+export function turnSystem(prompt: string, v: PromptValues, plan: { no: number; question: string }[]): string {
+  const note = companyNote(v.company);
+  const planText = plan.map((q) => `${q.no}. ${q.question}`).join("\n");
+  return `${fillPrompt(prompt, v)}${note ? `\n\n${note}` : ""}\n\nThe planned questions:\n${planText}\n\n${turnRules(MAX_FOLLOW_UPS)}`;
+}
+
+/** The report's system prompt. */
+export function evaluationSystem(prompt: string, v: PromptValues): string {
+  return `${fillPrompt(prompt, v)}\n\n${evaluationFormat()}`;
+}
+
+/** The report's user message: the material, then the transcript. */
+export function evaluationUser(v: PromptValues, transcript: string): string {
+  return `${materialBlock(v)}\n\nTranscript:\n\n${transcript.slice(0, 60_000)}`;
+}
+
+/** The transcript as the report reads it. */
+export function transcriptText(msgs: { sender: string; questionNo: number | null; text: string }[]): string {
+  return msgs.map((m) => (m.sender === "ai" ? `Interviewer${m.questionNo ? ` (question ${m.questionNo})` : ""}: ${m.text}` : `Candidate: ${m.text}`)).join("\n\n");
+}
+
 /* ---------------- 3. evaluation ---------------- */
 
 const point = z.object({ headline: z.string().trim().min(1).max(90), detail: z.string().trim().min(1).max(1200) });
