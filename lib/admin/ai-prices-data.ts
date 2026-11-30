@@ -38,10 +38,18 @@ export interface UnpricedModel {
   calls: number;
 }
 
+/** A model the Mock interviews AI keys run on (Module settings → AI service shows their prices). */
+export interface InterviewModel {
+  slot: "primary" | "backup";
+  provider: AiProvider;
+  model: string;
+}
+
 export interface AiPricesData {
   rows: AiPriceRow[];
   unpriced: UnpricedModel[];
   sync: AiPriceSyncStatus;
+  interviewModels: InterviewModel[];
 }
 
 export async function loadAiPrices(): Promise<AiPricesData> {
@@ -54,7 +62,9 @@ export async function loadAiPrices(): Promise<AiPricesData> {
       .where(gte(aiUsageLog.createdAt, since))
       .groupBy(aiUsageLog.provider, aiUsageLog.model)
       .orderBy(desc(sql`count(*)`)),
-    db.select({ area: aiKeys.area, provider: aiKeys.provider, models: aiKeys.models, key: sql<boolean>`${aiKeys.keyCiphertext} is not null` }).from(aiKeys),
+    db
+      .select({ area: aiKeys.area, slot: aiKeys.slot, provider: aiKeys.provider, models: aiKeys.models, key: sql<boolean>`${aiKeys.keyCiphertext} is not null` })
+      .from(aiKeys),
     db.select().from(aiPriceSync).where(eq(aiPriceSync.id, "app")),
   ]);
   const priced = new Set(rows.map((r) => `${r.provider}:${r.model}`));
@@ -73,7 +83,12 @@ export async function loadAiPrices(): Promise<AiPricesData> {
       if (!priced.has(k) && !unpriced.has(k)) unpriced.set(k, { provider: c.provider, model, calls: 0 });
     }
   }
+  const interviewModels: InterviewModel[] = keys
+    .filter((c) => c.key && c.area === "interviews" && (c.slot === "primary" || c.slot === "backup"))
+    .map((c) => ({ slot: c.slot as InterviewModel["slot"], provider: c.provider, model: c.models?.default?.trim() || AI_PROVIDER_DEFAULT_MODEL[c.provider] }))
+    .sort((a, b) => (a.slot === b.slot ? 0 : a.slot === "primary" ? -1 : 1));
   return {
+    interviewModels,
     rows: rows.map((r) => ({
       provider: r.provider,
       model: r.model,

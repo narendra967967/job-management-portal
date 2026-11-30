@@ -303,11 +303,6 @@ export interface ModuleSettings {
   humanState: PartState;
   applicationsOpen: boolean;
   pauseBookings: boolean;
-  /** What the provider charges, in paise per million tokens (admin-set). */
-  inputCostPerMTokPaise: number;
-  /** Cached input; 0 means charge it at the input price. */
-  cachedInputCostPerMTokPaise: number;
-  outputCostPerMTokPaise: number;
   categories: string[];
   /** Icon key admin chose per kind (components/mock-interviews/category-icons.ts); missing = the default. */
   categoryIcons: Record<string, string>;

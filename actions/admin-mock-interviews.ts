@@ -41,13 +41,8 @@ const sectionSchema = z.discriminatedUnion("section", [
     applicationsOpen: z.boolean(),
     pauseBookings: z.boolean(),
   }),
-  z.object({
-    // Token prices only: the keys and models are saved by actions/admin-ai-keys.ts.
-    section: z.literal("ai"),
-    inputCostPerMTokPaise: whole(0, 10_000_000, "Input token price"),
-    cachedInputCostPerMTokPaise: whole(0, 10_000_000, "Cached input token price"),
-    outputCostPerMTokPaise: whole(0, 10_000_000, "Output token price"),
-  }),
+  // AI service has nothing to save here: the keys and models are saved by
+  // actions/admin-ai-keys.ts, and prices live in Settings → AI model prices.
   z.object({
     section: z.literal("rules"),
     categories: z
@@ -100,11 +95,6 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     case "availability":
       Object.assign(next, { aiState: v.aiState, humanState: v.humanState, applicationsOpen: v.applicationsOpen, pauseBookings: v.pauseBookings });
       break;
-    case "ai":
-      next.inputCostPerMTokPaise = v.inputCostPerMTokPaise;
-      next.cachedInputCostPerMTokPaise = v.cachedInputCostPerMTokPaise;
-      next.outputCostPerMTokPaise = v.outputCostPerMTokPaise;
-      break;
     case "rules": {
       const seen = new Set<string>();
       const categories = v.categories.filter((c) => !seen.has(c.toLowerCase()) && seen.add(c.toLowerCase()));
@@ -143,9 +133,6 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     humanState: next.humanState,
     applicationsOpen: next.applicationsOpen,
     pauseBookings: next.pauseBookings,
-    aiInputCostPerMTokPaise: next.inputCostPerMTokPaise,
-    aiCachedInputCostPerMTokPaise: next.cachedInputCostPerMTokPaise,
-    aiOutputCostPerMTokPaise: next.outputCostPerMTokPaise,
     categories: next.categories,
     categoryIcons: next.categoryIcons,
     durations: next.durations,

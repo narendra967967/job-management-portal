@@ -216,7 +216,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
         <InfoTip label="About AI usage">
           One line per AI call: which feature made it, whose key paid, the model, tokens, how long it took and whether it
           worked. Never the prompt or the answer. Kept for {keepDays} days (Settings → Data retention). Cost is an estimate from
-          Settings → AI model prices (the Mock interviews key uses its Module settings prices); calls on a user&apos;s own key
+          Settings → AI model prices (the Mock interviews key too); calls on a user&apos;s own key
           are paid by that user.
         </InfoTip>
       </div>

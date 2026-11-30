@@ -71,7 +71,7 @@ Picking **Other** as the industry on the booking form asks which one. The AI and
 
 An interview that ends with no answers at all (ended straight away, or never resumed) has nothing to score and no report. Here it shows as **Failed**, so you can give it back. The candidate sees it as **Ended before answering**, with a Book again button. An interview stopped by a problem on our side (the AI not answering) shows to the candidate as **Stopped by a problem**, with a link to support.
 
-Every AI call adds its tokens to the interview, and the cost uses the token prices in AI service at that moment.
+Every AI call adds its tokens to the interview, and its cost comes from Settings → AI model prices for the model that call ran on, at that moment. That's the same price AI usage logs the call at. A model with no price adds no cost, and Module settings → AI service warns about it. (Before November 30, 2026 the cost used three token prices typed into Module settings.)
 
 ## The upkeep job
 

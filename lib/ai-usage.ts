@@ -1,8 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/db";
-import { aiModelPrices, aiUsageLog, mockInterviewConfig } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { aiModelPrices, aiUsageLog } from "@/db/schema";
 import { aiCostPaise, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
 import { addFreeTokens } from "@/lib/ai-allowance";
 import type { AiProvider } from "@/lib/types";
@@ -34,27 +33,16 @@ export interface AiUsageEntry {
 type Price = { inputPerMTok: number; cachedPerMTok: number; outputPerMTok: number };
 
 // Prices change rarely; read them at most once a minute per server.
-let cache: { at: number; models: Map<string, Price>; modulePrice: Price | null } | null = null;
+let cache: { at: number; models: Map<string, Price> } | null = null;
 const PRICE_TTL_MS = 60_000;
 
 async function prices() {
   if (cache && Date.now() - cache.at < PRICE_TTL_MS) return cache;
-  const [rows, [m]] = await Promise.all([
-    db.select().from(aiModelPrices),
-    db
-      .select({
-        input: mockInterviewConfig.aiInputCostPerMTokPaise,
-        cached: mockInterviewConfig.aiCachedInputCostPerMTokPaise,
-        output: mockInterviewConfig.aiOutputCostPerMTokPaise,
-      })
-      .from(mockInterviewConfig)
-      .where(eq(mockInterviewConfig.id, "app")),
-  ]);
+  const rows = await db.select().from(aiModelPrices);
   const models = new Map<string, Price>(
     rows.map((r) => [`${r.provider}:${r.model}`, { inputPerMTok: r.inputPerMTokPaise, cachedPerMTok: r.cachedPerMTokPaise, outputPerMTok: r.outputPerMTokPaise }]),
   );
-  const modulePrice = m && (m.input > 0 || m.output > 0) ? { inputPerMTok: m.input, cachedPerMTok: m.cached, outputPerMTok: m.output } : null;
-  cache = { at: Date.now(), models, modulePrice };
+  cache = { at: Date.now(), models };
   return cache;
 }
 
@@ -63,11 +51,11 @@ export function clearAiPriceCache() {
   cache = null;
 }
 
-/** The estimated cost of a call in paise, or null when its model has no price.
- *  The Mock interviews key uses Module settings' prices, like the interviews do. */
-export async function estimateCostPaise(e: Pick<AiUsageEntry, "keyKind" | "provider" | "model" | "tokensIn" | "tokensCached" | "tokensOut">): Promise<number | null> {
-  const p = await prices();
-  const price = e.keyKind === "module" ? (p.modulePrice ?? p.models.get(`${e.provider}:${e.model}`)) : p.models.get(`${e.provider}:${e.model}`);
+/** The estimated cost of a call in paise, from Settings → AI model prices for
+ *  the model it ran on, or null when that model has no price. Every key uses
+ *  this list, the Mock interviews key and each interview's own cost included. */
+export async function estimateCostPaise(e: Pick<AiUsageEntry, "provider" | "model" | "tokensIn" | "tokensCached" | "tokensOut">): Promise<number | null> {
+  const price = (await prices()).models.get(`${e.provider}:${e.model}`);
   return price ? aiCostPaise(e, price) : null;
 }
 

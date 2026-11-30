@@ -37,7 +37,7 @@ const PROVIDERS = Object.entries(AI_PROVIDER_LABELS) as [AiProvider, string][];
 
 const AREA_INFO: Record<AiArea, string> = {
   app: "Runs every AI feature for users (job summaries, fit scores, drafts, salary insight, the résumé check, reading forwarded alerts, Add with AI) and the admin AI tools. Each group of features can use its own model, so cheap work runs on a cheap model.",
-  interviews: "Runs AI mock interviews: the question plan, the interviewer and the report. Also editable in Mock interviews → Module settings; both places change the same settings. Token prices stay in Module settings.",
+  interviews: "Runs AI mock interviews: the question plan, the interviewer and the report. Also editable in Mock interviews → Module settings; both places change the same settings. Prices come from Settings → AI model prices.",
 };
 
 type Draft = { provider: AiProvider; key: string; remove: boolean };

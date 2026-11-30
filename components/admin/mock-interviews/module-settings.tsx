@@ -24,6 +24,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/a
 import { KIND_ICONS, KIND_ICON_KEYS, categoryIcon, kindIconKey, type KindIconKey } from "@/components/mock-interviews/category-icons";
 import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
+import { InterviewModelPrices } from "@/components/admin/mock-interviews/interview-model-prices";
+import type { AiPricesData } from "@/lib/admin/ai-prices-data";
 import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
   AI_DURATIONS,
@@ -61,7 +63,17 @@ const cardCls = "rounded-2xl border bg-card p-4 md:p-5";
 const textareaCls =
   "min-h-32 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function ModuleSettingsClient({ initial, section, aiArea }: { initial: ModuleSettings; section?: string; aiArea: AiAreaSettings }) {
+export function ModuleSettingsClient({
+  initial,
+  section,
+  aiArea,
+  prices,
+}: {
+  initial: ModuleSettings;
+  section?: string;
+  aiArea: AiAreaSettings;
+  prices: AiPricesData;
+}) {
   const router = useRouter();
   const fromUrl = (section ?? null) as SectionId | null;
   const [active, setActive] = useState<SectionId>(SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as SectionId) : "availability");
@@ -101,7 +113,7 @@ export function ModuleSettingsClient({ initial, section, aiArea }: { initial: Mo
             <div className="space-y-4">
               {/* The same keys as admin Settings → AI (central AI D2). */}
               <AiAreaCard area="interviews" initial={aiArea} />
-              <AiService s={s} set={set} />
+              <InterviewModelPrices initial={prices} />
             </div>
           )}
           {active === "rules" && <Rules s={s} set={set} />}
@@ -256,57 +268,6 @@ function Availability({ s, set }: SectionProps) {
           setConfirm(null);
           if (v) void apply({ aiState: v }, v === "open" ? "AI interviews are open" : "AI interviews now show Coming soon");
         }}
-      />
-    </section>
-  );
-}
-
-/* ---------------- AI service ---------------- */
-
-/** ₹ per million tokens, edited in rupees and stored in paise. */
-function TokenPrice({ label, paise, onChange }: { label: string; paise: number; onChange: (paise: number) => void }) {
-  const bad = !Number.isFinite(paise) || paise < 0 || paise > 10_000_000;
-  return (
-    <Field label={label} hint={bad ? "Between ₹0 and ₹1,00,000" : "₹ per million tokens"}>
-      <div className="flex items-center gap-1.5">
-        <span className="text-sm text-muted-foreground">₹</span>
-        <Input
-          type="number"
-          min={0}
-          step={0.01}
-          value={Number.isFinite(paise) ? paise / 100 : ""}
-          onChange={(e) => onChange(e.target.value === "" ? NaN : Math.round(Number(e.target.value) * 100))}
-          aria-invalid={bad}
-          className="h-11 w-32 sm:h-9"
-        />
-      </div>
-    </Field>
-  );
-}
-
-function AiService({ s, set }: SectionProps) {
-  const priceBad = [s.inputCostPerMTokPaise, s.cachedInputCostPerMTokPaise, s.outputCostPerMTokPaise].some((p) => !Number.isFinite(p) || p < 0 || p > 10_000_000);
-  return (
-    <section className={cardCls}>
-      <h2 className="flex items-center gap-1.5 text-base font-semibold">
-        AI token prices
-        <InfoTip label="About token prices">
-          Copy them from your provider&apos;s price list, in rupees. Cached input is the part of each request the provider has seen recently and charges less for; leave it at 0 to charge it at the input price. Admin → AI interviews works out each interview&apos;s AI cost from the tokens it used and these prices.
-        </InfoTip>
-      </h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <TokenPrice label="Input tokens" paise={s.inputCostPerMTokPaise} onChange={(v) => set("inputCostPerMTokPaise", v)} />
-        <TokenPrice label="Cached input tokens" paise={s.cachedInputCostPerMTokPaise} onChange={(v) => set("cachedInputCostPerMTokPaise", v)} />
-        <TokenPrice label="Output tokens" paise={s.outputCostPerMTokPaise} onChange={(v) => set("outputCostPerMTokPaise", v)} />
-      </div>
-      <Save
-        error={priceBad ? "Fix the token prices marked in red." : ""}
-        payload={() => ({
-          section: "ai",
-          inputCostPerMTokPaise: s.inputCostPerMTokPaise,
-          cachedInputCostPerMTokPaise: s.cachedInputCostPerMTokPaise,
-          outputCostPerMTokPaise: s.outputCostPerMTokPaise,
-        })}
       />
     </section>
   );

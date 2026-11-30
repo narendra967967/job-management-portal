@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { aiInterviewEvents, aiInterviewMessages, aiInterviews, interviewEvaluations, user } from "@/db/schema";
 import { moduleAiChat, MODULE_AI_NOT_CONFIGURED, type ChatTurn, type ModuleAiResult } from "@/lib/ai";
+import { estimateCostPaise } from "@/lib/ai-usage";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
 import { absoluteUrl } from "@/lib/site-url";
@@ -126,13 +127,11 @@ async function answersOf(x: Exec, interviewId: string): Promise<number> {
   return r?.n ?? 0;
 }
 
-/** Add an AI call's tokens and cost (admin's token prices) to the interview. */
+/** Add an AI call's tokens and cost to the interview. The cost comes from
+ *  Settings → AI model prices for the model the call ran on, the same price AI
+ *  usage logs it at; a model with no price adds nothing (Module settings warns). */
 async function addUsage(x: Exec, interviewId: string, r: Pick<ModuleAiResult, "tokensIn" | "tokensCached" | "tokensOut" | "provider" | "model">) {
-  const s = await getModuleSettings();
-  // Cached input is charged at its own (lower) price; 0 means the input price.
-  const cachedPrice = s.cachedInputCostPerMTokPaise || s.inputCostPerMTokPaise;
-  const fresh = Math.max(0, r.tokensIn - r.tokensCached);
-  const cost = (fresh * s.inputCostPerMTokPaise + r.tokensCached * cachedPrice + r.tokensOut * s.outputCostPerMTokPaise) / 1_000_000;
+  const cost = (await estimateCostPaise(r)) ?? 0;
   await x
     .update(aiInterviews)
     .set({

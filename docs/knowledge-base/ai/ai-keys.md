@@ -12,7 +12,7 @@ Every AI feature in the app runs on keys set here; users don't bring their own. 
 | App AI | Every user feature (job summaries, fit scores, outreach drafts, salary insight, the résumé check, reading forwarded alerts, Add with AI, interview topic suggestions) and the admin tools (the knowledge base assistant, the model price lookup) |
 | Mock interviews AI | The question plan, the interviewer and the report of each AI interview |
 
-The Mock interviews AI card also appears in Mock interviews → Module settings → AI service. Both places change the same keys, so edit whichever is handy. The interview token prices stay in Module settings.
+The Mock interviews AI card also appears in Mock interviews → Module settings → AI service. Both places change the same keys, so edit whichever is handy. Interview AI prices come from Settings → AI model prices, like every other key's; Module settings → AI service only shows the rows for the interview models.
 
 ## Primary and backup
 

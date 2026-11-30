@@ -1412,8 +1412,8 @@ export const aiActionUses = pgTable(
 );
 
 /** What a model costs, set by admin (Settings → AI model prices), in paise per
- *  million tokens, to estimate the cost of AI calls on every key. The Mock
- *  interviews module key keeps its own prices in Module settings. */
+ *  million tokens, to estimate the cost of AI calls on every key. The
+ *  Mock interviews key and each interview's own cost use this list too. */
 export const aiModelPrices = pgTable(
   "ai_model_prices",
   {
@@ -2022,8 +2022,8 @@ export const mockInterviewConfig = pgTable(
     applicationsOpen: boolean("applications_open").notNull().default(false),
     pauseBookings: boolean("pause_bookings").notNull().default(false),
     // The module's AI keys are the Mock interviews AI keys in ai_keys (central AI).
-    // What the provider charges, set by admin, in paise per million tokens. AI
-    // cost per interview = tokens x these (0 until set).
+    // UNUSED since 2026-11-30: interview AI cost now comes from ai_model_prices.
+    // Kept so a rollback to the previous build still works; drop in a later release.
     aiInputCostPerMTokPaise: integer("ai_input_cost_per_mtok_paise").notNull().default(0),
     aiOutputCostPerMTokPaise: integer("ai_output_cost_per_mtok_paise").notNull().default(0),
     // Input the provider served from its cache (much cheaper). 0 = charge it at the input price.

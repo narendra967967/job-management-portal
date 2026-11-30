@@ -373,6 +373,33 @@ if (first) {
   check("U3", "a model with a price gets an estimated cost; one without gets none", priced === 2 + 2 && unpriced === null, `${priced} / ${unpriced}`);
 }
 {
+  // Interviews are costed from the same price list as AI usage (one source of prices).
+  const usage = read("lib/ai-usage.ts");
+  const engine = read("lib/mock-interviews/engine.ts");
+  const addUsage = engine.split("async function addUsage")[1]?.split("\n}\n")[0] ?? "";
+  check(
+    "U5",
+    "an interview's AI cost and AI usage use the same model price, from Settings → AI model prices",
+    /await estimateCostPaise\(r\)/.test(addUsage) && !/CostPerMTok/.test(addUsage) && !/mockInterviewConfig|modulePrice/.test(usage),
+  );
+  check(
+    "U6",
+    "Module settings no longer saves its own token prices",
+    !/section: z\.literal\("ai"\)/.test(read("actions/admin-mock-interviews.ts")) && !/CostPerMTok/.test(read("lib/mock-interviews/config.ts")),
+  );
+  const { loadAiPrices } = await import("../../lib/admin/ai-prices-data.ts");
+  const data = await loadAiPrices();
+  const keys = (await pool.query("select slot, provider, models from ai_keys where area = 'interviews' and key_ciphertext is not null")).rows as {
+    slot: string;
+    provider: string;
+    models: Record<string, string> | null;
+  }[];
+  const match =
+    data.interviewModels.length === keys.length &&
+    data.interviewModels.every((m) => keys.some((k) => k.slot === m.slot && k.provider === m.provider && (k.models?.default?.trim() || m.model) === m.model));
+  check("U7", "Module settings lists exactly the Mock interviews keys' models", match, data.interviewModels.map((m) => `${m.slot}:${m.provider}:${m.model}`).join(", ") || "no keys");
+}
+{
   // The interview blocks match a direct count.
   const { loadInterviewsDashboard } = await import("../../lib/admin/dashboard-interviews.ts");
   const to = new Date().toISOString().slice(0, 10);

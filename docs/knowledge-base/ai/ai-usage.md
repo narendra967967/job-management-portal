@@ -2,7 +2,7 @@
 title: AI usage page and AI model prices (cost per million tokens, by feature)
 category: AI
 summary: Monitoring → AI usage lists every AI call by section, feature and whose key paid, with tokens, failures and an estimated cost. Set each model's price per million tokens in Settings → AI model prices.
-keywords: ai cost, update prices, exchange rate, dollar rate, openrouter price list, ai estimate, openai bill, high bill, monthly bill, tokens, ai spend, analytics, ai calls, model price, set price, per million tokens, failed ai calls, which feature uses ai, own key cost
+keywords: ai cost, interview ai cost, interview token prices, module settings prices, update prices, exchange rate, dollar rate, openrouter price list, ai estimate, openai bill, high bill, monthly bill, tokens, ai spend, analytics, ai calls, model price, set price, per million tokens, failed ai calls, which feature uses ai, own key cost
 ---
 
 When the OpenAI or OpenRouter bill is high one month, **Monitoring → AI usage** is where to find out why. Every AI call the app makes leaves one line there: which feature made it, whose key paid, the model, the tokens in and out, how long it took, whether it worked and what it probably cost. The prompt and the answer are never kept, only those facts.
@@ -41,7 +41,9 @@ The **Source** column says where each price came from:
 
 A model the list doesn't have, and that AI couldn't price or that has no admin AI key to ask, is named in the box as **No price found**. Models that appear in the log or are set up on our keys without a price are listed under **No price yet**; click one to fill in its prices. Until a model has a price, its calls show **No price** and the cost boxes say how many were unpriced.
 
-A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses the prices in Mock interviews → Module settings instead, the same ones each interview's cost uses.
+A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses this list too, and so does each interview's own AI cost, so an interview's cost always matches its calls here. Until November 30, 2026, interviews used three prices typed into Module settings; interviews and calls logged before then keep the cost they were given.
+
+Mock interviews → Module settings → AI service shows the same dollar rate, last update and **Update now** (it's the same update job), plus a read-only table of the interview keys' models and their prices. If an interview model has no price, a warning there says so, because its calls would show no cost. Prices are only edited here in Settings.
 
 ## How long it's kept
 
