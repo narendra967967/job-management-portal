@@ -93,8 +93,8 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
       </label>
 
       <div className="space-y-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Password</span>
-        <PasswordInput className="h-11 bg-white/70" value={password} onChange={setPassword} autoComplete="new-password" />
+        <label htmlFor="signup-password" className="text-xs font-medium text-muted-foreground">Password</label>
+        <PasswordInput id="signup-password" className="h-11 bg-white/70" value={password} onChange={setPassword} autoComplete="new-password" />
         {password.length > 0 && (
           <ul className="mt-2 space-y-1">
             {rules.map((r) => {
@@ -113,8 +113,8 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
       </div>
 
       <div className="space-y-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Confirm password</span>
-        <PasswordInput className="h-11 bg-white/70" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        <label htmlFor="signup-confirm" className="text-xs font-medium text-muted-foreground">Confirm password</label>
+        <PasswordInput id="signup-confirm" className="h-11 bg-white/70" value={confirm} onChange={setConfirm} autoComplete="new-password" />
         {confirm.length > 0 && confirm !== password && (
           <p className="text-[11px] text-destructive">Passwords don&apos;t match.</p>
         )}

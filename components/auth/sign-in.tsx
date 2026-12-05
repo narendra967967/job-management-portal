@@ -199,12 +199,12 @@ export function LoginForm({
           <EmailField value={email} onChange={setEmail} />
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Password</span>
+              <label htmlFor="sign-in-password" className="text-xs font-medium text-muted-foreground">Password</label>
               <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline">
                 Forgot password?
               </Link>
             </div>
-            <PasswordInput className="h-11 bg-white/70" value={password} onChange={setPassword} autoComplete="current-password" />
+            <PasswordInput id="sign-in-password" className="h-11 bg-white/70" value={password} onChange={setPassword} autoComplete="current-password" />
           </div>
           <label className="flex min-h-11 items-center gap-2.5 text-xs text-muted-foreground select-none">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 rounded border-input accent-primary" />

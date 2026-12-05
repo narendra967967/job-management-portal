@@ -76,9 +76,9 @@ export function AdminSetPasswordForm({
         ) : (
           <form onSubmit={submit} className={card}>
             <div className="space-y-1.5">
-              <Label className="text-slate-200">New password</Label>
+              <Label htmlFor="admin-new-password" className="text-slate-200">New password</Label>
               <div className="relative">
-                <Input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={inputCls} />
+                <Input id="admin-new-password" type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={inputCls} />
                 <button
                   type="button"
                   onClick={() => setShow((s) => !s)}
@@ -101,8 +101,8 @@ export function AdminSetPasswordForm({
               </ul>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-slate-200">Type it again</Label>
-              <Input type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className={inputCls} />
+              <Label htmlFor="admin-confirm-password" className="text-slate-200">Type it again</Label>
+              <Input id="admin-confirm-password" type={show ? "text" : "password"} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" className={inputCls} />
             </div>
             {error && <p className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-200">{error}</p>}
             <Button type="submit" disabled={busy} className="h-11 w-full justify-center gap-2">

@@ -260,8 +260,9 @@ export function AdminLoginForm({
             className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-2xl shadow-black/40 ring-1 ring-inset ring-white/5 backdrop-blur-xl sm:p-7"
           >
             <div className="space-y-1.5">
-              <Label className="text-slate-200">Email</Label>
+              <Label htmlFor="admin-email" className="text-slate-200">Email</Label>
               <Input
+                id="admin-email"
                 type="email"
                 required
                 value={email}
@@ -272,9 +273,10 @@ export function AdminLoginForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-slate-200">Password</Label>
+              <Label htmlFor="admin-password" className="text-slate-200">Password</Label>
               <div className="relative">
                 <Input
+                  id="admin-password"
                   type={show ? "text" : "password"}
                   required
                   value={password}
