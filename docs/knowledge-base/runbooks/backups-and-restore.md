@@ -2,18 +2,18 @@
 title: Backups and restoring from one
 category: Runbooks
 summary: Nightly backups of both databases and uploads, on the server (14 days) and encrypted on Google Drive (30 days), plus a database backup before every deploy's migrations. Restoring means recreating the database from a dump.
-keywords: backup, restore, google drive, rclone, rclone crypt, encrypted backup, backup passphrase, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
+keywords: backup, restore, google drive, rclone, rclone crypt, gdrive-raw, encrypted backup, backup passwords, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
 ---
 
 The nightly backup at 21:30 UTC saves each environment's database and its uploaded files, such as résumés, into `backups/` on the server, and copies them to Google Drive. Local copies are kept for 14 days and Drive keeps 30. If the Google Drive connection (the rclone gdrive remote) isn't set up, the Drive copy is skipped with a warning in logs/backup.log, so check that log now and then. To run one now: `./backup.sh` as the deploy user in `/srv/jobtiva`.
 
-**The Drive copy is encrypted** once the rclone crypt remote `gdrive-crypt` exists: files are encrypted on the server before upload, so Google only ever holds scrambled data. Its passphrase and salt are kept in Bitwarden, never only on the server: without them the Drive copies can't be read by anyone, us included. Until `gdrive-crypt` is set up, the script falls back to the plain `gdrive:jobtiva-backups` folder and logs a warning that the copy is not encrypted.
+**The Drive copy is encrypted.** `gdrive` is an rclone *crypt* remote layered over the plain `gdrive-raw` Drive remote (server setup guide, deploy/VPS.md), so files are encrypted on the server before upload and Google only ever holds scrambled data. Its two passwords are kept in Bitwarden, never only on the server: without them nobody can read the Drive copies, us included. To confirm on the server, `rclone config show gdrive` should say `type = crypt`.
 
 **Before every deploy**, `deploy.sh` saves that environment's database to `backups/pre-deploy/` (for example `jmp_prod_2026-12-05_1030_4339933.dump`, ending in the commit being deployed) and keeps the newest 5 per environment. If that backup fails, the deploy stops before any migration runs. These dumps stay on the server only.
 
 ## Restoring prod
 
-Pick a folder from `backups/`, or bring one back from Drive with `rclone copy gdrive-crypt:<stamp> backups/<stamp>` (rclone decrypts it on the way down; copies from before encryption are at `gdrive:jobtiva-backups/<stamp>`). Then, as the deploy user in `/srv/jobtiva`:
+Pick a folder from `backups/`, or bring one back from Drive with `rclone copy gdrive:jobtiva-backups/<stamp> backups/<stamp>` (rclone decrypts it on the way down). Then, as the deploy user in `/srv/jobtiva`:
 
 ```bash
 S=backups/<stamp>

@@ -192,7 +192,8 @@ later means `ALTER ROLE … PASSWORD` as well as editing the env files.
 As `root`:
 
 ```bash
-cp /srv/jobtiva/nginx/jobtiva-proxy.conf /etc/nginx/snippets/
+cp /srv/jobtiva/nginx/jobtiva-proxy.conf /srv/jobtiva/nginx/jobtiva-limited.conf /etc/nginx/snippets/
+cp /srv/jobtiva/nginx/jobtiva-limits.conf /etc/nginx/conf.d/
 cp /srv/jobtiva/nginx/preprod.jobtiva.in.conf /etc/nginx/sites-available/
 ln -s /etc/nginx/sites-available/preprod.jobtiva.in.conf /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default

@@ -2,7 +2,7 @@
 title: Everyday server tasks: logs, settings changes, memory
 category: Runbooks
 summary: Run everything as the deploy user in /srv/jobtiva. The containers are app-prod, app-preprod, postgres and mail-in. Changing an env file needs docker compose up -d, not restart, to take effect.
-keywords: server, logs, app logs, view logs, see the logs, error reference, error page, something went wrong, this page ran into a problem, docker compose, env file, restart, memory, disk, ssh, deploy user, psql, mail-in
+keywords: server, logs, app logs, view logs, see the logs, rate limit, too many requests, 429, slow down a little, blocked ip, nginx limit, error reference, error page, something went wrong, this page ran into a problem, docker compose, env file, restart, memory, disk, ssh, deploy user, psql, mail-in
 ---
 
 Everything runs as the `deploy` user from `/srv/jobtiva`. Become it with `sudo -iu deploy`; the default `ubuntu` user can't open that folder.
@@ -17,6 +17,8 @@ Everything runs as the `deploy` user from `/srv/jobtiva`. Become it with `sudo -
 | Database shell | `docker compose exec postgres psql -U postgres -d jmp_prod` |
 | Change a setting in an env file | Edit `env/prod.env`, then `docker compose up -d app-prod` |
 | Free memory when not testing | `docker compose stop app-preprod`; start it again with `docker compose up -d app-preprod` |
+
+**Request limits (nginx).** Each IP may send about 30 sign-in, sign-up or password-reset posts a minute (a burst of 20 first), and about 10 other form posts a second (a burst of 60). Page views, the app's session checks, cron jobs (they call the app directly) and the Razorpay webhook are never limited. Over the limit, nginx answers 429 with a short "Slow down a little" page and a one-minute Retry-After. The limits live in `/etc/nginx/conf.d/jobtiva-limits.conf` and are switched on by `include snippets/jobtiva-limited.conf;` in each site's HTTPS block. Refusals are logged as warnings in `/var/log/nginx/error.log` ("limiting requests"). Many people in India share one mobile IP, so if real users report being blocked, raise the rate in that file and run `nginx -t && systemctl reload nginx`.
 
 **Error pages and their reference.** When a page crashes, users see a friendly error page instead of the bare Next.js one: inside the app it keeps the menu and offers Try again, Back to leads and Tell support (which opens a bug ticket with the page and reference filled in); admin and the public site have their own versions. A crash on the server shows a reference number, the same number Next.js writes next to the full error in the app log, so search the log for it as above. A crash in the browser has no reference and isn't in the server log.
 
