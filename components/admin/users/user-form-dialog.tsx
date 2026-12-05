@@ -21,6 +21,7 @@ import type {
   AdminUserRole,
   PlanOption,
 } from "@/lib/admin/users-data";
+import { USER_ROLES } from "@/lib/admin/user-roles";
 
 export interface UserFormValues {
   name: string;
@@ -195,8 +196,11 @@ export function UserFormDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Role">
               <select className={selectCls} value={role} onChange={(e) => setRole(e.target.value as AdminUserRole)}>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
+                {USER_ROLES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Status">

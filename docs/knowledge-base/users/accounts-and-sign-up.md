@@ -2,7 +2,7 @@
 title: How accounts are created, verified and blocked
 category: Users and support
 summary: Users sign up themselves only while Allow self sign-up is on and a default plan exists; otherwise admins create them. They sign in with a password or an OTP emailed to them. Admins sign in with a password and then an emailed code.
-keywords: sign up, signup, register, verify email, verification link, deactivated, maintenance mode, create user, password policy, cannot sign in, otp, sign in with otp, sign-in code, one-time code, no password, admin code, two-factor, 2fa
+keywords: role filter, customer or admin, admin rows, user roles, sign up, signup, register, verify email, verification link, deactivated, maintenance mode, create user, password policy, cannot sign in, otp, sign in with otp, sign-in code, one-time code, no password, admin code, two-factor, 2fa
 ---
 
 ## Who can sign up
@@ -61,6 +61,8 @@ Signing in has its own limit of 5 attempts a minute from one address.
 An admin account signs in only at the admin panel (`/jmp-admin`), and a user account only at the user sign-in page. Trying the wrong one gets "Invalid email or password", exactly as a wrong password would, so the form never reveals which emails belong to admins. The server refuses it, so it holds whichever way the sign-in is attempted. An admin session can't be used to open the user app either; it's treated as signed out. **Forgot password** on the user sign-in page sends nothing to an admin's email, although the page still says to check your inbox.
 
 To use the product as a customer, an admin needs a separate user account with a different email address.
+
+In admin **Users**, the **Role** column shows each account as **Customer** or **Admin**. Admin rows have a shield badge, a light tint and a colored edge on the left, so they stand out even when the table is scrolled sideways on a phone. The **All roles** dropdown above the table filters by role and shows how many of each there are; it's kept in the address bar (`?role=admin` or `?role=user`), which is also how dashboard links open the list showing customers only. The list leaves out the admin who's looking at it, so the counts don't include you. Roles come from one list in the code (`lib/admin/user-roles.ts`), so a future role such as Support or Manager appears in the column, the filter and the Add user form once it's added there and given its permissions.
 
 ## Admins sign in with a password and an emailed code
 

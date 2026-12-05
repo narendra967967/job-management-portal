@@ -21,7 +21,9 @@ import {
   Forward,
   CalendarPlus,
   MailPlus,
+  ShieldCheck,
 } from "lucide-react";
+import { USER_ROLES, USER_ROLE_VALUES, roleDef } from "@/lib/admin/user-roles";
 import { Button } from "@/components/admin/ui/button";
 import { toast } from "@/components/admin/ui/toast";
 import { Input } from "@/components/admin/ui/input";
@@ -134,8 +136,8 @@ export function UsersClient({
   const signedInSet = useMemo(() => (signedInIds ? new Set(signedInIds) : null), [signedInIds]);
   const [joined, setJoined] = useState({ from: dateParam(sp.get("joinedFrom")), to: dateParam(sp.get("joinedTo")) });
   const [signedIn, setSignedIn] = useState({ from: dateParam(sp.get("signedInFrom")), to: dateParam(sp.get("signedInTo")) });
-  // role=user (dashboard links) or role=admin: the dashboard counts customers only.
-  const [role, setRole] = useState(() => pick(sp.get("role"), ["all", "user", "admin"] as const, "all"));
+  // The Role filter; also set by dashboard links (role=user), which count customers only.
+  const [role, setRole] = useState<"all" | (typeof USER_ROLE_VALUES)[number]>(() => pick(sp.get("role"), ["all", ...USER_ROLE_VALUES] as const, "all"));
   const [step, setStep] = useState<FunnelKey | null>(() => {
     const v = sp.get("step");
     return isFunnelKey(v) ? v : null;
@@ -360,10 +362,18 @@ export function UsersClient({
     <div className="space-y-4">
       {/* Filter / search bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+        <div className="relative w-full min-w-[14rem] sm:w-auto sm:flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or email…" className="h-9 pl-8" />
         </div>
+        <select className={selectCls} value={role} onChange={(e) => setRole(e.target.value as typeof role)} aria-label="Filter role">
+          <option value="all">All roles ({users.length})</option>
+          {USER_ROLES.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.plural} ({users.filter((u) => u.role === r.value).length})
+            </option>
+          ))}
+        </select>
         <select className={selectCls} value={fStatus} onChange={(e) => setFStatus(e.target.value as typeof fStatus)} aria-label="Filter status">
           <option value="all">All statuses</option>
           <option value="active">Active</option>
@@ -390,7 +400,7 @@ export function UsersClient({
         </Button>
       </div>
 
-      {(joined.from || joined.to || signedIn.from || signedIn.to || step || role !== "all" || gmail !== "all" || inactiveSince) && (
+      {(joined.from || joined.to || signedIn.from || signedIn.to || step || gmail !== "all" || inactiveSince) && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Filters from the link">
           {(joined.from || joined.to) && (
             <FilterChip label={`Joined ${rangeLabel(joined.from, joined.to)}`} onClear={() => setJoined({ from: "", to: "" })} />
@@ -403,7 +413,7 @@ export function UsersClient({
           {inactiveSince && (
             <FilterChip label={`Deactivated since ${rangeLabel(inactiveSince, inactiveSince)}`} onClear={() => setInactiveSince("")} />
           )}
-          {role !== "all" && <FilterChip label={role === "user" ? "Customers only" : "Admins only"} onClear={() => setRole("all")} />}
+
         </div>
       )}
 
@@ -430,13 +440,14 @@ export function UsersClient({
 
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="w-full min-w-[920px] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="w-10 px-3 py-2.5">
                 <input ref={headerRef} type="checkbox" className={checkboxCls} checked={allSelected} onChange={toggleAll} aria-label="Select all" />
               </th>
               <th className="px-4 py-2.5 font-medium">User</th>
+              <th className="px-4 py-2.5 font-medium">Role</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
               <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Plan</th>
               <th className="px-4 py-2.5 font-medium">Expires</th>
@@ -448,24 +459,38 @@ export function UsersClient({
           </thead>
           <tbody>
             {paged.map((u) => (
-              <tr key={u.id} className={cn("border-b border-border last:border-0 hover:bg-muted/40", selected.has(u.id) && "bg-primary/5")}>
-                <td className="px-3 py-3">
+              <tr
+                key={u.id}
+                className={cn(
+                  "border-b border-border last:border-0 hover:bg-muted/40",
+                  roleDef(u.role).staff && "bg-primary/[0.035]",
+                  selected.has(u.id) && "bg-primary/5",
+                )}
+              >
+                <td className={cn("px-3 py-3", roleDef(u.role).staff && "shadow-[inset_3px_0_0_var(--color-primary)]")}>
                   <input type="checkbox" className={checkboxCls} checked={selected.has(u.id)} onChange={() => toggleOne(u.id)} aria-label={`Select ${u.name}`} />
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(u.name)}</span>
                     <div className="min-w-0">
-                      <p className="truncate font-medium">
-                        {u.name}
-                        {u.role === "admin" && <span className="ml-1.5 text-[10px] text-primary">· admin</span>}
-                      </p>
+                      <p className="truncate font-medium">{u.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {u.email}
                         {!u.emailVerified && <span className="ml-1.5 text-[10px] text-status-shortlisted-foreground">· not verified</span>}
                       </p>
                     </div>
                   </div>
+                </td>
+                <td className="px-4 py-3">
+                  {roleDef(u.role).staff ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      <ShieldCheck className="size-3.5" aria-hidden />
+                      {roleDef(u.role).label}
+                    </span>
+                  ) : (
+                    <Badge variant="neutral">{roleDef(u.role).label}</Badge>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <button type="button" onClick={() => toggleStatus(u)} title="Click to toggle" className="cursor-pointer">
@@ -513,7 +538,7 @@ export function UsersClient({
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-10 text-center text-sm text-muted-foreground">No users match your filters.</td>
+                <td colSpan={10} className="px-4 py-10 text-center text-sm text-muted-foreground">No users match your filters.</td>
               </tr>
             )}
           </tbody>
