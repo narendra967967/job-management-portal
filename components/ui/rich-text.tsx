@@ -53,7 +53,8 @@ export function RichText({
     onChange(ref.current?.innerHTML ?? "");
   }
   function exec(cmd: string) {
-    document.execCommand(cmd, false);
+    // The editor's own document: it may be in a popped-out window.
+    (ref.current?.ownerDocument ?? document).execCommand(cmd, false);
     ref.current?.focus();
     emit();
   }
