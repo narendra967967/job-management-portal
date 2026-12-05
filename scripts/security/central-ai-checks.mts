@@ -281,6 +281,10 @@ try {
 
   if (APP) {
     const signIn = async (kind: "user" | "admin", who: { email: string; password: string }) => {
+      if (kind === "admin") {
+        const { adminSignIn } = await import("./admin-sign-in.mts");
+        return adminSignIn({ app: APP, ...who, query: (s, p) => pool.query(s, p), fetchFn: realFetch, headers: { "x-real-ip": "10.9.1.7" } });
+      }
       const res = await realFetch(`${APP}/api/${kind === "admin" ? "admin-auth" : "auth"}/sign-in/email`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: APP, "x-real-ip": `10.9.${kind === "admin" ? 1 : 2}.7` },

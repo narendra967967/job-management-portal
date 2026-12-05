@@ -15,7 +15,9 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { captchaGuard, USER_CAPTCHA_PATHS } from "@/lib/captcha";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { eq } from "drizzle-orm";
+import { emailOTP } from "better-auth/plugins";
+import { sendSignInCode, SIGN_IN_CODE_MINUTES } from "@/lib/sign-in-codes";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { account, emailIntakeConfig, session, user, verification } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -24,7 +26,7 @@ import { SMTP_NOT_CONFIGURED } from "@/lib/email";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
 import { getSessionLengthSeconds } from "@/lib/session-length";
-import { refuseWrongSide, roleAllowed, roleById } from "@/lib/auth-role-guard";
+import { refuseWrongSide, roleAllowed, roleByEmail, roleById } from "@/lib/auth-role-guard";
 
 // Read once at init: drives BOTH the DB session expiry and the cookie max-age so
 // they always match. Changing Settings → Security applies on new logins after a
@@ -38,6 +40,14 @@ const VERIFY_LINK_HOURS = 24;
 // lost the first one isn't stuck. This stops repeated attempts from filling
 // their inbox: one link per address per few minutes.
 const VERIFY_RESEND_MS = 3 * 60_000;
+
+// "Sign in with OTP" (security roadmap S8): only sending a sign-in code and
+// signing in with it are open. The email-OTP plugin's other routes (verify
+// email, reset or change a password or email by code) stay closed: those flows
+// keep their links.
+const EMAIL_OTP_SEND = "/email-otp/send-verification-otp";
+const EMAIL_OTP_SIGN_IN = "/sign-in/email-otp";
+const EMAIL_OTP_CLOSED = /^\/(email-otp\/|forget-password\/email-otp)/;
 const g = globalThis as unknown as { __verifySentAt?: Map<string, number> };
 const verifySentAt = (g.__verifySentAt ??= new Map<string, number>());
 
@@ -209,6 +219,17 @@ export const auth = betterAuth({
       await captchaGuard(ctx, USER_CAPTCHA_PATHS);
       // Admin accounts sign in on the admin panel only (lib/auth-role-guard.ts).
       if (ctx.path === "/sign-in/email") await refuseWrongSide(ctx.body?.email, "user");
+      if (ctx.path === EMAIL_OTP_SEND) {
+        if (ctx.body?.type !== "sign-in") throw new APIError("NOT_FOUND");
+      } else if (EMAIL_OTP_CLOSED.test(ctx.path)) {
+        throw new APIError("NOT_FOUND");
+      }
+      // An admin account gets the same answer as a wrong code, so this form
+      // can't be used to find out which addresses are admins.
+      if (ctx.path === EMAIL_OTP_SIGN_IN) {
+        const role = await roleByEmail(ctx.body?.email);
+        if (role !== null && !roleAllowed(role, "user")) throw new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
+      }
       if (ctx.path !== "/link-social" && !ctx.path.startsWith("/callback/")) return;
       if (!(await gmailLinkingAllowed())) {
         throw new APIError("FORBIDDEN", { message: "Connect Gmail is turned off." });
@@ -245,6 +266,28 @@ export const auth = betterAuth({
       },
     },
   },
-  // Must be the last plugin so Server Actions can set auth cookies.
-  plugins: [nextCookies()],
+  plugins: [
+    emailOTP({
+      otpLength: 6,
+      expiresIn: SIGN_IN_CODE_MINUTES * 60,
+      allowedAttempts: 5,
+      storeOTP: "hashed",
+      // Codes sign existing accounts in; they never create one (sign-up stays
+      // behind the admin's switch and email confirmation). An unknown address
+      // gets the same "check your email" answer and no email.
+      disableSignUp: true,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "sign-in") return;
+        const [who] = await db
+          .select({ name: user.name, role: user.role })
+          .from(user)
+          .where(sql`lower(${user.email}) = ${email.toLowerCase()}`);
+        // Admin accounts get no code here (they sign in on the admin panel).
+        if (!who || !roleAllowed(who.role, "user")) return;
+        await sendSignInCode("sign_in_code", email, who.name, otp);
+      },
+    }),
+    // Must be the last plugin so Server Actions can set auth cookies.
+    nextCookies(),
+  ],
 });

@@ -5,8 +5,20 @@
 
 import { captchaFetchOptions } from "@/components/auth/use-recaptcha";
 import { createAuthClient } from "better-auth/react";
+import { twoFactorClient } from "better-auth/client/plugins";
 
-export const adminAuthClient = createAuthClient({ basePath: "/api/admin-auth" });
+// The admin sign-in form handles the code step itself, so no redirect here.
+export const adminAuthClient = createAuthClient({ basePath: "/api/admin-auth", plugins: [twoFactorClient()] });
+
+/** After the password: email the admin a sign-in code. */
+export function adminSendCode() {
+  return adminAuthClient.twoFactor.sendOtp();
+}
+
+/** Finish signing in with the emailed code. Devices are never remembered. */
+export function adminVerifyCode(code: string) {
+  return adminAuthClient.twoFactor.verifyOtp({ code, trustDevice: false });
+}
 
 /** Email + password sign-in for the admin panel. Returns { data, error }. */
 export function adminSignInEmail(email: string, password: string, captchaToken = "") {

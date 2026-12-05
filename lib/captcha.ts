@@ -26,6 +26,7 @@ const VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 
 export type CaptchaAction =
   | "login"
+  | "login_code"
   | "signup"
   | "forgot_password"
   | "reset_password"
@@ -132,6 +133,8 @@ export async function verifyCaptcha(
 
 export const USER_CAPTCHA_PATHS: Record<string, CaptchaAction> = {
   "/sign-in/email": "login",
+  // Sending a sign-in code: stops the form being used to flood someone's inbox.
+  "/email-otp/send-verification-otp": "login_code",
   "/request-password-reset": "forgot_password",
   "/reset-password": "reset_password",
 };

@@ -87,6 +87,10 @@ It confirms every paid order has exactly one invoice, the numbers in each series
 
 After a deploy that brings invoices for the first time, set the business **State** in Settings → Billing straight away. Until it's set, Billing counts as incomplete and online payment shows "Request this plan".
 
+## Before deploying sign-in changes
+
+Admins sign in with a password and then a code emailed to them (since migration 0083). Before deploying to an environment for the first time with this, send a test from **Settings → Email delivery** there and check it arrives, because without working email no admin can finish signing in. If it ever happens anyway, the runbook **Admins can't get the sign-in code** has the server switch.
+
 ## Promote, don't rebuild
 
 To release what preprod tested, fast-forward `prod` to it with `git merge --ff-only preprod`. The commit is the same, so the exact image that ran on preprod goes live without being rebuilt.

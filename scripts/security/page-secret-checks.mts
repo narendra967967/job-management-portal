@@ -19,6 +19,7 @@
 // Prints PASS/FAIL/SKIP per check and exits non-zero on any FAIL.
 
 import pg from "pg";
+import { adminSignIn } from "./admin-sign-in.mts";
 
 if (process.env.NODE_ENV === "production") {
   console.error("Run this against a local stack, not production.");
@@ -168,7 +169,7 @@ try {
 
   for (const p of PUBLIC_PAGES) await scan("P1", p, "", secrets);
 
-  adminCookie = adminEmail && adminPassword ? await signIn("/api/admin-auth/sign-in/email", adminEmail, adminPassword) : null;
+  adminCookie = adminEmail && adminPassword ? await adminSignIn({ app: APP, email: adminEmail, password: adminPassword, query: (q, p) => pool.query(q, p) }).catch(() => null) : null;
   if (!adminCookie) {
     console.log("SKIP  P2 admin pages: couldn't sign in as LOCAL_TEST_ADMIN_EMAIL (is reCAPTCHA on locally?)");
   } else {

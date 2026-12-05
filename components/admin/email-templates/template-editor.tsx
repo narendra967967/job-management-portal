@@ -184,7 +184,7 @@ export function TemplateEditor({
         <h2 className="text-base font-semibold">{def.name}</h2>
         <WordingBadge edited={state.edited} />
         <p className="w-full text-xs text-muted-foreground">
-          {def.trigger} · sent to {def.recipient === "user" ? "the user" : def.recipient === "admins" ? "every admin" : "your support inbox"}
+          {def.trigger} · sent to {def.recipient === "user" ? "the user" : def.recipient === "admins" ? "every admin" : def.recipient === "admin" ? "the admin signing in" : "your support inbox"}
         </p>
       </Card>
 

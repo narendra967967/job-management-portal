@@ -47,6 +47,8 @@ export interface EmailTemplateContent {
 /** Every automatic email. A new one gets a key here and an entry in EMAIL_TEMPLATES. */
 export type EmailTemplateKey =
   | "verify_email"
+  | "sign_in_code"
+  | "admin_sign_in_code"
   | "welcome_set_password"
   | "reset_password"
   | "code_reset_leads"
@@ -74,8 +76,8 @@ export interface EmailTemplateDef {
   name: string;
   /** When it goes out, in a few words. */
   trigger: string;
-  /** "admins": every admin account's email. */
-  recipient: "user" | "support" | "admins";
+  /** "admins": every admin account's email. "admin": only the admin it's about (the one signing in). */
+  recipient: "user" | "support" | "admins" | "admin";
   placeholders: TemplatePlaceholder[];
   defaults: EmailTemplateContent;
 }
@@ -116,6 +118,50 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       ),
       buttonLabel: "Verify email",
       footerNote: "If you didn't create this account, you can safely ignore this email.",
+    },
+  },
+  {
+    key: "sign_in_code",
+    group: "Sign-in",
+    name: "Sign-in code",
+    trigger: "Someone picks Sign in with OTP on the sign-in page",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "code", label: "The 6-digit code, shown large", sample: CODE_BLOCK, required: true, block: true },
+      { key: "minutes", label: "How long the code works, in minutes", sample: "5" },
+    ],
+    defaults: {
+      subject: "Your {{app_name}} sign-in code",
+      heading: "Your sign-in code",
+      bodyHtml:
+        "<p>Hi {{user_name}}, here's your code to sign in to {{app_name}}:</p>{{code}}" +
+        "<p>It works once, for the next {{minutes}} minutes.</p>",
+      buttonLabel: null,
+      footerNote: "Didn't ask for a code? You can ignore this email. Nobody can sign in without it.",
+    },
+  },
+  {
+    key: "admin_sign_in_code",
+    group: "Sign-in",
+    name: "Admin sign-in code",
+    trigger: "An admin enters the right password on the admin sign-in page",
+    recipient: "admin",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "code", label: "The 6-digit code, shown large", sample: CODE_BLOCK, required: true, block: true },
+      { key: "minutes", label: "How long the code works, in minutes", sample: "5" },
+    ],
+    defaults: {
+      subject: "Your {{app_name}} admin sign-in code",
+      heading: "Finish signing in",
+      bodyHtml:
+        "<p>Hi {{user_name}}, enter this code on the admin sign-in page:</p>{{code}}" +
+        "<p>It works once, for the next {{minutes}} minutes.</p>",
+      buttonLabel: null,
+      footerNote: "Didn't just sign in? Someone has your admin password. Change it right away.",
     },
   },
   {

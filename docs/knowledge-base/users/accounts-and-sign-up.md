@@ -1,8 +1,8 @@
 ---
 title: How accounts are created, verified and blocked
 category: Users and support
-summary: Users sign up themselves only while Allow self sign-up is on and a default plan exists; otherwise admins create them. Every account must confirm its email before signing in. Admins can deactivate users, and maintenance mode blocks everyone.
-keywords: sign up, signup, register, verify email, verification link, deactivated, maintenance mode, create user, password policy, cannot sign in
+summary: Users sign up themselves only while Allow self sign-up is on and a default plan exists; otherwise admins create them. They sign in with a password or an OTP emailed to them. Admins sign in with a password and then an emailed code.
+keywords: sign up, signup, register, verify email, verification link, deactivated, maintenance mode, create user, password policy, cannot sign in, otp, sign in with otp, sign-in code, one-time code, no password, admin code, two-factor, 2fa
 ---
 
 ## Who can sign up
@@ -22,6 +22,22 @@ Anyone who lost or let a link run out only has to sign in again. With the right 
 
 Admin **Users** marks anyone still unconfirmed with *not verified* next to their email. If the email never arrives, check admin Settings → Email delivery first, since nothing sends without it.
 
+## Two ways for users to sign in
+
+The sign-in page asks **Sign in with**: **Password** or **OTP on email**. The email box is shared, so switching keeps what they typed, and the page remembers the last way used on that device.
+
+With **OTP on email** they enter their email and tap **Send OTP**. We email a 6-digit code (template: Sign-in code) that works once, for 5 minutes. Typing the sixth digit signs them in, no button needed. After 30 seconds they can ask for a new code; the newest one is the one that works. Five wrong tries on one code use it up.
+
+A few rules keep this safe:
+
+- Every address gets the same "check your email" answer, but only existing user accounts get a code. So the form can't be used to find out who has an account, and a code never creates one: sign-up still goes through the sign-up page.
+- Admin addresses never get a code here, and trying one gets the same "That code isn't right" as a wrong code.
+- Sending a code is behind reCAPTCHA (when it's on) and limited to 3 a minute from one connection, so nobody can use the form to flood someone's inbox.
+- Codes are stored hashed, never as the digits.
+- A code proves the person owns the inbox, so it also confirms an unconfirmed email. If that account was never confirmed, Better Auth removes any password set on it, because whoever set it hadn't proved they owned the address. The person can set a new one with **Forgot password** whenever they like.
+
+"Keep me signed in" applies to password sign-in only; signing in with a code always keeps them signed in for the full session length.
+
 ## When a user can't get in
 
 | What they see | Cause |
@@ -31,6 +47,9 @@ Admin **Users** marks anyone still unconfirmed with *not verified* next to their
 | A deactivated notice | An admin deactivated them. They can ask to be reactivated from that page |
 | The maintenance page | Maintenance mode is on in admin Settings → General, which blocks every user |
 | A security check error | reCAPTCHA is failing. See the reCAPTCHA lockout runbook |
+| That code isn't right | A typo, an older code (only the newest works) or an address with no account here |
+| That code has expired / Too many wrong tries | Codes last 5 minutes and allow 5 tries. They tap **send a new code** |
+| No code arrives | Check spam, then admin **Sent emails** and Settings → Email delivery. They can always use their password instead |
 
 Signing in has its own limit of 5 attempts a minute from one address.
 
@@ -39,6 +58,12 @@ Signing in has its own limit of 5 attempts a minute from one address.
 An admin account signs in only at the admin panel (`/jmp-admin`), and a user account only at the user sign-in page. Trying the wrong one gets "Invalid email or password", exactly as a wrong password would, so the form never reveals which emails belong to admins. The server refuses it, so it holds whichever way the sign-in is attempted. An admin session can't be used to open the user app either; it's treated as signed out. **Forgot password** on the user sign-in page sends nothing to an admin's email, although the page still says to check your inbox.
 
 To use the product as a customer, an admin needs a separate user account with a different email address.
+
+## Admins sign in with a password and an emailed code
+
+Every admin signs in at `/jmp-admin` with their password, then a 6-digit code emailed to them (template: Admin sign-in code). The code works once, for 5 minutes, and allows 5 tries; **Send a new code** appears after 30 seconds, and **Back** returns to the password. There's no "remember this device": the code is asked at every admin sign-in (owner decision, December 5, 2026).
+
+It can't be skipped or turned off from the app. The switch is put back on for that admin just before every admin sign-in, so a newly created admin needs a code from their first sign-in, and the app has no route to turn it off, no authenticator app and no backup codes. If admins ever can't receive the code because email is down, see the runbook **Admins can't get the sign-in code**. Because the code goes to the admin's email, that email account should have its own two-step login.
 
 ## Links from emails when signed out
 

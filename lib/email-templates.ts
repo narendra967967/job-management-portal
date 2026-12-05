@@ -237,6 +237,10 @@ export async function sendTemplateEmail(key: EmailTemplateKey, opts: TemplateEma
   });
 }
 
+/** A one-time code as it appears in an email: large and spaced out. Digits only. */
+export const codeBlockHtml = (code: string) =>
+  `<p style="margin:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:700;letter-spacing:6px;color:#111827;">${code.replace(/\D/g, "")}</p>`;
+
 const escHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

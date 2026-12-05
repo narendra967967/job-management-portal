@@ -46,6 +46,10 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 /* ---------------- HTTP helpers ---------------- */
 
 async function signIn(kind: "user" | "admin", who: { email: string; password: string }, ip: string): Promise<string> {
+  if (kind === "admin") {
+    const { adminSignIn } = await import("./admin-sign-in.mts");
+    return adminSignIn({ app: APP, ...who, query: (s, p) => db.query(s, p), headers: { "x-real-ip": ip } });
+  }
   const res = await fetch(`${APP}/api/${kind === "admin" ? "admin-auth" : "auth"}/sign-in/email`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: APP, "x-real-ip": ip },

@@ -120,6 +120,10 @@ console.info = (...args: unknown[]) => {
 /* ---------------- HTTP helpers ---------------- */
 
 async function signIn(kind: "user" | "admin", who: { email: string; password: string }, ip: string): Promise<string> {
+  if (kind === "admin") {
+    const { adminSignIn } = await import("./admin-sign-in.mts");
+    return adminSignIn({ app: APP, ...who, query: (s, p) => pool.query(s, p), fetchFn: realFetch, headers: { "x-real-ip": ip } });
+  }
   const res = await realFetch(`${APP}/api/${kind === "admin" ? "admin-auth" : "auth"}/sign-in/email`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: APP, "x-real-ip": ip },

@@ -5,9 +5,20 @@
 
 import { captchaFetchOptions } from "@/components/auth/use-recaptcha";
 import { createAuthClient } from "better-auth/react";
+import { emailOTPClient } from "better-auth/client/plugins";
 import { clearSessionPersistedState } from "@/lib/use-persistent-state";
 
-export const authClient = createAuthClient();
+export const authClient = createAuthClient({ plugins: [emailOTPClient()] });
+
+/** "Sign in with OTP", step 1: email a 6-digit code. Answers the same whether or not the address has an account. */
+export function sendSignInCode(email: string, captchaToken = "") {
+  return authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in", fetchOptions: captchaFetchOptions(captchaToken) });
+}
+
+/** "Sign in with OTP", step 2: sign in with the code. */
+export function signInWithCode(email: string, otp: string) {
+  return authClient.signIn.emailOtp({ email, otp });
+}
 
 /** Email + password sign-in. Returns { error } on failure. */
 export function signInEmail(

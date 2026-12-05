@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, bigint } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, index, bigint, integer } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -38,6 +38,10 @@ export const user = pgTable("user", {
   // Stamped on every successful login (session create) so "last login" survives
   // logout/expiry, unlike the session table.
   lastLoginAt: timestamp("last_login_at"),
+  // Better Auth two-factor plugin (admin panel only, lib/auth-admin.ts): an
+  // emailed code after the password. Switched on for every admin just before
+  // each admin sign-in, so it can't be left off. Unused on the user side.
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
 });
 
 export const session = pgTable(
@@ -97,6 +101,26 @@ export const verification = pgTable(
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+// Better Auth two-factor plugin's table (admin panel, lib/auth-admin.ts). We
+// use emailed codes only, which need no row here, but verifying a code looks
+// the user up in it for authenticator-app lockouts, so it must exist. Stays
+// empty while the authenticator-app and backup-code endpoints are blocked.
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until"),
+  },
+  (table) => [index("two_factor_secret_idx").on(table.secret), index("two_factor_user_id_idx").on(table.userId)],
 );
 
 export const userRelations = relations(user, ({ many }) => ({

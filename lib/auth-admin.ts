@@ -4,13 +4,15 @@
 // can be logged in, in the same browser, without clobbering each other.
 
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
 import { captchaGuard, ADMIN_CAPTCHA_PATHS } from "@/lib/captcha";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { account, session, user, verification } from "@/db/schema";
+import { account, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
+import { requireAdminCode, sendSignInCode, SIGN_IN_CODE_MINUTES } from "@/lib/sign-in-codes";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getSessionLengthSeconds } from "@/lib/session-length";
 import { refuseWrongSide, roleAllowed, roleById } from "@/lib/auth-role-guard";
@@ -19,6 +21,12 @@ import { refuseWrongSide, roleAllowed, roleById } from "@/lib/auth-role-guard";
 // so the admin session + cookie expire together. Applies on new logins after a
 // server restart.
 const SESSION_SECONDS = await getSessionLengthSeconds();
+
+// Admin sign-in is password + an emailed code (security roadmap S8). Only these
+// two of the two-factor plugin's endpoints are open: no turning it off, no
+// authenticator app, no backup codes and no "trust this device" (owner, December
+// 5, 2026).
+const TWO_FACTOR_OPEN = new Set(["/two-factor/send-otp", "/two-factor/verify-otp"]);
 
 export const authAdmin = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
@@ -35,8 +43,16 @@ export const authAdmin = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       await captchaGuard(ctx, ADMIN_CAPTCHA_PATHS);
-      // Only admin accounts sign in here (lib/auth-role-guard.ts).
-      if (ctx.path === "/sign-in/email") await refuseWrongSide(ctx.body?.email, "admin");
+      if (ctx.path === "/sign-in/email") {
+        // Only admin accounts sign in here (lib/auth-role-guard.ts)...
+        await refuseWrongSide(ctx.body?.email, "admin");
+        // ...and every one of them needs the emailed code after the password.
+        await requireAdminCode(ctx.body?.email);
+      }
+      if (ctx.path.startsWith("/two-factor/")) {
+        if (!TWO_FACTOR_OPEN.has(ctx.path)) throw new APIError("NOT_FOUND");
+        if (ctx.body?.trustDevice) throw new APIError("BAD_REQUEST", { message: "Admin sign-in can't remember devices." });
+      }
     }),
   },
   rateLimit: {
@@ -44,7 +60,7 @@ export const authAdmin = betterAuth({
   },
   database: drizzleAdapter(db, {
     provider: "pg",
-    schema: { user, session, account, verification },
+    schema: { user, session, account, verification, twoFactor: twoFactorTable },
   }),
   emailAndPassword: {
     enabled: true,
@@ -83,5 +99,19 @@ export const authAdmin = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    twoFactor({
+      totpOptions: { disable: true },
+      otpOptions: {
+        period: SIGN_IN_CODE_MINUTES,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        sendOTP: async ({ user: who, otp }) => {
+          await sendSignInCode("admin_sign_in_code", who.email, who.name, otp);
+        },
+      },
+    }),
+    // Must be the last plugin so Server Actions can set auth cookies.
+    nextCookies(),
+  ],
 });
