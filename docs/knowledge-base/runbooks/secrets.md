@@ -64,13 +64,16 @@ Change it first, then look into how. The order that keeps the site running: crea
 
 ## Checking prod and preprod don't share a value
 
-As the deploy user in `/srv/jobtiva`, this compares fingerprints without printing anything secret:
-
-Every line should say "different". (`INBOUND_SECRET` is left out because it's meant to be the same.)
+Become the deploy user first (`sudo -iu deploy`; don't wrap the block in `sudo … bash -c`, which scrambles it), then paste this. It compares fingerprints without printing anything secret, and refuses to compare when a file or value is missing, so two blanks can't pass as "the same":
 
 ```bash
+cd /srv/jobtiva && echo "I am $(whoami) in $(pwd); env files:" && ls env/
+for f in env/prod.env env/preprod.env; do [ -s "$f" ] || echo "STOP: $f is missing or empty"; done
 for k in BETTER_AUTH_SECRET APP_ENCRYPTION_KEY CRON_SECRET; do
-  a=$(grep "^$k=" env/prod.env | cut -d= -f2- | sha256sum); b=$(grep "^$k=" env/preprod.env | cut -d= -f2- | sha256sum)
-  [ "$a" = "$b" ] && echo "$k: SAME in prod and preprod" || echo "$k: different"
-done
+  a=$(grep "^$k=" env/prod.env | cut -d= -f2-); b=$(grep "^$k=" env/preprod.env | cut -d= -f2-)
+  if [ -z "$a" ] || [ -z "$b" ]; then echo "$k: not set in one of the files"; continue; fi
+  [ "$(printf %s "$a" | sha256sum)" = "$(printf %s "$b" | sha256sum)" ] && echo "$k: SAME in prod and preprod" || echo "$k: different"
+done; unset a b
 ```
+
+Every line should say "different". (`INBOUND_SECRET` is left out because it's meant to be the same.) Checked on December 5, 2026: all three different.
