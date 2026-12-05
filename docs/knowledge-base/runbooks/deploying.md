@@ -16,7 +16,7 @@ Both environments run on one server, as separate containers with separate databa
 
 1. GitHub builds the image on an ARM runner, matching the server, unless that exact commit's image is already there.
 2. The image is shipped to the server and `deploy.sh` runs.
-3. **Database migrations run from the new image**, against that environment's database. A deploy with new migrations needs nothing extra.
+3. **The database is backed up, then migrations run from the new image**, against that environment's database. The backup goes to `backups/pre-deploy/` (newest 5 kept); if it fails, the deploy stops before migrating. A deploy with new migrations needs nothing extra.
 4. The container switches to the new image.
 5. It checks `/login` responds. If not, it switches back to the previous image and the deploy fails.
 6. The newest 3 images are kept for rollback.
@@ -93,4 +93,6 @@ To release what preprod tested, fast-forward `prod` to it with `git merge --ff-o
 
 ## Rolling back
 
-As the deploy user in `/srv/jobtiva`, run `./deploy.sh prod <older-sha>`. `docker images jobtiva` lists the images still on the server. A rollback doesn't undo migrations, so a migration that changed data needs its own fix.
+As the deploy user in `/srv/jobtiva`, run `./deploy.sh prod <older-sha>`. `docker images jobtiva` lists the images still on the server. A rollback doesn't undo migrations. If the older version can't work with the migrated database, restore the pre-deploy backup first (backups runbook), then roll back.
+
+**Keep rollbacks possible.** A release never drops or renames a column, table or setting it has only just stopped using: the previous image may still need it. Stop using it in one release, and remove it in a later one.

@@ -1,15 +1,19 @@
 ---
 title: Backups and restoring from one
 category: Runbooks
-summary: Every night both databases and the uploaded files are backed up to the server and to Google Drive. Local copies last 14 days and Drive's 30. Restoring means stopping the app, recreating its database from the dump and putting the files back.
-keywords: backup, restore, google drive, rclone, database dump, lost data, recover, uploads
+summary: Every night both databases and the uploaded files are backed up to the server and, encrypted, to Google Drive. Local copies last 14 days and Drive's 30. Every deploy also saves the database just before its migrations. Restoring means stopping the app, recreating its database from the dump and putting the files back.
+keywords: backup, restore, google drive, rclone, rclone crypt, encrypted backup, backup passphrase, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
 ---
 
 The nightly backup at 21:30 UTC saves each environment's database and its uploaded files, such as résumés, into `backups/` on the server, and copies them to Google Drive. Local copies are kept for 14 days and Drive keeps 30. If the Google Drive connection (the rclone gdrive remote) isn't set up, the Drive copy is skipped with a warning in logs/backup.log, so check that log now and then. To run one now: `./backup.sh` as the deploy user in `/srv/jobtiva`.
 
+**The Drive copy is encrypted** once the rclone crypt remote `gdrive-crypt` exists: files are encrypted on the server before upload, so Google only ever holds scrambled data. Its passphrase and salt are kept in Bitwarden, never only on the server: without them the Drive copies can't be read by anyone, us included. Until `gdrive-crypt` is set up, the script falls back to the plain `gdrive:jobtiva-backups` folder and logs a warning that the copy is not encrypted.
+
+**Before every deploy**, `deploy.sh` saves that environment's database to `backups/pre-deploy/` (for example `jmp_prod_2026-12-05_1030_4339933.dump`, ending in the commit being deployed) and keeps the newest 5 per environment. If that backup fails, the deploy stops before any migration runs. These dumps stay on the server only.
+
 ## Restoring prod
 
-Pick a folder from `backups/`, or bring one back from Drive with `rclone copy gdrive:jobtiva-backups/<stamp> backups/<stamp>`. Then, as the deploy user in `/srv/jobtiva`:
+Pick a folder from `backups/`, or bring one back from Drive with `rclone copy gdrive-crypt:<stamp> backups/<stamp>` (rclone decrypts it on the way down; copies from before encryption are at `gdrive:jobtiva-backups/<stamp>`). Then, as the deploy user in `/srv/jobtiva`:
 
 ```bash
 S=backups/<stamp>
@@ -22,6 +26,8 @@ docker compose start app-prod
 ```
 
 This replaces everything in prod with the backup, so anything since then is lost. For preprod, use the `preprod` names instead.
+
+To undo a bad migration, use the newest `backups/pre-deploy/jmp_prod_*.dump` in the `pg_restore` line instead, and skip the uploads line (deploys don't touch uploaded files). Then roll the app back to the previous image (deploying runbook).
 
 Test a restore into preprod once. A backup that has never been restored is a hope, not a backup.
 

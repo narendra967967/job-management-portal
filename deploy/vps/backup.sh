@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Nightly backup: both databases + both upload volumes.
 #   local:  /srv/jobtiva/backups/<stamp>/   (kept 14 days)
-#   remote: rclone remote "gdrive:jobtiva-backups/<stamp>/"   (kept 30 days)
-# Skips the off-site copy (with a warning) if the rclone "gdrive" remote isn't set up.
+#   remote: rclone crypt remote "gdrive-crypt:<stamp>/" (kept 30 days): encrypted
+#           before it leaves the server; its passphrase lives in Bitwarden, not here.
+# Until "gdrive-crypt" is set up, falls back to the plain "gdrive:jobtiva-backups"
+# remote with a warning, and skips the off-site copy if neither exists.
 set -euo pipefail
 
 ROOT=/srv/jobtiva
 DEST="$ROOT/backups"
 STAMP="$(date -u +%Y-%m-%d_%H%M)"
 OUT="$DEST/$STAMP"
-REMOTE="gdrive:jobtiva-backups"
+CRYPT_REMOTE="gdrive-crypt:"
+PLAIN_REMOTE="gdrive:jobtiva-backups"
 umask 077
 mkdir -p "$OUT"
 cd "$ROOT"
@@ -25,15 +28,25 @@ for env in prod preprod; do
 done
 
 # Local retention.
-find "$DEST" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
+# Local retention (pre-deploy/ is deploy.sh's own folder; it keeps its newest 5 dumps).
+find "$DEST" -mindepth 1 -maxdepth 1 -type d ! -name pre-deploy -mtime +14 -exec rm -rf {} +
 
-# Off-site copy.
-if command -v rclone >/dev/null 2>&1 && rclone listremotes | grep -qx 'gdrive:'; then
-  rclone copy "$OUT" "$REMOTE/$STAMP"
+# Off-site copy: encrypted when the crypt remote exists.
+REMOTE=""
+if command -v rclone >/dev/null 2>&1; then
+  if rclone listremotes | grep -qx 'gdrive-crypt:'; then
+    REMOTE="$CRYPT_REMOTE"
+  elif rclone listremotes | grep -qx 'gdrive:'; then
+    REMOTE="$PLAIN_REMOTE"
+    echo "  WARNING: off-site copy is NOT encrypted; set up the 'gdrive-crypt' remote (runbook: Backups and restore)" >&2
+  fi
+fi
+if [ -n "$REMOTE" ]; then
+  rclone copy "$OUT" "${REMOTE%/}/$STAMP"
   rclone delete --min-age 30d "$REMOTE" || true
   rclone rmdirs --leave-root "$REMOTE" || true
-  echo "  off-site: copied to $REMOTE/$STAMP"
+  echo "  off-site: copied to ${REMOTE%/}/$STAMP"
 else
-  echo "  WARNING: rclone remote 'gdrive' not configured — off-site copy skipped" >&2
+  echo "  WARNING: no rclone remote configured — off-site copy skipped" >&2
 fi
 echo "[$(date -u +%FT%TZ)] backup done"

@@ -4,7 +4,8 @@
 #   deploy.sh <prod|preprod> <git-sha> [image.tar.gz]
 #
 # 1. load the image shipped by CI (if a tarball is given) — no registry involved
-# 2. run DB migrations from THAT image, against that env's database
+# 2. back up that env's database (stops the deploy if the backup fails), then
+#    run DB migrations from THAT image, against that env's database
 # 3. switch the env's container to the new image (records the old one)
 # 4. health-check; on failure, switch back to the previous image and exit 1
 # 5. prune old images, keeping the ones in use + the newest few (for rollback)
@@ -14,11 +15,12 @@ set -euo pipefail
 
 ENV="${1:-}"; SHA="${2:-}"; TARBALL="${3:-}"
 ROOT=/srv/jobtiva
-KEEP=3   # 20 GB disk: in-use images + the newest 3 for rollback
+KEEP=3          # 20 GB disk: in-use images + the newest 3 for rollback
+KEEP_DUMPS=5    # pre-deploy database backups kept per environment
 
 case "$ENV" in
-  prod)    VAR=PROD_IMAGE;    PORT=3000 ;;
-  preprod) VAR=PREPROD_IMAGE; PORT=3001 ;;
+  prod)    VAR=PROD_IMAGE;    PORT=3000; DB=jmp_prod ;;
+  preprod) VAR=PREPROD_IMAGE; PORT=3001; DB=jmp_preprod ;;
   *) echo "usage: $0 <prod|preprod> <git-sha> [image.tar.gz]" >&2; exit 2 ;;
 esac
 [ -n "$SHA" ] || { echo "missing git sha" >&2; exit 2; }
@@ -38,6 +40,19 @@ if [ -n "$TARBALL" ]; then
   rm -f "$TARBALL"
 fi
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "Image $IMAGE is not on this host." >&2; exit 1; }
+
+# A migration only goes forward, so keep the database as it was just before
+# it. set -e stops the deploy here if the dump fails: never migrate without one.
+# To restore one, follow the knowledge base runbook "Backups and restoring from one".
+echo "== Backup $DB before migrating =="
+DUMPS="$ROOT/backups/pre-deploy"
+( umask 077; mkdir -p "$DUMPS" )
+DUMP="$DUMPS/${DB}_$(date -u +%Y-%m-%d_%H%M)_${SHA:0:7}.dump"
+docker compose exec -T postgres pg_dump -U postgres -Fc "$DB" > "$DUMP"
+[ -s "$DUMP" ] || { echo "!! the backup of $DB is empty, so nothing was migrated" >&2; rm -f "$DUMP"; exit 1; }
+chmod 600 "$DUMP"
+echo "   saved $DUMP ($(du -h "$DUMP" | cut -f1))"
+ls -1t "$DUMPS/${DB}_"*.dump 2>/dev/null | tail -n +$((KEEP_DUMPS + 1)) | xargs -r rm -f
 
 echo "== Migrations ($ENV) =="
 docker run --rm --network jobtiva_default --env-file "env/$ENV.env" "$IMAGE" node scripts/migrate.mjs
