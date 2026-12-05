@@ -18,4 +18,4 @@ Some steps appear only when they apply:
 - **Practice before the real one**, and the mention of practicing from a job, only while AI mock interviews are switched to Open.
 - Steps for a part that isn't on screen, such as a job card before the first job arrives, are left out, so the step count can differ between people.
 
-People who already saw an earlier version don't get a new one by itself; **Take the tour** shows the current steps.
+People who already saw an earlier version don't get a new one by itself; **Take the tour** shows the current steps. That's deliberate: when the tour is refreshed, only new sign-ups get it automatically. Showing a new tour once to everyone is a code change (raising the tour version), made only when the owner asks for it.

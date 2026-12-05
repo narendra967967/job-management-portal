@@ -105,7 +105,11 @@ Admins sign in with a password and then a code emailed to them (since migration 
 
 ## Promote, don't rebuild
 
-To release what preprod tested, fast-forward `prod` to it with `git merge --ff-only preprod`. The commit is the same, so the exact image that ran on preprod goes live without being rebuilt.
+To release what preprod tested, point `prod` at the same commit: `git push origin <sha>:prod` with the commit preprod is running (or fast-forward with `git merge --ff-only preprod`). The commit is the same, so the exact image that ran on preprod goes live without being rebuilt.
+
+## Deploys never restart the database
+
+A deploy restarts only that environment's app. Postgres keeps running, so a change to its settings in `docker-compose.yml` (such as the query statistics) takes effect only when someone runs `docker compose up -d --no-deps postgres` on the server. That takes both sites' database away for a few seconds, so pick a quiet moment.
 
 ## Rolling back
 
