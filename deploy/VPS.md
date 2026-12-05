@@ -313,6 +313,14 @@ Lessons worth keeping:
    ```bash
    certbot --nginx -d jobtiva.in -d www.jobtiva.in --redirect
    ```
+   Then turn on HTTP/2. Ubuntu 24.04's nginx is 1.24, which has no `http2 on;`, so the word goes
+   on each `listen … 443 ssl` line Certbot wrote. On 1.24 it applies to every site on port 443
+   at once. `--follow-symlinks` keeps `sites-enabled` as links; lines that already have it are
+   skipped:
+   ```bash
+   sed -E -i --follow-symlinks '/http2/!s/listen (\[::\]:)?443 ssl( |;)/listen \1443 ssl http2\2/' /etc/nginx/sites-enabled/*.conf
+   nginx -t && systemctl reload nginx
+   ```
 4. **Deploy.** Fast-forward `prod` to the tested preprod commit and push (you do this). Approve
    the run in Actions. Migrations build the empty schema.
    Then switch on prod's scheduled jobs (as `deploy`): `crontab /srv/jobtiva/crontab.txt` — the full
