@@ -20,6 +20,7 @@ import {
   X,
   Forward,
   CalendarPlus,
+  MailPlus,
 } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
 import { toast } from "@/components/admin/ui/toast";
@@ -53,6 +54,7 @@ import {
   setAdminUserStatusAction,
   resetAdminUserPasswordAction,
   renewAdminUserAction,
+  resendSetPasswordEmailAction,
 } from "@/actions/admin-users";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
@@ -178,6 +180,12 @@ export function UsersClient({
   }
   function sayErr(msg: string) {
     toast.error(msg);
+  }
+
+  async function doResendWelcome(u: AdminUserRow) {
+    const res = await resendSetPasswordEmailAction(u.id);
+    if (!res.ok) return sayErr(res.error);
+    say(`Set-password email sent to ${u.email}. The link works for 1 hour.`);
   }
 
   async function doResetForwarding(u: AdminUserRow) {
@@ -486,6 +494,9 @@ export function UsersClient({
                       <DropdownMenuItem onClick={() => { setEditing(u); setFormOpen(true); }}><Pencil /> Edit</DropdownMenuItem>
                       {u.planName && u.expiresAt && (
                         <DropdownMenuItem onClick={() => { setRenewTarget(u); setRenewDays("30"); }}><CalendarPlus /> Renew</DropdownMenuItem>
+                      )}
+                      {!u.lastLoginAt && (
+                        <DropdownMenuItem onClick={() => void doResendWelcome(u)}><MailPlus /> Send set-password email</DropdownMenuItem>
                       )}
                       <DropdownMenuItem onClick={() => { setResetTarget(u); setResetPw(""); }}><KeyRound /> Reset password</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setFwdResetTarget(u)}><Forward /> Reset forwarding address</DropdownMenuItem>

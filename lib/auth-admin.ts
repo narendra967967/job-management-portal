@@ -13,6 +13,9 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { account, session, twoFactor as twoFactorTable, user, verification } from "@/db/schema";
 import { requireAdminCode, sendSignInCode, SIGN_IN_CODE_MINUTES } from "@/lib/sign-in-codes";
+import { sendTemplateEmail } from "@/lib/email-templates";
+import { greetingName } from "@/lib/email-templates-model";
+import { SMTP_NOT_CONFIGURED } from "@/lib/email";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getSessionLengthSeconds } from "@/lib/session-length";
 import { refuseWrongSide, roleAllowed, roleById } from "@/lib/auth-role-guard";
@@ -66,6 +69,34 @@ export const authAdmin = betterAuth({
     enabled: true,
     disableSignUp: true,
     minPasswordLength: 8,
+    // The welcome "set your password" link for a NEW admin (created in admin
+    // Users), landing on /jmp-admin/set-password. Only for an admin account
+    // that has never signed in: an existing admin's password is never reset by
+    // email, since the sign-in code goes to that same inbox and the two
+    // together would let anyone in it take the account. Another admin uses
+    // Users → Reset password instead.
+    sendResetPassword: async ({ user: who, url }) => {
+      const [row] = await db.select({ role: user.role, lastLoginAt: user.lastLoginAt }).from(user).where(eq(user.id, who.id));
+      if (!row || !roleAllowed(row.role, "admin") || row.lastLoginAt) return;
+      try {
+        await sendTemplateEmail("admin_welcome_set_password", {
+          to: who.email,
+          values: { user_name: greetingName(who.name), user_email: who.email },
+          buttonUrl: url,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error("[admin-welcome] email send failed:", msg === SMTP_NOT_CONFIGURED ? "email isn't set up" : msg);
+        throw err;
+      }
+      if (process.env.NODE_ENV !== "production" && /\.(test|localhost|example|invalid)$/i.test(who.email)) {
+        console.info(`[admin-welcome] dev only: set-password link for ${who.email}: ${url}`);
+      }
+    },
+    // Setting a password through the emailed link proves they own the address.
+    onPasswordReset: async ({ user: who }) => {
+      if (!who.emailVerified) await db.update(user).set({ emailVerified: true, updatedAt: new Date() }).where(eq(user.id, who.id));
+    },
     password: {
       hash: hashPassword,
       verify: ({ hash, password }) => verifyPassword(hash, password),

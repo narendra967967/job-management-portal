@@ -49,6 +49,7 @@ export type EmailTemplateKey =
   | "verify_email"
   | "sign_in_code"
   | "admin_sign_in_code"
+  | "admin_welcome_set_password"
   | "welcome_set_password"
   | "reset_password"
   | "code_reset_leads"
@@ -162,6 +163,25 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         "<p>It works once, for the next {{minutes}} minutes.</p>",
       buttonLabel: null,
       footerNote: "Didn't just sign in? Someone has your admin password. Change it right away.",
+    },
+  },
+  {
+    key: "admin_welcome_set_password",
+    group: "Sign-in",
+    name: "New admin: set your password",
+    trigger: "An admin creates another admin account",
+    recipient: "admin",
+    placeholders: [APP, NAME, EMAIL],
+    defaults: {
+      subject: "You're now an admin of {{app_name}}: set your password",
+      heading: "Set up your admin account",
+      bodyHtml: p(
+        "Hi {{user_name}}, you've been added as an admin of {{app_name}}.",
+        "Your login ID is {{user_email}}. Set your password below, then sign in on the admin panel. Each sign-in also asks for a code we email you.",
+        "This link works for 1 hour. If it runs out, ask the admin who added you to send a new one.",
+      ),
+      buttonLabel: "Set your password",
+      footerNote: "Weren't expecting this? Don't use the link, and tell the person who runs {{app_name}}.",
     },
   },
   {

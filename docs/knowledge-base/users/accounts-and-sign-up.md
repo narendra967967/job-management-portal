@@ -17,6 +17,9 @@ No account can sign in until its email is verified, and how that happens depends
 
 - **Self sign-up:** we email a confirmation link right away. It works for 24 hours, and clicking it verifies the account, signs the user in and opens Leads.
 - **Created by an admin:** the user gets a welcome email with a **Set your password** link instead. Setting a password through it verifies them. If the admin typed a password for them, their first sign-in sends a confirmation link.
+- **A new admin account:** gets its own email, "New admin: set your password", linking to `/jmp-admin/set-password`. The link works for 1 hour. Until December 5, 2026 no email went out for new admins at all, because the user sign-in never emails admin accounts.
+
+If a welcome link runs out before someone uses it, open admin **Users**, the row's **⋯** menu, and choose **Send set-password email**. It only appears for accounts that have never signed in. For anyone who has, use **Reset password** to type one for them.
 
 Anyone who lost or let a link run out only has to sign in again. With the right password, they're told their email isn't confirmed and a fresh link goes out, at most one every few minutes. Setting a new password through **Forgot password** verifies them too, since that link also proves they own the address.
 
@@ -62,6 +65,8 @@ To use the product as a customer, an admin needs a separate user account with a 
 ## Admins sign in with a password and an emailed code
 
 Every admin signs in at `/jmp-admin` with their password, then a 6-digit code emailed to them (template: Admin sign-in code). The code works once, for 5 minutes, and allows 5 tries; **Send a new code** appears after 30 seconds, and **Back** returns to the password. There's no "remember this device": the code is asked at every admin sign-in (owner decision, December 5, 2026).
+
+An admin who has already signed in can't reset their password by email, on purpose: the sign-in code goes to that same inbox, so an emailed reset link would let anyone who got into it take the account. Another admin sets a new one with **Users → Reset password**.
 
 It can't be skipped or turned off from the app. The switch is put back on for that admin just before every admin sign-in, so a newly created admin needs a code from their first sign-in, and the app has no route to turn it off, no authenticator app and no backup codes. If admins ever can't receive the code because email is down, see the runbook **Admins can't get the sign-in code**. Because the code goes to the admin's email, that email account should have its own two-step login.
 

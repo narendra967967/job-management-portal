@@ -132,6 +132,17 @@ async function main() {
       "codes are hashed, 5 minutes, 5 tries; sending one is behind reCAPTCHA",
       /storeOTP: "hashed"/.test(auth) && /storeOTP: "hashed"/.test(adminAuth) && /disableSignUp: true/.test(auth) && /"\/email-otp\/send-verification-otp": "login_code"/.test(captcha),
     );
+    const users = readFileSync("actions/admin-users.ts", "utf8");
+    check(
+      "W3",
+      "a new admin's set-password email goes through the admin sign-in, to the admin set-password page",
+      /authAdmin\.api\.requestPasswordReset\(\{ body: \{ email, redirectTo: "\/jmp-admin\/set-password" \} \}\)/.test(users) && /role === "admin"/.test(users),
+    );
+    check(
+      "W4",
+      "only an admin who has never signed in gets a set-password email (no admin password reset by email)",
+      /sendResetPassword: async[\s\S]{0,400}row\.lastLoginAt\) return;/.test(adminAuth) && /"admin_welcome_set_password"/.test(adminAuth),
+    );
     const tpl = await import("../../lib/email-templates-model.ts");
     const both = ["sign_in_code", "admin_sign_in_code"].map((k) => tpl.EMAIL_TEMPLATES.find((t: { key: string }) => t.key === k));
     check(

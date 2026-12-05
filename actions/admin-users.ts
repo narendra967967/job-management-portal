@@ -10,6 +10,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { authAdmin } from "@/lib/auth-admin";
 import { requireAdmin } from "@/lib/current-user";
 import { hashPassword } from "@/lib/password";
 import { validatePassword } from "@/lib/admin/password-policy-server";
@@ -127,18 +128,43 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
   await provisionUserDefaults(id);
   await bumpEverSubscribed(planId);
 
-  // Email a welcome + set-password link (best-effort — the account exists either
-  // way). The user has never logged in, so sendResetPassword sends the welcome copy.
-  let emailed = true;
-  try {
-    await auth.api.requestPasswordReset({ body: { email: v.email, redirectTo: "/reset-password" } });
-  } catch (e) {
-    emailed = false;
-    console.error("[admin-users] welcome email failed:", e instanceof Error ? e.message : e);
-  }
+  // Email a welcome + set-password link (best-effort — the account exists either way).
+  const emailed = await sendSetPasswordEmail(v.email, v.role);
 
   revalidatePath("/jmp-admin/users");
   return { ok: true, emailed };
+}
+
+/**
+ * The welcome "set your password" email for an account that has never signed
+ * in. A user's goes through the user sign-in (link to /reset-password); an
+ * admin's through the admin sign-in (link to /jmp-admin/set-password), because
+ * the user side never emails admin accounts. Returns false if it couldn't send.
+ */
+async function sendSetPasswordEmail(email: string, role: string): Promise<boolean> {
+  try {
+    if (role === "admin") {
+      await authAdmin.api.requestPasswordReset({ body: { email, redirectTo: "/jmp-admin/set-password" } });
+    } else {
+      await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+    }
+    return true;
+  } catch (e) {
+    console.error("[admin-users] welcome email failed:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/** Users → Send set-password email: the welcome link again, for an account that has never signed in. */
+export async function resendSetPasswordEmailAction(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  const p = z.string().min(1).max(100).safeParse(id);
+  if (!p.success) return { ok: false, error: "That account wasn't found." };
+  const [u] = await db.select({ email: user.email, role: user.role, lastLoginAt: user.lastLoginAt }).from(user).where(eq(user.id, p.data));
+  if (!u) return { ok: false, error: "That account wasn't found." };
+  if (u.lastLoginAt) return { ok: false, error: "They've already signed in, so there's no welcome link to send. Use Reset password instead." };
+  if (!(await sendSetPasswordEmail(u.email, u.role))) return { ok: false, error: "The email couldn't be sent. Check Settings → Email delivery." };
+  return { ok: true };
 }
 
 export async function updateAdminUserAction(input: unknown): Promise<ActionResult> {

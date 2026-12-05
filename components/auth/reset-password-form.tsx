@@ -17,7 +17,7 @@ export interface PasswordPolicy {
   requireSpecial: boolean;
 }
 
-function rulesFor(p: PasswordPolicy): { label: string; test: (v: string) => boolean }[] {
+export function rulesFor(p: PasswordPolicy): { label: string; test: (v: string) => boolean }[] {
   const rules = [{ label: `At least ${p.minLength} characters`, test: (v: string) => v.length >= p.minLength }];
   if (p.requireUpper) rules.push({ label: "An uppercase letter (A–Z)", test: (v: string) => /[A-Z]/.test(v) });
   if (p.requireLower) rules.push({ label: "A lowercase letter (a–z)", test: (v: string) => /[a-z]/.test(v) });
