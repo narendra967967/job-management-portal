@@ -42,6 +42,11 @@ export const user = pgTable("user", {
   // emailed code after the password. Switched on for every admin just before
   // each admin sign-in, so it can't be left off. Unused on the user side.
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  // How the account was made: "self" (the sign-up page) or "admin" (admin
+  // Users). Null for accounts from before this existed (December 5, 2026) and
+  // for seeds/scripts. Only "self" accounts can be removed as abandoned
+  // sign-ups (lib/abandoned-signups.ts); null and "admin" never are.
+  createdVia: text("created_via"),
 });
 
 export const session = pgTable(

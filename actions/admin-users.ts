@@ -112,6 +112,8 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
     planExpiresAt,
     // An admin-assigned plan runs a month (planExpiryFromNow), so it's monthly.
     planPeriod: "monthly",
+    // Made by an admin: never removed as an abandoned sign-up.
+    createdVia: "admin",
     ...(await planAiLimits(planId)),
     createdAt: new Date(),
     updatedAt: new Date(),

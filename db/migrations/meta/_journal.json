@@ -589,6 +589,13 @@
       "when": 1796472990931,
       "tag": "0083_admin_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796491157859,
+      "tag": "0084_abandoned_signups",
+      "breakpoints": true
     }
   ]
 }

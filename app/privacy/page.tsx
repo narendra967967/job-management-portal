@@ -363,7 +363,11 @@ export default async function PrivacyPage() {
         {interviews
           ? ` AI mock interviews and their reports stay in your account until it's deleted; the log of each interview's events is deleted after ${days(retention.aiInterviewEventDays)}.`
           : ""}
-        {gmailOn ? " Disconnecting Google stops all further reading of your mailbox." : ""} Confirmation
+        {gmailOn ? " Disconnecting Google stops all further reading of your mailbox." : ""}
+        {retention.unconfirmedSignupDays > 0
+          ? ` If you sign up but never confirm your email or sign in, we delete that account ${days(retention.unconfirmedSignupDays)} after sign-up.`
+          : ""}{" "}
+        Confirmation
         codes expire shortly and are then deleted. When you reset your leads they are deleted
         right away. When you ask us to delete your account, we delete your data, including résumé
         files and everything taken from your job-alert emails, within 30 days and email you when

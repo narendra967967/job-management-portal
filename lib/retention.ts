@@ -22,14 +22,15 @@ import {
   sentEmailLog,
 } from "@/db/schema";
 import { RETENTION_DEFAULTS, RETENTION_TYPES, type RetentionConfig, type RetentionKey } from "@/lib/retention-model";
+import { deleteAbandonedSignups } from "@/lib/abandoned-signups";
 
 export async function getRetentionConfig(): Promise<RetentionConfig> {
   const [row] = await db.select().from(retentionConfig).limit(1);
   const out = { ...RETENTION_DEFAULTS };
   for (const t of RETENTION_TYPES) {
     const v = row?.[t.key];
-    // Clamp to the allowed range even if the row was edited by hand.
-    if (typeof v === "number") out[t.key] = Math.min(t.max, Math.max(t.min, v));
+    // Clamp to the allowed range even if the row was edited by hand; 0 stays 0 (off) where allowed.
+    if (typeof v === "number") out[t.key] = t.allowOff && v <= 0 ? 0 : Math.min(t.max, Math.max(t.min, v));
   }
   return out;
 }
@@ -101,5 +102,7 @@ export async function runRetention(): Promise<Record<RetentionKey, number>> {
     aiUsageLogDays: await removed(
       db.delete(aiUsageLog).where(lt(aiUsageLog.createdAt, cutoff(c.aiUsageLogDays))).returning({ id: aiUsageLog.id }),
     ),
+    // Accounts, not logs: only abandoned self sign-ups (every rule in lib/abandoned-signups.ts).
+    unconfirmedSignupDays: await deleteAbandonedSignups(c.unconfirmedSignupDays),
   };
 }

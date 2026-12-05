@@ -13,7 +13,8 @@ export type RetentionKey =
   | "broadcastQueueDays"
   | "sentEmailLogDays"
   | "aiInterviewEventDays"
-  | "aiUsageLogDays";
+  | "aiUsageLogDays"
+  | "unconfirmedSignupDays";
 
 export type RetentionConfig = Record<RetentionKey, number>;
 
@@ -24,7 +25,12 @@ export interface RetentionType {
   min: number;
   max: number;
   default: number;
+  /** 0 is also allowed and turns this clean-up off. */
+  allowOff?: boolean;
 }
+
+/** Whether a value is allowed for this setting (its range, or 0 when it can be turned off). */
+export const retentionValueOk = (t: RetentionType, n: number) => Number.isInteger(n) && ((t.allowOff && n === 0) || (n >= t.min && n <= t.max));
 
 export const RETENTION_TYPES: RetentionType[] = [
   {
@@ -107,6 +113,15 @@ export const RETENTION_TYPES: RetentionType[] = [
     min: 35,
     max: 730,
     default: 180,
+  },
+  {
+    key: "unconfirmedSignupDays",
+    label: "Unconfirmed sign-ups",
+    hint: "Accounts made on the sign-up page that never confirmed their email and never signed in, counted from sign-up · anyone who confirmed or signed in even once is never removed · 0 turns it off",
+    min: 7,
+    max: 365,
+    default: 30,
+    allowOff: true,
   },
   {
     key: "kbConversationDays",

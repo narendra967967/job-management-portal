@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/admin/ui/input";
 import { Field, SaveRow } from "@/components/admin/settings/form-bits";
 import { updateRetentionAction } from "@/actions/admin-retention";
-import { RETENTION_TYPES, type RetentionConfig, type RetentionKey } from "@/lib/retention-model";
+import { RETENTION_TYPES, retentionValueOk, type RetentionConfig, type RetentionKey } from "@/lib/retention-model";
 
 export function RetentionCard({ initial }: { initial: RetentionConfig }) {
   const router = useRouter();
@@ -23,8 +23,8 @@ export function RetentionCard({ initial }: { initial: RetentionConfig }) {
     const parsed = {} as RetentionConfig;
     for (const t of RETENTION_TYPES) {
       const n = Number(values[t.key]);
-      if (!Number.isInteger(n) || n < t.min || n > t.max) {
-        setError(`${t.label}: enter whole days from ${t.min} to ${t.max}.`);
+      if (values[t.key].trim() === "" || !retentionValueOk(t, n)) {
+        setError(`${t.label}: enter whole days from ${t.min} to ${t.max}${t.allowOff ? ", or 0 to turn it off" : ""}.`);
         return;
       }
       parsed[t.key] = n;
@@ -44,11 +44,11 @@ export function RetentionCard({ initial }: { initial: RetentionConfig }) {
       <h2 className="text-sm font-medium">Data retention</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {RETENTION_TYPES.map((t) => (
-          <Field key={t.key} label={`${t.label} (days)`} hint={`${t.hint} · ${t.min}–${t.max}`}>
+          <Field key={t.key} label={`${t.label} (days)`} hint={`${t.hint} · ${t.min}–${t.max}${t.allowOff ? ", or 0" : ""}`}>
             <Input
               type="number"
               inputMode="numeric"
-              min={t.min}
+              min={t.allowOff ? 0 : t.min}
               max={t.max}
               step={1}
               value={values[t.key]}

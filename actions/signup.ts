@@ -88,6 +88,9 @@ export async function signUpAction(input: unknown): Promise<Result> {
     emailVerified: false,
     role: "user",
     status: "active",
+    // Made on the sign-up page: if it's never confirmed or used, the daily
+    // cleanup may remove it (lib/abandoned-signups.ts).
+    createdVia: "self",
     planId: def.id,
     planExpiresAt: expiryFromAccessDays(def.freeDurationDays),
     ...(await planAiLimits(def.id)),

@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
 import { retentionConfig } from "@/db/schema";
 import { parseInput } from "@/lib/schemas";
-import { RETENTION_TYPES, type RetentionConfig } from "@/lib/retention-model";
+import { RETENTION_TYPES, retentionValueOk, type RetentionConfig } from "@/lib/retention-model";
 
 const retentionSchema = z.object(
   Object.fromEntries(
@@ -18,10 +18,9 @@ const retentionSchema = z.object(
       z.coerce
         .number()
         .int(`${t.label}: use whole days.`)
-        .min(t.min, `${t.label}: keep at least ${t.min} days.`)
-        .max(t.max, `${t.label}: keep at most ${t.max} days.`),
+        .refine((n) => retentionValueOk(t, n), `${t.label}: use ${t.min} to ${t.max} days${t.allowOff ? ", or 0 to turn it off" : ""}.`),
     ]),
-  ) as Record<keyof RetentionConfig, z.ZodNumber>,
+  ) as unknown as Record<keyof RetentionConfig, z.ZodType<number>>,
 );
 
 export async function updateRetentionAction(input: RetentionConfig): Promise<{ ok: true } | { ok: false; error: string }> {

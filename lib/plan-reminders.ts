@@ -95,6 +95,9 @@ export async function runPlanReminders(now = new Date()): Promise<ReminderRunRes
         lte(user.planExpiresAt, new Date(now.getTime() + 7 * DAY_MS)),
         ne(user.status, "inactive"),
         ne(user.role, "admin"),
+        // Never to an unconfirmed address: it may be a typo or someone else's
+        // inbox, and bounces count against the email service's reputation.
+        eq(user.emailVerified, true),
       ),
     );
 

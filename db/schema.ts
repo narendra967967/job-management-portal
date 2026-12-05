@@ -1281,6 +1281,9 @@ export const retentionConfig = pgTable("retention_config", {
   sentEmailLogDays: integer("sent_email_log_days").notNull().default(30),
   aiInterviewEventDays: integer("ai_interview_event_days").notNull().default(365),
   aiUsageLogDays: integer("ai_usage_log_days").notNull().default(180),
+  // Abandoned self sign-ups (never confirmed, never signed in) are deleted after
+  // this many days; 0 turns it off. lib/abandoned-signups.ts.
+  unconfirmedSignupDays: integer("unconfirmed_signup_days").notNull().default(30),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()

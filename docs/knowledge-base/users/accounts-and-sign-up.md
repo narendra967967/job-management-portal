@@ -23,6 +23,8 @@ If a welcome link runs out before someone uses it, open admin **Users**, the row
 
 Anyone who lost or let a link run out only has to sign in again. With the right password, they're told their email isn't confirmed and a fresh link goes out, at most one every few minutes. Setting a new password through **Forgot password** verifies them too, since that link also proves they own the address.
 
+An account made on the sign-up page that is never confirmed and never used is deleted automatically after 30 days (admin **Settings → Data retention → Unconfirmed sign-ups**; full rules in the Data retention article). Plan reminder emails skip unconfirmed addresses.
+
 Admin **Users** marks anyone still unconfirmed with *not verified* next to their email. If the email never arrives, check admin Settings → Email delivery first, since nothing sends without it.
 
 ## Two ways for users to sign in
