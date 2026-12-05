@@ -13,6 +13,7 @@ import { requireAdmin } from "@/lib/current-user";
 import { plans, user } from "@/db/schema";
 import { ACCENT_KEYS } from "@/lib/admin/plans-model";
 import { AI_TOKENS_MAX } from "@/lib/central-ai-model";
+import { sanitizeRichText } from "@/lib/sanitize";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -66,7 +67,8 @@ function clean(v: PlanData) {
   return {
     name: v.name,
     code: v.code,
-    description: v.description ?? "",
+    // Shown as HTML in admin Plans: keep only the editor's simple formatting (S3).
+    description: sanitizeRichText(v.description ?? ""),
     accent: v.accent,
     isFree: v.isFree,
     freeDurationDays: v.isFree ? v.freeDurationDays : 0,

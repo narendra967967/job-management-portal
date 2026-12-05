@@ -8,6 +8,7 @@ import { asc, desc, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { plans as plansT, user as userT } from "@/db/schema";
 import { ACCENT_KEYS, type AccentKey, type Currency, type Plan } from "@/lib/admin/plans-model";
+import { sanitizeRichText } from "@/lib/sanitize";
 
 export async function loadPlans(): Promise<Plan[]> {
   const [rows, subCounts] = await Promise.all([
@@ -26,7 +27,8 @@ export async function loadPlans(): Promise<Plan[]> {
     id: r.id,
     name: r.name,
     code: r.code,
-    description: r.description,
+    // Cleaned on read too, for descriptions saved before they were cleaned on save.
+    description: sanitizeRichText(r.description ?? ""),
     accent: ((ACCENT_KEYS as string[]).includes(r.accent) ? r.accent : "indigo") as AccentKey,
     isFree: r.isFree,
     freeDurationDays: r.freeDurationDays,

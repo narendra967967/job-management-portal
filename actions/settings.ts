@@ -30,6 +30,7 @@ import {
 } from "@/lib/schemas";
 import { z } from "zod";
 import { RESUME_MAX_BYTES } from "@/lib/types";
+import { resumeBytesMatch, resumeMime } from "@/lib/resume-file";
 import { getFeatureAccess, getPlanLimits, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { extractResumeText } from "@/lib/resume-extract";
 
@@ -241,6 +242,13 @@ export async function uploadResumeAction(
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
+  // The name alone proves nothing: the bytes must really be a PDF or a Word file.
+  if (!resumeBytesMatch(ext, bytes)) {
+    return {
+      ok: false,
+      error: `That file isn't a real ${ext === "pdf" ? "PDF" : "Word (.docx)"} file, even though its name ends in .${ext}. Save or export it again as ${ext === "pdf" ? "a PDF" : "a .docx"} and upload that.`,
+    };
+  }
   let text = "";
   try {
     text = await extractResumeText(bytes, ext);
@@ -250,7 +258,8 @@ export async function uploadResumeAction(
     text = "";
   }
 
-  const contentType = file.type || "application/octet-stream";
+  // From the checked format, never from what the browser says the file is.
+  const contentType = resumeMime(ext);
   const [row] = await db
     .insert(resumesT)
     .values({
@@ -288,7 +297,7 @@ export async function getResumeFileAction(id: string): Promise<
   const userId = await getCurrentUserId();
   const resumeId = parseInput(zId, id);
   const [meta] = await db
-    .select({ fileName: resumesT.fileName, blobUrl: resumesT.blobUrl })
+    .select({ fileName: resumesT.fileName, blobUrl: resumesT.blobUrl, fileType: resumesT.fileType })
     .from(resumesT)
     .where(and(eq(resumesT.id, resumeId), eq(resumesT.userId, userId)));
   if (!meta) return { ok: false, error: "Résumé not found." };
@@ -299,7 +308,8 @@ export async function getResumeFileAction(id: string): Promise<
   return {
     ok: true,
     fileName: meta.fileName,
-    contentType: f.contentType,
+    // From the stored format, not the type saved with older uploads (which came from the browser).
+    contentType: resumeMime(meta.fileType),
     base64: f.body.toString("base64"),
   };
 }

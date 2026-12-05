@@ -1,0 +1,79 @@
+// Phase 2, S3 + S14 (security roadmap): plan descriptions are cleaned before
+// they're shown as HTML, and résumé uploads must really be the format their
+// name says, with the file type always set by the server.
+//
+//   node --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/content-safety-checks.mts
+//
+// No database, no app server, no network.
+
+import { readFileSync } from "node:fs";
+import PDFDocument from "pdfkit";
+
+let failures = 0;
+function check(id: string, name: string, ok: boolean, detail = "") {
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${id.padEnd(4)} ${name}${detail ? `  (${detail})` : ""}`);
+}
+
+async function realPdf(): Promise<Buffer> {
+  const doc = new PDFDocument();
+  const parts: Buffer[] = [];
+  doc.on("data", (c: Buffer) => parts.push(c));
+  const done = new Promise<Buffer>((resolve) => doc.on("end", () => resolve(Buffer.concat(parts))));
+  doc.text("Résumé");
+  doc.end();
+  return done;
+}
+
+async function main() {
+  const { resumeBytesMatch, resumeMime } = await import("../../lib/resume-file.ts");
+  const pdf = await realPdf();
+  const html = Buffer.from("<html><script>alert(1)</script></html>");
+  // A minimal ZIP local-file header for a Word part; enough for the signature check.
+  const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(26), Buffer.from("word/document.xml")]);
+  const otherZip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(26), Buffer.from("payload/evil.html")]);
+
+  check("R1", "a real PDF is accepted as .pdf", resumeBytesMatch("pdf", pdf));
+  check("R2", "a web page named .pdf is refused", !resumeBytesMatch("pdf", html));
+  check("R3", "a Word file is accepted as .docx", resumeBytesMatch("docx", docx));
+  check("R4", "a ZIP that isn't a Word file is refused as .docx", !resumeBytesMatch("docx", otherZip));
+  check("R5", "a PDF named .docx and a web page named .docx are refused", !resumeBytesMatch("docx", pdf) && !resumeBytesMatch("docx", html));
+  check("R6", "anything else is refused", !resumeBytesMatch("html", html) && !resumeBytesMatch("exe", pdf));
+  check(
+    "R7",
+    "the file type comes from the format, never the browser",
+    resumeMime("pdf") === "application/pdf" && resumeMime("docx").includes("wordprocessingml") && resumeMime("html") === "application/octet-stream",
+  );
+
+  const settings = readFileSync("actions/settings.ts", "utf8");
+  const upload = settings.split("export async function uploadResumeAction")[1]?.split("\nexport ")[0] ?? "";
+  const download = settings.split("export async function getResumeFileAction")[1]?.split("\nexport ")[0] ?? "";
+  check(
+    "R8",
+    "upload checks the bytes before storing, and sets the type itself",
+    upload.indexOf("resumeBytesMatch(") > -1 && upload.indexOf("resumeBytesMatch(") < upload.indexOf("storeResumeFile(") && /contentType = resumeMime\(ext\)/.test(upload) && !/file\.type/.test(upload),
+  );
+  check("R9", "download hands back the type from the stored format, also for older files", /contentType: resumeMime\(meta\.fileType\)/.test(download));
+
+  const { sanitizeRichText } = await import("../../lib/sanitize.ts");
+  const dirty = '<p onclick="x()">Hi <b>there</b><img src=x onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">link</a></p>';
+  const clean = sanitizeRichText(dirty);
+  check("P1", "a plan description keeps bold and paragraphs but loses scripts, images, links and attributes", clean === "<p>Hi <b>there</b>link</p>", clean);
+  const plansAction = readFileSync("actions/admin-plans.ts", "utf8");
+  const plansData = readFileSync("lib/admin/plans-data.ts", "utf8");
+  check(
+    "P2",
+    "plan descriptions are cleaned on save and again when read",
+    /description: sanitizeRichText\(v\.description/.test(plansAction) && /description: sanitizeRichText\(r\.description/.test(plansData),
+  );
+}
+
+main()
+  .catch((err) => {
+    console.error(err);
+    failures++;
+  })
+  .finally(() => {
+    console.log(failures ? `\n${failures} check(s) failed` : "\nAll content safety checks passed");
+    process.exit(failures ? 1 : 0);
+  });
