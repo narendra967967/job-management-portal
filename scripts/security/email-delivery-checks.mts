@@ -288,4 +288,7 @@ if (!APP) {
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
+// Let the last HTTP connection finish closing first: exiting in the same tick
+// can crash Node on Windows ("Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)").
+await new Promise((r) => setTimeout(r, 200));
 process.exit(failures ? 1 : 0);

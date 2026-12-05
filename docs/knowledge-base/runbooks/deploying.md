@@ -2,7 +2,7 @@
 title: How a deploy works, and rolling one back
 category: Runbooks
 summary: Pushing to preprod deploys preprod. Pushing to prod deploys prod after an approval click. Each deploy builds the image in GitHub, runs its migrations, switches the container and rolls back by itself if the health check fails.
-keywords: deploy, release, preprod, prod, migrations, rollback, roll back, github actions, ci, promote
+keywords: deploy, release, preprod, prod, migrations, rollback, roll back, github actions, ci, promote, check:release, release check, before release, run all checks
 ---
 
 Both environments run on one server, as separate containers with separate databases. Work happens on `narendra`; the owner merges and pushes.
@@ -22,6 +22,18 @@ Both environments run on one server, as separate containers with separate databa
 6. The newest 3 images are kept for rollback.
 
 On start, the app also syncs the admin knowledge base from `docs/knowledge-base`. The container log shows a line like `knowledge base sync: 0 added, 2 updated, 0 removed, 29 unchanged`, plus a warning for any file it skipped.
+
+## Before every prod release: one command
+
+With the dev server running locally (`npm run dev`), run:
+
+```bash
+npm run check:release
+```
+
+It runs the type-check, lint, an audit of production packages (fails on any high or critical issue), and then every check script that works against the local app and database, one after another, since several of them change settings and put them back. It ends with a table and says either "All steps passed. Safe to release." or how many steps failed. If the dev server isn't running it fails on purpose, so a release can't go out half-checked. A full run takes about four minutes.
+
+Two checks need their own setup and aren't in it: **forwarding-checks** (the app and mail-in containers) and **payments-checks** (a production build). Run those before releasing changes to forwarded alerts or payments; the sections below say how.
 
 ## Before deploying knowledge base changes
 

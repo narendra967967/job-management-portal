@@ -18,6 +18,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // Claude Code hooks and its temporary worktree copies: not app code.
+      ".claude/**",
     ],
   },
 ];
