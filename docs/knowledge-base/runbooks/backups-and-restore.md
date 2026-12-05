@@ -1,7 +1,7 @@
 ---
 title: Backups and restoring from one
 category: Runbooks
-summary: Every night both databases and the uploaded files are backed up to the server and, encrypted, to Google Drive. Local copies last 14 days and Drive's 30. Every deploy also saves the database just before its migrations. Restoring means stopping the app, recreating its database from the dump and putting the files back.
+summary: Nightly backups of both databases and uploads, on the server (14 days) and encrypted on Google Drive (30 days), plus a database backup before every deploy's migrations. Restoring means recreating the database from a dump.
 keywords: backup, restore, google drive, rclone, rclone crypt, encrypted backup, backup passphrase, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
 ---
 
