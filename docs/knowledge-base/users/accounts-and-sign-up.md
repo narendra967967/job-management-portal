@@ -33,8 +33,10 @@ With **OTP on email** they enter their email and tap **Send OTP**. We email a 6-
 
 A few rules keep this safe:
 
-- Every address gets the same "check your email" answer, but only existing user accounts get a code. So the form can't be used to find out who has an account, and a code never creates one: sign-up still goes through the sign-up page.
-- Admin addresses never get a code here, and trying one gets the same "That code isn't right" as a wrong code.
+- An address with no customer account is told so on the email step ("There's no account with …"), with a link to create an account while sign-up is open, and gets no code. This was a deliberate change on December 5, 2026: sign-up already says when an email is taken, so hiding it here only left people waiting for a code that never came. reCAPTCHA and the per-connection limit still slow down anyone checking addresses in bulk.
+- A code never creates an account; sign-up still goes through the sign-up page.
+- Admin addresses get the same "no account" answer here (they aren't customer accounts), and never get a code.
+- Password sign-in still answers "Invalid email or password" for both a wrong email and a wrong password, so it never helps someone guessing passwords.
 - Sending a code is behind reCAPTCHA (when it's on) and limited to 3 a minute from one connection, so nobody can use the form to flood someone's inbox.
 - Codes are stored hashed, never as the digits.
 - A code proves the person owns the inbox, so it also confirms an unconfirmed email. If that account was never confirmed, Better Auth removes any password set on it, because whoever set it hadn't proved they owned the address. The person can set a new one with **Forgot password** whenever they like.
@@ -50,7 +52,8 @@ A few rules keep this safe:
 | A deactivated notice | An admin deactivated them. They can ask to be reactivated from that page |
 | The maintenance page | Maintenance mode is on in admin Settings → General, which blocks every user |
 | A security check error | reCAPTCHA is failing. See the reCAPTCHA lockout runbook |
-| That code isn't right | A typo, an older code (only the newest works) or an address with no account here |
+| There's no account with … | No customer account uses that email: a typo, a different address, or they never signed up |
+| That code isn't right | A typo in the code, or an older code (only the newest works) |
 | That code has expired / Too many wrong tries | Codes last 5 minutes and allow 5 tries. They tap **send a new code** |
 | No code arrives | Check spam, then admin **Sent emails** and Settings → Email delivery. They can always use their password instead |
 

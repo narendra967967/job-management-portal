@@ -3,9 +3,10 @@
 // Sign-in: with a password, or with a one-time code (OTP) emailed to the user
 // (security roadmap S8, owner December 5, 2026). The email box is shared, so
 // switching keeps what was typed; the last way used is remembered on this
-// device. A code never creates an account and an unknown address gets the same
-// "check your email" answer, so the form can't be used to find out who has an
-// account.
+// device. A code never creates an account. An address with no customer account
+// is told so on the email step (owner, December 5, 2026), with a link to sign
+// up when that's open; password sign-in keeps its single "Invalid email or
+// password" message.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -62,6 +63,8 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
+  // The last code request found no account for the address typed.
+  const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   // OTP: the address a code went to (null = no code sent yet), and the code typed.
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -120,10 +123,18 @@ export function LoginForm({
     const to = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(to)) return setError("Enter the email address you signed up with.");
     setError("");
+    setNotFound(false);
     setBusy(true);
     const res = await sendSignInCode(to, await getCaptcha("login_code"));
     setBusy(false);
-    if (res?.error) return setError(res.error.status === 429 ? codeError(res.error) : "We couldn't send a code just now. Try again in a moment.");
+    if (res?.error) {
+      if (res.error.code === "USER_NOT_FOUND") {
+        setNotFound(true);
+        return setError(`There's no account with ${to}. Check it for typos${signupAllowed ? ", or" : "."}`);
+      }
+      if (res.error.code === "CAPTCHA_FAILED") return setError(res.error.message ?? "Our security check didn't go through. Try again.");
+      return setError(res.error.status === 429 ? codeError(res.error) : "We couldn't send a code just now. Try again in a moment.");
+    }
     setSentTo(to);
     setCode("");
     resend.restart();
@@ -207,11 +218,32 @@ export function LoginForm({
         </form>
       ) : sentTo === null ? (
         <form onSubmit={sendCode} className="space-y-4">
-          <EmailField value={email} onChange={setEmail} />
+          <EmailField
+            value={email}
+            onChange={(v) => {
+              setEmail(v);
+              if (notFound) {
+                setNotFound(false);
+                setError("");
+              }
+            }}
+          />
           <p className="text-xs leading-relaxed text-muted-foreground">
             We&apos;ll email you a 6-digit code. No password needed.
           </p>
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && (
+            <p className="text-xs text-destructive">
+              {error}
+              {notFound && signupAllowed && (
+                <>
+                  {" "}
+                  <Link href="/signup" className="-my-3 inline-flex min-h-11 items-center font-medium text-primary hover:underline">
+                    create an account.
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
           <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
             <Mail className="size-4" aria-hidden />
             {busy ? "Sending…" : "Send OTP"}

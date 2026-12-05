@@ -91,7 +91,10 @@ async function main() {
     const nobody = `no-account-${Date.now()}@jobtiva.test`;
     const s1 = await post("/api/auth/email-otp/send-verification-otp", { email: nobody, type: "sign-in" });
     const kept = (await pool.query(`select count(*)::int n from verification where identifier = $1`, [`sign-in-otp-${nobody}`])).rows[0].n;
-    check("U1", "an unknown address gets the same answer and no code", s1.status === 200 && s1.json.success === true && kept === 0);
+    // Owner, December 5, 2026: say plainly when no customer account uses the address.
+    check("U1", "an unknown address is told there's no account, and gets no code", s1.status === 400 && s1.json.code === "USER_NOT_FOUND" && kept === 0, s1.json.code ?? String(s1.status));
+    const sAdmin = await post("/api/auth/email-otp/send-verification-otp", { email: ADMIN_EMAIL, type: "sign-in" });
+    check("U1b", "an admin address gets the same no-account answer on the user side", sAdmin.status === 400 && sAdmin.json.code === "USER_NOT_FOUND");
     const made = await post("/api/auth/sign-in/email-otp", { email: nobody, otp: "123456" });
     const created = (await pool.query(`select count(*)::int n from "user" where lower(email) = $1`, [nobody])).rows[0].n;
     check("U2", "a code never creates an account", made.status === 400 && created === 0, made.json.code ?? "");

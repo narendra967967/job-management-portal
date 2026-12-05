@@ -221,6 +221,15 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-in/email") await refuseWrongSide(ctx.body?.email, "user");
       if (ctx.path === EMAIL_OTP_SEND) {
         if (ctx.body?.type !== "sign-in") throw new APIError("NOT_FOUND");
+        // Say plainly when no customer account uses the address (owner, December
+        // 5, 2026): sign-up already tells people an email is taken, so hiding
+        // it here only left them waiting for a code that never came. Admin
+        // addresses get the same answer (they aren't customer accounts). The
+        // reCAPTCHA check above and the per-IP limits still slow bulk lookups.
+        const role = await roleByEmail(ctx.body?.email);
+        if (role === null || !roleAllowed(role, "user")) {
+          throw new APIError("BAD_REQUEST", { message: "No account uses this email.", code: "USER_NOT_FOUND" });
+        }
       } else if (EMAIL_OTP_CLOSED.test(ctx.path)) {
         throw new APIError("NOT_FOUND");
       }
