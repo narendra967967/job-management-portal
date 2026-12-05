@@ -2,7 +2,7 @@
 title: Backups and restoring from one
 category: Runbooks
 summary: Nightly backups of both databases and uploads, on the server (14 days) and encrypted on Google Drive (30 days), plus a database backup before every deploy's migrations. Restoring means recreating the database from a dump.
-keywords: backup, restore, google drive, rclone, rclone crypt, gdrive-raw, encrypted backup, backup passwords, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
+keywords: backup, restore, restore test, next restore test, google drive, rclone, rclone crypt, gdrive-raw, encrypted backup, backup passwords, bitwarden, database dump, pre-deploy backup, undo a migration, lost data, recover, uploads
 ---
 
 The nightly backup at 21:30 UTC saves each environment's database and its uploaded files, such as résumés, into `backups/` on the server, and copies them to Google Drive. Local copies are kept for 14 days and Drive keeps 30. If the Google Drive connection (the rclone gdrive remote) isn't set up, the Drive copy is skipped with a warning in logs/backup.log, so check that log now and then. To run one now: `./backup.sh` as the deploy user in `/srv/jobtiva`.
@@ -29,7 +29,7 @@ This replaces everything in prod with the backup, so anything since then is lost
 
 To undo a bad migration, use the newest `backups/pre-deploy/jmp_prod_*.dump` in the `pg_restore` line instead, and skip the uploads line (deploys don't touch uploaded files). Then roll the app back to the previous image (deploying runbook).
 
-Test a restore into preprod once. A backup that has never been restored is a hope, not a backup.
+Test a restore once in a while, too. A backup that has never been restored is a hope, not a backup. The last test was December 5, 2026: a nightly backup from Drive, restored into a scratch database, matched prod. Repeat it **every three months**; the next one is due **March 5, 2027**. After each test, update this paragraph.
 
 ## If the whole server is lost
 

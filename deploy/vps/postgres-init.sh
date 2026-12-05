@@ -13,3 +13,9 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<-SQL
 	CREATE DATABASE jmp_preprod OWNER jmp_preprod;
 	REVOKE ALL ON DATABASE jmp_preprod FROM PUBLIC;
 SQL
+
+# Query statistics for ./slow-queries.sh (roadmap F1); needs the
+# shared_preload_libraries line in docker-compose.yml. Installed in the
+# "postgres" database, never in jmp_prod/jmp_preprod, so app backups don't carry
+# it and restores (which run as the app role) don't trip over it.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"

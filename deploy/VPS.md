@@ -446,6 +446,7 @@ All commands run as `deploy` in `/srv/jobtiva`.
 | Run a cron job now | `./cron-run.sh prod sync` |
 | Backup now | `./backup.sh` |
 | psql | `docker compose exec postgres psql -U postgres -d jmp_prod` |
+| Slowest queries | `./slow-queries.sh` (prod) or `./slow-queries.sh preprod`; add `--reset` to start counting afresh |
 | Email forwarding receiver | `docker compose logs --tail 50 mail-in` · checks and troubleshooting in section 4b |
 
 ### Restore from a backup
@@ -464,6 +465,25 @@ docker compose start app-prod
 ```
 
 **Test a restore once into preprod.** A backup you have never restored is a hope, not a backup.
+Repeat it every three months (the backups runbook in the admin knowledge base has the next date).
+
+### Query statistics (`pg_stat_statements`)
+
+Postgres counts how long each query shape takes, for `./slow-queries.sh`. The
+`shared_preload_libraries` line in `docker-compose.yml` loads it, and `postgres-init.sh` installs
+it on a fresh server. It lives in the `postgres` database, never in `jmp_prod`/`jmp_preprod`, so
+app backups don't include it and restores (which run as the app role) don't trip over it. It
+keeps at most 1,000 query shapes, a few MB of memory.
+
+To turn it on for a server that already has data (as `deploy`, after a deploy has synced the new
+`docker-compose.yml`). The restart takes both sites' database away for a few seconds, so pick a
+quiet moment:
+
+```bash
+docker compose up -d postgres
+docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
+./slow-queries.sh
+```
 
 If the whole server is lost, launch a fresh instance (section 1), move the Elastic IP to it, and
 restore the latest dump + uploads from Google Drive. If you enabled EBS snapshots, you can instead

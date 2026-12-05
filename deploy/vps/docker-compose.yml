@@ -25,7 +25,21 @@ services:
       PROD_DB_PASSWORD: ${PROD_DB_PASSWORD:?set PROD_DB_PASSWORD}
       PREPROD_DB_PASSWORD: ${PREPROD_DB_PASSWORD:?set PREPROD_DB_PASSWORD}
     # Sized for a 2 GB box: two apps × a 10-connection pool, plus headroom.
-    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=40"]
+    # pg_stat_statements counts time per query shape (roadmap F1; report with
+    # ./slow-queries.sh). Changing this line needs `docker compose up -d postgres`,
+    # which restarts the database for a few seconds; deploys don't do it.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=40
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.max=1000
+      - -c
+      - pg_stat_statements.track=top
     volumes:
       # postgres:18+ keeps PGDATA under /var/lib/postgresql/18/docker; mount the parent.
       - pgdata:/var/lib/postgresql
