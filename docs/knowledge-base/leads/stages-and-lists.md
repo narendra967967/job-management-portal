@@ -26,15 +26,15 @@ Leads also move on their own. Some moves follow what the user does, such as savi
 
 ## Moving many leads at once
 
-Job alerts can bring in a dozen or more leads a day, and alert leads usually can't be scored (an alert has no job description), so the cleanup rules don't thin them out. **Select** on Leads, Ready to action, Outreached and the board fixes that. Turn it on, tick leads (tapping a card ticks it instead of opening it), and a bar at the top offers:
+Job alerts can bring in a dozen or more leads a day, and alert leads usually can't be scored (an alert has no job description), so the cleanup rules don't thin them out. **Select** on Leads, Ready to action, Outreached and the board fixes that. Turn it on, tick leads (tapping a card ticks it instead of opening it), and a bar at the top offers **Move to** buttons, each in the color of its stage:
 
 | Button | Moves | Leaves alone |
 |---|---|---|
-| **Shortlist** | New leads, to Shortlisted | Anything that isn't New |
-| **Discard** | Open leads, to Archive | Leads already closed or discarded |
-| **Close…** | Open leads, closed with one outcome for all | Leads already closed or discarded |
+| **Shortlisted** | New leads, to Shortlisted | Anything that isn't New |
+| **Discarded** | Open leads, to Archive | Leads already closed or discarded |
+| **Closed…** | Open leads, closed with one outcome for all (it asks which) | Leads already closed or discarded |
 
-**Select all** takes every lead the current filters and search show, across pages, not just the page on screen. On the board, the tick box in a column header selects that whole column. The quickest way to clear a pile is to filter first, for example by country or title, then Select all and Discard.
+**Select all** takes every lead the current filters and search show, across pages, not just the page on screen. On the board, the tick box in a column header selects that whole column. The quickest way to clear a pile is to filter first, for example by country or title, then Select all and Move to **Discarded**.
 
 More than 10 leads at once asks first, and so does anything that would cancel pending follow-ups, since Undo can't bring those back. The toast after a move has **Undo**, which puts each lead back in the stage it came from. Like moving one lead by hand, a bulk move clears the automatic messages on those cards. Discard and Close also cancel their reminders and open to-dos. Up to 500 leads go in each request; bigger selections are sent in batches.
 

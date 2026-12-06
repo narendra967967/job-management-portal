@@ -17,6 +17,24 @@ import { cn } from "@/lib/utils";
 /** Ask before moving more than this many at once. */
 const CONFIRM_OVER = 10;
 
+// "Move to" buttons: small on larger screens, 44 px tall on phones (touch
+// targets), each in the color of the stage it moves leads to.
+const MOVE_BTN = "h-11 min-w-0 gap-1.5 px-2 text-xs font-medium sm:h-8 sm:px-2.5 [&_svg]:size-3.5";
+const MOVE_COLOR: Record<BulkMove, string> = {
+  shortlisted: "border-transparent bg-status-shortlisted text-status-shortlisted-foreground hover:bg-status-shortlisted/80",
+  discarded: "border-transparent bg-status-discarded text-status-discarded-foreground hover:bg-status-discarded/80",
+  closed: "border-transparent bg-status-closed text-status-closed-foreground hover:bg-status-closed/80",
+};
+
+/** How many leads a button will move, from tablet width up. */
+function MoveCount({ n }: { n: number }) {
+  return (
+    <span className="hidden min-w-4 rounded-full bg-black/10 px-1.5 text-[10px] leading-4 font-semibold tabular-nums sm:inline-block">
+      {n}
+    </span>
+  );
+}
+
 /** The "Select" button that turns select mode on and off. */
 export function SelectToggle({ on, onChange, className }: { on: boolean; onChange: (on: boolean) => void; className?: string }) {
   return (
@@ -132,19 +150,26 @@ export function BulkBar({
         <span role="status" className="text-xs text-muted-foreground tabular-nums">
           {count === 0 ? "Tick leads to move them together" : `${count} selected`}
         </span>
-        <div className="grid w-full grid-cols-3 gap-2 sm:ml-auto sm:flex sm:w-auto">
-          <Button variant="outline" className="h-11 min-w-0 px-2 sm:h-9 sm:px-3" disabled={busy || newCount === 0} onClick={() => void run("shortlisted")} title="Move the selected New leads to Shortlisted">
-            <Star className="size-4" aria-hidden />
-            Shortlist{newCount > 0 && <span className="hidden sm:inline"> ({newCount})</span>}
-          </Button>
-          <Button variant="outline" className="h-11 min-w-0 px-2 sm:h-9 sm:px-3" disabled={busy || openCount === 0} onClick={() => void run("discarded")} title="Move the selected leads to Archive">
-            <Archive className="size-4" aria-hidden />
-            Discard{openCount > 0 && <span className="hidden sm:inline"> ({openCount})</span>}
-          </Button>
-          <Button variant="outline" className="h-11 min-w-0 px-2 sm:h-9 sm:px-3" disabled={busy || openCount === 0} onClick={() => setClosing(true)} title="Close the selected jobs with an outcome">
-            <XCircle className="size-4" aria-hidden />
-            Close…
-          </Button>
+        <div role="group" aria-labelledby="bulk-move-to" className="flex w-full flex-col gap-1.5 sm:ml-auto sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+          <span id="bulk-move-to" className="text-xs font-medium text-muted-foreground">
+            Move to
+          </span>
+          <div className="grid grid-cols-3 gap-2 sm:flex">
+            <Button variant="outline" className={cn(MOVE_BTN, MOVE_COLOR.shortlisted)} disabled={busy || newCount === 0} onClick={() => void run("shortlisted")} title="Move the selected New leads to Shortlisted">
+              <Star aria-hidden />
+              Shortlisted
+              {newCount > 0 && <MoveCount n={newCount} />}
+            </Button>
+            <Button variant="outline" className={cn(MOVE_BTN, MOVE_COLOR.discarded)} disabled={busy || openCount === 0} onClick={() => void run("discarded")} title="Discard the selected leads (they move to Archive)">
+              <Archive aria-hidden />
+              Discarded
+              {openCount > 0 && <MoveCount n={openCount} />}
+            </Button>
+            <Button variant="outline" className={cn(MOVE_BTN, MOVE_COLOR.closed)} disabled={busy || openCount === 0} onClick={() => setClosing(true)} title="Close the selected jobs with an outcome">
+              <XCircle aria-hidden />
+              Closed…
+            </Button>
+          </div>
         </div>
       </div>
 
