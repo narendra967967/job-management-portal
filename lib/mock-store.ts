@@ -463,7 +463,14 @@ export async function setLeadStatus(
   status: LeadStatus,
   closeOutcome: CloseOutcome | null = null,
 ) {
-  const before = findLead(leadId)?.status;
+  const original = findLead(leadId);
+  const before = original?.status;
+  // Show the move straight away (a card dropped on the board stays where it
+  // was dropped); the save runs behind it, and a failed save puts it back.
+  if (original) {
+    leads = leads.map((l) => (l.id === leadId ? { ...l, status, closeOutcome: status === "closed" ? closeOutcome : null } : l));
+    emit();
+  }
   try {
     await setLeadStatusAction(leadId, status, closeOutcome, viewerTimeZone());
     await refresh();
@@ -471,7 +478,11 @@ export async function setLeadStatus(
     if (status === "interview" && before !== "interview" && lead && interviewPrompt) interviewPrompt(lead);
     else statusToast(status, closeOutcome);
   } catch (e) {
-    toast.error("Couldn't update lead", e instanceof Error ? e.message : undefined);
+    if (original) {
+      leads = leads.map((l) => (l.id === leadId ? original : l));
+      emit();
+    }
+    toast.error("Couldn't move the lead", e instanceof Error ? e.message : "It's back where it was.");
   }
 }
 

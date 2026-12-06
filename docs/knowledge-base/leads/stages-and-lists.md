@@ -44,4 +44,4 @@ The star beside the title marks a lead as a Top Choice. The card turns gold, a f
 
 ## The board
 
-On a laptop, Leads can show a board with a column per stage. Dragging a card to Closed asks for the reason first. The board doesn't appear on phones or tablets, which get the list instead.
+On a laptop, Leads can show a board with a column per stage. A card dropped on another column lands there straight away while the change saves in the background; if saving fails, it goes back to its old column with a message saying so. Dragging a card to Closed asks for the reason first, and to Discarded asks to confirm, so those move only once answered. The board doesn't appear on phones or tablets, which get the list instead.

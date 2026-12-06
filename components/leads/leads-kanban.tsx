@@ -440,7 +440,9 @@ export function LeadsKanban() {
           )}
         </div>
 
-        <DragOverlay>
+        {/* No drop animation: the card lands where it's dropped (the move shows
+            at once, see setLeadStatus), instead of flying back to its old column. */}
+        <DragOverlay dropAnimation={null}>
           {activeLead ? (
             <KanbanCard
               lead={activeLead}
