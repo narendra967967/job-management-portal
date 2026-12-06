@@ -26,14 +26,12 @@ import {
   ArrowDownUp,
 } from "lucide-react";
 import {
-  CLOSE_OUTCOME_LABELS,
   LEAD_STATUS_LABELS,
   LEAD_STATUSES,
   fitScoreKey,
   isJobOpen,
   isLeadStale,
   isReadyForAction,
-  type CloseOutcome,
   type FitScore,
   type JobLead,
   type LeadStatus,
@@ -81,15 +79,8 @@ import {
   discardWithFollowUpsConfirm,
 } from "@/components/leads/lead-meta";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { CloseOutcomeDialog } from "@/components/leads/close-outcome-dialog";
+import { BulkBar, SelectBox, SelectToggle } from "@/components/leads/bulk-bar";
 import { cn } from "@/lib/utils";
 
 const COL_ACCENT: Record<LeadStatus, string> = {
@@ -114,21 +105,6 @@ const COL_COUNT: Record<LeadStatus, string> = {
 };
 
 const DEFAULT_COLUMNS: LeadStatus[] = ["new", "shortlisted", "applied", "interview", "offer-received"];
-
-// Recommended background colours for the close-outcome buttons: green = good,
-// red = rejected, amber = withdrew, grey = no response, closed tone = position closed.
-const OUTCOME_BTN: Record<CloseOutcome, string> = {
-  offer:
-    "border-transparent bg-status-applied text-status-applied-foreground hover:bg-status-applied/80",
-  rejected:
-    "border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20",
-  withdrawn:
-    "border-transparent bg-status-shortlisted text-status-shortlisted-foreground hover:bg-status-shortlisted/80",
-  "no-response":
-    "border-transparent bg-status-discarded text-status-discarded-foreground hover:bg-status-discarded/80",
-  "position-closed":
-    "border-transparent bg-status-closed text-status-closed-foreground hover:bg-status-closed/80",
-};
 
 // Per-column card sorting.
 type SortKey =
@@ -275,6 +251,20 @@ export function LeadsKanban() {
   const [detailLead, setDetailLead] = useState<JobLead | null>(null);
   // Lead awaiting a close outcome (dragged onto the Closed column).
   const [closingLead, setClosingLead] = useState<JobLead | null>(null);
+  // Select mode: tick cards (or a whole column), then move them together.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleSelect = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const setSelectMode = (on: boolean) => {
+    setSelecting(on);
+    if (!on) setSelected(new Set());
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -361,6 +351,21 @@ export function LeadsKanban() {
 
   // Columns shown, in canonical pipeline order.
   const shown = LEAD_STATUSES.filter((s) => columns.includes(s));
+  // What "Select all" ticks: every lead on the board as filtered.
+  const selectable = filtered.filter((l) => shown.includes(l.status));
+  const selectedLeads = selectable.filter((l) => selected.has(l.id));
+  const toggleColumnSelect = (s: LeadStatus) => {
+    const ids = byStatus[s].map((l) => l.id);
+    const all = ids.length > 0 && ids.every((id) => selected.has(id));
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (all) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-3">
@@ -370,6 +375,7 @@ export function LeadsKanban() {
 
       {/* Column picker */}
       <div className="flex flex-wrap items-center gap-2">
+        <SelectToggle on={selecting} onChange={setSelectMode} className="order-last ml-auto" />
         <span className="text-xs font-medium text-muted-foreground">Columns:</span>
         {LEAD_STATUSES.map((s) => {
           const on = columns.includes(s);
@@ -393,6 +399,16 @@ export function LeadsKanban() {
         })}
       </div>
 
+      {selecting && (
+        <BulkBar
+          selected={selectedLeads}
+          selectable={selectable}
+          onSelectAll={() => setSelected(new Set(selectable.map((l) => l.id)))}
+          onClear={() => setSelected(new Set())}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
+
       <DndContext
         sensors={sensors}
         onDragStart={onDragStart}
@@ -414,6 +430,10 @@ export function LeadsKanban() {
                 onSortChange={(k) => setSorts((prev) => ({ ...prev, [s]: k }))}
                 onOpen={setDetailLead}
                 onDiscard={discardFromCard}
+                selecting={selecting}
+                selected={selected}
+                onToggle={toggleSelect}
+                onToggleColumn={() => toggleColumnSelect(s)}
               />
             ))
           )}
@@ -439,41 +459,16 @@ export function LeadsKanban() {
       />
 
       {/* Close-outcome prompt when a card is dropped on the Closed column */}
-      <Dialog
+      <CloseOutcomeDialog
         open={closingLead !== null}
-        onOpenChange={(o) => !o && setClosingLead(null)}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Close this job</DialogTitle>
-            <DialogDescription>
-              {closingLead
-                ? `${closingLead.company} · ${closingLead.title}`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-2 py-1">
-            {(Object.keys(CLOSE_OUTCOME_LABELS) as CloseOutcome[]).map((o) => (
-              <Button
-                key={o}
-                variant="outline"
-                className={cn(OUTCOME_BTN[o], "odd:last:col-span-2")}
-                onClick={() => {
-                  if (closingLead) setLeadStatus(closingLead.id, "closed", o);
-                  setClosingLead(null);
-                }}
-              >
-                {CLOSE_OUTCOME_LABELS[o]}
-              </Button>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setClosingLead(null)}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Close this job"
+        description={closingLead ? `${closingLead.company} · ${closingLead.title}` : ""}
+        onCancel={() => setClosingLead(null)}
+        onPick={(o) => {
+          if (closingLead) setLeadStatus(closingLead.id, "closed", o);
+          setClosingLead(null);
+        }}
+      />
     </div>
   );
 }
@@ -486,6 +481,10 @@ function Column({
   onSortChange,
   onOpen,
   onDiscard,
+  selecting,
+  selected,
+  onToggle,
+  onToggleColumn,
 }: {
   status: LeadStatus;
   leads: JobLead[];
@@ -494,6 +493,10 @@ function Column({
   onSortChange: (sort: SortKey) => void;
   onOpen: (lead: JobLead) => void;
   onDiscard: (lead: JobLead) => void;
+  selecting: boolean;
+  selected: Set<string>;
+  onToggle: (id: string) => void;
+  onToggleColumn: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const scores = useAllFitScores();
@@ -508,6 +511,19 @@ function Column({
     <div className="flex h-full w-72 shrink-0 flex-col rounded-xl border bg-muted/30">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
+          {selecting && leads.length > 0 && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={leads.every((l) => selected.has(l.id))}
+              aria-label={`Select every lead in ${LEAD_STATUS_LABELS[status]}`}
+              title={`Select all ${leads.length} in ${LEAD_STATUS_LABELS[status]}`}
+              onClick={onToggleColumn}
+              className="-m-1.5 inline-flex size-8 items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <SelectBox checked={leads.every((l) => selected.has(l.id))} />
+            </button>
+          )}
           <span className={cn("size-2.5 rounded-full", COL_ACCENT[status])} aria-hidden />
           <span className="truncate text-sm font-semibold">
             {LEAD_STATUS_LABELS[status]}
@@ -569,8 +585,10 @@ function Column({
             key={lead.id}
             lead={lead}
             resumeId={resumeId}
-            onOpen={onOpen}
+            onOpen={selecting ? () => onToggle(lead.id) : onOpen}
             onDiscard={onDiscard}
+            selecting={selecting}
+            selected={selected.has(lead.id)}
           />
         ))}
         {leads.length === 0 && (
@@ -588,14 +606,20 @@ function DraggableCard({
   resumeId,
   onOpen,
   onDiscard,
+  selecting = false,
+  selected = false,
 }: {
   lead: JobLead;
   resumeId: string;
   onOpen: (lead: JobLead) => void;
   onDiscard: (lead: JobLead) => void;
+  selecting?: boolean;
+  selected?: boolean;
 }) {
+  // No dragging while ticking cards: a tap only ticks.
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: lead.id,
+    disabled: selecting,
   });
   return (
     <div
@@ -603,9 +627,16 @@ function DraggableCard({
       {...attributes}
       {...listeners}
       onClick={() => onOpen(lead)}
-      className={cn("cursor-grab active:cursor-grabbing", isDragging && "opacity-40")}
+      aria-pressed={selecting ? selected : undefined}
+      className={cn(selecting ? "cursor-pointer" : "cursor-grab active:cursor-grabbing", isDragging && "opacity-40")}
     >
-      <KanbanCard lead={lead} resumeId={lead.resumeId || resumeId} onDiscard={onDiscard} />
+      <KanbanCard
+        lead={lead}
+        resumeId={lead.resumeId || resumeId}
+        onDiscard={selecting ? undefined : onDiscard}
+        selecting={selecting}
+        selected={selected}
+      />
     </div>
   );
 }
@@ -615,11 +646,15 @@ function KanbanCard({
   resumeId,
   overlay,
   onDiscard,
+  selecting = false,
+  selected = false,
 }: {
   lead: JobLead;
   resumeId: string;
   overlay?: boolean;
   onDiscard?: (lead: JobLead) => void;
+  selecting?: boolean;
+  selected?: boolean;
 }) {
   const cached = useFitScore(lead.id, resumeId);
   const band = cached ? fitBand(cached.score) : null;
@@ -634,10 +669,14 @@ function KanbanCard({
         "rounded-lg border bg-card p-3",
         staleSoon ? cn("shadow-xs", STALE_CARD[staleSoon.level]) : lead.topChoice ? TOP_CHOICE_CARD : "shadow-xs",
         overlay ? "w-72 rotate-2 shadow-lg" : !lead.topChoice && !staleSoon && "hover:border-primary/40",
+        selected && "border-primary/60 ring-2 ring-primary/30",
       )}
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <StatusBadge status={lead.status} />
+        <div className="flex items-center gap-1.5">
+          {selecting && <SelectBox checked={selected} />}
+          <StatusBadge status={lead.status} />
+        </div>
         <div className="flex items-center gap-0.5">
           <span
             className={cn(
@@ -648,7 +687,7 @@ function KanbanCard({
             <Gauge className="size-2.5" aria-hidden />
             {cached ? cached.score : "NC"}
           </span>
-          {!overlay && <LeadCardMenu lead={lead} resumeId={resumeId} className="-my-2 -mr-2" />}
+          {!overlay && !selecting && <LeadCardMenu lead={lead} resumeId={resumeId} className="-my-2 -mr-2" />}
         </div>
       </div>
       {lead.topChoice && <TopChoiceStar className="mb-1" />}

@@ -70,6 +70,7 @@ import {
   discardWithFollowUpsConfirm,
 } from "@/components/leads/lead-meta";
 import { fitBand } from "@/lib/fit";
+import { BulkBar, SelectToggle } from "@/components/leads/bulk-bar";
 import { useSearchQuery } from "@/lib/search-store";
 import {
   useLeads,
@@ -428,6 +429,8 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
   // Archive-only trash: multi-select + a confirm dialog holding the ids to
   // permanently delete (null = closed).
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Select mode on Leads, Ready and Outreached: tick leads, then move them together.
+  const [selecting, setSelecting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const toggleSelect = (id: string) =>
@@ -652,6 +655,12 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
     visible.length > 0 && visible.every((l) => selected.has(l.id));
   const toggleSelectAll = () =>
     setSelected(allVisibleSelected ? new Set() : new Set(visible.map((l) => l.id)));
+  // Only ticks the current filters still show count (a filter change can hide some).
+  const selectedVisible = visible.filter((l) => selected.has(l.id));
+  const setSelectMode = (on: boolean) => {
+    setSelecting(on);
+    if (!on) setSelected(new Set());
+  };
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -735,14 +744,28 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
             Clear all
           </button>
         )}
+        {scope !== "archive" && visible.length > 0 && (
+          <SelectToggle on={selecting} onChange={setSelectMode} className="ml-auto" />
+        )}
         <FilterSelect
           label="Sort by"
           value={sort}
           onValueChange={(v) => setSort(v as Sort)}
-          className="ml-auto"
+          className={scope !== "archive" && visible.length > 0 ? undefined : "ml-auto"}
           groups={scope === "archive" ? SORT_GROUPS : SORT_GROUPS_NO_STALE}
         />
       </div>
+
+      {/* Select bar — tick leads (across pages), then Shortlist, Discard or Close them together. */}
+      {scope !== "archive" && selecting && (
+        <BulkBar
+          selected={selectedVisible}
+          selectable={visible}
+          onSelectAll={() => setSelected(new Set(visible.map((l) => l.id)))}
+          onClear={() => setSelected(new Set())}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
 
       {/* Trash toolbar — select across pages, then permanently delete. */}
       {scope === "archive" && visible.length > 0 && (
@@ -967,9 +990,9 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
                   status={statusOf(lead)}
                   resumeId={resumeIdFor(lead.id)}
                   onResumeChange={(rid) => setResumeFor(lead.id, rid)}
-                  onOpen={() => setDetailLead(lead)}
+                  onOpen={() => (selecting ? toggleSelect(lead.id) : setDetailLead(lead))}
                   onStatusChange={(s, o) => setStatus(lead.id, s, o)}
-                  selectable={scope === "archive"}
+                  selectable={scope === "archive" || selecting}
                   selected={selected.has(lead.id)}
                   onToggleSelect={() => toggleSelect(lead.id)}
                   onDelete={

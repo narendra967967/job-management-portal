@@ -18,6 +18,8 @@ import {
   createLeadSchema,
   editLeadSchema,
   deleteLeadsSchema,
+  bulkLeadStatusSchema,
+  bulkUndoSchema,
   leadStatusSchema,
   interviewDateSchema,
   leadResumeSchema,
@@ -305,6 +307,85 @@ export async function undoAutoStatusAction(
         isNull(autoActionsT.undoneAt),
       ),
     );
+}
+
+/**
+ * Move many leads at once from the Select bar: Shortlist, Discard or Close.
+ * Same effects as moving each one by hand (setLeadStatusAction): automatic
+ * messages on the cards are cleared, and Discard/Close cancel pending
+ * reminders and open tasks. Leads it doesn't apply to are skipped, not
+ * errors: Shortlist only moves New leads, Discard and Close only open ones.
+ * Returns what moved, so the toast's Undo can put each one back.
+ */
+export async function bulkSetLeadStatusAction(input: {
+  ids: string[];
+  status: "shortlisted" | "discarded" | "closed";
+  closeOutcome: CloseOutcome | null;
+}): Promise<{ moved: { leadId: string; from: LeadStatus }[]; skipped: number }> {
+  const userId = await getActiveUserId();
+  const v = parseInput(bulkLeadStatusSchema, input);
+  const next = v.status as "shortlisted" | "discarded" | "closed";
+  const ids = [...new Set(v.ids)];
+
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: leadsT.id, status: leadsT.status })
+      .from(leadsT)
+      .where(and(eq(leadsT.userId, userId), inArray(leadsT.id, ids)));
+    const eligible = rows.filter((r) =>
+      next === "shortlisted" ? r.status === "new" : isJobOpen(r.status),
+    );
+    const moved = eligible.map((r) => ({ leadId: r.id, from: r.status }));
+    if (moved.length === 0) return { moved, skipped: ids.length };
+    const movedIds = moved.map((m) => m.leadId);
+
+    // Every bulk move is forward or out of the pipeline, so nothing gets pinned.
+    await tx
+      .update(leadsT)
+      .set({
+        status: next,
+        statusPinned: false,
+        closeOutcome: next === "closed" ? ((v.closeOutcome as CloseOutcome | null) ?? null) : null,
+      })
+      .where(and(eq(leadsT.userId, userId), inArray(leadsT.id, movedIds)));
+    await tx
+      .update(autoActionsT)
+      .set({ clearedAt: new Date() })
+      .where(and(eq(autoActionsT.userId, userId), inArray(autoActionsT.leadId, movedIds), isNull(autoActionsT.clearedAt)));
+    if (!isJobOpen(next)) {
+      await tx
+        .update(remindersT)
+        .set({ outcome: "closed" })
+        .where(and(eq(remindersT.userId, userId), inArray(remindersT.leadId, movedIds), eq(remindersT.outcome, "pending")));
+      await tx
+        .update(tasksT)
+        .set({ status: "done", completedAt: new Date() })
+        .where(and(eq(tasksT.userId, userId), inArray(tasksT.jobId, movedIds), eq(tasksT.status, "open")));
+    }
+    return { moved, skipped: ids.length - moved.length };
+  });
+}
+
+/** Undo a bulk move. Each lead goes back only if it's still where the move left it. */
+export async function undoBulkLeadStatusAction(input: {
+  to: "shortlisted" | "discarded" | "closed";
+  moves: { leadId: string; from: LeadStatus }[];
+}): Promise<void> {
+  const userId = await getActiveUserId();
+  const v = parseInput(bulkUndoSchema, input);
+  const byFrom = new Map<LeadStatus, string[]>();
+  for (const m of v.moves) {
+    const from = m.from as LeadStatus;
+    byFrom.set(from, [...(byFrom.get(from) ?? []), m.leadId]);
+  }
+  await db.transaction(async (tx) => {
+    for (const [from, leadIds] of byFrom) {
+      await tx
+        .update(leadsT)
+        .set({ status: from, closeOutcome: null })
+        .where(and(eq(leadsT.userId, userId), inArray(leadsT.id, leadIds), eq(leadsT.status, v.to as LeadStatus)));
+    }
+  });
 }
 
 /** Undo a move from a card's automatic message. The rule won't touch the lead again. */

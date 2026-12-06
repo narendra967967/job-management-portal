@@ -22,6 +22,8 @@ import {
   updateLeadAction,
   deleteContactAction,
   deleteLeadsAction,
+  bulkSetLeadStatusAction,
+  undoBulkLeadStatusAction,
   deleteReminderAction,
   getWorkspace,
   markSentAction,
@@ -497,6 +499,71 @@ export async function discardLead(leadId: string, from: LeadStatus) {
     });
   } catch (e) {
     toast.error("Couldn't update lead", e instanceof Error ? e.message : undefined);
+  }
+}
+
+/** The moves the Select bar offers. */
+export type BulkMove = "shortlisted" | "discarded" | "closed";
+
+const BULK_DONE: Record<BulkMove, (n: number) => string> = {
+  shortlisted: (n) => (n === 1 ? "1 lead shortlisted" : `${n} leads shortlisted`),
+  discarded: (n) => (n === 1 ? "1 lead discarded" : `${n} leads discarded`),
+  closed: (n) => (n === 1 ? "1 lead closed" : `${n} leads closed`),
+};
+
+/**
+ * Move many leads at once (Select bar on Leads and the board). Sends them in
+ * batches of 500, then one toast with Undo for the lot. Resolves true when at
+ * least one lead moved.
+ */
+export async function bulkSetLeadStatus(
+  ids: string[],
+  status: BulkMove,
+  closeOutcome: CloseOutcome | null = null,
+): Promise<boolean> {
+  if (ids.length === 0) return false;
+  const moved: { leadId: string; from: LeadStatus }[] = [];
+  let skipped = 0;
+  try {
+    for (let i = 0; i < ids.length; i += 500) {
+      const res = await bulkSetLeadStatusAction({ ids: ids.slice(i, i + 500), status, closeOutcome });
+      moved.push(...res.moved);
+      skipped += res.skipped;
+    }
+  } catch (e) {
+    toast.error("Couldn't move the leads", e instanceof Error ? e.message : undefined);
+  }
+  await refresh();
+  if (moved.length === 0) {
+    if (skipped > 0)
+      toast.info(
+        "Nothing to move",
+        status === "shortlisted" ? "Only New leads can be shortlisted this way." : "Those leads are already closed or discarded.",
+      );
+    return false;
+  }
+  const note = [
+    status === "discarded" ? "Moved to Archive." : status === "closed" && closeOutcome ? CLOSE_OUTCOME_LABELS[closeOutcome] + "." : "",
+    skipped > 0 ? `${skipped} skipped (${status === "shortlisted" ? "not New" : "already closed or discarded"}).` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  toast.success(BULK_DONE[status](moved.length), note || undefined, {
+    label: "Undo",
+    onClick: () => void undoBulk(status, moved),
+  });
+  return true;
+}
+
+async function undoBulk(to: BulkMove, moves: { leadId: string; from: LeadStatus }[]) {
+  try {
+    for (let i = 0; i < moves.length; i += 500) {
+      await undoBulkLeadStatusAction({ to, moves: moves.slice(i, i + 500) });
+    }
+    await refresh();
+    toast.success(moves.length === 1 ? "Lead put back" : `${moves.length} leads put back`);
+  } catch (e) {
+    toast.error("Couldn't undo", e instanceof Error ? e.message : undefined);
   }
 }
 

@@ -253,6 +253,25 @@ export const leadStatusSchema = z.object({
   closeOutcome: zEnum(Object.keys(CLOSE_OUTCOME_LABELS), "Unknown outcome.").nullable(),
 });
 
+/** Move many leads at once (the Select bar on Leads and the board). Only the
+ *  three triage moves; closing needs an outcome. 1..500 ids per call. */
+export const bulkLeadStatusSchema = z
+  .object({
+    ids: z.array(zId).min(1, "Select at least one lead.").max(500, "Up to 500 leads at a time."),
+    status: zEnum(["shortlisted", "discarded", "closed"], "Unknown status."),
+    closeOutcome: zEnum(Object.keys(CLOSE_OUTCOME_LABELS), "Unknown outcome.").nullable(),
+  })
+  .refine((v) => v.status !== "closed" || v.closeOutcome !== null, { message: "Pick how these jobs ended." });
+
+/** Undo a bulk move: each lead goes back to where it was, if it's still where we put it. */
+export const bulkUndoSchema = z.object({
+  to: zEnum(["shortlisted", "discarded", "closed"], "Unknown status."),
+  moves: z
+    .array(z.object({ leadId: zId, from: zEnum(LEAD_STATUSES, "Unknown status.") }))
+    .min(1)
+    .max(500),
+});
+
 
 /** Star / unstar a lead as a Top Choice. */
 export const topChoiceSchema = z.object({
