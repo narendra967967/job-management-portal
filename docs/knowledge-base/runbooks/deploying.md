@@ -33,6 +33,8 @@ npm run check:release
 
 It runs the type-check, lint, an audit of production packages (fails on any high or critical issue), and then every check script that works against the local app and database, one after another, since several of them change settings and put them back. It ends with a table and says either "All steps passed. Safe to release." or how many steps failed. If the dev server isn't running it fails on purpose, so a release can't go out half-checked. A full run takes about four minutes.
 
+Wait for the result before promoting prod. If a single app check fails with an HTTP 500, run that one script again on its own (the command is in its file's header) before deciding: the local dev server sometimes answers 500 while it compiles a page for the first time. That happened on December 6, 2026, when page-secret-checks hit a 500 on the admin Data retention page and passed on the re-run. A failure that comes back on the re-run is real, so don't release.
+
 Two checks need their own setup and aren't in it: **forwarding-checks** (the app and mail-in containers) and **payments-checks** (a production build). Run those before releasing changes to forwarded alerts or payments; the sections below say how.
 
 ## Before deploying knowledge base changes
