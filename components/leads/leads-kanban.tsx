@@ -370,12 +370,13 @@ export function LeadsKanban() {
   return (
     <div className="space-y-3">
       {confirmDialog}
-      {/* Filters (everything but status — status is the columns) */}
-      <LeadFilters leads={allLeads} value={filters} onChange={setFilters} />
-
       {/* Column picker */}
       <div className="flex flex-wrap items-center gap-2">
-        <SelectToggle on={selecting} onChange={setSelectMode} className="order-last ml-auto" />
+        {/* Filters (everything but status, which is the columns) and Bulk move, on the right. */}
+        <div className="order-last ml-auto flex items-center gap-2">
+          <LeadFilters leads={allLeads} value={filters} onChange={setFilters} />
+          <SelectToggle on={selecting} onChange={setSelectMode} />
+        </div>
         <span className="text-xs font-medium text-muted-foreground">Columns:</span>
         {LEAD_STATUSES.map((s) => {
           const on = columns.includes(s);

@@ -720,8 +720,17 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
             })}
       </div>
 
-      {/* Filter bar: open the drawer + quick sort */}
-      <div className="flex items-center gap-2">
+      {/* Filter bar: Filters and Bulk move side by side on the right, then sort */}
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Clear all
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setFiltersOpen(true)}
@@ -735,23 +744,13 @@ export function LeadsBrowser({ scope = "all" }: { scope?: LeadsScope }) {
             </span>
           )}
         </button>
-        {activeFilterCount > 0 && (
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            Clear all
-          </button>
-        )}
         {scope !== "archive" && visible.length > 0 && (
-          <SelectToggle on={selecting} onChange={setSelectMode} className="ml-auto" />
+          <SelectToggle on={selecting} onChange={setSelectMode} />
         )}
         <FilterSelect
           label="Sort by"
           value={sort}
           onValueChange={(v) => setSort(v as Sort)}
-          className={scope !== "archive" && visible.length > 0 ? undefined : "ml-auto"}
           groups={scope === "archive" ? SORT_GROUPS : SORT_GROUPS_NO_STALE}
         />
       </div>

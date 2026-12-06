@@ -35,13 +35,14 @@ function MoveCount({ n }: { n: number }) {
   );
 }
 
-/** The "Select" button that turns select mode on and off. */
+/** The "Bulk move" button that turns select mode on and off. */
 export function SelectToggle({ on, onChange, className }: { on: boolean; onChange: (on: boolean) => void; className?: string }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={() => onChange(!on)}
+      title={on ? "Stop selecting leads" : "Tick several leads, then move them to another stage together"}
       className={cn(
         "inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         on ? "border-primary/40 bg-primary/10 text-primary" : "bg-card hover:bg-muted",
@@ -49,7 +50,7 @@ export function SelectToggle({ on, onChange, className }: { on: boolean; onChang
       )}
     >
       <ListChecks className="size-4" aria-hidden />
-      {on ? "Done selecting" : "Select"}
+      {on ? "Done" : "Bulk move"}
     </button>
   );
 }
@@ -165,9 +166,10 @@ export function BulkBar({
               Discarded
               {openCount > 0 && <MoveCount n={openCount} />}
             </Button>
-            <Button variant="outline" className={cn(MOVE_BTN, MOVE_COLOR.closed)} disabled={busy || openCount === 0} onClick={() => setClosing(true)} title="Close the selected jobs with an outcome">
+            <Button variant="outline" className={cn(MOVE_BTN, MOVE_COLOR.closed)} disabled={busy || openCount === 0} onClick={() => setClosing(true)} title="Close the selected jobs (asks how they ended)">
               <XCircle aria-hidden />
-              Closed…
+              Closed
+              {openCount > 0 && <MoveCount n={openCount} />}
             </Button>
           </div>
         </div>

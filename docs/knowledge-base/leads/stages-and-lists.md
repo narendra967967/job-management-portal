@@ -2,7 +2,7 @@
 title: Lead stages and which list a lead appears in
 category: Leads and automation
 summary: A lead moves through New, Shortlisted, Applied, Interview and Offer Received, then ends Closed or Discarded. Each list in the Leads menu is decided by stage, plus whether the lead has gone stale.
-keywords: status, stages, pipeline, ready to action, outreached, archive, board, top choice, mark as, bulk, select all, many leads at once, too many new leads, pile up, multi-select, mass discard
+keywords: status, stages, pipeline, ready to action, outreached, archive, board, top choice, mark as, bulk, bulk move, select, select all, many leads at once, too many new leads, pile up, multi-select, mass discard
 ---
 
 Every lead sits in one stage. Five are open, meaning the job is still being worked: **New**, **Shortlisted**, **Applied**, **Interview** and **Offer Received**. Two are final: **Closed** and **Discarded**. Only open leads take reminders, to-dos and outreach.
@@ -26,13 +26,13 @@ Leads also move on their own. Some moves follow what the user does, such as savi
 
 ## Moving many leads at once
 
-Job alerts can bring in a dozen or more leads a day, and alert leads usually can't be scored (an alert has no job description), so the cleanup rules don't thin them out. **Select** on Leads, Ready to action, Outreached and the board fixes that. Turn it on, tick leads (tapping a card ticks it instead of opening it), and a bar at the top offers **Move to** buttons, each in the color of its stage:
+Job alerts can bring in a dozen or more leads a day, and alert leads usually can't be scored (an alert has no job description), so the cleanup rules don't thin them out. **Bulk move**, next to Filters on Leads, Ready to action, Outreached and the board, fixes that. Turn it on, tick leads (tapping a card ticks it instead of opening it), and a bar at the top offers **Move to** buttons, each in the color of its stage and showing how many leads it will move:
 
 | Button | Moves | Leaves alone |
 |---|---|---|
 | **Shortlisted** | New leads, to Shortlisted | Anything that isn't New |
 | **Discarded** | Open leads, to Archive | Leads already closed or discarded |
-| **Closed…** | Open leads, closed with one outcome for all (it asks which) | Leads already closed or discarded |
+| **Closed** | Open leads, closed with one outcome for all (it asks which first) | Leads already closed or discarded |
 
 **Select all** takes every lead the current filters and search show, across pages, not just the page on screen. On the board, the tick box in a column header selects that whole column. The quickest way to clear a pile is to filter first, for example by country or title, then Select all and Move to **Discarded**.
 
