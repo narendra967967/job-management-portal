@@ -166,3 +166,19 @@ export const SAMPLE_PURCHASES: PackagePurchase[] = [
   P("pp-8", "Sara Khan", "sara.khan@example.com", week, 105_000, 11, 7, "JT/26-27/0124"),
   P("pp-9", "Vikram Joshi", "vikram.j@example.com", diwali, 41_800, 64, 0, "JT/26-27/0079"),
 ];
+
+/** The signed-in buyer's unused credits, by interview type (sample for the user screens). */
+export interface MyCredit {
+  difficulty: Difficulty;
+  durationMin: number;
+  left: number;
+  total: number;
+  expiresAt: string;
+  packageName: string;
+}
+
+export const SAMPLE_MY_CREDITS: MyCredit[] = [
+  { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack" },
+  { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack" },
+  { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack" },
+];

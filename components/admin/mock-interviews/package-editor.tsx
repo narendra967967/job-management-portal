@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Archive, Lock, Plus, Power, Save, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Archive, Lock, Plus, Power, Save, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { Input } from "@/components/admin/ui/input";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
@@ -14,7 +14,7 @@ import { toast } from "@/components/admin/ui/toast";
 import { tableSelectCls } from "@/components/admin/ui/data-table";
 import { Field, Toggle } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { CheckNotes, ContentsChips, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
+import { CheckNotes, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
 import { DIFFICULTIES, aiInterviewQuote, rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_LIMITS,
@@ -25,8 +25,6 @@ import {
   packageCost,
   packageErrors,
   packagePrices,
-  savingPercent,
-  sortItems,
   totalMinutes,
   validityLabel,
   type InterviewPackage,
@@ -36,6 +34,7 @@ import {
   type RealLevelCost,
 } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
+import { PackageCard } from "@/components/mock-interviews/package-card";
 
 const LIST = "/jmp-admin/mock-interviews/packages";
 
@@ -249,7 +248,9 @@ export function PackageEditor({
         {/* What buyers will see (P15–P16), and the actions. */}
         <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">What buyers see</p>
-          <BuyerPreview name={name} description={description} popular={popular} items={sortItems(items.filter((it) => Number.isFinite(it.count)))} actual={prices.actual} price={prices.package} validityDays={validityNum} />
+          <PackageCard
+            pkg={{ name, description, popular, items: items.filter((it) => Number.isFinite(it.count)), actual: prices.actual, price: prices.package, validityDays: validityNum }}
+          />
           {tried && errors.length > 0 && (
             <ul className="space-y-1 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {errors.map((e) => (
@@ -300,50 +301,6 @@ export function PackageEditor({
         confirmLabel={confirm?.label}
         onConfirm={() => confirm?.run()}
       />
-    </div>
-  );
-}
-
-/** The package card as buyers will see it (P15–P16). */
-function BuyerPreview({
-  name,
-  description,
-  popular,
-  items,
-  actual,
-  price,
-  validityDays,
-}: {
-  name: string;
-  description: string;
-  popular: boolean;
-  items: PackageItem[];
-  actual: number;
-  price: number;
-  validityDays: number;
-}) {
-  const save = savingPercent({ actual, package: price });
-  return (
-    <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", popular && "border-amber-400/60 ring-2 ring-amber-400/20")}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 font-semibold break-words">{name.trim() || "Package name"}</p>
-        {popular && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-            <Star className="size-3" aria-hidden /> Popular
-          </span>
-        )}
-      </div>
-      <p className="mt-0.5 text-[11px] font-medium tracking-wide text-primary uppercase">AI mock interviews</p>
-      {description.trim() && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-semibold tabular-nums">{rupees(price)}</span>
-        {actual > price && <s className="text-sm text-muted-foreground tabular-nums">{rupees(actual)}</s>}
-        {save > 0 && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-800">Save {save}%</span>}
-      </div>
-      <ContentsChips items={items} className="mt-3" />
-      <p className="mt-3 text-xs text-muted-foreground">
-        {interviewCount(items)} AI interviews · use within {Number.isInteger(validityDays) && validityDays > 0 ? validityLabel(validityDays) : "…"} · no refunds
-      </p>
     </div>
   );
 }

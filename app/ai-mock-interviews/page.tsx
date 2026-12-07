@@ -25,6 +25,10 @@ import { DISCUSSION_CATEGORIES, rupees, type Difficulty } from "@/lib/mock-inter
 import { categoryIcon } from "@/components/mock-interviews/category-icons";
 import { InterviewMock, ReportMock, SampleReport, SetupMock } from "@/components/marketing/ai-interviews-showcase";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
+import { PackageCard } from "@/components/mock-interviews/package-card";
+import { getModuleSettings } from "@/lib/mock-interviews/config";
+import { packagePrices } from "@/lib/mock-interviews/packages-model";
+import { SAMPLE_PACKAGES, SAMPLE_PACKAGE_LIST } from "@/lib/mock-interviews/packages-sample";
 
 // Level colors match the booking form: Easy green, Medium amber, Hard red.
 const LEVEL_LOOK: Record<Difficulty, { bar: string; chip: string; blurb: string }> = {
@@ -85,6 +89,17 @@ export default async function AiMockInterviewsPage() {
   ]);
   if (!ai) notFound();
   const loggedIn = !!sessionId;
+  // AI interview packages (docs/interview-packs P6a): only Popular ones here, and Buy
+  // always goes into the signed-in app. Build step 1: sample packages, outside production only.
+  const pricing = SAMPLE_PACKAGES ? (await getModuleSettings()).pricing : null;
+  const popularPackages = pricing
+    ? SAMPLE_PACKAGE_LIST.filter((p) => p.status === "active" && p.popular)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((p) => {
+          const prices = packagePrices(p.items, pricing, p.discountPercent);
+          return { ...p, actual: prices.actual, price: prices.package };
+        })
+    : [];
   const free = plans.find((p) => p.isFree && p.aiInterviewsIncluded > 0);
   const paidWithInterviews = plans.filter((p) => !p.isFree && (p.aiInterviewsIncluded > 0 || p.aiInterviewsIncludedYearly > 0));
   const lengths = ai.durations.map(String);
@@ -441,6 +456,37 @@ export default async function AiMockInterviewsPage() {
             </div>
           </div>
         </section>
+
+        {/* AI interview packages: Popular ones only; buying happens inside the app (P6a). */}
+        {popularPackages.length > 0 && (
+          <section id="packages" className="scroll-mt-24">
+            <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+              <div className="mx-auto max-w-2xl text-center">
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Practicing a lot? Buy a few at once</h2>
+                <p className="mt-4 text-base text-muted-foreground">
+                  AI interview packages bundle several interviews for less than booking them one by one. Each one is for the level and length shown.
+                </p>
+              </div>
+              <div className="mx-auto mt-10 grid max-w-md gap-5 sm:max-w-none sm:grid-cols-2 lg:mx-auto lg:max-w-4xl">
+                {popularPackages.map((p) => (
+                  <PackageCard
+                    key={p.id}
+                    glass
+                    pkg={p}
+                    action={
+                      <Link
+                        href={`/mock-interviews/packages?package=${p.id}`}
+                        className={cn("inline-flex min-h-11 w-full items-center justify-center rounded-xl px-5 py-3 text-sm font-medium text-white", ACTION_BUTTON_BG)}
+                      >
+                        {loggedIn ? `Buy for ${rupees(p.price)}` : "Sign in to buy"}
+                      </Link>
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* FAQ */}
         <section id="faq" className="scroll-mt-24">

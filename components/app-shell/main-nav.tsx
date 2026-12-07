@@ -21,7 +21,7 @@ import {
   Lock,
   type LucideIcon,
 } from "lucide-react";
-import { BookOpen, Bot, Briefcase, Compass, History, LifeBuoy, MessagesSquare, Receipt, Sparkles, TrendingUp, UserRound } from "lucide-react";
+import { BookOpen, Bot, Briefcase, Compass, History, LifeBuoy, MessagesSquare, PackageOpen, Receipt, Sparkles, TrendingUp, UserRound } from "lucide-react";
 import { useNavArea } from "@/components/app-shell/use-nav-area";
 import { LEADS_HOME, MOCK_INTERVIEWS_HOME, type NavArea } from "@/lib/nav-area";
 import { Logo } from "@/components/app-shell/logo";
@@ -93,6 +93,8 @@ const MOCK_GROUPS: NavGroupDef[] = [
     label: "Practice",
     items: [
       { href: "/mock-interviews/ai", label: "AI mock interviews", icon: Bot },
+      // AI interview packages (docs/interview-packs): sample screens until their backend step, so hidden in production.
+      ...(process.env.NODE_ENV === "production" ? [] : [{ href: "/mock-interviews/packages", label: "AI interview packages", icon: PackageOpen }]),
       { href: "/mock-interviews/expert", label: "Expert interviews", icon: UserRound },
     ],
   },

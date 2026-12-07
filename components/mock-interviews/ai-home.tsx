@@ -50,6 +50,55 @@ import { LEVEL_TAG } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
 import { cn } from "@/lib/utils";
+import { typeLabel } from "@/lib/mock-interviews/packages-model";
+import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
+
+/** AI interview package credits left (P17), or a nudge to the packages page when there are none. */
+function CreditsStrip({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
+  const left = credits.filter((c) => c.left > 0);
+  if (left.length === 0)
+    return (
+      <Link
+        href="/mock-interviews/packages"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-sm hover:border-primary/60"
+      >
+        <span>
+          <strong className="font-semibold">Practicing a lot?</strong> AI interview packages cost less than booking one by one.
+        </span>
+        <span className="shrink-0 font-medium text-primary">See packages</span>
+      </Link>
+    );
+  const soonest = [...left].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
+  return (
+    <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="credits-strip">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="credits-strip" className="text-sm font-semibold">
+          Your AI interview credits
+        </h2>
+        <Link href="/mock-interviews/packages" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0">
+          Buy more
+        </Link>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {left.map((c) => (
+          <li key={`${c.difficulty}-${c.durationMin}-${c.packageName}`}>
+            <Link
+              href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
+              title={`Book with a credit: ${typeLabel(c)}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white/60 px-3 text-sm hover:border-primary/50 sm:min-h-9"
+            >
+              {typeLabel(c)}
+              <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary tabular-nums">{c.left}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Tap one to book with a credit. Soonest to expire: {typeLabel(soonest)}, {mounted ? longDate(soonest.expiresAt) : "…"}.
+      </p>
+    </section>
+  );
+}
 
 // AI mock interviews: the candidate's booked AI interviews (spec D13a to D13d).
 // Booking comes first, starting comes later: the New interview form books, then
@@ -100,7 +149,10 @@ export function AiHome({
   readiness,
   plansInclude = false,
   durations = [15, 30, 45, 60],
+  credits,
 }: {
+  /** AI interview package credits (docs/interview-packs P17). Undefined = packages not shown. */
+  credits?: MyCredit[];
   allowance: AllowanceState;
   bookings: BookingRow[];
   pricing: PricingByDifficulty;
@@ -204,6 +256,8 @@ export function AiHome({
           <Tile icon={CheckCircle2} tone="emerald" label="Completed this month" value={counts.month} active={view === "month"} onClick={() => toggle("month")} />
         </div>
       </div>
+
+      {credits && <CreditsStrip credits={credits} mounted={mounted} />}
 
       {booked && (
         <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-card shadow-sm" aria-label="Your new booking">

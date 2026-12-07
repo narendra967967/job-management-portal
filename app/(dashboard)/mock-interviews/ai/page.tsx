@@ -6,6 +6,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { getAllowance, getReadiness, listBookings } from "@/lib/mock-interviews/data";
 import { getPricingPlans } from "@/lib/pricing";
+import { SAMPLE_MY_CREDITS, SAMPLE_PACKAGES } from "@/lib/mock-interviews/packages-sample";
 
 export const metadata: Metadata = { title: "AI mock interviews" };
 export const dynamic = "force-dynamic";
@@ -25,7 +26,17 @@ export default async function AiMockInterviewsPage({ searchParams }: { searchPar
         // Running, or finished with its report still being written.
         live={bookings.some((b) => b.status === "in_progress" || (b.status === "completed" && !b.reportId))}
       />
-      <AiHome allowance={allowance} bookings={bookings} pricing={settings.pricing} durations={settings.durations} bookedId={sp.booked} readiness={readiness} plansInclude={plansInclude} />
+      <AiHome
+        allowance={allowance}
+        bookings={bookings}
+        pricing={settings.pricing}
+        durations={settings.durations}
+        bookedId={sp.booked}
+        readiness={readiness}
+        plansInclude={plansInclude}
+        // AI interview packages, build step 1: sample credits outside production; hidden in production.
+        credits={SAMPLE_PACKAGES ? SAMPLE_MY_CREDITS : undefined}
+      />
     </>
   );
 }

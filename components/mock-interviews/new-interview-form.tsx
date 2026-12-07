@@ -51,6 +51,7 @@ import {
   TOPIC_SUGGESTIONS,
   aiInterviewQuote,
   guessIndustry,
+  longDate,
   allowanceLeft,
   plannedQuestions,
   rupees,
@@ -59,6 +60,8 @@ import {
   type PricingByDifficulty,
 } from "@/lib/mock-interviews/model";
 import { cn } from "@/lib/utils";
+import { useMounted } from "@/lib/use-mounted";
+import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
 import { OTHER_FIELDS, OTHER_MAX, cleanOther, otherError } from "@/lib/other-answers-model";
 import { scrollIntoMain } from "@/components/mock-interviews/scroll-into-main";
 import { LeadPicker } from "@/components/mock-interviews/lead-picker";
@@ -84,22 +87,34 @@ export interface FormOptions {
   pricing: PricingByDifficulty;
 }
 
+/** The credit that covers this exact level and length, soonest to expire (P3, P17). */
+function soonestCredit(credits: MyCredit[], difficulty: Difficulty, durationMin: number): MyCredit | null {
+  return credits.filter((c) => c.left > 0 && c.difficulty === difficulty && c.durationMin === durationMin).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0] ?? null;
+}
+
 export function NewInterviewForm({
   allowance,
   options,
   leadId: leadParam,
   resumeId: resumeParam,
   editing,
+  credits = [],
+  initialType,
 }: {
   allowance: AllowanceState;
   options: FormOptions;
   leadId?: string;
+  /** Unused AI interview package credits (spec P17–P18). Build step 1: sample. */
+  credits?: MyCredit[];
+  /** Level and length to start on, e.g. from "Use a credit". */
+  initialType?: { difficulty: Difficulty; durationMin: number };
   /** The resume picked on the lead it came from; preselected when it's one of theirs. */
   resumeId?: string;
   /** Editing a booking before it starts: difficulty and length stay as booked (D13c). */
   editing?: BookingSetup;
 }) {
   const router = useRouter();
+  const mounted = useMounted();
   const leads = useLeads();
   const resumes = useResumes();
   const leadId = leadParam ?? editing?.leadId ?? undefined;
@@ -116,8 +131,10 @@ export function NewInterviewForm({
   // Picking Other asks what they meant (admin Customers → Other answers).
   const [industryOther, setIndustryOther] = useState(editing?.industryOther ?? "");
   const [category, setCategory] = useState(editing?.category ?? "");
-  const [difficulty, setDifficulty] = useState<Difficulty>(editing?.difficulty ?? "Medium");
-  const [duration, setDuration] = useState<number>(editing?.durationMin ?? (options.durations.includes(30) ? 30 : options.durations[0]));
+  const [difficulty, setDifficulty] = useState<Difficulty>(editing?.difficulty ?? initialType?.difficulty ?? "Medium");
+  const [duration, setDuration] = useState<number>(
+    editing?.durationMin ?? (initialType && options.durations.includes(initialType.durationMin) ? initialType.durationMin : options.durations.includes(30) ? 30 : options.durations[0]),
+  );
   // An uploaded file isn't kept, only its text, so editing shows that text.
   // Booking from a lead: use the resume picked on it, if it's still one of theirs.
   const leadResumeId = resumeParam || fromLead?.resumeId;
@@ -169,8 +186,12 @@ export function NewInterviewForm({
   const quote = aiInterviewQuote(duration, pricing[difficulty]);
   const price = quote.final;
   const included = left > 0;
-  // Prices only matter for a new booking that isn't included.
-  const showPrices = !included && !editing;
+  // Order of use (P17): plan allowance, then a package credit for this exact
+  // level and length (soonest to expire), then pay.
+  const credit = !included && !editing ? soonestCredit(credits, difficulty, duration) : null;
+  const otherCredits = !included && !editing && !credit ? credits.filter((c) => c.left > 0) : [];
+  // Prices only matter for a new booking that isn't included or covered by a credit.
+  const showPrices = !included && !credit && !editing;
 
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
@@ -234,6 +255,11 @@ export function NewInterviewForm({
     const first = Object.keys(e)[0];
     if (first) {
       scrollIntoMain(document.getElementById(`field-${first}`));
+      return;
+    }
+    // Build step 1 of AI interview packages: booking with a credit isn't wired yet.
+    if (credit) {
+      toast.info("Sample screen", "Booking with a package credit comes in the backend step.");
       return;
     }
     void submit();
@@ -356,7 +382,7 @@ export function NewInterviewForm({
     job: !problems.resume && !problems.jd,
     topics: topicMode === "all" || topics.length > 0,
   };
-  const startLabel = editing ? "Save changes" : included ? "Book interview" : `Pay ${rupees(price)} and book`;
+  const startLabel = editing ? "Save changes" : included ? "Book interview" : credit ? "Book with a credit" : `Pay ${rupees(price)} and book`;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pb-20 lg:pb-0">
@@ -820,6 +846,8 @@ export function NewInterviewForm({
                     <span className="text-emerald-700">Booked</span>
                   ) : included ? (
                     <span className="text-emerald-700">Included</span>
+                  ) : credit ? (
+                    <span className="text-emerald-700">1 credit</span>
                   ) : (
                     <span className="inline-flex flex-wrap items-baseline justify-center gap-1.5">
                       {quote.percent > 0 && <s className="text-xs font-normal text-muted-foreground">{rupees(quote.full)}</s>}
@@ -840,6 +868,11 @@ export function NewInterviewForm({
                   ) : (
                     `Uses 1 of the ${left} interviews left on your plan.`
                   )
+                ) : credit ? (
+                  <>
+                    Uses 1 of your {credit.left} {credit.left === 1 ? "credit" : "credits"} for {credit.difficulty} · {credit.durationMin} min, from {credit.packageName}
+                    {mounted ? `, valid until ${longDate(credit.expiresAt)}` : ""}.
+                  </>
                 ) : (
                   <>
                     {duration} minutes at {rupees(pricing[difficulty].ratePerMinutePaise)} a minute
@@ -875,7 +908,29 @@ export function NewInterviewForm({
               <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Your answers are processed by an AI service to produce your feedback.
               </p>
-              {!editing && !included && (
+              {otherCredits.length > 0 && (
+                <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
+                  <p className="font-medium">Your AI interview credits are for:</p>
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                    {otherCredits.map((c) => (
+                      <li key={`${c.difficulty}-${c.durationMin}`}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDifficulty(c.difficulty);
+                            setDuration(c.durationMin);
+                          }}
+                          className="inline-flex min-h-9 items-center rounded-md border bg-card px-2 font-medium hover:border-primary/50 hover:text-primary"
+                        >
+                          {c.difficulty} · {c.durationMin} min ({c.left})
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1.5 text-muted-foreground">Pick one to use a credit instead of paying.</p>
+                </div>
+              )}
+              {!editing && !included && !credit && (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
                   A paid interview can&apos;t be refunded, even if you don&apos;t use it before it expires.{" "}
                   <a href="/refunds" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-foreground">
@@ -895,7 +950,7 @@ export function NewInterviewForm({
           <p className="text-[11px] text-muted-foreground">
             {readyCount} of {checklist.length} ready · ~{questions} questions
           </p>
-          <p className="truncate text-sm font-semibold">{editing ? "Already booked" : included ? "Included in your plan" : rupees(price)}</p>
+          <p className="truncate text-sm font-semibold">{editing ? "Already booked" : included ? "Included in your plan" : credit ? "Uses 1 credit" : rupees(price)}</p>
         </div>
         <CtaGlow pulse={!starting} className="flex-1 sm:flex-none sm:shrink-0">
           <button type="button" className={cn(ctaClass({ size: "md" }), "w-full sm:w-auto")} onClick={start} disabled={starting}>
