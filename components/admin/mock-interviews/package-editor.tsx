@@ -1,0 +1,348 @@
+"use client";
+
+// Admin → Mock interviews → Packages → New / Edit (docs/interview-packs/spec.md
+// §2, P1–P16, P22–P24). Build step 1: real rates, sample costs; saving isn't wired.
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Archive, Lock, Plus, Power, Save, Star, Trash2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/admin/ui/button";
+import { Input } from "@/components/admin/ui/input";
+import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
+import { toast } from "@/components/admin/ui/toast";
+import { tableSelectCls } from "@/components/admin/ui/data-table";
+import { Field, Toggle } from "@/components/admin/settings/form-bits";
+import { InfoTip } from "@/components/ui/info-tip";
+import { CheckNotes, ContentsChips, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls } from "@/components/admin/mock-interviews/package-bits";
+import { DIFFICULTIES, aiInterviewQuote, rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
+import {
+  PACKAGE_LIMITS,
+  costBasis,
+  interviewCount,
+  margin,
+  packageChecks,
+  packageCost,
+  packageErrors,
+  packagePrices,
+  savingPercent,
+  sortItems,
+  totalMinutes,
+  validityLabel,
+  type InterviewPackage,
+  type PackageItem,
+  type PackageSettings,
+  type PackageStatus,
+  type RealLevelCost,
+} from "@/lib/mock-interviews/packages-model";
+import { cn } from "@/lib/utils";
+
+const LIST = "/jmp-admin/mock-interviews/packages";
+
+export function PackageEditor({
+  mode,
+  initial,
+  pricing,
+  durations,
+  realCosts,
+  settings,
+}: {
+  mode: "new" | "copy" | "edit";
+  initial: InterviewPackage | null;
+  pricing: PricingByDifficulty;
+  durations: number[];
+  realCosts: Partial<Record<Difficulty, RealLevelCost>>;
+  settings: PackageSettings;
+}) {
+  const router = useRouter();
+  const status: PackageStatus = mode === "edit" && initial ? initial.status : "draft";
+  // Active packages keep their contents and price (P24); duplicate to change them.
+  const locked = status !== "draft";
+  const [name, setName] = useState(mode === "copy" && initial ? `${initial.name} (copy)` : (initial?.name ?? ""));
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [popular, setPopular] = useState(mode === "edit" ? (initial?.popular ?? false) : false);
+  const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? 10));
+  const [validity, setValidity] = useState(String(initial?.validityDays ?? 90));
+  const [discount, setDiscount] = useState(String(initial?.discountPercent ?? 30));
+  const [items, setItems] = useState<PackageItem[]>(initial?.items ?? [{ difficulty: "Medium", durationMin: durations.includes(30) ? 30 : durations[0], count: 3 }]);
+  const [tried, setTried] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; run: () => void } | null>(null);
+
+  const discountNum = discount === "" ? NaN : Number(discount);
+  const validityNum = validity === "" ? NaN : Number(validity);
+  const basis = useMemo(() => costBasis(realCosts, settings), [realCosts, settings]);
+  const prices = packagePrices(items, pricing, discountNum);
+  const worst = packageCost(items, basis, "worst");
+  const checks = packageChecks(prices, worst, settings);
+  const m = margin(prices.package, worst, settings.gatewayFeePercent);
+  const errors = packageErrors({ name, description, validityDays: validityNum, discountPercent: discountNum, items }, durations);
+
+  const setItem = (i: number, patch: Partial<PackageItem>) => setItems((cur) => cur.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  function addItem() {
+    const taken = new Set(items.map((it) => `${it.difficulty}-${it.durationMin}`));
+    for (const d of DIFFICULTIES)
+      for (const len of durations)
+        if (!taken.has(`${d}-${len}`)) {
+          setItems((cur) => [...cur, { difficulty: d, durationMin: len, count: 1 }]);
+          return;
+        }
+  }
+
+  function done(what: string) {
+    toast.info(what, "Sample screen: nothing is saved until the backend step.");
+    router.push(LIST);
+  }
+  function save(next: PackageStatus) {
+    setTried(true);
+    if (errors.length) return;
+    if (next === "active") {
+      if (checks.belowCost) {
+        toast.error("Can't make it active", "The price doesn't cover the AI cost and the gateway fee. Raise the price or lower the discount.");
+        return;
+      }
+      if (checks.lowMargin)
+        return setConfirm({
+          title: "Make it active with a low margin?",
+          description: `Margin is ${m.percent.toFixed(0)}%, under your ${settings.minMarginPercent}% minimum.`,
+          label: "Make active anyway",
+          run: () => done("Package is now active"),
+        });
+      return done("Package is now active");
+    }
+    done(next === "draft" ? "Draft saved" : "Changes saved");
+  }
+
+  const title = mode === "edit" ? (initial?.name ?? "Package") : mode === "copy" ? "New package (copy)" : "New package";
+  return (
+    <div className="mx-auto max-w-6xl space-y-4">
+      <SampleNote />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={LIST} className={cn(buttonVariants({ variant: "ghost" }), "h-11 sm:h-9")}>
+          <ArrowLeft className="size-4" /> Packages
+        </Link>
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+        <PackageStatusBadge status={status} />
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-4">
+          <section className={cardCls}>
+            <h2 className="text-base font-semibold">Details</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="Name" hint={`What buyers see, e.g. "Job switch pack". ${PACKAGE_LIMITS.nameMin} to ${PACKAGE_LIMITS.nameMax} characters.`} className="sm:col-span-2">
+                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={PACKAGE_LIMITS.nameMax} className="h-11 sm:h-9" />
+              </Field>
+              <Field label="Short description (optional)" hint={`${description.length}/${PACKAGE_LIMITS.descriptionMax}`} className="sm:col-span-2">
+                <Input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={PACKAGE_LIMITS.descriptionMax} className="h-11 sm:h-9" />
+              </Field>
+              <Field label="Credits valid for (days)" hint={Number.isInteger(validityNum) ? `Shown to buyers as "${validityLabel(validityNum)}". ${PACKAGE_LIMITS.validityMin} to ${PACKAGE_LIMITS.validityMax} days.` : `${PACKAGE_LIMITS.validityMin} to ${PACKAGE_LIMITS.validityMax} days.`}>
+                <Input type="number" min={PACKAGE_LIMITS.validityMin} max={PACKAGE_LIMITS.validityMax} value={validity} onChange={(e) => setValidity(e.target.value)} className="h-11 w-32 sm:h-9" />
+              </Field>
+              <Field label="Display order" hint="Lower numbers show first.">
+                <Input type="number" min={1} max={999} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} className="h-11 w-24 sm:h-9" />
+              </Field>
+              <div className="sm:col-span-2">
+                <Toggle checked={popular} onChange={setPopular} label="Popular" hint="Shows a Popular badge, and lists this package on the public AI mock interviews page." />
+              </div>
+            </div>
+          </section>
+
+          <section className={cardCls}>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold">Interviews in the package</h2>
+              <InfoTip label="About interview types">
+                Each type is a level and a length. Every interview bought gives the buyer one credit, usable only for that exact level and length.
+              </InfoTip>
+            </div>
+            {locked && (
+              <p className="mt-2 flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                This package has been on sale, so its interviews and discount are fixed. Duplicate it to sell a different mix or price.
+              </p>
+            )}
+            <ul className="mt-3 space-y-2">
+              {items.map((it, i) => {
+                const q = aiInterviewQuote(it.durationMin, pricing[it.difficulty]);
+                return (
+                  <li key={i} className="flex flex-wrap items-end gap-2 rounded-xl border bg-white/50 p-3">
+                    <Field label="Level">
+                      <select disabled={locked} aria-label="Level" className={cn(tableSelectCls, "h-11 sm:h-9")} value={it.difficulty} onChange={(e) => setItem(i, { difficulty: e.target.value as Difficulty })}>
+                        {DIFFICULTIES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Length">
+                      <select disabled={locked} aria-label="Length" className={cn(tableSelectCls, "h-11 sm:h-9")} value={it.durationMin} onChange={(e) => setItem(i, { durationMin: Number(e.target.value) })}>
+                        {durations.map((len) => (
+                          <option key={len} value={len}>
+                            {len} min
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="How many">
+                      <Input
+                        type="number"
+                        disabled={locked}
+                        min={PACKAGE_LIMITS.countMin}
+                        max={PACKAGE_LIMITS.countMax}
+                        value={Number.isFinite(it.count) ? it.count : ""}
+                        onChange={(e) => setItem(i, { count: e.target.value === "" ? NaN : Number(e.target.value) })}
+                        className="h-11 w-20 sm:h-9"
+                      />
+                    </Field>
+                    <p className="min-w-[9rem] flex-1 pb-1 text-xs text-muted-foreground">
+                      {rupees(q.full)} each at list
+                      {q.percent > 0 && (
+                        <>
+                          <br />
+                          {rupees(q.final)} each today ({q.percent}% off)
+                        </>
+                      )}
+                    </p>
+                    {!locked && items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setItems((cur) => cur.filter((_, j) => j !== i))}
+                        aria-label={`Remove ${it.difficulty} ${it.durationMin} min`}
+                        className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-9"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {!locked && items.length < PACKAGE_LIMITS.itemsMax && (
+              <Button variant="outline" className="mt-3 h-11 sm:h-9" onClick={addItem}>
+                <Plus className="size-4" /> Add interview type
+              </Button>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              {interviewCount(items.filter((it) => Number.isFinite(it.count)))} interviews, {totalMinutes(items.filter((it) => Number.isFinite(it.count)))} minutes in all.
+            </p>
+          </section>
+
+          <section className={cardCls}>
+            <h2 className="text-base font-semibold">Price</h2>
+            <div className="mt-3">
+              <Field label="Package discount" hint="Taken off the actual price (1). Today's level discounts don't stack with it.">
+                <div className="flex items-center gap-1.5">
+                  <Input type="number" disabled={locked} min={0} max={PACKAGE_LIMITS.discountMax} value={discount} onChange={(e) => setDiscount(e.target.value)} className="h-11 w-24 sm:h-9" />
+                  <span className="text-sm text-muted-foreground">% off</span>
+                </div>
+              </Field>
+            </div>
+            <div className="mt-3 space-y-3">
+              <PriceTrio prices={prices} discountPercent={Number.isFinite(discountNum) ? discountNum : 0} />
+              <CheckNotes checks={checks} settings={settings} />
+            </div>
+          </section>
+
+          <ProfitTable items={items.filter((it) => Number.isFinite(it.count))} prices={prices} basis={basis} settings={settings} />
+        </div>
+
+        {/* What buyers will see (P15–P16), and the actions. */}
+        <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
+          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">What buyers see</p>
+          <BuyerPreview name={name} description={description} popular={popular} items={sortItems(items.filter((it) => Number.isFinite(it.count)))} actual={prices.actual} price={prices.package} validityDays={validityNum} />
+          {tried && errors.length > 0 && (
+            <ul className="space-y-1 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+          <div className="grid gap-2">
+            {status === "draft" ? (
+              <>
+                <Button className="h-11 sm:h-9" onClick={() => save("active")} disabled={checks.belowCost}>
+                  <Power className="size-4" /> Save and make active
+                </Button>
+                <Button variant="outline" className="h-11 sm:h-9" onClick={() => save("draft")}>
+                  <Save className="size-4" /> Save as draft
+                </Button>
+              </>
+            ) : (
+              <Button className="h-11 sm:h-9" onClick={() => save(status)}>
+                <Save className="size-4" /> Save changes
+              </Button>
+            )}
+            {mode === "edit" && status !== "archived" && (
+              <Button
+                variant="outline"
+                className="h-11 sm:h-9"
+                onClick={() =>
+                  setConfirm({
+                    title: `Archive "${initial?.name}"?`,
+                    description: "It comes off sale. Credits people already bought stay valid until they expire.",
+                    label: "Archive",
+                    run: () => done("Package archived"),
+                  })
+                }
+              >
+                <Archive className="size-4" /> Archive
+              </Button>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={confirm?.title ?? ""}
+        description={confirm?.description}
+        confirmLabel={confirm?.label}
+        onConfirm={() => confirm?.run()}
+      />
+    </div>
+  );
+}
+
+/** The package card as buyers will see it (P15–P16). */
+function BuyerPreview({
+  name,
+  description,
+  popular,
+  items,
+  actual,
+  price,
+  validityDays,
+}: {
+  name: string;
+  description: string;
+  popular: boolean;
+  items: PackageItem[];
+  actual: number;
+  price: number;
+  validityDays: number;
+}) {
+  const save = savingPercent({ actual, package: price });
+  return (
+    <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", popular && "border-amber-400/60 ring-2 ring-amber-400/20")}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 font-semibold break-words">{name.trim() || "Package name"}</p>
+        {popular && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+            <Star className="size-3" aria-hidden /> Popular
+          </span>
+        )}
+      </div>
+      {description.trim() && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tabular-nums">{rupees(price)}</span>
+        {actual > price && <s className="text-sm text-muted-foreground tabular-nums">{rupees(actual)}</s>}
+        {save > 0 && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-800">Save {save}%</span>}
+      </div>
+      <ContentsChips items={items} className="mt-3" />
+      <p className="mt-3 text-xs text-muted-foreground">
+        {interviewCount(items)} interviews · use within {Number.isInteger(validityDays) && validityDays > 0 ? validityLabel(validityDays) : "…"} · no refunds
+      </p>
+    </div>
+  );
+}

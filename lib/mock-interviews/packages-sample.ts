@@ -1,0 +1,168 @@
+// SAMPLE DATA for the interview packages screens (docs/interview-packs/spec.md,
+// build step 1). Delete this file when the backend step wires real data in.
+// Only shown outside production (SAMPLE_PACKAGES).
+
+import type { InterviewPackage, PackageItem, RealLevelCost } from "@/lib/mock-interviews/packages-model";
+import type { Difficulty } from "@/lib/mock-interviews/model";
+
+/** The package screens run on sample data, so production doesn't show them yet. */
+export const SAMPLE_PACKAGES = process.env.NODE_ENV !== "production";
+
+const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const ahead = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+export const SAMPLE_PACKAGE_LIST: InterviewPackage[] = [
+  {
+    id: "pk-starter",
+    name: "Starter pack",
+    description: "A gentle start: two easy warm-ups, then two proper rounds.",
+    popular: true,
+    sortOrder: 1,
+    validityDays: 90,
+    discountPercent: 35,
+    status: "active",
+    items: [
+      { difficulty: "Easy", durationMin: 15, count: 2 },
+      { difficulty: "Medium", durationMin: 30, count: 2 },
+    ],
+    createdAt: days(40),
+    sold: 18,
+    revenuePaise: 18 * 27_000,
+    creditsUnused: 23,
+  },
+  {
+    id: "pk-switch",
+    name: "Job switch pack",
+    description: "For a serious search: steady practice plus two tough rounds.",
+    popular: true,
+    sortOrder: 2,
+    validityDays: 180,
+    discountPercent: 40,
+    status: "active",
+    items: [
+      { difficulty: "Medium", durationMin: 30, count: 3 },
+      { difficulty: "Hard", durationMin: 45, count: 2 },
+    ],
+    createdAt: days(32),
+    sold: 9,
+    revenuePaise: 9 * 59_400,
+    creditsUnused: 17,
+  },
+  {
+    id: "pk-week",
+    name: "Interview week",
+    description: "One a day before the big one.",
+    popular: false,
+    sortOrder: 3,
+    validityDays: 30,
+    discountPercent: 30,
+    status: "active",
+    items: [
+      { difficulty: "Medium", durationMin: 30, count: 5 },
+      { difficulty: "Hard", durationMin: 60, count: 2 },
+    ],
+    createdAt: days(12),
+    sold: 3,
+    revenuePaise: 3 * 105_000,
+    creditsUnused: 11,
+  },
+  {
+    id: "pk-hard",
+    name: "Hard mode",
+    description: "",
+    popular: false,
+    sortOrder: 4,
+    validityDays: 90,
+    discountPercent: 70,
+    status: "draft",
+    items: [{ difficulty: "Hard", durationMin: 60, count: 5 }],
+    createdAt: days(2),
+    sold: 0,
+    revenuePaise: 0,
+    creditsUnused: 0,
+  },
+  {
+    id: "pk-diwali",
+    name: "Diwali offer",
+    description: "Festive bundle, now off sale.",
+    popular: false,
+    sortOrder: 5,
+    validityDays: 60,
+    discountPercent: 45,
+    status: "archived",
+    items: [
+      { difficulty: "Easy", durationMin: 30, count: 3 },
+      { difficulty: "Medium", durationMin: 45, count: 2 },
+    ],
+    createdAt: days(60),
+    sold: 26,
+    revenuePaise: 26 * 41_800,
+    creditsUnused: 14,
+  },
+];
+
+/** Sample "last 30 days" AI cost: Hard has too few interviews, so it falls back to the estimate. */
+export const SAMPLE_REAL_COSTS: Partial<Record<Difficulty, RealLevelCost>> = {
+  Easy: { paisePerMin: 34, interviews: 41, typicalShare: 0.82 },
+  Medium: { paisePerMin: 52, interviews: 63, typicalShare: 0.88 },
+  Hard: { paisePerMin: 81, interviews: 6, typicalShare: 0.93 },
+};
+
+export interface PackagePurchase {
+  id: string;
+  user: { name: string; email: string };
+  packageId: string | null;
+  packageName: string;
+  items: PackageItem[];
+  /** Paid (0 for credits added by admin). */
+  paidPaise: number;
+  purchasedAt: string;
+  expiresAt: string;
+  source: "paid" | "admin";
+  note: string | null;
+  /** Credits used and in total. */
+  used: number;
+  total: number;
+  invoiceNo: string | null;
+}
+
+const P = (
+  id: string,
+  name: string,
+  email: string,
+  pk: InterviewPackage,
+  paidPaise: number,
+  boughtDaysAgo: number,
+  used: number,
+  invoiceNo: string | null,
+  source: "paid" | "admin" = "paid",
+  note: string | null = null,
+): PackagePurchase => ({
+  id,
+  user: { name, email },
+  packageId: pk.id,
+  packageName: pk.name,
+  items: pk.items,
+  paidPaise,
+  purchasedAt: days(boughtDaysAgo),
+  expiresAt: ahead(pk.validityDays - boughtDaysAgo),
+  source,
+  note,
+  used,
+  total: pk.items.reduce((n, it) => n + it.count, 0),
+  invoiceNo,
+});
+
+const [starter, sw, week, , diwali] = SAMPLE_PACKAGE_LIST;
+
+export const SAMPLE_PURCHASES: PackagePurchase[] = [
+  P("pp-1", "Aarav Mehta", "aarav.m@example.com", starter, 27_000, 1, 0, "JT/26-27/0141"),
+  P("pp-2", "Diya Sharma", "diya.sharma@example.com", sw, 59_400, 3, 2, "JT/26-27/0139"),
+  P("pp-3", "Kabir Rao", "kabir.rao@example.com", week, 105_000, 4, 5, "JT/26-27/0137"),
+  P("pp-4", "Isha Verma", "isha.v@example.com", starter, 27_000, 6, 4, "JT/26-27/0131"),
+  P("pp-5", "Rohan Iyer", "rohan.iyer@example.com", sw, 0, 8, 1, null, "admin", "Interview failed twice on our side (ticket #212)"),
+  P("pp-6", "Meera Nair", "meera.nair@example.com", diwali, 41_800, 58, 3, "JT/26-27/0088"),
+  P("pp-7", "Arjun Kapoor", "arjun.k@example.com", starter, 27_000, 85, 1, "JT/26-27/0061"),
+  P("pp-8", "Sara Khan", "sara.khan@example.com", week, 105_000, 11, 7, "JT/26-27/0124"),
+  P("pp-9", "Vikram Joshi", "vikram.j@example.com", diwali, 41_800, 64, 0, "JT/26-27/0079"),
+];

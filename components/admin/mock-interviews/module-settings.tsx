@@ -8,6 +8,7 @@ import {
   IndianRupee,
   ListChecks,
   MessageSquareText,
+  Package,
   Plus,
   Power,
   Scale,
@@ -26,6 +27,7 @@ import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
 import { InterviewModelPrices } from "@/components/admin/mock-interviews/interview-model-prices";
 import { InterviewPromptCompare } from "@/components/admin/mock-interviews/interview-prompt-compare";
+import { PACKAGE_DEFAULTS, type PackageSettings } from "@/lib/mock-interviews/packages-model";
 import type { AiPricesData } from "@/lib/admin/ai-prices-data";
 import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
@@ -49,12 +51,14 @@ import { cn } from "@/lib/utils";
 // 4). Each section saves on its own; every booking keeps a copy of the settings
 // it was made under (D36), so a change here never alters past bookings.
 
-type SectionId = "availability" | "ai" | "rules" | "pricing" | "bookings" | "scoring" | "prompts";
+type SectionId = "availability" | "ai" | "rules" | "pricing" | "packages" | "bookings" | "scoring" | "prompts";
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "availability", label: "Availability", icon: Power },
   { id: "ai", label: "AI service", icon: Bot },
   { id: "rules", label: "Interview rules", icon: ListChecks },
   { id: "pricing", label: "Pricing", icon: IndianRupee },
+  // Interview packages (docs/interview-packs/spec.md): sample until their backend step.
+  ...(process.env.NODE_ENV === "production" ? [] : [{ id: "packages" as const, label: "Packages", icon: Package }]),
   { id: "bookings", label: "Bookings", icon: CalendarClock },
   { id: "scoring", label: "Scoring", icon: Scale },
   { id: "prompts", label: "Prompts", icon: MessageSquareText },
@@ -119,6 +123,7 @@ export function ModuleSettingsClient({
           )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "pricing" && <Pricing s={s} set={set} />}
+          {active === "packages" && <PackagesSettings />}
           {active === "bookings" && <Bookings s={s} set={set} />}
           {active === "scoring" && <Scoring s={s} set={set} />}
           {active === "prompts" && <Prompts s={s} set={set} />}
@@ -361,6 +366,79 @@ function IconPicker({
         </ul>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Interview packages: the numbers behind the profit section and guardrails (spec P9–P12). Sample: not saved yet. */
+function PackagesSettings() {
+  const [v, setV] = useState<PackageSettings>(PACKAGE_DEFAULTS);
+  const num = (x: string) => (x === "" ? NaN : Number(x));
+  const errors = [
+    !(v.gatewayFeePercent >= 0 && v.gatewayFeePercent <= 10) && "Gateway fee: 0% to 10%",
+    !(Number.isInteger(v.minMarginPercent) && v.minMarginPercent >= 0 && v.minMarginPercent <= 90) && "Minimum margin: 0% to 90%",
+    !(Number.isInteger(v.minSample) && v.minSample >= 1 && v.minSample <= 500) && "Interviews before real costs are used: 1 to 500",
+    ...DIFFICULTIES.map((d) => !(v.costEstimatePaisePerMin[d] >= 1 && v.costEstimatePaisePerMin[d] <= 10_000) && `${d} cost estimate: ₹0.01 to ₹100 a minute`),
+  ].filter(Boolean) as string[];
+  return (
+    <section className={cardCls}>
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-semibold">Packages</h2>
+        <InfoTip label="About package settings">
+          Used by the profit section and the guardrails when you build a package in Mock interviews → Packages. They don&apos;t change any price.
+        </InfoTip>
+      </div>
+      <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample screen: these values aren&apos;t saved until the backend step.</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Field label="Payment gateway fee" hint="Razorpay's 2% plus GST on it.">
+          <div className="flex items-center gap-1.5">
+            <Input type="number" min={0} max={10} step={0.01} value={Number.isFinite(v.gatewayFeePercent) ? v.gatewayFeePercent : ""} onChange={(e) => setV({ ...v, gatewayFeePercent: num(e.target.value) })} className="h-11 w-24 sm:h-9" />
+            <span className="text-sm text-muted-foreground">%</span>
+          </div>
+        </Field>
+        <Field label="Minimum margin" hint="Below this, making a package active asks to confirm.">
+          <div className="flex items-center gap-1.5">
+            <Input type="number" min={0} max={90} value={Number.isFinite(v.minMarginPercent) ? v.minMarginPercent : ""} onChange={(e) => setV({ ...v, minMarginPercent: num(e.target.value) })} className="h-11 w-24 sm:h-9" />
+            <span className="text-sm text-muted-foreground">%</span>
+          </div>
+        </Field>
+        <Field label="Interviews before real costs count" hint="Per level, in the last 30 days.">
+          <Input type="number" min={1} max={500} value={Number.isFinite(v.minSample) ? v.minSample : ""} onChange={(e) => setV({ ...v, minSample: num(e.target.value) })} className="h-11 w-24 sm:h-9" />
+        </Field>
+      </div>
+      <SubHead>AI cost estimate per minute</SubHead>
+      <p className="-mt-1 mb-3 text-xs text-muted-foreground">Used for a level until it has enough real interviews. Then the real average takes over.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {DIFFICULTIES.map((d) => (
+          <Field key={d} label={d}>
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm text-muted-foreground">₹</span>
+              <Input
+                type="number"
+                min={0.01}
+                max={100}
+                step={0.01}
+                value={Number.isFinite(v.costEstimatePaisePerMin[d]) ? v.costEstimatePaisePerMin[d] / 100 : ""}
+                onChange={(e) => setV({ ...v, costEstimatePaisePerMin: { ...v.costEstimatePaisePerMin, [d]: e.target.value === "" ? NaN : Math.round(Number(e.target.value) * 100) } })}
+                className="h-11 w-24 sm:h-9"
+              />
+              <span className="text-xs text-muted-foreground">a minute</span>
+            </div>
+          </Field>
+        ))}
+      </div>
+      {errors.length > 0 && (
+        <ul className="mt-3 space-y-0.5 text-xs text-destructive">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4">
+        <Button disabled={errors.length > 0} onClick={() => toast.info("Sample screen", "Package settings are saved in the backend step.")}>
+          Save changes
+        </Button>
+      </div>
+    </section>
   );
 }
 

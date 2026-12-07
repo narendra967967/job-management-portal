@@ -36,6 +36,7 @@ import {
   UserRound,
   CalendarCheck,
   Wallet,
+  Package,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,8 @@ const GROUPS: Group[] = [
     label: "Mock interviews",
     items: [
       { href: "/jmp-admin/mock-interviews/ai", label: "AI interviews", icon: Bot },
+      // Interview packages run on sample data until their backend step, so production shows "soon".
+      { href: "/jmp-admin/mock-interviews/packages", label: "Packages", icon: Package, soon: process.env.NODE_ENV === "production" },
       { href: "/jmp-admin/mock-interviews/settings", label: "Module settings", icon: SlidersHorizontal },
       { label: "Interviewers", icon: UserRound, soon: true },
       { label: "Bookings", icon: CalendarCheck, soon: true },
@@ -142,6 +145,7 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/email-templates": "Email templates",
   "/jmp-admin/mock-interviews/ai": "AI interviews",
   "/jmp-admin/mock-interviews/settings": "Mock interviews settings",
+  "/jmp-admin/mock-interviews/packages": "Interview packages",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";
@@ -287,6 +291,8 @@ export function AdminShell({
       ? "Edit guide"
       : pathname.startsWith(KB_HREF)
         ? "Knowledge base"
+        : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
+          ? "Interview package"
         : pathname.startsWith("/jmp-admin/broadcasts/")
           ? "Broadcast"
           : pathname.startsWith("/jmp-admin/email-templates/")
