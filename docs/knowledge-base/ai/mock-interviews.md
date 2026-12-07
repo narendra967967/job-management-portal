@@ -1,17 +1,17 @@
 ---
-title: AI mock interviews (Module settings, sessions and giving one back)
+title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: mock interview, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings
+keywords: mock interview, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
-AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Module settings** and **AI interviews**. Interviewers, Bookings and Payouts are for the expert interview release and show "soon".
+AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
 
 ## What candidates see right now
 
-The **AI interviews** switch in Module settings → Availability decides whether candidates get the feature or a Coming soon page, in every environment. It starts on Coming soon, so a new environment stays closed until you open it there. Leave prod on Coming soon until the roadmap's rollout step.
+The **AI interviews** switch in Interview settings → Availability decides whether candidates get the feature or a Coming soon page, in every environment. It starts on Coming soon, so a new environment stays closed until you open it there. Leave prod on Coming soon until the roadmap's rollout step.
 
-The same switch controls the public side. While it's open, the landing page at `/ai-mock-interviews` is live and linked from the homepage (a band under Features), the header (Mock interviews), the footer, the pricing page (a plan row and a price question), the sitemap and `/llms.txt`. On Coming soon the page is a 404 and every one of those links disappears. Its kinds of interview, lengths and per-minute prices come straight from Module settings, so changing a price changes the page. Signed-out visitors who press Book an interview go to the login page and land on the booking form after signing in. The page's sample report is made up, and its skill bars show words (Strong, Solid, Work on) rather than scores, so it never reveals how Module settings → Scoring weights the overall score.
+The same switch controls the public side. While it's open, the landing page at `/ai-mock-interviews` is live and linked from the homepage (a band under Features), the header (Mock interviews), the footer, the pricing page (a plan row and a price question), the sitemap and `/llms.txt`. On Coming soon the page is a 404 and every one of those links disappears. Its kinds of interview, lengths and per-minute prices come straight from Interview settings, so changing a price changes the page. Signed-out visitors who press Book an interview go to the login page and land on the booking form after signing in. The page's sample report is made up, and its skill bars show words (Strong, Solid, Work on) rather than scores, so it never reveals how Interview settings → Scoring weights the overall score.
 
 The Privacy Policy covers AI interviews while they're open, and permanently once anyone has booked one: what an interview stores, what goes to the module's AI service, that spoken answers are turned into text by the browser's own speech service (the app never gets audio), and how long the event logs are kept (Settings → Data retention).
 
@@ -30,7 +30,7 @@ Below the counts, **Interviews coming up** lists the user's Interview-stage lead
 
 The same switch hides everything practice-related on the lead side: the practice panel on each lead, the Practiced chip and filter, the Practice interview menu item and the prompt when a lead moves to Interview. The article on interview practice on leads covers those.
 
-## Module settings
+## Interview settings
 
 Each section has its own **Save changes** button and only saves that section.
 
@@ -48,7 +48,7 @@ Each section has its own **Save changes** button and only saves that section.
 
 ### Comparing an interview prompt with the built-in one
 
-Each prompt in Module settings → Prompts has a **Compare** link (grayed out under 20 characters). It runs the built-in prompt and whatever is in the box, saved or not, side by side, on a **sample interview**. Both get exactly what a real interview would send, built by the same code, on the Mock interviews key, so the only difference is the prompt. Nothing is saved, and no real interview is touched.
+Each prompt in Interview settings → Prompts has a **Compare** link (grayed out under 20 characters). It runs the built-in prompt and whatever is in the box, saved or not, side by side, on a **sample interview**. Both get exactly what a real interview would send, built by the same code, on the Mock interviews key, so the only difference is the prompt. Nothing is saved, and no real interview is touched.
 
 The samples are made up, never real candidates' interviews, because admins don't see interview transcripts. There are three: a data analyst with strong answers, the same job and questions with weak answers, and a customer success manager with mixed answers.
 
@@ -70,7 +70,7 @@ Which number applies comes from how the user's current term was paid for (`user.
 
 ## How an interview runs
 
-Picking **Other** as the industry on the booking form asks which one. The AI and the candidate's screens use what they typed, and admins see every typed industry in Customers → Other answers.
+Picking **Other** as the industry on the booking form asks which one. The AI and the candidate's screens use what they typed, and admins see every typed industry in Customers → “Other” answers.
 
 1. The candidate presses **Start interview** on the briefing page. The AI writes a question plan sized to the length (length ÷ minutes per question). Topics start on **Cover all topics**, so the questions spread across the role, the job description and the resume. **Choose topics** lets the candidate add up to 10 (their own or from suggestions), and every one is covered. Choosing topics but adding none counts as Cover all topics. The bookings list shows those as "Whole role". It reads the resume, the job description and the candidate's career profile (the report uses the profile too). If that fails, the booking stays ready and nothing is used up.
 2. Questions come one at a time. After each answer the AI either asks a follow-up (at most two per question) or moves to the next planned question. If the AI doesn't reply, the next planned question is asked as written, so the interview carries on.
@@ -83,11 +83,11 @@ Picking **Other** as the industry on the booking form asks which one. The AI and
 
 An interview that ends with no answers at all (ended straight away, or never resumed) has nothing to score and no report. Here it shows as **Failed**, so you can give it back. The candidate sees it as **Ended before answering**, with a Book again button. An interview stopped by a problem on our side (the AI not answering) shows to the candidate as **Stopped by a problem**, with a link to support.
 
-Every AI call adds its tokens to the interview, and its cost comes from Settings → AI model prices for the model that call ran on, at that moment. That's the same price AI usage logs the call at. A model with no price adds no cost, and Module settings → AI service warns about it. (Before November 30, 2026 the cost used three token prices typed into Module settings.)
+Every AI call adds its tokens to the interview, and its cost comes from Settings → AI model prices for the model that call ran on, at that moment. That's the same price AI usage logs the call at. A model with no price adds no cost, and Interview settings → AI service warns about it. (Before November 30, 2026 the cost used three token prices typed into Interview settings.)
 
 ## The upkeep job
 
-Every 5 minutes the server runs **Mock interview upkeep** (job "interviews"). It closes interviews whose time away has run out, retries reports that failed, marks unstarted bookings as expired once their date passes, sends the "booking expires soon" email (Module settings → Bookings; 0 turns it off) and clears unpaid bookings older than a day.
+Every 5 minutes the server runs **Mock interview upkeep** (job "interviews"). It closes interviews whose time away has run out, retries reports that failed, marks unstarted bookings as expired once their date passes, sends the "booking expires soon" email (Interview settings → Bookings; 0 turns it off) and clears unpaid bookings older than a day.
 
 ## The AI interviews screen
 
@@ -107,9 +107,9 @@ None of these rely on the screens hiding a button:
 
 - **Coming soon closes everything.** With AI interviews on Coming soon, every AI interview page shows the Coming soon panel, and booking, editing a booking, starting, answering and ending are all refused, even for bookings made while it was open. Invoices for interviews already paid can still be downloaded and emailed.
 - **Each candidate sees only their own.** Every booking, interview, report and invoice is looked up with the signed-in account, so someone else's link shows nothing.
-- **The allowance is counted under a lock.** Two bookings made at the same moment can't both take the last included interview. The price comes from Module settings on the server; the browser can't send a price, a discount or "covered by my plan".
+- **The allowance is counted under a lock.** Two bookings made at the same moment can't both take the last included interview. The price comes from Interview settings on the server; the browser can't send a price, a discount or "covered by my plan".
 - **A paid booking is charged once.** Razorpay's confirmation and the webhook can both arrive. The first one books the interview, issues the invoice and sends the payment email; later ones change nothing. A payment for the wrong amount or another order is refused.
 - **A report is saved only in the report's format.** If the AI's reply has a score outside 1 to 10, a missing part or no JSON, it's tried again, and after three failures the interview waits for the upkeep job to retry rather than getting a broken report.
-- **The module key stays on the server.** Module settings shows only its last four characters.
+- **The module key stays on the server.** Interview settings shows only its last four characters.
 
 `scripts/security/mock-interviews-checks.mts` tests all of this. Run it before deploying Mock interviews changes (see the deploy runbook).

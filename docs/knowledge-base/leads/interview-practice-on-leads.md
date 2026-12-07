@@ -5,7 +5,7 @@ summary: While AI mock interviews are open, every lead links to practice for tha
 keywords: practice, mock interview from lead, readiness, practiced filter, prepare for interview, interview coming up, practice now, score trend
 ---
 
-A user with a real interview coming up shouldn't have to go looking for the practice feature. So the lead side now points at it wherever a lead shows up. All of it depends on the **AI interviews** switch in Mock interviews → Module settings → Availability. On Coming soon, none of what's below appears, and a saved "Practiced" filter stops doing anything.
+A user with a real interview coming up shouldn't have to go looking for the practice feature. So the lead side now points at it wherever a lead shows up. All of it depends on the **AI interviews** switch in Mock interviews → Interview settings → Availability. On Coming soon, none of what's below appears, and a saved "Practiced" filter stops doing anything.
 
 ## Which practices belong to a lead
 
@@ -62,4 +62,4 @@ A lead whose interview is still ahead never goes stale, and the daily rules and 
 
 Reaching Interview also adds a "Practice for Role at Company" to-do (kind Practice), due the day before the interview when there's a date. It ticks itself off when a practice for that lead gets its report. It's only added while AI interviews are open.
 
-Booking from a lead guesses the industry from the job description when it's clear, and **Suggest topics from this job** fills in topics. It uses AI while the user has AI allowance left, and plain keyword matching when they don't, AI isn't set up, or the AI reply can't be used. Each booking keeps the lead's company. The interviewer is told it, and admins can use `{{company}}` in Module settings → Prompts.
+Booking from a lead guesses the industry from the job description when it's clear, and **Suggest topics from this job** fills in topics. It uses AI while the user has AI allowance left, and plain keyword matching when they don't, AI isn't set up, or the AI reply can't be used. Each booking keeps the lead's company. The interviewer is told it, and admins can use `{{company}}` in Interview settings → Prompts.

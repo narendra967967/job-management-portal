@@ -75,7 +75,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/jmp-admin/users", label: "Users", icon: Users },
       { href: "/jmp-admin/tickets", label: "Support tickets", icon: LifeBuoy },
-      { href: "/jmp-admin/other-answers", label: "Other answers", icon: MessageSquareQuote },
+      { href: "/jmp-admin/other-answers", label: "“Other” answers", icon: MessageSquareQuote },
     ],
   },
   {
@@ -84,9 +84,9 @@ const GROUPS: Group[] = [
     items: [
       { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { href: "/jmp-admin/orders", label: "Orders & payments", icon: CreditCard },
-      { href: "/jmp-admin/renewals", label: "Renewals", icon: CalendarClock },
+      { href: "/jmp-admin/renewals", label: "Plan renewals", icon: CalendarClock },
       // Interview package sales; sample data until the backend step, so "soon" in production.
-      { href: "/jmp-admin/package-purchases", label: "AI package purchases", icon: PackageCheck, soon: process.env.NODE_ENV === "production" },
+      { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck, soon: process.env.NODE_ENV === "production" },
       { label: "Revenue", icon: TrendingUp, soon: true },
       { label: "Coupons & discounts", icon: Ticket, soon: true },
     ],
@@ -106,20 +106,20 @@ const GROUPS: Group[] = [
     // run on sample data, so production shows them as "soon" until R1.4.
     label: "Mock interviews",
     items: [
-      { href: "/jmp-admin/mock-interviews/ai", label: "AI interviews", icon: Bot },
+      { href: "/jmp-admin/mock-interviews/ai", label: "AI interview sessions", icon: Bot },
       // Interview packages run on sample data until their backend step, so production shows "soon".
       { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package, soon: process.env.NODE_ENV === "production" },
-      { href: "/jmp-admin/mock-interviews/settings", label: "Module settings", icon: SlidersHorizontal },
-      { label: "Interviewers", icon: UserRound, soon: true },
-      { label: "Bookings", icon: CalendarCheck, soon: true },
-      { label: "Payouts", icon: Wallet, soon: true },
+      { href: "/jmp-admin/mock-interviews/settings", label: "Interview settings", icon: SlidersHorizontal },
+      { label: "Expert interviewers", icon: UserRound, soon: true },
+      { label: "Expert bookings", icon: CalendarCheck, soon: true },
+      { label: "Expert payouts", icon: Wallet, soon: true },
     ],
   },
   {
     // Watching the system run.
     label: "Monitoring",
     items: [
-      { href: "/jmp-admin/inbound-log", label: "Inbound email log", icon: MailOpen },
+      { href: "/jmp-admin/inbound-log", label: "Forwarded email log", icon: MailOpen },
       { href: "/jmp-admin/sent-emails", label: "Sent emails", icon: Send },
       { href: "/jmp-admin/ai-usage", label: "AI usage", icon: Sparkles },
       { label: "Scheduled jobs", icon: Timer, soon: true },
@@ -132,12 +132,12 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/dashboard": "Dashboard",
   "/jmp-admin/users": "Users",
   "/jmp-admin/tickets": "Support tickets",
-  "/jmp-admin/other-answers": "Other answers",
+  "/jmp-admin/other-answers": "“Other” answers",
   "/jmp-admin/plans": "Plans & pricing",
   "/jmp-admin/orders": "Orders & payments",
-  "/jmp-admin/renewals": "Renewals",
+  "/jmp-admin/renewals": "Plan renewals",
   "/jmp-admin/guides": "How-to guides",
-  "/jmp-admin/inbound-log": "Inbound email log",
+  "/jmp-admin/inbound-log": "Forwarded email log",
   "/jmp-admin/sent-emails": "Sent emails",
   "/jmp-admin/ai-usage": "AI usage",
   "/jmp-admin/guides/new": "New guide",
@@ -146,10 +146,10 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/broadcasts": "Broadcasts",
   "/jmp-admin/broadcasts/new": "New broadcast",
   "/jmp-admin/email-templates": "Email templates",
-  "/jmp-admin/mock-interviews/ai": "AI interviews",
-  "/jmp-admin/mock-interviews/settings": "Mock interviews settings",
+  "/jmp-admin/mock-interviews/ai": "AI interview sessions",
+  "/jmp-admin/mock-interviews/settings": "Interview settings",
   "/jmp-admin/mock-interviews/packages": "AI interview packages",
-  "/jmp-admin/package-purchases": "AI interview package purchases",
+  "/jmp-admin/package-purchases": "AI interview package sales",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";

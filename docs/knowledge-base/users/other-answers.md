@@ -1,8 +1,8 @@
 ---
-title: Other answers, what users type when a dropdown has no match
+title: “Other” answers, what users type when a dropdown has no match
 category: Users and support
-summary: When a user picks Other in a dropdown, they have to type what they meant. Customers → Other answers groups those typed answers, most common first, so you can decide what to add to the list and mark each one Added to the list or Not adding.
-keywords: other, custom answer, not in the list, missing option, industry, typed answer, user feedback, product ideas, please specify
+summary: When a user picks Other in a dropdown, they have to type what they meant. Customers → “Other” answers groups those typed answers, most common first, so you can decide what to add and mark each one Added to the list or Not adding.
+keywords: other, custom answer, not in the list, missing option, industry, typed answer, user feedback, product ideas, please specify, other answers menu
 ---
 
 A dropdown never covers everyone. When a user picks **Other**, a box appears under it and they have to say what they meant before they can carry on. Those answers are how you find the options people actually need.
@@ -15,7 +15,7 @@ Changing a booking with Edit setup works the same way. Picking a listed industry
 
 ## Reading the page
 
-**Customers → Other answers** has one row per answer. Answers that differ only in capital letters or extra spaces count as one, so "Renewable energy" and "renewable  Energy" are a single row. The row shows the spelling most people used, how many times it was given and by how many users, and when it was first and last seen. The most common answers come first.
+**Customers → “Other” answers** has one row per answer. Answers that differ only in capital letters or extra spaces count as one, so "Renewable energy" and "renewable  Energy" are a single row. The row shows the spelling most people used, how many times it was given and by how many users, and when it was first and last seen. The most common answers come first.
 
 There's no date window. It's a running tally, so an answer from months ago still counts toward what people want.
 

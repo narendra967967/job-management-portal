@@ -35,7 +35,7 @@ export const retentionValueOk = (t: RetentionType, n: number) => Number.isIntege
 export const RETENTION_TYPES: RetentionType[] = [
   {
     key: "inboundLogDays",
-    label: "Inbound email log",
+    label: "Forwarded email log",
     hint: "Admin log of forwarded emails (metadata only)",
     min: 1,
     max: 365,

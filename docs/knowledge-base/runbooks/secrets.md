@@ -30,7 +30,7 @@ These are entered in admin and stored encrypted with `APP_ENCRYPTION_KEY`; admin
 
 | Secret | Entered in |
 |---|---|
-| App AI and Mock interviews AI keys (primary and backup) | Settings → AI, and Mock interviews → Module settings → AI service |
+| App AI and Mock interviews AI keys (primary and backup) | Settings → AI, and Mock interviews → Interview settings → AI service |
 | Amazon SES access key secret | Settings → Email delivery |
 | SMTP password (the Hostinger fallback) | Settings → Email delivery |
 | Razorpay key secret and webhook secret | Settings → Payments |

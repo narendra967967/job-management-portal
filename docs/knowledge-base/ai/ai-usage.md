@@ -41,9 +41,9 @@ The **Source** column says where each price came from:
 
 A model the list doesn't have, and that AI couldn't price or that has no admin AI key to ask, is named in the box as **No price found**. Models that appear in the log or are set up on our keys without a price are listed under **No price yet**; click one to fill in its prices. Until a model has a price, its calls show **No price** and the cost boxes say how many were unpriced.
 
-A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses this list too, and so does each interview's own AI cost, so an interview's cost always matches its calls here. Until November 30, 2026, interviews used three prices typed into Module settings; interviews and calls logged before then keep the cost they were given.
+A call's cost is worked out when it's logged, with the prices in force then, so changing a price later doesn't change history. The Mock interviews key uses this list too, and so does each interview's own AI cost, so an interview's cost always matches its calls here. Until November 30, 2026, interviews used three prices typed into Interview settings; interviews and calls logged before then keep the cost they were given.
 
-Mock interviews → Module settings → AI service shows the same dollar rate, last update and **Update now** (it's the same update job), plus a read-only table of the interview keys' models and their prices. If an interview model has no price, a warning there says so, because its calls would show no cost. Prices are only edited here in Settings.
+Mock interviews → Interview settings → AI service shows the same dollar rate, last update and **Update now** (it's the same update job), plus a read-only table of the interview keys' models and their prices. If an interview model has no price, a warning there says so, because its calls would show no cost. Prices are only edited here in Settings.
 
 ## How long it's kept
 

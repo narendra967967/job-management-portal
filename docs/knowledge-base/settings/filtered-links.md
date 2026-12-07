@@ -1,8 +1,8 @@
 ---
 title: Bookmarking or sharing a filtered admin list
 category: Settings and data
-summary: Users, Support tickets, Orders & payments, Renewals, Broadcasts and the Inbound email log keep their filters in the address bar. Copy the address to bookmark a filtered list, send it to another admin, or link to it.
-keywords: url, link, address bar, bookmark, share, deep link, query, filters gone, open filtered, dashboard click
+summary: Users, Support tickets, Orders & payments, Renewals, Broadcasts and the Forwarded email log keep their filters in the address bar. Copy the address to bookmark a filtered list, send it to another admin, or link to it.
+keywords: url, link, address bar, bookmark, share, deep link, query, filters gone, open filtered, dashboard click, inbound email log, forwarded email log
 ---
 
 The admin list pages keep their filters in the address bar. Pick a status, a plan or dates and the address changes with them, so the same view comes back after a reload, from a bookmark, or when another admin opens the link you sent.
@@ -16,7 +16,7 @@ Some filters only ever arrive in a link, such as "joined between these dates" fr
 | Orders & payments | Search, status (including **Unfinished**, meaning pending or failed), plan, live or test, gateway, and the dates |
 | Renewals | Which window (7, 30 or 90 days, or ended in the last 30 or 90 days), plan type, plan and search. **Reminders sent** opens with `?tab=reminders` |
 | Broadcasts | Status and search |
-| Inbound email log | Dates, user, status and search |
+| Forwarded email log | Dates, user, status and search |
 
 A ticket link opens that ticket straight away, and closing it takes the ticket out of the address.
 

@@ -300,7 +300,7 @@ export const BLOCKS = [
   { id: "active-users", title: "Active users", size: "half" },
   { id: "funnel", title: "Onboarding funnel", size: "half" },
   { id: "support", title: "Support", size: "wide" },
-  { id: "renewals", title: "Renewals", size: "third" },
+  { id: "renewals", title: "Plan renewals", size: "third" },
   { id: "forwarding", title: "Forwarding health", size: "third" },
   { id: "email-delivery", title: "Email delivery", size: "third" },
   { id: "broadcasts", title: "Broadcasts", size: "third" },

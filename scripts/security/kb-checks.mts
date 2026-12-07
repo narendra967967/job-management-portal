@@ -155,7 +155,7 @@ const answered: [string, string][] = [
   ["Where do I edit the welcome email?", "email templates"],
   ["How do I refund a yearly plan?", "online plan payments"],
   ["How do I issue an invoice to a customer?", "invoices"],
-  ["What do users type when they pick Other?", "Other answers"],
+  ["What do users type when they pick Other?", "“Other” answers"],
   ["What does the Practiced chip on a lead card mean?", "Interview practice on leads"],
   ["How does a user practice for an interview from a lead?", "Interview practice on leads"],
   ["Why did a lead with an interview date not go stale?", "Interview practice on leads"],

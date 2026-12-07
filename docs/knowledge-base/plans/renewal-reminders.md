@@ -2,7 +2,7 @@
 title: Plan-ending reminder emails
 category: Plans and billing
 summary: Users get one email a day in the last 7 days of their plan or free trial, around 10:00 IST, with their lead count and the next plan up. They stop once the user renews. Admin → Renewals shows who's ending soon and every reminder sent.
-keywords: reminder, renewal email, plan ending, expiry email, upsell, trial ending, 7 days, no unsubscribe, renewals page, who is expiring, limited mode list, did the reminder go out
+keywords: reminder, renewal email, plan ending, expiry email, upsell, trial ending, 7 days, no unsubscribe, renewals page, who is expiring, limited mode list, did the reminder go out, renewals page, plan renewals
 ---
 
 A plan can quietly run out on someone who's busy with interviews, so Jobtiva emails them every day for the last week: 7 days before, 6, and so on down to "ends tomorrow". The free trial gets the same treatment.
@@ -21,7 +21,7 @@ The wording is editable in **Engagement → Email templates** as "Your plan ends
 
 ## Checking on it in admin Renewals
 
-Admin **Renewals** (under Sales) has two tabs. **Upcoming** lists plans and trials ending soon, 7 days by default, with how many of the 7 reminders each user has had for their current end date. Switch the window to 30 or 90 days, or to **Ended in the last 90 days** for the users sitting in limited mode right now. That last list is the one worth a personal nudge, since the automatic emails have already stopped for them.
+Admin **Plan renewals** (under Sales) has two tabs. **Upcoming** lists plans and trials ending soon, 7 days by default, with how many of the 7 reminders each user has had for their current end date. Switch the window to 30 or 90 days, or to **Ended in the last 90 days** for the users sitting in limited mode right now. That last list is the one worth a personal nudge, since the automatic emails have already stopped for them.
 
 **Reminders sent** is the email log, the last 7 days by default. Failed sends show the reason, which is usually email not being set up. From a user's row in Upcoming, **See reminders** opens this log searched for them.
 

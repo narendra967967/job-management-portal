@@ -66,7 +66,7 @@ export function PriceTrio({ prices, discountPercent, levelDiscounts }: { prices:
       n: 2,
       label: "One by one",
       value: prices.oneByOne,
-      note: "What booking them one at a time costs today, with each level's discount from Module settings → Pricing.",
+      note: "What booking them one at a time costs today, with each level's discount from Interview settings → Pricing.",
       sub: levelDiscounts,
     },
     { n: 3, label: "Package price", value: prices.package, note: `Actual price less ${discountPercent || 0}%, rounded to the rupee. This is what the buyer pays.` },
@@ -93,7 +93,7 @@ export function levelDiscountNote(items: PackageItem[], pricing: PricingByDiffic
   const used = DIFFICULTIES.filter((d) => items.some((it) => it.difficulty === d));
   const on = used.filter((d) => pricing[d].discountOn && pricing[d].discountPercent > 0);
   if (used.length === 0) return "";
-  if (on.length === 0) return "No level discount is on in Module settings → Pricing, so this equals the actual price.";
+  if (on.length === 0) return "No level discount is on in Interview settings → Pricing, so this equals the actual price.";
   const parts = used.map((d) => (on.includes(d) ? `${d} ${pricing[d].discountPercent}% off` : `${d} no discount`));
   return parts.join(", ");
 }

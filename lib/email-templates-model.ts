@@ -468,7 +468,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     key: "mock_interview_expiring",
     group: "Mock interviews",
     name: "AI interview booking expires soon",
-    trigger: "A few days before a booked AI interview that hasn't started expires (Module settings → Bookings)",
+    trigger: "A few days before a booked AI interview that hasn't started expires (Interview settings → Bookings)",
     recipient: "user",
     placeholders: [
       APP,

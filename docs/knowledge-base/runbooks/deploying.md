@@ -67,7 +67,7 @@ It never contacts AWS. It runs its own stand-in for the SES API and confirms tha
 
 ## Before deploying Mock interviews changes
 
-Anything that touches AI interviews (booking, the interviewer, reports, the allowance, AI interview payments or Module settings) gets its check. Run it with the app running locally; the dev server on port 3000 is fine:
+Anything that touches AI interviews (booking, the interviewer, reports, the allowance, AI interview payments or Interview settings) gets its check. Run it with the app running locally; the dev server on port 3000 is fine:
 
 ```bash
 APP_URL=http://localhost:3000 node --env-file=.env.local --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/mock-interviews-checks.mts
@@ -75,7 +75,7 @@ APP_URL=http://localhost:3000 node --env-file=.env.local --require ./scripts/sec
 
 It confirms signed-out visitors and candidate accounts are turned away from every AI interview page and action, that nobody can open, answer or edit someone else's interview, and that the allowance can't be spent twice, even by bookings made at the same moment. Paid bookings must charge the level's rate for the length, with the discount only when it's switched on, and one payment confirmed three times must still give one booking, one order and one receipt. Unusable AI replies must never become a report, the module key must stay out of every page and browser script, and Coming soon must refuse the actions as well as hide the pages.
 
-It never calls OpenAI, Razorpay or a mail server: inside the script those are stand-ins, and its HTTP requests are all ones that must be refused before any of that happens. It flips Module settings, the Razorpay row, the Free plan's allowance and ui-test's plan while it runs, then puts every one back exactly and deletes the bookings and orders it made. The price checks need Billing complete locally and fewer than 7 payment orders on ui-test in the last hour.
+It never calls OpenAI, Razorpay or a mail server: inside the script those are stand-ins, and its HTTP requests are all ones that must be refused before any of that happens. It flips Interview settings, the Razorpay row, the Free plan's allowance and ui-test's plan while it runs, then puts every one back exactly and deletes the bookings and orders it made. The price checks need Billing complete locally and fewer than 7 payment orders on ui-test in the last hour.
 
 ## Before deploying AI changes
 

@@ -121,7 +121,7 @@ export function RenewalsBlock({ data }: BlockProps) {
   const r = data.renewals;
   const mounted = useMounted();
   return (
-    <BlockCard title="Renewals" icon={CalendarClock} href={links.renewals()}>
+    <BlockCard title="Plan renewals" icon={CalendarClock} href={links.renewals()}>
       <StatRow label="Due in 7 days" value={formatCount(r.due7)} tone={r.due7 > 0 ? "warn" : "default"} href={links.renewals({ due: "7" })} />
       <StatRow label="Due in 30 days" value={formatCount(r.due30)} href={links.renewals({ due: "30" })} />
       <StatRow
