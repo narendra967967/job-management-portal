@@ -188,10 +188,27 @@ export const SAMPLE_MY_CREDITS: MyCredit[] = [
   // Starter pack: 90 days, bought 85 days ago, so it runs out soon; its Medium credits are used up.
   { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
   { difficulty: "Medium", durationMin: 30, left: 0, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
+  // Interview week: 30 days, bought 4 days ago (a third purchase, so the slider has more than fits).
+  { difficulty: "Medium", durationMin: 30, left: 4, total: 5, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147" },
+  { difficulty: "Hard", durationMin: 60, left: 2, total: 2, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147" },
 ];
 
 /** Sample package purchases in the buyer's Orders & payments (P25–P26). */
 export const SAMPLE_PACKAGE_PAYMENTS: PaymentRow[] = [
+  {
+    id: "sample-pp-6",
+    at: days(4),
+    invoiceNumber: "JT/26-27/0147",
+    kind: "ai_interview_package",
+    item: "AI interview package",
+    detail: "Interview week: 5 × Medium · 30 min, 2 × Hard · 60 min",
+    amount: 105_000,
+    status: "paid",
+    method: "UPI",
+    paymentId: "pay_SAMPLE0147",
+    orderNumber: "ORD-SAMPLE-0147",
+    failureReason: null,
+  },
   {
     id: "sample-pp-2",
     at: days(27),

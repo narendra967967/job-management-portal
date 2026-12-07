@@ -63,6 +63,7 @@ export function PackagesShop({
     const p = openId ? packages.find((x) => x.id === openId) : undefined;
     if (p) setBuying(p);
   }, [openId, packages]);
+  const bought = groupByPackage(credits);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -83,44 +84,61 @@ export function PackagesShop({
         </div>
       </section>
 
-      <BoughtPackages credits={credits} mounted={mounted} />
+      {/* Wide screens: packages on sale take 75%, the ones already bought sit in the
+          right 25% (owner, December 7, 2026), so buying more never pushes the shop
+          down. Narrower: on sale first, bought below. */}
+      <div
+        className={cn(
+          "grid gap-5",
+          bought.length > 0 && "xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]",
+        )}
+      >
+        <div className="min-w-0 space-y-4">
+          {packages.length === 0 ? (
+            <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+              No AI interview packages are on sale right now.
+            </p>
+          ) : (
+            <section className="space-y-3" aria-labelledby="packages-on-sale">
+              <h2 id="packages-on-sale" className="text-base font-semibold">
+                Packages on sale
+              </h2>
+              <div
+                className={cn(
+                  "grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2",
+                  bought.length > 0 ? "2xl:grid-cols-3" : "xl:grid-cols-3",
+                )}
+              >
+                {packages.map((p) => (
+                  <PackageCard
+                    key={p.id}
+                    pkg={p}
+                    action={
+                      <Button
+                        variant="action"
+                        size="lg"
+                        className="w-full"
+                        onClick={() => setBuying(p)}
+                      >
+                        Buy for {rupees(p.price)}
+                      </Button>
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-      {packages.length === 0 ? (
-        <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
-          No AI interview packages are on sale right now.
-        </p>
-      ) : (
-        <section className="space-y-3" aria-labelledby="packages-on-sale">
-          <h2 id="packages-on-sale" className="text-base font-semibold">
-            Packages on sale
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-            {packages.map((p) => (
-              <PackageCard
-                key={p.id}
-                pkg={p}
-                action={
-                  <Button
-                    variant="action"
-                    size="lg"
-                    className="w-full"
-                    onClick={() => setBuying(p)}
-                  >
-                    Buy for {rupees(p.price)}
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-        </section>
-      )}
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            Packages are for AI mock interviews only, not Expert interviews or
+            Lead management. Credits included with your plan are used first,
+            then package credits, then you pay per interview.
+          </p>
+        </div>
 
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Packages are for AI mock interviews only, not Expert interviews or Lead
-        management. Credits included with your plan are used first, then package
-        credits, then you pay per interview.
-      </p>
+        <BoughtPackages bought={bought} mounted={mounted} />
+      </div>
 
       <BuyDialog
         pkg={buying}
@@ -168,17 +186,16 @@ function groupByPackage(credits: MyCredit[]): BoughtPackage[] {
 
 /** The packages the buyer already paid for, and what's left in each. */
 function BoughtPackages({
-  credits,
+  bought,
   mounted,
 }: {
-  credits: MyCredit[];
+  bought: BoughtPackage[];
   mounted: boolean;
 }) {
-  const bought = groupByPackage(credits);
   if (bought.length === 0) return null;
   const left = bought.reduce((n, g) => n + g.left, 0);
   return (
-    <section className="space-y-3" aria-labelledby="bought-packages">
+    <section className="min-w-0 space-y-3" aria-labelledby="bought-packages">
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div>
           <h2 id="bought-packages" className="text-base font-semibold">
@@ -193,7 +210,7 @@ function BoughtPackages({
           {left} {left === 1 ? "interview" : "interviews"} left
         </span>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+      <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-1">
         {bought.map((g) => (
           <BoughtCard key={g.invoiceNumber} pkg={g} mounted={mounted} />
         ))}
@@ -273,28 +290,38 @@ function BoughtCard({
             key={`${c.difficulty}-${c.durationMin}`}
             className="flex items-center gap-3 px-4 py-2"
           >
-            <LevelTag level={c.difficulty} />
-            <span className="text-sm">{c.durationMin} min</span>
-            {c.left > 0 ? (
-              <>
-                <span className="ml-auto text-xs tabular-nums">
-                  <strong>{c.left}</strong> of {c.total} left
-                </span>
-                <Link
-                  href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
-                  aria-label={`Book ${typeLabel(c)} with a credit`}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" }),
-                    "min-h-11 px-3 sm:min-h-8",
-                  )}
-                >
-                  Book
-                </Link>
-              </>
-            ) : (
-              <span className="ml-auto flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-8">
-                All {c.total} used
-              </span>
+            {/* Count under the label, so the row fits the narrow bought column. */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <LevelTag level={c.difficulty} />
+                <span className="text-sm">{c.durationMin} min</span>
+              </div>
+              <p
+                className={cn(
+                  "mt-0.5 text-xs tabular-nums",
+                  c.left === 0 && "text-muted-foreground",
+                )}
+              >
+                {c.left === 0 ? (
+                  <>All {c.total} used</>
+                ) : (
+                  <>
+                    <strong>{c.left}</strong> of {c.total} left
+                  </>
+                )}
+              </p>
+            </div>
+            {c.left > 0 && (
+              <Link
+                href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
+                aria-label={`Book ${typeLabel(c)} with a credit`}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-11 shrink-0 px-3 sm:min-h-8",
+                )}
+              >
+                Book
+              </Link>
             )}
           </li>
         ))}
