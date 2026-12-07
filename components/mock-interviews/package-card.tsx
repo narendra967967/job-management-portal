@@ -3,7 +3,7 @@
 // long it lasts, and no refunds. Shared by the in-app packages page, the public
 // AI mock interviews page and the admin editor's preview, so all three match.
 
-import { CalendarClock, Star } from "lucide-react";
+import { Ban, CalendarClock, Star } from "lucide-react";
 import { rupees } from "@/lib/mock-interviews/model";
 import { interviewCount, savingPercent, sortItems, type PackageItem } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
@@ -73,16 +73,24 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
       </ul>
 
       {/* Exact days and when they start counting, not "3 months" (owner, December 7, 2026). */}
-      <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
-        <CalendarClock className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
-        <span>
-          <strong className="font-semibold text-foreground">
-            Valid for {Number.isInteger(pkg.validityDays) && pkg.validityDays > 0 ? `${pkg.validityDays} ${pkg.validityDays === 1 ? "day" : "days"}` : "…"}
-          </strong>{" "}
-          from the day you buy
-          <span className="block">No refunds</span>
-        </span>
-      </p>
+      {/* Validity and no refunds both stand out, so nobody buys without seeing them (owner, December 7, 2026). */}
+      <ul className="mt-4 space-y-1.5 text-xs text-muted-foreground">
+        <li className="flex items-start gap-1.5">
+          <CalendarClock className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
+          <span>
+            <strong className="font-semibold text-foreground">
+              Valid for {Number.isInteger(pkg.validityDays) && pkg.validityDays > 0 ? `${pkg.validityDays} ${pkg.validityDays === 1 ? "day" : "days"}` : "…"}
+            </strong>{" "}
+            from the day you buy
+          </span>
+        </li>
+        <li className="flex items-start gap-1.5">
+          <Ban className="mt-px size-3.5 shrink-0 text-rose-600" aria-hidden />
+          <span>
+            <strong className="font-semibold text-rose-700">No refunds</strong> once bought, even for credits you don&apos;t use
+          </span>
+        </li>
+      </ul>
       {action && <div className="mt-auto pt-4">{action}</div>}
     </div>
   );
