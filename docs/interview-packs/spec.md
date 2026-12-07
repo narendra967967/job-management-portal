@@ -39,7 +39,7 @@ screen says so: they're called **AI interview packages** (menus, titles, buttons
 | | **3. Package price:** the actual price minus the **package discount %** admin types in. This is what the buyer pays. Rounded to ₹1. |
 | P8 | *owner* A **profit section** under the prices shows, for each of the three, the estimated AI cost and the margin in ₹ and %. |
 | P9 | The AI cost per minute for each level comes from **real interviews**: the average `ai_cost_paise` per minute of completed AI interviews of that level over the last 30 days. While a level has fewer than 10 such interviews, the section uses an **admin estimate** for that level instead and says so. |
-| P10 | The profit section shows two cases: **worst case** (every interview runs its full length) and **typical** (the average minutes candidates actually use for that length). The margin uses worst case. |
+| P10 | The profit section shows two cases **side by side, never one at a time** (*owner*): **worst case** (every interview runs its full length) and **typical** (the average minutes candidates actually use for that length), as a bar chart with a table view. Guardrails use worst case. |
 | P11 | The **payment gateway fee** counts as a cost: a setting, default 2.36% (Razorpay's 2% plus GST on it). |
 | P12 | *owner* **Guardrails:** a package can't be switched to Active if its price is below worst-case AI cost plus the gateway fee. If the margin is under the **minimum margin %** setting (default 30%), activating asks admin to confirm. |
 | P13 | A warning (not a block) when the package price is **higher than the one-by-one price**. That happens whenever the package % is smaller than a level's launch discount, so buying the package would cost more than booking one at a time. |
