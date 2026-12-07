@@ -191,7 +191,7 @@ export function HtmlEditor({
           ))}
         </div>
         <span className="hidden pb-2 text-[11px] text-muted-foreground sm:block">
-          {mode === "visual" ? "Formatting toolbar · Ctrl+B / I / U" : "Raw HTML — iframes & video tags allowed"}
+          {mode === "visual" ? "Formatting toolbar · Ctrl+B / I / U" : "Raw HTML · iframes and video tags allowed"}
         </span>
       </div>
 

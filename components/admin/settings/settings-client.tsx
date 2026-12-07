@@ -284,7 +284,7 @@ function ProfileCard({ initial }: { initial: AdminSettings["profile"] }) {
         <Field label="Email (sign-in)">
           <Input value={initial.email} disabled title="Your login email can't be changed here" />
         </Field>
-        <Field label="Contact number" hint="Optional — used to reach you">
+        <Field label="Contact number" hint="Optional. Used to reach you.">
           <Input
             type="tel"
             value={mobile}
@@ -445,7 +445,7 @@ function BrandingAsset({
       return;
     }
     if (file.size > BRANDING_MAX_BYTES) {
-      setError(`File must be under 512 KB — this one is ${(file.size / 1024).toFixed(0)} KB.`);
+      setError(`File must be under 512 KB; this one is ${(file.size / 1024).toFixed(0)} KB.`);
       return;
     }
 
@@ -465,7 +465,7 @@ function BrandingAsset({
         setError(res.error);
       }
     } catch {
-      setError("Upload failed — please try a smaller file.");
+      setError("Upload failed. Try a smaller file.");
     } finally {
       setBusy(false);
     }

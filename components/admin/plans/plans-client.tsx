@@ -203,16 +203,16 @@ function PlanCard({
     : freeActiveLock
       ? "Can't delete the active free plan. Activate another free plan first."
       : usedLock
-        ? `Can't delete — ${plan.everSubscribed} user${plan.everSubscribed === 1 ? " has" : "s have"} used this plan. Deactivate instead.`
+        ? `Can't delete: ${plan.everSubscribed} user${plan.everSubscribed === 1 ? " has" : "s have"} used this plan. Deactivate instead.`
         : "Delete plan";
   // Deactivation is blocked for the default plan, the active free plan, and any
   // plan users are currently on. Activation is always allowed.
   const cantDeactivate = plan.isDefault
-    ? "Can't deactivate the default sign-up plan — set another plan as the default first."
+    ? "Can't deactivate the default sign-up plan. Set another plan as the default first."
     : plan.isFree && active
-      ? "A free plan must stay active — activate another free plan to switch."
+      ? "A free plan must stay active. Activate another free plan to switch."
       : plan.subscribers > 0
-        ? "Can't deactivate a plan that users are on — move them to another plan first."
+        ? "Can't deactivate a plan that users are on. Move them to another plan first."
         : null;
   const toggleDisabled = active && !!cantDeactivate;
 

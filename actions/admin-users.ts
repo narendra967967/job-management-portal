@@ -78,7 +78,7 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
   // Registration requires a default sign-up plan to exist (even admin-created).
   const def = await getDefaultPlan();
   if (!def) {
-    return { ok: false, error: "Default plan not available — set a default sign-up plan in Plans & Pricing first." };
+    return { ok: false, error: "No default plan is set. Set a default sign-up plan in Plans & Pricing first." };
   }
 
   // When an admin supplies a password, enforce the configured policy. When they
@@ -302,10 +302,10 @@ export async function deleteUserForRequestAction(ticketId: unknown): Promise<Act
     .where(eq(supportTickets.id, ticketId));
   if (!t || t.category !== DELETION_CATEGORY) return { ok: false, error: "This isn't an account deletion request." };
   if (t.cancelledAt) {
-    return { ok: false, error: `The user canceled this request on ${fmtDay(t.cancelledAt)} — their account was not deleted.` };
+    return { ok: false, error: `The user canceled this request on ${fmtDay(t.cancelledAt)}, so their account was not deleted.` };
   }
   if (!t.userId) return { ok: false, error: "This account has already been deleted." };
-  if (t.status === "resolved") return { ok: false, error: "This request is already closed — reopen it first if the user still wants deletion." };
+  if (t.status === "resolved") return { ok: false, error: "This request is already closed. Reopen it first if the user still wants deletion." };
   if (t.userId === adminId) return { ok: false, error: "You can't delete your own account." };
   const res = await deleteUserCompletely(t.userId);
   if (!res.ok) return res;

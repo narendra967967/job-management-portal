@@ -193,10 +193,10 @@ export async function setPlanStatusAction(id: unknown, status: unknown): Promise
 
   if (s.data === "inactive") {
     if (plan.isDefault) {
-      return { ok: false, error: "Can't deactivate the default sign-up plan — set another plan as the default first." };
+      return { ok: false, error: "Can't deactivate the default sign-up plan. Set another plan as the default first." };
     }
     if ((await usersOnPlan(plan.id)) > 0) {
-      return { ok: false, error: "Can't deactivate a plan that users are on — move them to another plan first." };
+      return { ok: false, error: "Can't deactivate a plan that users are on. Move them to another plan first." };
     }
   }
 
@@ -204,7 +204,7 @@ export async function setPlanStatusAction(id: unknown, status: unknown): Promise
     // Free plans are a radio: you can only activate one (it deactivates the rest);
     // the active free plan can't be switched off directly.
     if (s.data === "inactive") {
-      return { ok: false, error: "A free plan must stay active — activate another free plan instead." };
+      return { ok: false, error: "A free plan must stay active. Activate another free plan instead." };
     }
     await db.update(plans).set({ status: "active" }).where(eq(plans.id, planId.data));
     await reconcileFreePlans(planId.data);
@@ -242,7 +242,7 @@ export async function deletePlanAction(id: unknown): Promise<Result> {
   const [plan] = await db.select().from(plans).where(eq(plans.id, planId.data));
   if (!plan) return { ok: false, error: "Plan not found." };
   if (plan.everSubscribed > 0) {
-    return { ok: false, error: "Can't delete a plan that's been used — deactivate it instead." };
+    return { ok: false, error: "Can't delete a plan that's been used. Deactivate it instead." };
   }
   if (plan.isDefault) {
     return { ok: false, error: "Can't delete the default sign-up plan. Set another plan as the default first." };

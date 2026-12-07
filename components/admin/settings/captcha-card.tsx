@@ -68,7 +68,7 @@ export function CaptchaCard({ initial }: { initial: AdminSettings["captcha"] }) 
         </Field>
         <Field
           label="Secret key"
-          hint={initial.secretLast4 ? `Saved, ends in ${initial.secretLast4} — leave blank to keep it` : "Stored encrypted"}
+          hint={initial.secretLast4 ? `Saved, ends in ${initial.secretLast4}. Leave blank to keep it.` : "Stored encrypted"}
         >
           <Input
             type="password"

@@ -306,7 +306,7 @@ export function UsersClient({
     if (res.ok) {
       if (editing) say(`Updated ${v.name}.`);
       else if ("emailed" in res && !res.emailed) sayErr(`Added ${v.name}, but the invite email couldn't be sent.`);
-      else say(`Added ${v.name} — set-password invite emailed.`);
+      else say(`Added ${v.name} and emailed a set-password invite.`);
       router.refresh();
     }
     return res;
@@ -329,7 +329,7 @@ export function UsersClient({
     const failed = results.filter((r) => !r.ok).length - skipped;
     clearSelection();
     router.refresh();
-    if (skipped) sayErr(`${skipped} skipped — they canceled their deletion request. Delete them one by one if you're sure.`);
+    if (skipped) sayErr(`${skipped} skipped: they canceled their deletion request. Delete them one by one if you're sure.`);
     else if (failed) sayErr(`${failed} of ${ids.length} couldn't be deleted.`);
     else say(`Deleted ${ids.length} user(s).`);
   }
@@ -571,7 +571,7 @@ export function UsersClient({
         open={deleteTarget !== null}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
         title={`Delete ${deleteTarget?.name ?? "user"}?`}
-        description="Permanently removes the account and all of their data. This can't be undone — consider deactivating instead."
+        description="Permanently removes the account and all of their data. This can't be undone. Consider deactivating instead."
         confirmLabel="Delete permanently"
         destructive
         onConfirm={() => { if (deleteTarget) void doDelete(deleteTarget); }}

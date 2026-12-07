@@ -106,8 +106,8 @@ export function EmailIntakeCard({ initial }: { initial: AdminSettings["intake"] 
     if (!res.ok) return setGmailError(res.error);
     toast.success(
       turningOff
-        ? `Connect Gmail turned off — ${plural(res.disconnected, "connection")} revoked and removed.`
-        : "Connect Gmail turned on — users can connect Gmail again.",
+        ? `Connect Gmail turned off. ${plural(res.disconnected, "connection")} revoked and removed.`
+        : "Connect Gmail turned on. Users can connect Gmail again.",
     );
     router.refresh();
   }

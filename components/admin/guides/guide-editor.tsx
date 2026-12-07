@@ -105,11 +105,11 @@ export function GuideEditor({
     (saved
       ? createdNotice
         ? v.status === "active"
-          ? "Guide created — it's live."
-          : "Guide created (inactive — switch on Active to publish)."
+          ? "Guide created. It's live."
+          : "Guide created. It's inactive; switch on Active to publish."
         : v.status === "active"
-          ? "Saved — changes are live."
-          : "Saved (inactive — not shown to users)."
+          ? "Saved. Changes are live."
+          : "Saved. It's inactive, so users don't see it."
       : dirty
         ? "Unsaved changes"
         : isNew
@@ -189,7 +189,7 @@ export function GuideEditor({
             />
             <span className="block text-[11px] text-muted-foreground">
               {slugTouched ? "Custom" : "Generated from the title"} · /guides?topic={v.slug || "…"}
-              {!isNew && topic && v.slug !== topic.slug ? " — the old link will stop working." : ""}
+              {!isNew && topic && v.slug !== topic.slug ? " · The old link will stop working." : ""}
             </span>
           </div>
           <Field label="Summary" hint="One line under the title." className="sm:col-span-2">

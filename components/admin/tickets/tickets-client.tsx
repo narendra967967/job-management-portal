@@ -304,7 +304,7 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
   async function changeStatus(id: string, status: TicketStatus) {
     const res = await setTicketStatusAction(id, status);
     if (res.ok) {
-      say(status === "resolved" ? "Marked resolved — transcript emailed to the user." : `Marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
+      say(status === "resolved" ? "Marked resolved. The transcript was emailed to the user." : `Marked ${TICKET_STATUS_LABELS[status].toLowerCase()}.`);
       router.refresh();
     } else say(res.error, true);
   }
@@ -314,7 +314,7 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
     if (!ids.length) return;
     const res = await bulkSetTicketStatusAction(ids, status);
     if (res.ok) {
-      say(status === "resolved" ? `Resolved ${ids.length} ticket(s) — users emailed.` : `Updated ${ids.length} ticket(s).`);
+      say(status === "resolved" ? `Resolved ${ids.length} ticket(s) and emailed the users.` : `Updated ${ids.length} ticket(s).`);
       setSelected(new Set());
       router.refresh();
     } else say(res.error, true);
@@ -335,7 +335,7 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
     if (!deleteUser) return;
     const res = await deleteUserForRequestAction(deleteUser.ticketId);
     if (res.ok) {
-      say(`Deleted ${deleteUser.name}'s account and data — they've been emailed.`);
+      say(`Deleted ${deleteUser.name}'s account and data. They've been emailed.`);
       setDeleteUser(null);
       router.refresh();
     } else {
@@ -559,7 +559,7 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
                   </div>
                   {active.category === "deletion" && active.cancelledAt && (
                     <div className="mt-2.5 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-                      Canceled by the user on <ClientTime iso={active.cancelledAt} /> — don&apos;t delete this account.
+                      Canceled by the user on <ClientTime iso={active.cancelledAt} />. Don&apos;t delete this account.
                     </div>
                   )}
                   {active.category === "deletion" && !active.cancelledAt && active.userId && active.status !== "resolved" && (
@@ -664,7 +664,7 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
 
                   {/* Composer (merged into the chat panel) */}
                   <div className="shrink-0 border-t bg-card p-2.5">
-                    <RichText value={reply} onChange={setReply} placeholder="Write a reply — the user is notified in-app…" />
+                    <RichText value={reply} onChange={setReply} placeholder="Write a reply. The user is notified in the app." />
                     <div className="mt-2 flex items-center justify-end">
                       <Button onClick={() => sendReply(active.id)} disabled={busy || !richTextToPlain(reply).trim()}>
                         <Send /> {busy ? "Sending…" : "Send reply"}
