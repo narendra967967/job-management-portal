@@ -286,9 +286,9 @@ export interface AdminOrderRow {
   /** The account was deleted since (name/email are the order's snapshot). */
   userDeleted?: boolean;
   planName: string;
-  /** null for an AI interview order. */
+  /** null for an AI interview or AI interview package order. */
   period: BillingPeriod | null;
-  kind: QuoteKind | "ai_interview";
+  kind: QuoteKind | "ai_interview" | "ai_interview_package";
   /** Paise: price before GST, GST, and what was charged. */
   base: number;
   tax: number;

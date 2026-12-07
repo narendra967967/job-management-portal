@@ -38,6 +38,19 @@ export interface InterviewPackage {
   creditsUnused: number;
 }
 
+/** What a package was when checkout started (P23), stored on the payment order
+ *  and copied onto the purchase, so later edits never change what was sold.
+ *  Paise, before GST. */
+export interface PackageSnapshot {
+  packageId: string;
+  name: string;
+  items: PackageItem[];
+  actualPaise: number;
+  oneByOnePaise: number;
+  pricePaise: number;
+  validityDays: number;
+}
+
 /** Module settings → Packages (spec §2). */
 export interface PackageSettings {
   /** Payment gateway fee as a share of the price, GST on it included (P11). */

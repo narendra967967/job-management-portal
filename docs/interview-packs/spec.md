@@ -1,6 +1,6 @@
 # AI interview packages (buy AI mock interviews in bulk): spec
 
-Status: **owner's answers in, December 7, 2026.** Nothing is built. Decisions marked *owner* were made by
+Status: **screens built on sample data (step 1) and data built (step 2, December 8, 2026); wiring (step 3) next.** Decisions marked *owner* were made by
 the owner on December 7, 2026; the rest are recommendations in this spec. Section 5 records the answers to
 the last open questions. It extends the Interview Preparation spec (`docs/interview-prep/spec.md`), whose rules
 still apply, and the project rules in `CLAUDE.md` win over both.
@@ -132,20 +132,32 @@ All of it mobile-first: checked at 375 px and 768 px, no sideways scrolling, 44 
 
 ---
 
-## 3. Data (proposed; needs approval because it adds several tables)
+## 3. Data (built December 8, 2026, migration `0085_interview_packages`)
 
-- `interview_packages`: id, name, description, popular, sort_order, validity_days, discount_percent, status
-  (draft / active / archived), created/updated.
-- `interview_package_items`: package_id, difficulty, duration_min, count.
-- `interview_package_purchases`: id, user_id, package_id, payment_order_id, frozen copy of name, items,
-  prices (actual, one-by-one, paid) and validity, purchased_at, expires_at, source (`paid` or `admin`),
-  admin note.
-- `interview_credits`: id, purchase_id, user_id, difficulty, duration_min, expires_at, used_by_interview_id,
-  used_at, given_back_at. One row per credit, so using, giving back and reporting stay simple.
-- `ai_interviews.coverage` gains `pack`; a `credit_id` link on the interview.
-- `order_kind` gains `interview_package`.
-- Module settings gain the four package settings (section 2).
-- Retention: purchases and credits are money records and are **never deleted** (as for orders and invoices).
+The owner approved the tables on December 7, 2026. Built as proposed, with these additions the screens
+turned out to need:
+
+- `interview_packages`: name, description, popular, sort_order, validity_days, discount_percent, status
+  (draft / active / archived), **first_activated_at** (set the first time it goes Active; from then its types
+  and discount are locked, P24), created/updated by and at.
+- `interview_package_items`: package_id, difficulty, duration_min, count. Each type once per package.
+- `interview_package_purchases`: user_id plus a **name and email snapshot** (like payment orders),
+  package_id, payment_order_id (one purchase per payment), frozen package_name, items, actual / one-by-one /
+  paid prices (paise, before GST), validity_days, purchased_at, expires_at, source (`paid` or `admin`),
+  added_by and note (an admin purchase must have a note and cost nothing), **expiry_reminder_sent_at** (P27).
+- `interview_credits`: purchase_id, user_id, difficulty, duration_min, **its own expires_at** (a give-back
+  can extend one credit, P20), **value_paise** (its share of the price paid, for the unused-credit
+  liability, P28), used_by_interview_id + used_at (claimed with a guarded update so two bookings can't
+  take the same credit), given_back_at.
+- `ai_interviews`: coverage gains `pack`, plus `credit_id` (kept after a give-back as the record). A pack
+  booking must name its credit and costs nothing.
+- `payment_orders`: kind gains **`ai_interview_package`** (the spec said `interview_package`; renamed to
+  match the "AI interview packages" naming rule and the Orders & payments kind), plus interview_package_id
+  and a **package_snapshot** taken at checkout, which the purchase is made from (P23).
+- `mock_interview_config`: package_gateway_fee_percent (2.36), package_min_margin_percent (30),
+  package_cost_estimate per level ({Easy: 40, Medium: 60, Hard: 90} paise a minute), package_min_sample (10).
+- Retention: purchases and credits are never deleted. As for payment orders, a database trigger refuses
+  any delete; deleting an account clears their user_id instead.
 
 ---
 

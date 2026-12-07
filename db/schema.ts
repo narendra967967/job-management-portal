@@ -38,7 +38,8 @@ import { user } from "./auth-schema";
 import type { SalaryInsight } from "../lib/types";
 import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
 import type { AiKeyTestResult } from "../lib/central-ai-model";
-import type { InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
+import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
+import type { PackageItem, PackageSnapshot } from "../lib/mock-interviews/packages-model";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -882,7 +883,8 @@ export const billingProfiles = pgTable("billing_profiles", {
 export const gatewayMode = pgEnum("gateway_mode", ["test", "live"]);
 export const billingPeriod = pgEnum("billing_period", ["monthly", "yearly"]);
 // ai_interview: a paid AI mock interview (spec D5); no plan, no period.
-export const orderKind = pgEnum("order_kind", ["new", "renew", "upgrade", "ai_interview"]);
+// ai_interview_package: an AI interview package (docs/interview-packs/spec.md P25); no plan, no period.
+export const orderKind = pgEnum("order_kind", ["new", "renew", "upgrade", "ai_interview", "ai_interview_package"]);
 export const orderStatus = pgEnum("order_status", ["created", "paid", "failed", "cancelled"]);
 
 /** Admin → Settings → Payments: one row per gateway (id = "razorpay", …).
@@ -945,6 +947,11 @@ export const paymentOrders = pgTable(
     gatewayPaymentId: text("gateway_payment_id"),
     // kind ai_interview: the booking this pays for (made first as pending_payment).
     aiInterviewId: uuid("ai_interview_id").references(() => aiInterviews.id, { onDelete: "set null" }),
+    // kind ai_interview_package: the package bought, and what it was at checkout
+    // (name, items, prices, validity), so the purchase is made from this copy even
+    // if admin edits or archives the package before the payment lands (P23).
+    interviewPackageId: uuid("interview_package_id").references((): AnyPgColumn => interviewPackages.id, { onDelete: "set null" }),
+    packageSnapshot: jsonb("package_snapshot").$type<PackageSnapshot>(),
     // How the user paid, from the gateway (upi, card, netbanking, wallet…).
     method: text("method"),
     // Seller + tax details at payment time (lib/billing-model BillingSnapshot),
@@ -987,10 +994,15 @@ export const paymentOrders = pgTable(
     // A plan order has a period; an AI interview order has none and no plan.
     check(
       "payment_orders_kind_period_ck",
-      sql`(${t.kind}::text = 'ai_interview' and ${t.period} is null) or (${t.kind}::text <> 'ai_interview' and ${t.period} is not null)`,
+      sql`(${t.kind}::text in ('ai_interview', 'ai_interview_package') and ${t.period} is null) or (${t.kind}::text not in ('ai_interview', 'ai_interview_package') and ${t.period} is not null)`,
     ),
     // One paid order per AI interview (a failed try can be retried).
     uniqueIndex("payment_orders_ai_interview_paid_uq").on(t.aiInterviewId).where(sql`${t.status} = 'paid'`),
+    // A package order always says what it's for.
+    check(
+      "payment_orders_package_ck",
+      sql`${t.kind}::text <> 'ai_interview_package' or ${t.packageSnapshot} is not null`,
+    ),
     // The split is either not recorded (GST off, older orders) or adds up to the tax.
     check(
       "payment_orders_tax_split_ck",
@@ -2049,6 +2061,18 @@ export const mockInterviewConfig = pgTable(
     promptQuestionPlan: text("prompt_question_plan"),
     promptInterviewer: text("prompt_interviewer"),
     promptEvaluation: text("prompt_evaluation"),
+    // AI interview packages (docs/interview-packs/spec.md §2, Interview settings → Packages).
+    // Gateway fee as a % of the price, GST on it included (P11).
+    packageGatewayFeePercent: real("package_gateway_fee_percent").notNull().default(2.36),
+    // Below this margin, activating a package asks to confirm (P12).
+    packageMinMarginPercent: integer("package_min_margin_percent").notNull().default(30),
+    // AI cost per minute (paise) per level while it has too few real interviews (P9).
+    packageCostEstimate: jsonb("package_cost_estimate")
+      .$type<Record<Difficulty, number>>()
+      .notNull()
+      .default(sql`'{"Easy": 40, "Medium": 60, "Hard": 90}'::jsonb`),
+    // Real interviews needed before their average cost is trusted (P9).
+    packageMinSample: integer("package_min_sample").notNull().default(10),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -2057,6 +2081,10 @@ export const mockInterviewConfig = pgTable(
   },
   (t) => [
     check("mic_states_ck", sql`${t.aiState} in ('open', 'coming_soon') and ${t.humanState} in ('open', 'coming_soon')`),
+    check(
+      "mic_package_settings_ck",
+      sql`${t.packageGatewayFeePercent} between 0 and 20 and ${t.packageMinMarginPercent} between 0 and 90 and ${t.packageMinSample} between 1 and 1000`,
+    ),
     check(
       "mic_numbers_ck",
       sql`${t.minutesPerQuestion} between 1 and 5 and ${t.wrapUpMinutes} between 0 and 20 and ${t.resumeWindowMinutes} between 5 and 60
@@ -2110,6 +2138,9 @@ export const aiInterviews = pgTable(
     priceFullPaise: integer("price_full_paise").notNull().default(0),
     pricePaise: integer("price_paise").notNull().default(0),
     discountPercent: integer("discount_percent").notNull().default(0),
+    // Coverage pack: the AI interview package credit it was booked with (P19). Kept
+    // after a give-back hands the credit back, as the record of what was used.
+    creditId: uuid("credit_id").references((): AnyPgColumn => interviewCredits.id, { onDelete: "set null" }),
     // Given back by admin: the interview it replaces, who and why (D55).
     creditedFromId: uuid("credited_from_id").references((): AnyPgColumn => aiInterviews.id, { onDelete: "set null" }),
     creditedBy: text("credited_by").references(() => user.id, { onDelete: "set null" }),
@@ -2148,11 +2179,12 @@ export const aiInterviews = pgTable(
     index("ai_interviews_created_idx").on(t.createdAt.desc()),
     index("ai_interviews_status_valid_idx").on(t.status, t.validUntil),
     index("ai_interviews_user_period_idx").on(t.userId, t.allowancePeriodEnds),
+    index("ai_interviews_credit_idx").on(t.creditId),
     // An interview can be given back once.
     uniqueIndex("ai_interviews_credited_from_uq").on(t.creditedFromId),
     check("ai_interviews_difficulty_ck", sql`${t.difficulty} in ('Easy', 'Medium', 'Hard')`),
     check("ai_interviews_duration_ck", sql`${t.durationMin} between 5 and 60`),
-    check("ai_interviews_coverage_ck", sql`${t.coverage} in ('plan', 'free', 'paid', 'credit')`),
+    check("ai_interviews_coverage_ck", sql`${t.coverage} in ('plan', 'free', 'paid', 'credit', 'pack')`),
     check("ai_interviews_resume_source_ck", sql`${t.resumeSource} in ('saved', 'upload', 'paste')`),
     check("ai_interviews_jd_source_ck", sql`${t.jobDescriptionSource} in ('lead', 'paste', 'none')`),
     check(
@@ -2161,6 +2193,163 @@ export const aiInterviews = pgTable(
     ),
     // A give-back always says why.
     check("ai_interviews_credit_ck", sql`${t.coverage} <> 'credit' or (${t.creditedFromId} is not null and length(${t.creditNote}) >= 10)`),
+    // A package booking always names its credit and costs nothing at booking.
+    check("ai_interviews_pack_ck", sql`${t.coverage} <> 'pack' or (${t.creditId} is not null and ${t.pricePaise} = 0)`),
+  ],
+);
+
+/* ------------------------------------------------------------------ */
+/* AI interview packages (docs/interview-packs/spec.md)                */
+/* ------------------------------------------------------------------ */
+
+/** A bundle of AI interview types sold at one price (P1, P22). Draft while being
+ *  built; its types and discount are fixed from the first time it goes Active
+ *  (P24), so what was sold stays what the package says. */
+export const interviewPackages = pgTable(
+  "interview_packages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    // Shown with a badge, and the only ones on the public page (P6a, P16).
+    popular: boolean("popular").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    // Credits expire this many days after purchase (P5).
+    validityDays: integer("validity_days").notNull(),
+    // Package price = actual price − this % (P7).
+    discountPercent: integer("discount_percent").notNull(),
+    status: text("status").notNull().default("draft"),
+    // Set the first time it goes Active; from then on types and discount are locked.
+    firstActivatedAt: timestamp("first_activated_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("interview_packages_status_sort_idx").on(t.status, t.sortOrder),
+    check("interview_packages_status_ck", sql`${t.status} in ('draft', 'active', 'archived')`),
+    check("interview_packages_name_ck", sql`length(${t.name}) between 2 and 60 and length(${t.description}) <= 200`),
+    check("interview_packages_numbers_ck", sql`${t.validityDays} between 7 and 730 and ${t.discountPercent} between 0 and 90`),
+    // Only a package that has been on sale can be Active or Archived after being Active.
+    check("interview_packages_active_ck", sql`${t.status} <> 'active' or ${t.firstActivatedAt} is not null`),
+  ],
+);
+
+/** One interview type in a package and how many of it (P1). */
+export const interviewPackageItems = pgTable(
+  "interview_package_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    packageId: uuid("package_id")
+      .notNull()
+      .references(() => interviewPackages.id, { onDelete: "cascade" }),
+    difficulty: text("difficulty").notNull(),
+    durationMin: integer("duration_min").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    // Each type once per package; counts go on the row.
+    uniqueIndex("interview_package_items_type_uq").on(t.packageId, t.difficulty, t.durationMin),
+    check("interview_package_items_difficulty_ck", sql`${t.difficulty} in ('Easy', 'Medium', 'Hard')`),
+    check("interview_package_items_duration_ck", sql`${t.durationMin} between 5 and 60`),
+    check("interview_package_items_count_ck", sql`${t.count} between 1 and 50`),
+  ],
+);
+
+/** One package bought (or given by admin). A money record: never deleted, and it
+ *  outlives the user and the package (both set null, with snapshots). What was
+ *  sold is frozen here (P23). */
+export const interviewPackagePurchases = pgTable(
+  "interview_package_purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    userName: text("user_name").notNull().default(""),
+    userEmail: text("user_email").notNull().default(""),
+    packageId: uuid("package_id").references(() => interviewPackages.id, { onDelete: "set null" }),
+    // The payment; null for credits added by admin.
+    paymentOrderId: uuid("payment_order_id").references(() => paymentOrders.id, { onDelete: "restrict" }),
+    // Frozen copy of what was sold.
+    packageName: text("package_name").notNull(),
+    items: jsonb("items").$type<PackageItem[]>().notNull(),
+    // Paise, before GST: list price, one-by-one price at the time, and the package
+    // price charged (0 when added by admin). GST is on the payment order.
+    actualPaise: integer("actual_paise").notNull(),
+    oneByOnePaise: integer("one_by_one_paise").notNull(),
+    pricePaise: integer("price_paise").notNull(),
+    validityDays: integer("validity_days").notNull(),
+    purchasedAt: timestamp("purchased_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // paid | admin (P29). Admin-added ones say who and why.
+    source: text("source").notNull(),
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+    note: text("note"),
+    // The "credits expiring soon" email (P27), sent once per purchase.
+    expiryReminderSentAt: timestamp("expiry_reminder_sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One purchase per payment (idempotent payment confirmation).
+    uniqueIndex("interview_package_purchases_order_uq").on(t.paymentOrderId),
+    index("interview_package_purchases_user_idx").on(t.userId, t.purchasedAt.desc()),
+    index("interview_package_purchases_purchased_idx").on(t.purchasedAt.desc()),
+    index("interview_package_purchases_package_idx").on(t.packageId),
+    check("interview_package_purchases_source_ck", sql`${t.source} in ('paid', 'admin')`),
+    // A paid purchase has its payment; an admin one has none, costs nothing and says why.
+    check(
+      "interview_package_purchases_source_rules_ck",
+      sql`(${t.source} = 'paid' and ${t.paymentOrderId} is not null) or (${t.source} = 'admin' and ${t.paymentOrderId} is null and ${t.pricePaise} = 0 and length(coalesce(${t.note}, '')) >= 10)`,
+    ),
+    check(
+      "interview_package_purchases_money_ck",
+      sql`${t.actualPaise} >= 0 and ${t.oneByOnePaise} >= 0 and ${t.pricePaise} >= 0 and ${t.validityDays} between 1 and 730 and ${t.expiresAt} > ${t.purchasedAt}`,
+    ),
+  ],
+);
+
+/** One credit = one AI interview of exactly its level and length (P2, P3). One
+ *  row per credit so using, giving back, expiry and reporting stay simple. A
+ *  money record: never deleted. */
+export const interviewCredits = pgTable(
+  "interview_credits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => interviewPackagePurchases.id, { onDelete: "restrict" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    difficulty: text("difficulty").notNull(),
+    durationMin: integer("duration_min").notNull(),
+    // Its own expiry: a give-back can extend one credit (P20).
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // This credit's share of the price paid, before GST (paise), for the unused
+    // credits liability (P28). 0 when added by admin.
+    valuePaise: integer("value_paise").notNull().default(0),
+    // The interview using it now. Claimed with a guarded update (used_at is null),
+    // so two bookings racing can't both take it.
+    usedByInterviewId: uuid("used_by_interview_id").references((): AnyPgColumn => aiInterviews.id, { onDelete: "set null" }),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    // The last time it was handed back after a failure on our side (P20).
+    givenBackAt: timestamp("given_back_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Finding the soonest-expiring free credit of a type (P17).
+    index("interview_credits_available_idx")
+      .on(t.userId, t.difficulty, t.durationMin, t.expiresAt)
+      .where(sql`${t.usedAt} is null`),
+    index("interview_credits_purchase_idx").on(t.purchaseId),
+    // A credit pays for one interview at a time.
+    uniqueIndex("interview_credits_interview_uq").on(t.usedByInterviewId),
+    check("interview_credits_difficulty_ck", sql`${t.difficulty} in ('Easy', 'Medium', 'Hard')`),
+    check("interview_credits_duration_ck", sql`${t.durationMin} between 5 and 60`),
+    check("interview_credits_value_ck", sql`${t.valuePaise} >= 0`),
+    // In use means it says since when.
+    check("interview_credits_used_ck", sql`${t.usedByInterviewId} is null or ${t.usedAt} is not null`),
   ],
 );
 

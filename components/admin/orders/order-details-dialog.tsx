@@ -46,7 +46,7 @@ const STATUS_VARIANT: Record<OrderStatus, "success" | "danger" | "warning" | "ne
   cancelled: "neutral",
 };
 
-const KIND_LABELS = { new: "New purchase", renew: "Renewal", upgrade: "Upgrade", ai_interview: "AI mock interview" } as const;
+const KIND_LABELS = { new: "New purchase", renew: "Renewal", upgrade: "Upgrade", ai_interview: "AI mock interview", ai_interview_package: "AI interview package" } as const;
 
 const dateOnly = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });

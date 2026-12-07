@@ -44,7 +44,7 @@ const STATUS_VARIANT: Record<OrderStatus, "success" | "danger" | "warning" | "ne
   cancelled: "neutral",
 };
 
-const KIND_LABELS = { new: "New", renew: "Renewal", upgrade: "Upgrade", ai_interview: "AI interview" } as const;
+const KIND_LABELS = { new: "New", renew: "Renewal", upgrade: "Upgrade", ai_interview: "AI interview", ai_interview_package: "AI interview package" } as const;
 
 const selectCls =
   "h-9 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
