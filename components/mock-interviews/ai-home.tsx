@@ -54,52 +54,6 @@ import { cn } from "@/lib/utils";
 import { typeLabel } from "@/lib/mock-interviews/packages-model";
 import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
 
-/** AI interview package credits left (P17), or a nudge to the packages page when there are none. */
-function CreditsStrip({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
-  const left = credits.filter((c) => c.left > 0);
-  if (left.length === 0)
-    return (
-      <Link
-        href="/mock-interviews/packages"
-        className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-sm hover:border-primary/60"
-      >
-        <span>
-          <strong className="font-semibold">Practicing a lot?</strong> AI interview packages cost less than booking one by one.
-        </span>
-        <span className="shrink-0 font-medium text-primary">See packages</span>
-      </Link>
-    );
-  const soonest = [...left].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
-  return (
-    <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="credits-strip">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="credits-strip" className="text-sm font-semibold">
-          Your AI interview credits
-        </h2>
-        <Link href="/mock-interviews/packages" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0">
-          Buy more
-        </Link>
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-2">
-        {left.map((c) => (
-          <li key={`${c.difficulty}-${c.durationMin}-${c.packageName}`}>
-            <Link
-              href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
-              title={`Book with a credit: ${typeLabel(c)}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white/60 px-3 text-sm hover:border-primary/50 sm:min-h-9"
-            >
-              {typeLabel(c)}
-              <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary tabular-nums">{c.left}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Tap one to book with a credit. Soonest to expire: {typeLabel(soonest)}, {mounted ? longDate(soonest.expiresAt) : "…"}.
-      </p>
-    </section>
-  );
-}
 
 // AI mock interviews: the candidate's booked AI interviews (spec D13a to D13d).
 // Booking comes first, starting comes later: the New interview form books, then
@@ -231,7 +185,7 @@ export function AiHome({
           counts (free interviews on a row of its own, the other four across from 1024px). */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0">
-          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} showPackages={!!credits} />
+          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} credits={credits} />
         </div>
 
         {/* Stat tiles: each one filters the list; click again to go back to "To do". */}
@@ -276,8 +230,6 @@ export function AiHome({
           <Tile icon={CheckCircle2} tone="emerald" label="Completed this month" value={counts.month} active={view === "month"} onClick={() => toggle("month")} />
         </div>
       </div>
-
-      {credits && <CreditsStrip credits={credits} mounted={mounted} />}
 
       {booked && (
         <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-card shadow-sm" aria-label="Your new booking">
@@ -462,22 +414,65 @@ export function AiHome({
 
 /* ---------------- pieces ---------------- */
 
+/** Package credits by type, inside the hero: tap one to book with it (P17). */
+function CreditChips({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
+  const soonMs = 7 * DAY;
+  return (
+    <div className="mt-3">
+      <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Package credits · tap one to book</p>
+      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+        {credits.map((c) => {
+          const soon = mounted && new Date(c.expiresAt).getTime() - Date.now() < soonMs;
+          return (
+            <li key={`${c.difficulty}-${c.durationMin}-${c.packageName}`}>
+              <Link
+                href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
+                title={`Book with a credit: ${typeLabel(c)}${mounted ? `, use by ${longDate(c.expiresAt)}` : ""}`}
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:min-h-8",
+                  soon ? "border-amber-400/70 bg-amber-50 text-amber-900 hover:border-amber-500" : "bg-card/80 hover:border-primary/50 hover:text-primary",
+                )}
+              >
+                {soon && <AlarmClock className="size-3.5" aria-hidden />}
+                {typeLabel(c)}
+                <span className="rounded-full bg-fuchsia-100 px-1.5 text-[11px] font-semibold text-fuchsia-800 tabular-nums">{c.left}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {mounted && credits.some((c) => new Date(c.expiresAt).getTime() - Date.now() < soonMs) && (
+        <p className="mt-1 text-[11px] text-amber-800">
+          {credits
+            .filter((c) => new Date(c.expiresAt).getTime() - Date.now() < soonMs)
+            .map((c) => `${typeLabel(c)} expires ${longDate(c.expiresAt)}`)
+            .join("; ")}
+          .
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Hero({
   allowance,
   pricing,
   durations,
   mounted,
   plansInclude,
-  showPackages = false,
+  credits,
 }: {
   allowance: AllowanceState;
   pricing: PricingByDifficulty;
   durations: number[];
   mounted: boolean;
   plansInclude: boolean;
-  /** Offer AI interview packages next to New interview (upsell, owner December 7, 2026). */
-  showPackages?: boolean;
+  /** AI interview package credits: shown under the line, and "Buy packages" beside New
+   *  interview (owner, December 7, 2026). Undefined = packages not offered. */
+  credits?: MyCredit[];
 }) {
+  const showPackages = !!credits;
+  const creditsLeft = (credits ?? []).filter((c) => c.left > 0);
   const rate = rupees(lowestRatePerMinute(pricing));
   // The cheapest booking possible, so the example never names a level.
   const cheapest = cheapestInterview(durations, pricing);
@@ -523,14 +518,18 @@ function Hero({
   return (
     <section className="h-full overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="flex h-full flex-col justify-center gap-4 bg-gradient-to-r from-primary/12 via-violet-500/8 to-transparent p-4 md:p-5 lg:flex-row lg:items-center xl:flex-col xl:items-stretch">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm">
-            <Bot className="size-6" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">AI mock interviews</h1>
-            <p className="text-sm text-muted-foreground">{line}</p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm">
+              <Bot className="size-6" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight">AI mock interviews</h1>
+              <p className="text-sm text-muted-foreground">{line}</p>
+            </div>
           </div>
+          {/* Full width under the title, so the chips don't stack one per row on phones. */}
+          {creditsLeft.length > 0 && <CreditChips credits={creditsLeft} mounted={mounted} />}
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
