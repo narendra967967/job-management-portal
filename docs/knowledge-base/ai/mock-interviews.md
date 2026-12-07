@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: mock interview, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -24,9 +24,15 @@ When it's open, the AI mock interviews page starts with a **Get ready** checklis
 | Career profile | The profile is complete | Recommended. The interviewer reads target roles, skills, experience and seniority |
 | A real interview coming up | A lead is at the Interview stage | Optional. Offers "Prepare for it" for that lead |
 
-Once everything is ready and they have bookings, it folds into one line.
+Once everything is ready and they have bookings, it folds into one line. Finished items show just their title; only the ones still to do explain why and how.
 
-Below the counts, **Interviews coming up** lists the user's Interview-stage leads with where each one's practice stands.
+Below the counts, **Interviews coming up** lists the user's Interview-stage leads with where each one's practice stands. The **How it works** steps at the bottom of the page show only until the user's first booking.
+
+## AI interview packages (not live yet)
+
+Packages let a candidate buy several AI interviews at once for less than booking them one by one. Each credit is for one exact level and length. The spec is `docs/interview-packs/spec.md`. As of December 7, 2026 only the screens exist, on sample data: Mock interviews → AI interview packages and Sales → AI interview package sales on the admin side, and the packages page, the credits card on the AI mock interviews page and the credit option on the booking form for candidates. **Book with a credit** and **Pay** only show a "Sample screen" message; nothing is booked, charged or saved. In production all of it is hidden: the pages return 404 and the admin menu items show "soon".
+
+## Practice on leads
 
 The same switch hides everything practice-related on the lead side: the practice panel on each lead, the Practiced chip and filter, the Practice interview menu item and the prompt when a lead moves to Interview. The article on interview practice on leads covers those.
 
