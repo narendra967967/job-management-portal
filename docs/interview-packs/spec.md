@@ -1,8 +1,8 @@
 # Interview packages (buy AI mock interviews in bulk): spec
 
-Status: **draft for the owner's review, December 7, 2026.** Nothing is built. Decisions marked *owner* were
-made by the owner on December 7, 2026; the rest are recommendations waiting for review (section 9 lists the
-questions still open). It extends the Interview Preparation spec (`docs/interview-prep/spec.md`), whose rules
+Status: **owner's answers in, December 7, 2026.** Nothing is built. Decisions marked *owner* were made by
+the owner on December 7, 2026; the rest are recommendations in this spec. Section 5 records the answers to
+the last open questions. It extends the Interview Preparation spec (`docs/interview-prep/spec.md`), whose rules
 still apply, and the project rules in `CLAUDE.md` win over both.
 
 Today an AI mock interview is either covered by the plan's allowance or paid for when it's booked: the
@@ -26,7 +26,8 @@ them later.
 | P3 | *owner* **Exact match only:** a credit covers one interview of exactly its level and length. A "Medium 30 min" credit can't be used for Easy 15 or Hard 30. |
 | P4 | *owner* **No refunds** for unused credits. This is shown on the package and again at checkout, before paying. The existing give-back rule still applies (P20). |
 | P5 | *owner* **Validity is set per package by admin** (for example 90 days). Credits expire that many days after purchase. The validity is shown before buying. |
-| P6 | Anyone signed in can buy a package, whatever their plan, because Mock interviews is always open (interview spec D4). Packages are on sale only while AI interviews are switched to **Open**. |
+| P6 | Anyone signed in can buy a package, whatever their plan, because Mock interviews is always open (interview spec D4). Packages are on sale only while AI interviews are switched to **Open**. *owner* A package can be bought **any number of times**; there's no purchase limit. |
+| P6a | *owner* **Buying happens only inside the signed-in app.** The public AI mock interviews page (`/ai-mock-interviews`) shows **only the packages marked Popular**. Their **Buy** button goes to the in-app purchase page for that package, through the login page first when the visitor isn't signed in (and back to the package after signing in). There's no checkout on the public site. |
 
 ### Pricing (admin side)
 
@@ -49,11 +50,10 @@ them later.
 | # | Decision |
 |---|---|
 | P15 | *owner* Each package shows the **actual price struck through**, the **package price**, and the saving against the actual price ("Save 40%"). The one-by-one price isn't shown to buyers. |
-| P16 | Each package also shows what's inside (for example "2 × Easy · 15 min"), the validity, and "No refunds" in plain words. Optional: a short description and a **Popular** badge (admin). |
+| P16 | Each package also shows what's inside (for example "2 × Easy · 15 min"), the validity, and "No refunds" in plain words, plus an optional short description. *owner* The **Popular** badge ships now: admin ticks it per package, and it also decides which packages the public page shows (P6a). |
 
-*Note for review:* while launch discounts are on, "Save 40%" against the list price is bigger than the real
-saving against booking one by one. The list rates are genuine published prices, so this is legitimate, but
-it's worth a look before launch (consumer protection rules expect the struck-through price to be a real one).
+*Owner confirmed (December 7, 2026):* show "Save X%" against the list price even while launch discounts are
+on. The list rates are genuine published prices.
 
 ### Using credits
 
@@ -86,7 +86,7 @@ it's worth a look before launch (consumer protection rules expect the struck-thr
 | # | Decision |
 |---|---|
 | P28 | A **Packages** report: packages sold and revenue; credits sold, used, unused and expired; and the money still owed in service (unused, unexpired credits × the price paid per credit). |
-| P29 | Admin can see one buyer's credits in their customer record, and can **add credits by hand** (with a note) for support cases. Hand-added credits cost nothing and are marked as such. |
+| P29 | *owner* Admin can see one buyer's credits in their customer record, and can **add credits by hand** (with a note) for support cases, in this release. Hand-added credits cost nothing and are marked as such. |
 
 ---
 
@@ -108,7 +108,10 @@ it's worth a look before launch (consumer protection rules expect the struck-thr
 ### Buyer
 
 - **Mock interviews → Packages** (new page, linked from the AI interviews home and the booking form):
-  cards for each Active package (P15–P16) with **Buy**.
+  cards for each Active package (P15–P16) with **Buy**. A link can open one package directly (used by the
+  public page, P6a).
+- **Public `/ai-mock-interviews` page:** a Packages section with the Popular packages only; **Buy** leads into
+  the app (P6a).
 - **Checkout:** the existing payment flow, with the package contents, validity and "No refunds" above the
   pay button.
 - **My credits:** on the AI interviews home, a small panel listing unused credits by type and expiry.
@@ -151,11 +154,13 @@ Each step ends with an owner checkpoint, as in the interview roadmap.
 
 ---
 
-## 5. Open questions for the owner
+## 5. Answers to the last questions (owner, December 7, 2026)
 
-1. **Purchase limit:** can someone buy the same package more than once? (Recommendation: yes, no limit.)
-2. **Popular badge and order:** worth having now, or later? (Recommendation: now; it's small.)
-3. **Hand-added credits (P29):** wanted now, or later? (Recommendation: now, for support cases.)
-4. **Public landing page:** should packages appear on `/ai-mock-interviews` too? (Recommendation: yes, after
-   launch, so they can be checked privately first.)
-5. **The P15 note:** happy showing "Save X%" against the list price while launch discounts are on?
+1. **Purchase limit:** none. A package can be bought again and again (P6).
+2. **Popular badge:** now (P16).
+3. **Hand-added credits:** now (P29).
+4. **Public page:** shows only Popular packages; buying always happens inside the signed-in app, through
+   login when needed (P6a).
+5. **"Save X%" against the list price:** yes, keep it (P15).
+
+Nothing else is open. Building starts when the owner says go, with step 1 of section 4.
