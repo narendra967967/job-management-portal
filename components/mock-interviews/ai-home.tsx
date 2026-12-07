@@ -184,8 +184,10 @@ export function AiHome({
           interviews across the top, then 2 × 2), the same height. Narrower: title, then the
           counts (free interviews on a row of its own, the other four across from 1024px). */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <div className="min-w-0">
-          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} credits={credits} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} showPackages={!!credits} />
+          {/* AI interview package credits get their own card, so the title box stays short (owner, December 7, 2026). */}
+          {credits && credits.some((c) => c.left > 0) && <CreditsCard credits={credits.filter((c) => c.left > 0)} mounted={mounted} />}
         </div>
 
         {/* Stat tiles: each one filters the list; click again to go back to "To do". */}
@@ -415,12 +417,18 @@ export function AiHome({
 /* ---------------- pieces ---------------- */
 
 /** Package credits by type, inside the hero: tap one to book with it (P17). */
-function CreditChips({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
+function CreditsCard({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
   const soonMs = 7 * DAY;
   return (
-    <div className="mt-3">
-      <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Package credits · tap one to book</p>
-      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+    <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="package-credits">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="package-credits" className="flex items-center gap-2 text-sm font-semibold">
+          <PackageOpen className="size-4 text-fuchsia-700" aria-hidden />
+          Your package credits
+        </h2>
+        <span className="text-xs text-muted-foreground">Tap one to book</span>
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-2">
         {credits.map((c) => {
           const soon = mounted && new Date(c.expiresAt).getTime() - Date.now() < soonMs;
           return (
@@ -442,7 +450,7 @@ function CreditChips({ credits, mounted }: { credits: MyCredit[]; mounted: boole
         })}
       </ul>
       {mounted && credits.some((c) => new Date(c.expiresAt).getTime() - Date.now() < soonMs) && (
-        <p className="mt-1 text-[11px] text-amber-800">
+        <p className="mt-2 text-xs text-amber-800">
           {credits
             .filter((c) => new Date(c.expiresAt).getTime() - Date.now() < soonMs)
             .map((c) => `${typeLabel(c)} expires ${longDate(c.expiresAt)}`)
@@ -450,7 +458,7 @@ function CreditChips({ credits, mounted }: { credits: MyCredit[]; mounted: boole
           .
         </p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -460,19 +468,16 @@ function Hero({
   durations,
   mounted,
   plansInclude,
-  credits,
+  showPackages,
 }: {
   allowance: AllowanceState;
   pricing: PricingByDifficulty;
   durations: number[];
   mounted: boolean;
   plansInclude: boolean;
-  /** AI interview package credits: shown under the line, and "Buy packages" beside New
-   *  interview (owner, December 7, 2026). Undefined = packages not offered. */
-  credits?: MyCredit[];
+  /** "Buy packages" beside New interview, when AI interview packages are offered (owner, December 7, 2026). */
+  showPackages: boolean;
 }) {
-  const showPackages = !!credits;
-  const creditsLeft = (credits ?? []).filter((c) => c.left > 0);
   const rate = rupees(lowestRatePerMinute(pricing));
   // The cheapest booking possible, so the example never names a level.
   const cheapest = cheapestInterview(durations, pricing);
@@ -516,20 +521,16 @@ function Hero({
   }
 
   return (
-    <section className="h-full overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <section className="flex-1 overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="flex h-full flex-col justify-center gap-4 bg-gradient-to-r from-primary/12 via-violet-500/8 to-transparent p-4 md:p-5 lg:flex-row lg:items-center xl:flex-col xl:items-stretch">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-3">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm">
-              <Bot className="size-6" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight">AI mock interviews</h1>
-              <p className="text-sm text-muted-foreground">{line}</p>
-            </div>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm">
+            <Bot className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight">AI mock interviews</h1>
+            <p className="text-sm text-muted-foreground">{line}</p>
           </div>
-          {/* Full width under the title, so the chips don't stack one per row on phones. */}
-          {creditsLeft.length > 0 && <CreditChips credits={creditsLeft} mounted={mounted} />}
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
