@@ -119,9 +119,9 @@ export function GuideEditor({
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/jmp-admin/guides" className={cn(buttonVariants({ variant: "ghost" }), "px-2")}>
+        <Link href="/jmp-admin/guides" title="Back to all guides" aria-label="Back to all guides" className={cn(buttonVariants({ variant: "ghost" }), "px-2")}>
           <ArrowLeft className="size-4" aria-hidden />
-          All guides
+          Back
         </Link>
         {!isNew && topic?.status === "active" && (
           <a

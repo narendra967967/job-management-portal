@@ -147,11 +147,11 @@ export function LeadDetail(props: Props) {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Link
-        href="/leads"
+        href="/leads" title="Back to all leads" aria-label="Back to all leads"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        All leads
+        Back
       </Link>
       <LeadDetailContent {...props} />
     </div>

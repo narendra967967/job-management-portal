@@ -117,8 +117,8 @@ export function PackageEditor({
     <div className="mx-auto max-w-6xl space-y-4">
       <SampleNote />
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={LIST} className={cn(buttonVariants({ variant: "ghost" }), "h-11 sm:h-9")}>
-          <ArrowLeft className="size-4" /> AI interview packages
+        <Link href={LIST} title="Back to AI interview packages" aria-label="Back to AI interview packages" className={cn(buttonVariants({ variant: "ghost" }), "h-11 sm:h-9")}>
+          <ArrowLeft className="size-4" aria-hidden /> Back
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         <PackageStatusBadge status={status} />

@@ -77,11 +77,11 @@ export function ReportView({ report }: { report: ReportData }) {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <Link
-        href="/mock-interviews/history"
+        href="/mock-interviews/history" title="Back to interview history" aria-label="Back to interview history"
         className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
-        Interview history
+        Back
       </Link>
 
       {interview.status === "awaiting_report" || !interview.scores ? (

@@ -172,11 +172,11 @@ export function TemplateEditor({
     <div className="mx-auto max-w-5xl space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href="/jmp-admin/email-templates"
+          href="/jmp-admin/email-templates" title="Back to email templates" aria-label="Back to email templates"
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground sm:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden />
-          Email templates
+          Back
         </Link>
       </div>
 

@@ -88,9 +88,9 @@ export function InterviewBriefing({ data }: { data: BriefingData }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 pb-20 lg:pb-0">
-      <Link href="/mock-interviews/ai" className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0">
+      <Link href="/mock-interviews/ai" title="Back to AI mock interviews" aria-label="Back to AI mock interviews" className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0">
         <ArrowLeft className="size-3.5" aria-hidden />
-        AI mock interviews
+        Back
       </Link>
 
       {/* Hero */}

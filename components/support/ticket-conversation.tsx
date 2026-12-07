@@ -174,11 +174,11 @@ export function TicketConversation({
     <div className={embedded ? "flex h-full min-h-0 flex-col" : "mx-auto flex h-full max-w-2xl flex-col gap-3"}>
       {!embedded && (
         <Link
-          href="/settings?tab=help"
+          href="/settings?tab=help" title="Back to Help & support" aria-label="Back to Help & support"
           className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden />
-          Help &amp; support
+          Back
         </Link>
       )}
 

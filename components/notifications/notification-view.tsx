@@ -23,9 +23,9 @@ export function NotificationView({ n }: { n: NotificationDetail }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <Link href="/notifications" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/notifications" title="Back to all notifications" aria-label="Back to all notifications" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden />
-        All notifications
+        Back
       </Link>
       <article className="rounded-2xl border bg-card p-4 md:p-6">
         <p className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

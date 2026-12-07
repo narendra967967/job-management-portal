@@ -31,9 +31,9 @@ const selectCls =
   "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none sm:h-9 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const backLink = (
-  <Link href="/jmp-admin/knowledge-base/articles" className={cn(buttonVariants({ variant: "ghost" }), "px-2")}>
+  <Link href="/jmp-admin/knowledge-base/articles" title="Back to all articles" aria-label="Back to all articles" className={cn(buttonVariants({ variant: "ghost" }), "px-2")}>
     <ArrowLeft className="size-4" aria-hidden />
-    All articles
+    Back
   </Link>
 );
 
