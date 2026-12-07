@@ -249,8 +249,7 @@ export function AiHome({
                 <PaidChip b={booked} />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Valid until {mounted ? longDate(booked.validUntil) : "…"}. You can change the setup before you start; difficulty
-                and length stay as booked.
+                Valid until {mounted ? longDate(booked.validUntil) : "…"}. Difficulty and length stay as booked.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -409,7 +408,8 @@ export function AiHome({
         <TablePagination paging={paging} />
       </section>
 
-      <HowItWorks />
+      {/* Returning users already know the steps (owner: no content that repeats what's known). */}
+      {bookings.length === 0 && <HowItWorks />}
     </div>
   );
 }
@@ -417,8 +417,16 @@ export function AiHome({
 /* ---------------- pieces ---------------- */
 
 /** Package credits by type, inside the hero: tap one to book with it (P17). */
-function CreditsCard({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
+function CreditsCard({ credits: raw, mounted }: { credits: MyCredit[]; mounted: boolean }) {
   const soonMs = 7 * DAY;
+  // One chip per level and length, across packages: counts added, the soonest expiry kept.
+  const merged = new Map<string, MyCredit>();
+  for (const c of raw) {
+    const k = `${c.difficulty}-${c.durationMin}`;
+    const m = merged.get(k);
+    merged.set(k, m ? { ...m, left: m.left + c.left, expiresAt: c.expiresAt < m.expiresAt ? c.expiresAt : m.expiresAt } : c);
+  }
+  const credits = [...merged.values()];
   return (
     <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="package-credits">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -432,7 +440,7 @@ function CreditsCard({ credits, mounted }: { credits: MyCredit[]; mounted: boole
         {credits.map((c) => {
           const soon = mounted && new Date(c.expiresAt).getTime() - Date.now() < soonMs;
           return (
-            <li key={`${c.difficulty}-${c.durationMin}-${c.packageName}`}>
+            <li key={`${c.difficulty}-${c.durationMin}`}>
               <Link
                 href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
                 title={`Book with a credit: ${typeLabel(c)}${mounted ? `, use by ${longDate(c.expiresAt)}` : ""}`}
@@ -490,12 +498,8 @@ function Hero({
     line =
       left > 0 ? (
         <>
-          <strong className="font-semibold text-foreground">
-            {left} of {allowance.included} included {allowance.included === 1 ? "interview" : "interviews"} left
-          </strong>{" "}
-          on {allowance.planName}
-          {allowance.period === "yearly" ? " (yearly)" : ""}
-          {until}. Unused ones don&apos;t carry over; after that, it&apos;s {from}.
+          Your {allowance.planName}
+          {allowance.period === "yearly" ? " (yearly)" : ""} interviews last{until || " until …"} and don&apos;t carry over. After that, it&apos;s {from}.
         </>
       ) : (
         <>
@@ -507,14 +511,14 @@ function Hero({
     line = (
       <>
         <strong className="font-semibold text-foreground">{left === 1 ? "Your free interview is ready" : `${left} free interviews are ready`}</strong>, at any
-        length. Start it whenever you like and get a scored report.
+        length.
       </>
     );
   } else {
     line = (
       <>
         {allowance.kind === "free" ? "Your free interview is used. Book another " : "Book an interview "}
-        {from} (a {cheapest.durationMin}-minute one starts at {rupees(cheapest.pricePaise)}), start it when you&apos;re ready, and get a scored report.
+        {from} (a {cheapest.durationMin}-minute one starts at {rupees(cheapest.pricePaise)}).
         {plansInclude ? " Some paid plans include interviews." : ""}
       </>
     );
@@ -736,7 +740,6 @@ function EmptyState() {
     <div className="rounded-xl border border-dashed p-8 text-center">
       <Bot className="mx-auto size-10 text-primary/60" aria-hidden />
       <p className="mt-2 font-medium">No interviews booked yet</p>
-      <p className="mt-1 text-sm text-muted-foreground">Book your first one and it&apos;ll wait here until you&apos;re ready.</p>
       {/* The header has the pulsing one; this one holds still. */}
       <CtaGlow pulse={false} className="mt-4">
         <Link href="/mock-interviews/ai/new" className={ctaClass({ size: "md" })}>
@@ -750,8 +753,8 @@ function EmptyState() {
 
 function HowItWorks() {
   const steps = [
-    { icon: Plus, title: "Book", text: "Pick the role, kind of interview, difficulty and length. Included or paid, it's booked right away." },
-    { icon: PlayCircle, title: "Start when ready", text: "Your booking waits here. Change the setup until you start; difficulty and length stay as booked." },
+    { icon: Plus, title: "Book", text: "Pick the role, kind of interview, difficulty and length." },
+    { icon: PlayCircle, title: "Start when ready", text: "Change the setup any time before you start. Difficulty and length stay as booked." },
     { icon: FileText, title: "Read your report", text: "Scores for five skills, what went well, what to fix and better ways to answer." },
   ];
   // A timeline: across from 1024px wide (a line joins the three circles), down

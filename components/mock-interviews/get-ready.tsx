@@ -47,7 +47,7 @@ export function GetReady({
       title: left > 0 ? `${left} included interview${left === 1 ? "" : "s"} ready` : r.paymentAvailable ? "Pay per interview" : "No interviews available right now",
       text:
         left > 0
-          ? "Book one whenever you like. It waits in your list until you start it."
+          ? ""
           : r.paymentAvailable
             ? `Your plan has none left, so each one is paid for when you book: from ${rupees(lowestRatePerMinute(pricing))} a minute, depending on the difficulty.`
             : "Your plan doesn't include AI interviews, and paying for one online isn't available at the moment. A plan with interviews included gets you started.",
@@ -60,10 +60,10 @@ export function GetReady({
       title: r.readableResumes > 0 ? "Resume ready" : r.resumes > 0 ? "Your saved resume can't be read" : "Add your resume",
       text:
         r.readableResumes > 0
-          ? `${r.readableResumes} saved resume${r.readableResumes === 1 ? "" : "s"} the interviewer can read. Pick one when you book.`
+          ? `${r.readableResumes} saved resume${r.readableResumes === 1 ? "" : "s"} the interviewer can read.`
           : r.resumes > 0
             ? "We couldn't get text out of it, so the interviewer wouldn't see your experience. Upload it again as a PDF or Word (.docx) file, or paste the text when you book."
-            : "The questions are built around your experience. Save your resume once and pick it in one tap; you can also paste it while booking.",
+            : "The questions are built around your experience. You can also paste it while booking.",
       ...(r.readableResumes > 0 ? {} : { action: { label: r.resumes > 0 ? "Fix my resume" : "Add a resume", href: "/settings?tab=resumes" } }),
     },
     {
@@ -72,7 +72,7 @@ export function GetReady({
       state: r.career.complete ? "done" : "todo",
       title: r.career.complete ? "Career profile complete" : `Finish your career profile (${r.career.percent}% done)`,
       text: r.career.complete
-        ? "Your target roles, skills and experience help pitch the questions at your level."
+        ? ""
         : "Your target roles, skills and experience help the interviewer pitch questions at the right level, and the report judge you against them.",
       ...(r.career.complete ? {} : { action: { label: "Finish my profile", href: "/settings?tab=career" } }),
     },
@@ -83,7 +83,7 @@ export function GetReady({
       title: r.interviewLeads.first ? `Practice for ${r.interviewLeads.first.label}` : "Got a real interview coming up?",
       text:
         r.interviewLeads.count > 0
-          ? `${r.interviewLeads.count === 1 ? "This lead is" : `${r.interviewLeads.count} leads are`} at the Interview stage. Practicing for it uses its job description, so the questions match that job.`
+          ? `${r.interviewLeads.count === 1 ? "This lead is" : `${r.interviewLeads.count} leads are`} at the Interview stage. The questions use its job description.`
           : "Move its lead to the Interview stage and you can practice for that exact job. Or paste a job description when you book.",
       action: r.interviewLeads.first
         ? { label: "Prepare for it", href: `/mock-interviews/ai/new?lead=${encodeURIComponent(r.interviewLeads.first.id)}` }
@@ -154,7 +154,7 @@ export function GetReady({
                   )}
                   {it.state === "optional" && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">Optional</span>}
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{it.text}</p>
+                {it.text && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{it.text}</p>}
               </div>
             </div>
             {it.action && (
