@@ -352,7 +352,7 @@ function BoughtCard({
 
 /** Confirm what's being bought, then pay (P4, P5, P15, P26). Sample: paying isn't wired. */
 function BuyDialog({
-  pkg,
+  pkg: openPkg,
   mounted,
   onClose,
 }: {
@@ -360,6 +360,13 @@ function BuyDialog({
   mounted: boolean;
   onClose: () => void;
 }) {
+  // Keep showing the last package while the dialog fades out, so its text
+  // doesn't flash to "0 AI mock interviews" on close.
+  const [last, setLast] = useState<ShopPackage | null>(openPkg);
+  useEffect(() => {
+    if (openPkg) setLast(openPkg);
+  }, [openPkg]);
+  const pkg = openPkg ?? last;
   const items = pkg ? sortItems(pkg.items) : [];
   const n = interviewCount(items);
   const until =
@@ -372,7 +379,7 @@ function BuyDialog({
     ? savingPercent({ actual: pkg.actual, package: pkg.price })
     : 0;
   return (
-    <Dialog open={pkg !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={openPkg !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
