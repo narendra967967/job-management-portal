@@ -78,7 +78,7 @@ export function PackagesShop({
             </h1>
             <p className="text-sm text-muted-foreground">
               Buy several AI mock interviews at once for less than booking them
-              one by one. Each one is for the exact level and length shown.
+              one by one.
             </p>
           </div>
         </div>
@@ -196,16 +196,10 @@ function BoughtPackages({
   const left = bought.reduce((n, g) => n + g.left, 0);
   return (
     <section className="min-w-0 space-y-3" aria-labelledby="bought-packages">
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-        <div>
-          <h2 id="bought-packages" className="text-base font-semibold">
-            Packages you&apos;ve bought
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Already paid for. Each credit books one AI mock interview at the
-            level and length shown.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id="bought-packages" className="text-base font-semibold">
+          Packages you&apos;ve bought
+        </h2>
         <span className="rounded-full bg-fuchsia-100 px-2.5 py-1 text-xs font-semibold text-fuchsia-800 tabular-nums">
           {left} {left === 1 ? "interview" : "interviews"} left
         </span>
