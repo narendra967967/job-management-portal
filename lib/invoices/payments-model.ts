@@ -3,7 +3,7 @@
 // screen and (phase 3) the server action that loads the user's own rows.
 
 export type PaymentStatus = "paid" | "failed" | "pending" | "cancelled";
-export type SaleKind = "plan" | "ai_interview";
+export type SaleKind = "plan" | "ai_interview" | "ai_interview_package";
 
 export interface PaymentRow {
   id: string;
@@ -33,6 +33,8 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
 export const SALE_KIND_LABELS: Record<SaleKind, string> = {
   plan: "Plan",
   ai_interview: "AI mock interview",
+  // docs/interview-packs/spec.md P25-P26: package purchases and their invoices live here too.
+  ai_interview_package: "AI interview package",
 };
 
 /** The table's default window: the last 6 months (owner, November 18, 2026). */

@@ -93,8 +93,6 @@ const MOCK_GROUPS: NavGroupDef[] = [
     label: "Practice",
     items: [
       { href: "/mock-interviews/ai", label: "AI mock interviews", icon: Bot },
-      // AI interview packages (docs/interview-packs): sample screens until their backend step, so hidden in production.
-      ...(process.env.NODE_ENV === "production" ? [] : [{ href: "/mock-interviews/packages", label: "AI interview packages", icon: PackageOpen }]),
       { href: "/mock-interviews/expert", label: "Expert interviews", icon: UserRound },
     ],
   },
@@ -194,6 +192,77 @@ function UpgradePlanLink({ pathname }: { pathname: string }) {
       <Sparkles className="size-5 shrink-0" aria-hidden />
       Upgrade Plan
     </Link>
+  );
+}
+
+/* ---------------- promotions ---------------- */
+
+/**
+ * The sidebar's promotions section (owner, December 7, 2026): the one place for
+ * marketing and upselling, just above Help & support, in the sidebar and the
+ * phone menu. To promote something new, add an entry here; it shows as a card.
+ */
+interface Promo {
+  id: string;
+  href: string;
+  title: string;
+  line: string;
+  badge?: string;
+  icon: LucideIcon;
+  /** Off in production while its screens run on sample data. */
+  show: boolean;
+}
+
+const PROMOS: Promo[] = [
+  {
+    // AI interview packages (docs/interview-packs): sample screens until the backend step.
+    id: "ai-interview-packages",
+    href: "/mock-interviews/packages",
+    title: "AI interview packages",
+    line: "Buy in bulk and save",
+    badge: "Save",
+    icon: PackageOpen,
+    show: process.env.NODE_ENV !== "production",
+  },
+];
+
+function SidebarPromos() {
+  const pathname = usePathname();
+  const promos = PROMOS.filter((p) => p.show);
+  if (promos.length === 0) return null;
+  return (
+    <section aria-label="Offers" className="space-y-2 px-3 pb-3">
+      {promos.map(({ id, href, title, line, badge, icon: Icon }) => {
+        const active = isActive(pathname, href);
+        return (
+          <Link
+            key={id}
+            href={href}
+            onClick={() => freshNavigation(href)}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-sm transition-colors",
+              active
+                ? "border-transparent bg-gradient-to-r from-primary to-[oklch(0.5_0.2_308)] text-primary-foreground shadow-sm"
+                : "border-primary/25 bg-gradient-to-r from-primary/10 via-violet-500/8 to-fuchsia-500/10 text-foreground hover:border-primary/50",
+            )}
+          >
+            <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", active ? "bg-white/20" : "bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm")}>
+              <Icon className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block font-semibold">{title}</span>
+              <span className={cn("block text-[11px]", active ? "text-primary-foreground/80" : "text-muted-foreground")}>{line}</span>
+            </span>
+            {badge && (
+              <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold", active ? "bg-white/20 text-primary-foreground" : "bg-emerald-600 text-white")}>
+                {badge}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </section>
   );
 }
 
@@ -345,7 +414,9 @@ export function SidebarFooter() {
   const guidesActive = isActive(pathname, "/guides");
   const ordersActive = isActive(pathname, "/orders");
   return (
-    <div className="mt-auto border-t p-3">
+    <div className="mt-auto">
+      <SidebarPromos />
+      <div className="border-t p-3">
       <div data-tour="help">
       <SupportNavButton className="mb-1" />
       <Link
@@ -424,6 +495,7 @@ export function SidebarFooter() {
         >
           <LogOut className="size-4" aria-hidden />
         </button>
+      </div>
       </div>
     </div>
   );

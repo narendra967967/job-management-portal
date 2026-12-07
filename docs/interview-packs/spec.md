@@ -117,6 +117,14 @@ on. The list rates are genuine published prices.
 - **Checkout:** the existing payment flow, with the package contents, validity and "No refunds" above the
   pay button.
 - **My credits:** on the AI interviews home, a small panel listing unused credits by type and expiry.
+- *owner* **Menu:** AI interview packages is something to buy, not a practice tool, so it isn't in the
+  Practice group. It's a card in the sidebar's **promotions section**, just above Help & support (sidebar
+  and phone menu). That section is the one place for upselling: anything promoted later goes there too.
+- *owner* **AI interviews home:** a **Buy packages** button beside New interview, and a **Package credits**
+  box in the top row (left, of how many bought) that filters the bookings list to the interviews paid
+  with credits (the usage history).
+- *owner* **Purchases and invoices** are listed in the existing **Orders & payments** (new kind "AI
+  interview package"); no separate page.
 - **Booking form:** shows what will cover the interview (P17) and the credit nudge (P18).
 - **Orders & payments:** package purchases listed with their invoices, like other orders.
 

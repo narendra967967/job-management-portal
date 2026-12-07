@@ -3,7 +3,8 @@
 // Only shown outside production (SAMPLE_PACKAGES).
 
 import type { InterviewPackage, PackageItem, RealLevelCost } from "@/lib/mock-interviews/packages-model";
-import type { Difficulty } from "@/lib/mock-interviews/model";
+import type { BookingRow, Difficulty } from "@/lib/mock-interviews/model";
+import type { PaymentRow } from "@/lib/invoices/payments-model";
 
 /** The package screens run on sample data, so production doesn't show them yet. */
 export const SAMPLE_PACKAGES = process.env.NODE_ENV !== "production";
@@ -181,4 +182,67 @@ export const SAMPLE_MY_CREDITS: MyCredit[] = [
   { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack" },
   { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack" },
   { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack" },
+];
+
+/** Sample package purchases in the buyer's Orders & payments (P25–P26). */
+export const SAMPLE_PACKAGE_PAYMENTS: PaymentRow[] = [
+  {
+    id: "sample-pp-2",
+    at: days(3),
+    invoiceNumber: "JT/26-27/0139",
+    kind: "ai_interview_package",
+    item: "AI interview package",
+    detail: "Job switch pack: 3 × Medium · 30 min, 2 × Hard · 45 min",
+    amount: 48_600,
+    status: "paid",
+    method: "UPI",
+    paymentId: "pay_SAMPLE0139",
+    orderNumber: "ORD-SAMPLE-0139",
+    failureReason: null,
+  },
+  {
+    id: "sample-pp-4",
+    at: days(6),
+    invoiceNumber: "JT/26-27/0131",
+    kind: "ai_interview_package",
+    item: "AI interview package",
+    detail: "Starter pack: 2 × Easy · 15 min, 2 × Medium · 30 min",
+    amount: 21_500,
+    status: "paid",
+    method: "Card",
+    paymentId: "pay_SAMPLE0131",
+    orderNumber: "ORD-SAMPLE-0131",
+    failureReason: null,
+  },
+];
+
+/** Sample interviews booked with package credits, so the AI interviews page's
+ *  "Package credits" box has usage to show (owner, December 7, 2026). */
+export const SAMPLE_PACK_BOOKINGS: BookingRow[] = [
+  {
+    id: "sample-bk-1",
+    role: "Product Manager",
+    category: "Product management",
+    industry: "Information technology",
+    difficulty: "Medium",
+    durationMin: 30,
+    topics: ["Prioritization", "Metrics"],
+    bookedAt: days(2),
+    validUntil: ahead(28),
+    payment: { kind: "pack", packageName: "Job switch pack" },
+    status: "completed",
+  },
+  {
+    id: "sample-bk-2",
+    role: "Product Manager",
+    category: "Behavioral interview",
+    industry: "Information technology",
+    difficulty: "Easy",
+    durationMin: 15,
+    topics: ["Teamwork"],
+    bookedAt: days(5),
+    validUntil: ahead(25),
+    payment: { kind: "pack", packageName: "Starter pack" },
+    status: "completed",
+  },
 ];

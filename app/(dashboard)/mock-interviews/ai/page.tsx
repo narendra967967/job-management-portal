@@ -6,7 +6,7 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { getAllowance, getReadiness, listBookings } from "@/lib/mock-interviews/data";
 import { getPricingPlans } from "@/lib/pricing";
-import { SAMPLE_MY_CREDITS, SAMPLE_PACKAGES } from "@/lib/mock-interviews/packages-sample";
+import { SAMPLE_MY_CREDITS, SAMPLE_PACKAGES, SAMPLE_PACK_BOOKINGS } from "@/lib/mock-interviews/packages-sample";
 
 export const metadata: Metadata = { title: "AI mock interviews" };
 export const dynamic = "force-dynamic";
@@ -28,7 +28,8 @@ export default async function AiMockInterviewsPage({ searchParams }: { searchPar
       />
       <AiHome
         allowance={allowance}
-        bookings={bookings}
+        // Sample interviews booked with package credits are added outside production (build step 1).
+        bookings={SAMPLE_PACKAGES ? [...bookings, ...SAMPLE_PACK_BOOKINGS] : bookings}
         pricing={settings.pricing}
         durations={settings.durations}
         bookedId={sp.booked}

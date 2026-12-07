@@ -350,7 +350,9 @@ export type BookingPayment =
   | { kind: "paid"; full: number; final: number; percent: number; orderId?: string }
   | { kind: "plan"; planName: string }
   | { kind: "free" }
-  | { kind: "credit" };
+  | { kind: "credit" }
+  // Booked with an AI interview package credit (docs/interview-packs P19).
+  | { kind: "pack"; packageName: string };
 
 export interface BookingRow {
   id: string;

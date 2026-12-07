@@ -11,6 +11,7 @@ import {
   Clock3,
   FileText,
   Gift,
+  PackageOpen,
   Pencil,
   PlayCircle,
   Plus,
@@ -120,7 +121,8 @@ const STATUS: Record<BookingStatus, { label: string; cls: string }> = {
 const LEVEL = LEVEL_TAG;
 
 type View = "todo" | "all" | "expiring" | "month" | BookingStatus;
-type PayFilter = "all" | "paid" | "plan" | "free" | "credit";
+// "pack" = booked with an AI interview package credit (docs/interview-packs P19).
+type PayFilter = "all" | "paid" | "plan" | "free" | "credit" | "pack";
 
 const VIEW_LABEL: Record<View, string> = {
   todo: "To do",
@@ -229,7 +231,7 @@ export function AiHome({
           counts (free interviews on a row of its own, the other four across from 1024px). */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0">
-          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} />
+          <Hero allowance={allowance} pricing={pricing} durations={durations} mounted={mounted} plansInclude={plansInclude} showPackages={!!credits} />
         </div>
 
         {/* Stat tiles: each one filters the list; click again to go back to "To do". */}
@@ -248,8 +250,26 @@ export function AiHome({
                 setView("all");
               }
             }}
-            className="col-span-2 lg:col-span-4 xl:col-span-2"
+            className={credits ? "col-span-1 lg:col-span-2 xl:col-span-1" : "col-span-2 lg:col-span-4 xl:col-span-2"}
           />
+          {/* AI interview package credits left, of all bought; filters to the interviews they paid for (owner, December 7, 2026). */}
+          {credits && (
+            <Tile
+              icon={PackageOpen}
+              tone="fuchsia"
+              label={`Package credits left, of ${credits.reduce((n, c) => n + c.total, 0)} bought`}
+              value={credits.reduce((n, c) => n + c.left, 0)}
+              active={pay === "pack"}
+              onClick={() => {
+                if (pay === "pack") setPay("all");
+                else {
+                  setPay("pack");
+                  setView("all");
+                }
+              }}
+              className="col-span-1 lg:col-span-2 xl:col-span-1"
+            />
+          )}
           <Tile icon={PlayCircle} tone="indigo" label="Ready to start" value={counts.ready} active={view === "ready"} onClick={() => toggle("ready")} />
           <Tile icon={Timer} tone="sky" label="In progress" value={counts.progress} active={view === "in_progress"} onClick={() => toggle("in_progress")} />
           <Tile icon={AlarmClock} tone="amber" label="Expiring soon" value={counts.expiring} active={view === "expiring"} onClick={() => toggle("expiring")} />
@@ -324,6 +344,7 @@ export function AiHome({
             <option value="plan">Included in plan</option>
             <option value="free">Free interview</option>
             <option value="credit">Given back</option>
+            {credits && <option value="pack">Package credit</option>}
           </select>
           <select aria-label="Difficulty" className={cn(tableSelectCls, "h-11 sm:h-9")} value={level} onChange={(e) => setLevel(e.target.value as "all" | Difficulty)}>
             <option value="all">Any difficulty</option>
@@ -447,12 +468,15 @@ function Hero({
   durations,
   mounted,
   plansInclude,
+  showPackages = false,
 }: {
   allowance: AllowanceState;
   pricing: PricingByDifficulty;
   durations: number[];
   mounted: boolean;
   plansInclude: boolean;
+  /** Offer AI interview packages next to New interview (upsell, owner December 7, 2026). */
+  showPackages?: boolean;
 }) {
   const rate = rupees(lowestRatePerMinute(pricing));
   // The cheapest booking possible, so the example never names a level.
@@ -498,7 +522,7 @@ function Hero({
 
   return (
     <section className="h-full overflow-hidden rounded-2xl border bg-card shadow-sm">
-      <div className="flex h-full flex-col justify-center gap-4 bg-gradient-to-r from-primary/12 via-violet-500/8 to-transparent p-4 md:flex-row md:items-center md:p-5 xl:flex-col xl:items-stretch">
+      <div className="flex h-full flex-col justify-center gap-4 bg-gradient-to-r from-primary/12 via-violet-500/8 to-transparent p-4 md:p-5 lg:flex-row lg:items-center xl:flex-col xl:items-stretch">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm">
             <Bot className="size-6" aria-hidden />
@@ -516,6 +540,16 @@ function Hero({
               New interview
             </Link>
           </CtaGlow>
+          {showPackages && (
+            <Link
+              href="/mock-interviews/packages"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-card/80 px-4 text-sm font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/5 sm:w-auto"
+            >
+              <PackageOpen className="size-4" aria-hidden />
+              Buy packages
+              <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Save</span>
+            </Link>
+          )}
         </div>
       </div>
     </section>
@@ -528,6 +562,7 @@ const TILE_TONE = {
   amber: { icon: "bg-amber-100 text-amber-700", ring: "border-amber-400 ring-2 ring-amber-200" },
   emerald: { icon: "bg-emerald-100 text-emerald-700", ring: "border-emerald-400 ring-2 ring-emerald-200" },
   violet: { icon: "bg-violet-100 text-violet-700", ring: "border-violet-400 ring-2 ring-violet-200" },
+  fuchsia: { icon: "bg-fuchsia-100 text-fuchsia-700", ring: "border-fuchsia-400 ring-2 ring-fuchsia-200" },
 } as const;
 
 function Tile({
@@ -623,6 +658,8 @@ function PaidChip({ b }: { b: BookingRow }) {
     return <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Included · {p.planName}</span>;
   if (p.kind === "free") return <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Free interview</span>;
   if (p.kind === "credit") return <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800">Given back</span>;
+  if (p.kind === "pack")
+    return <span className="inline-flex rounded-full bg-fuchsia-50 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-800">Package credit · {p.packageName}</span>;
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
       {rupees(p.final)}
