@@ -1,8 +1,9 @@
 "use client";
 
-// Admin → Mock interviews → Packages (docs/interview-packs/spec.md §2, P22–P29).
-// Two tabs: the packages for sale, and the purchases (sales report, credits,
-// and giving credits by hand). Build step 1: sample data; nothing here saves yet.
+// Interview packages, admin side (docs/interview-packs/spec.md §2, P22–P29):
+// PackagesAdmin = Mock interviews → Packages (what's for sale);
+// PurchasesAdmin = Sales → Package purchases (sales, credits, giving credits).
+// Build step 1: sample data; nothing here saves yet.
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -56,7 +57,6 @@ import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
-type Tab = "packages" | "purchases";
 const SOON_DAYS = 7;
 
 function downloadCsv(name: string, header: string[], lines: string[][]) {
@@ -74,50 +74,33 @@ function downloadCsv(name: string, header: string[], lines: string[][]) {
 
 const notSaved = () => toast.info("Sample screen", "Nothing is saved until the backend step.");
 
+/** Mock interviews → Packages. */
 export function PackagesAdmin({
   packages: initial,
-  purchases,
   pricing,
   realCosts,
   settings,
 }: {
   packages: InterviewPackage[];
-  purchases: PackagePurchase[];
   pricing: PricingByDifficulty;
   realCosts: Partial<Record<Difficulty, RealLevelCost>>;
   settings: PackageSettings;
 }) {
-  const sp = useInitialQuery();
-  const [tab, setTab] = useState<Tab>(() => pick(sp.get("tab"), ["packages", "purchases"] as const, "packages"));
   const [packages, setPackages] = useState(initial);
-
   return (
     <div className="space-y-4">
       <SampleNote />
-      <div role="tablist" aria-label="Packages views" className="inline-grid grid-cols-2 gap-1 rounded-lg bg-muted/70 p-1">
-        {(
-          [
-            ["packages", "Packages"],
-            ["purchases", "Purchases"],
-          ] as const
-        ).map(([v, l]) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={tab === v}
-            onClick={() => setTab(v)}
-            className={cn("min-h-11 rounded-md px-4 text-sm font-medium sm:min-h-9", tab === v ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === "packages" ? (
-        <PackagesTab packages={packages} setPackages={setPackages} pricing={pricing} realCosts={realCosts} settings={settings} />
-      ) : (
-        <PurchasesTab purchases={purchases} packages={packages} />
-      )}
+      <PackagesTab packages={packages} setPackages={setPackages} pricing={pricing} realCosts={realCosts} settings={settings} />
+    </div>
+  );
+}
+
+/** Sales → Package purchases. */
+export function PurchasesAdmin({ purchases, packages }: { purchases: PackagePurchase[]; packages: InterviewPackage[] }) {
+  return (
+    <div className="space-y-4">
+      <SampleNote />
+      <PurchasesTab purchases={purchases} packages={packages} />
     </div>
   );
 }
@@ -142,7 +125,7 @@ function PackagesTab({
   const [query, setQuery] = useState(sp.get("q") ?? "");
   const [status, setStatus] = useState<"all" | PackageStatus>(() => pick(sp.get("status"), ["all", ...PACKAGE_STATUSES], "all"));
   const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; destructive?: boolean; run: () => void } | null>(null);
-  useQuerySync({ tab: "packages", q: query.trim(), status }, { tab: "packages", status: "all" });
+  useQuerySync({ q: query.trim(), status }, { status: "all" });
 
   const basis = useMemo(() => costBasis(realCosts, settings), [realCosts, settings]);
   // Today's numbers for every package (P14: rates change after a package is saved).
@@ -229,7 +212,7 @@ function PackagesTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-0 sm:flex-1">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Package name or contents" aria-label="Search packages" className="h-9 pl-8" />
         </div>
@@ -439,7 +422,7 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
   const range = rangeError ? lastDays(7) : { from: fromInput, to: toInput };
   const [giving, setGiving] = useState<{ email: string } | null>(null);
   const [viewing, setViewing] = useState<PackagePurchase | null>(null);
-  useQuerySync({ tab: "purchases", q: query.trim(), state, source }, { tab: "packages", state: "all", source: "all" });
+  useQuerySync({ q: query.trim(), state, source }, { state: "all", source: "all" });
 
   const now = Date.now();
   const inRange = useMemo(
@@ -506,7 +489,7 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-0 sm:flex-1">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email, package or invoice" aria-label="Search purchases" className="h-9 pl-8" />
         </div>
@@ -529,7 +512,7 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Money label="Paid" value={rupees(totals.revenue)} tone="text-emerald-700" />
         <Money label="Credits sold" value={String(totals.sold)} />
         <Money label="Used" value={String(totals.used)} />

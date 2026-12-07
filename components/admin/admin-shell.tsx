@@ -37,6 +37,7 @@ import {
   CalendarCheck,
   Wallet,
   Package,
+  PackageCheck,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -84,6 +85,8 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { href: "/jmp-admin/orders", label: "Orders & payments", icon: CreditCard },
       { href: "/jmp-admin/renewals", label: "Renewals", icon: CalendarClock },
+      // Interview package sales; sample data until the backend step, so "soon" in production.
+      { href: "/jmp-admin/package-purchases", label: "Package purchases", icon: PackageCheck, soon: process.env.NODE_ENV === "production" },
       { label: "Revenue", icon: TrendingUp, soon: true },
       { label: "Coupons & discounts", icon: Ticket, soon: true },
     ],
@@ -146,6 +149,7 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/mock-interviews/ai": "AI interviews",
   "/jmp-admin/mock-interviews/settings": "Mock interviews settings",
   "/jmp-admin/mock-interviews/packages": "Interview packages",
+  "/jmp-admin/package-purchases": "Package purchases",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";

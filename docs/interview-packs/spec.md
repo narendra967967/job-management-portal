@@ -96,6 +96,8 @@ on. The list rates are genuine published prices.
 
 - **Mock interviews → Packages** (new): table of packages (name, status, contents, package price, margin %,
   sold, credits unused) with the usual filters, multi-select and Action column (data table rule).
+- *owner* **Sales → Package purchases** (new, its own page in the Sales menu, not a tab of Packages): every
+  purchase with its credits and status, the sales report figures (P28), and **Give credits** (P29).
 - **Package editor** (create and edit): name, description, Popular badge, display order, validity (days),
   the types list (level + length + count, add and remove rows), package discount %, then the **three
   prices** and the **profit section** (P7–P13), with warnings shown beside the numbers they're about.
