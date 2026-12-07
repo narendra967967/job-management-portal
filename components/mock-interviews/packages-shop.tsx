@@ -6,14 +6,40 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Bot, CalendarClock, CheckCircle2, Info, PackageOpen, ShieldCheck, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertTriangle,
+  Bot,
+  CalendarClock,
+  CheckCircle2,
+  Info,
+  PackageOpen,
+  Receipt,
+  ShieldCheck,
+} from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { PackageCard, type PackageCardData } from "@/components/mock-interviews/package-card";
+import {
+  PackageCard,
+  type PackageCardData,
+} from "@/components/mock-interviews/package-card";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
+import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { longDate, rupees } from "@/lib/mock-interviews/model";
-import { interviewCount, savingPercent, sortItems, typeLabel, validityLabel } from "@/lib/mock-interviews/packages-model";
+import {
+  interviewCount,
+  savingPercent,
+  sortItems,
+  typeLabel,
+  validityLabel,
+} from "@/lib/mock-interviews/packages-model";
 import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
@@ -21,7 +47,15 @@ import { cn } from "@/lib/utils";
 type ShopPackage = PackageCardData & { id: string };
 const SOON_MS = 7 * 86_400_000;
 
-export function PackagesShop({ packages, credits, openId }: { packages: ShopPackage[]; credits: MyCredit[]; openId?: string }) {
+export function PackagesShop({
+  packages,
+  credits,
+  openId,
+}: {
+  packages: ShopPackage[];
+  credits: MyCredit[];
+  openId?: string;
+}) {
   const mounted = useMounted();
   const [buying, setBuying] = useState<ShopPackage | null>(null);
   // A link from the public page (?package=) opens that package's checkout.
@@ -29,7 +63,6 @@ export function PackagesShop({ packages, credits, openId }: { packages: ShopPack
     const p = openId ? packages.find((x) => x.id === openId) : undefined;
     if (p) setBuying(p);
   }, [openId, packages]);
-  const left = credits.filter((c) => c.left > 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -39,27 +72,40 @@ export function PackagesShop({ packages, credits, openId }: { packages: ShopPack
             <PackageOpen className="size-6" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">AI interview packages</h1>
+            <h1 className="text-xl font-semibold tracking-tight">
+              AI interview packages
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Buy several AI mock interviews at once for less than booking them one by one. Each one is for the exact level and length shown.
+              Buy several AI mock interviews at once for less than booking them
+              one by one. Each one is for the exact level and length shown.
             </p>
           </div>
         </div>
       </section>
 
-      {left.length > 0 && <MyCredits credits={left} mounted={mounted} />}
+      <BoughtPackages credits={credits} mounted={mounted} />
 
       {packages.length === 0 ? (
-        <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">No AI interview packages are on sale right now.</p>
+        <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+          No AI interview packages are on sale right now.
+        </p>
       ) : (
-        <section aria-label="Packages on sale">
+        <section className="space-y-3" aria-labelledby="packages-on-sale">
+          <h2 id="packages-on-sale" className="text-base font-semibold">
+            Packages on sale
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {packages.map((p) => (
               <PackageCard
                 key={p.id}
                 pkg={p}
                 action={
-                  <Button variant="action" size="lg" className="w-full" onClick={() => setBuying(p)}>
+                  <Button
+                    variant="action"
+                    size="lg"
+                    className="w-full"
+                    onClick={() => setBuying(p)}
+                  >
                     Buy for {rupees(p.price)}
                   </Button>
                 }
@@ -71,63 +117,247 @@ export function PackagesShop({ packages, credits, openId }: { packages: ShopPack
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Packages are for AI mock interviews only, not Expert interviews or Lead management. Credits included with your plan are used first, then package credits,
-        then you pay per interview.
+        Packages are for AI mock interviews only, not Expert interviews or Lead
+        management. Credits included with your plan are used first, then package
+        credits, then you pay per interview.
       </p>
 
-      <BuyDialog pkg={buying} mounted={mounted} onClose={() => setBuying(null)} />
+      <BuyDialog
+        pkg={buying}
+        mounted={mounted}
+        onClose={() => setBuying(null)}
+      />
     </div>
   );
 }
 
-/** Unused credits, by interview type (P17–P18). */
-function MyCredits({ credits, mounted }: { credits: MyCredit[]; mounted: boolean }) {
-  const total = credits.reduce((n, c) => n + c.left, 0);
+/** One package the buyer has paid for, with its credits (P17–P18). */
+interface BoughtPackage {
+  name: string;
+  boughtAt: string;
+  invoiceNumber: string;
+  expiresAt: string;
+  credits: MyCredit[];
+  left: number;
+  total: number;
+}
+
+function groupByPackage(credits: MyCredit[]): BoughtPackage[] {
+  const map = new Map<string, BoughtPackage>();
+  for (const c of credits) {
+    // One purchase = one invoice, so two buys of the same package stay apart.
+    const g = map.get(c.invoiceNumber) ?? {
+      name: c.packageName,
+      boughtAt: c.boughtAt,
+      invoiceNumber: c.invoiceNumber,
+      expiresAt: c.expiresAt,
+      credits: [],
+      left: 0,
+      total: 0,
+    };
+    g.credits.push(c);
+    g.left += c.left;
+    g.total += c.total;
+    map.set(c.invoiceNumber, g);
+  }
+  // Soonest to run out first; packages with nothing left drop off.
+  return [...map.values()]
+    .filter((g) => g.left > 0)
+    .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+}
+
+/** The packages the buyer already paid for, and what's left in each. */
+function BoughtPackages({
+  credits,
+  mounted,
+}: {
+  credits: MyCredit[];
+  mounted: boolean;
+}) {
+  const bought = groupByPackage(credits);
+  if (bought.length === 0) return null;
+  const left = bought.reduce((n, g) => n + g.left, 0);
   return (
-    <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-5" aria-labelledby="my-credits">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="my-credits" className="flex items-center gap-2 text-base font-semibold">
-          <Sparkles className="size-4 text-primary" aria-hidden />
-          Your AI interview credits
-        </h2>
-        <span className="text-sm text-muted-foreground">{total} left</span>
+    <section className="space-y-3" aria-labelledby="bought-packages">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <div>
+          <h2 id="bought-packages" className="text-base font-semibold">
+            Packages you&apos;ve bought
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Already paid for. Each credit books one AI mock interview at the
+            level and length shown.
+          </p>
+        </div>
+        <span className="rounded-full bg-fuchsia-100 px-2.5 py-1 text-xs font-semibold text-fuchsia-800 tabular-nums">
+          {left} {left === 1 ? "interview" : "interviews"} left
+        </span>
       </div>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-        {credits.map((c) => {
-          const soon = mounted && new Date(c.expiresAt).getTime() - Date.now() < SOON_MS;
-          return (
-            <li key={`${c.difficulty}-${c.durationMin}-${c.packageName}`} className={cn("rounded-xl border p-3", soon ? "border-amber-400/70 bg-amber-50/60" : "bg-white/50")}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold">{typeLabel(c)}</span>
-                <span className="text-sm tabular-nums">
-                  <strong>{c.left}</strong> of {c.total} left
-                </span>
-              </div>
-              <p className={cn("mt-1 flex items-center gap-1 text-xs", soon ? "font-medium text-amber-800" : "text-muted-foreground")}>
-                {soon ? <AlertTriangle className="size-3.5 shrink-0" aria-hidden /> : <CalendarClock className="size-3.5 shrink-0" aria-hidden />}
-                {soon ? "Expires " : "Use by "}
-                {mounted ? longDate(c.expiresAt) : "…"} · {c.packageName}
-              </p>
-              <Link
-                href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
-                className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
-              >
-                Book with a credit
-              </Link>
-            </li>
-          );
-        })}
+      <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+        {bought.map((g) => (
+          <BoughtCard key={g.invoiceNumber} pkg={g} mounted={mounted} />
+        ))}
       </ul>
     </section>
   );
 }
 
+function BoughtCard({
+  pkg,
+  mounted,
+}: {
+  pkg: BoughtPackage;
+  mounted: boolean;
+}) {
+  const msLeft = new Date(pkg.expiresAt).getTime() - Date.now();
+  const soon = mounted && msLeft < SOON_MS;
+  const daysLeft = Math.max(0, Math.ceil(msLeft / 86_400_000));
+  const leftPct = Math.round((pkg.left / pkg.total) * 100);
+  const items = sortItems(
+    pkg.credits.map((c) => ({ ...c, count: c.total })),
+  ) as (MyCredit & { count: number })[];
+  return (
+    <li
+      className={cn(
+        "flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm",
+        soon && "border-amber-400/70",
+      )}
+    >
+      <div className="flex items-start gap-3 p-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fuchsia-100 text-fuchsia-700">
+          <PackageOpen className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="font-semibold">{pkg.name}</h3>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <CheckCircle2 className="size-3" aria-hidden />
+              Paid
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Bought {mounted ? longDate(pkg.boughtAt) : "…"}
+          </p>
+        </div>
+      </div>
+
+      {/* What's left of the package, as one bar. */}
+      <div className="px-4">
+        <div className="flex items-baseline justify-between gap-2 text-sm">
+          <span>
+            <strong className="tabular-nums">{pkg.left}</strong> of {pkg.total}{" "}
+            left
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {pkg.total - pkg.left} used
+          </span>
+        </div>
+        <div
+          className="mt-1.5 h-2 overflow-hidden rounded-full bg-fuchsia-100"
+          role="progressbar"
+          aria-label={`${pkg.name}: ${pkg.left} of ${pkg.total} left`}
+          aria-valuenow={leftPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full bg-fuchsia-500"
+            style={{ width: `${leftPct}%` }}
+          />
+        </div>
+      </div>
+
+      <ul className="mt-3 divide-y border-y">
+        {items.map((c) => (
+          <li
+            key={`${c.difficulty}-${c.durationMin}`}
+            className="flex items-center gap-3 px-4 py-2"
+          >
+            <LevelTag level={c.difficulty} />
+            <span className="text-sm">{c.durationMin} min</span>
+            {c.left > 0 ? (
+              <>
+                <span className="ml-auto text-xs tabular-nums">
+                  <strong>{c.left}</strong> of {c.total} left
+                </span>
+                <Link
+                  href={`/mock-interviews/ai/new?level=${c.difficulty}&length=${c.durationMin}`}
+                  aria-label={`Book ${typeLabel(c)} with a credit`}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "min-h-11 px-3 sm:min-h-8",
+                  )}
+                >
+                  Book
+                </Link>
+              </>
+            ) : (
+              <span className="ml-auto flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-8">
+                All {c.total} used
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div
+        className={cn(
+          "mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 text-xs",
+          soon
+            ? "bg-amber-50 text-amber-900"
+            : "bg-muted/40 text-muted-foreground",
+        )}
+      >
+        <span className="flex items-center gap-1.5">
+          {soon ? (
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+          ) : (
+            <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+          )}
+          {soon ? (
+            <span>
+              <strong className="font-semibold">
+                Expires in {daysLeft} {daysLeft === 1 ? "day" : "days"}
+              </strong>{" "}
+              ({longDate(pkg.expiresAt)})
+            </span>
+          ) : (
+            <>Use by {mounted ? longDate(pkg.expiresAt) : "…"}</>
+          )}
+        </span>
+        <Link
+          href="/orders"
+          className="inline-flex min-h-11 items-center gap-1 font-medium hover:underline sm:min-h-0"
+        >
+          <Receipt className="size-3.5" aria-hidden />
+          Invoice {pkg.invoiceNumber}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
 /** Confirm what's being bought, then pay (P4, P5, P15, P26). Sample: paying isn't wired. */
-function BuyDialog({ pkg, mounted, onClose }: { pkg: ShopPackage | null; mounted: boolean; onClose: () => void }) {
+function BuyDialog({
+  pkg,
+  mounted,
+  onClose,
+}: {
+  pkg: ShopPackage | null;
+  mounted: boolean;
+  onClose: () => void;
+}) {
   const items = pkg ? sortItems(pkg.items) : [];
   const n = interviewCount(items);
-  const until = pkg && mounted ? longDate(new Date(Date.now() + pkg.validityDays * 86_400_000).toISOString()) : "";
-  const save = pkg ? savingPercent({ actual: pkg.actual, package: pkg.price }) : 0;
+  const until =
+    pkg && mounted
+      ? longDate(
+          new Date(Date.now() + pkg.validityDays * 86_400_000).toISOString(),
+        )
+      : "";
+  const save = pkg
+    ? savingPercent({ actual: pkg.actual, package: pkg.price })
+    : 0;
   return (
     <Dialog open={pkg !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
@@ -137,14 +367,18 @@ function BuyDialog({ pkg, mounted, onClose }: { pkg: ShopPackage | null; mounted
             {pkg?.name}
           </DialogTitle>
           <DialogDescription>
-            {n} AI mock {n === 1 ? "interview" : "interviews"}, to use by {until || "…"}.
+            {n} AI mock {n === 1 ? "interview" : "interviews"}, to use by{" "}
+            {until || "…"}.
           </DialogDescription>
         </DialogHeader>
         {pkg && (
           <div className="space-y-3 text-sm">
             <ul className="divide-y rounded-xl border">
               {items.map((it) => (
-                <li key={`${it.difficulty}-${it.durationMin}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                <li
+                  key={`${it.difficulty}-${it.durationMin}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
                   <span>{typeLabel(it)}</span>
                   <span className="text-muted-foreground tabular-nums">
                     {it.count} {it.count === 1 ? "credit" : "credits"}
@@ -155,8 +389,14 @@ function BuyDialog({ pkg, mounted, onClose }: { pkg: ShopPackage | null; mounted
             <div className="flex items-baseline justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
               <span className="text-muted-foreground">You pay</span>
               <span className="flex items-baseline gap-2">
-                {pkg.actual > pkg.price && <s className="text-xs text-muted-foreground tabular-nums">{rupees(pkg.actual)}</s>}
-                <span className="text-xl font-semibold tabular-nums">{rupees(pkg.price)}</span>
+                {pkg.actual > pkg.price && (
+                  <s className="text-xs text-muted-foreground tabular-nums">
+                    {rupees(pkg.actual)}
+                  </s>
+                )}
+                <span className="text-xl font-semibold tabular-nums">
+                  {rupees(pkg.price)}
+                </span>
               </span>
             </div>
             {save > 0 && (
@@ -168,13 +408,22 @@ function BuyDialog({ pkg, mounted, onClose }: { pkg: ShopPackage | null; mounted
             <ul className="space-y-1.5 text-xs text-muted-foreground">
               <li className="flex gap-2">
                 <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                Each credit is for that exact level and length. Credits last {validityLabel(pkg.validityDays)} from today.
+                Each credit is for that exact level and length. Credits last{" "}
+                {validityLabel(pkg.validityDays)} from today.
               </li>
               <li className="flex gap-2">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <AlertTriangle
+                  className="mt-0.5 size-3.5 shrink-0"
+                  aria-hidden
+                />
                 <span>
                   No refunds, including credits you don&apos;t use.{" "}
-                  <a href="/refunds" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-foreground">
+                  <a
+                    href="/refunds"
+                    target="_blank"
+                    rel="noopener"
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
                     Refund policy
                   </a>
                 </span>
@@ -190,7 +439,12 @@ function BuyDialog({ pkg, mounted, onClose }: { pkg: ShopPackage | null; mounted
             <button
               type="button"
               className={cn(ctaClass({ size: "md" }), "w-full sm:w-auto")}
-              onClick={() => toast.info("Sample screen", "Paying for AI interview packages comes in the backend step.")}
+              onClick={() =>
+                toast.info(
+                  "Sample screen",
+                  "Paying for AI interview packages comes in the backend step.",
+                )
+              }
             >
               Pay {pkg ? rupees(pkg.price) : ""}
             </button>

@@ -176,19 +176,25 @@ export interface MyCredit {
   total: number;
   expiresAt: string;
   packageName: string;
+  /** When the package was bought, and its invoice: so the buyer sees these are paid for. */
+  boughtAt: string;
+  invoiceNumber: string;
 }
 
 export const SAMPLE_MY_CREDITS: MyCredit[] = [
-  { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack" },
-  { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack" },
-  { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack" },
+  // Job switch pack: 180 days, bought 27 days ago.
+  { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139" },
+  { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139" },
+  // Starter pack: 90 days, bought 85 days ago, so it runs out soon; its Medium credits are used up.
+  { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
+  { difficulty: "Medium", durationMin: 30, left: 0, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
 ];
 
 /** Sample package purchases in the buyer's Orders & payments (P25–P26). */
 export const SAMPLE_PACKAGE_PAYMENTS: PaymentRow[] = [
   {
     id: "sample-pp-2",
-    at: days(3),
+    at: days(27),
     invoiceNumber: "JT/26-27/0139",
     kind: "ai_interview_package",
     item: "AI interview package",
@@ -202,7 +208,7 @@ export const SAMPLE_PACKAGE_PAYMENTS: PaymentRow[] = [
   },
   {
     id: "sample-pp-4",
-    at: days(6),
+    at: days(85),
     invoiceNumber: "JT/26-27/0131",
     kind: "ai_interview_package",
     item: "AI interview package",
