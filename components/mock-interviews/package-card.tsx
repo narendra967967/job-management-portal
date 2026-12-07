@@ -5,7 +5,7 @@
 
 import { CalendarClock, Star } from "lucide-react";
 import { rupees } from "@/lib/mock-interviews/model";
-import { interviewCount, savingPercent, sortItems, validityLabel, type PackageItem } from "@/lib/mock-interviews/packages-model";
+import { interviewCount, savingPercent, sortItems, type PackageItem } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
 
 const LEVEL_TONE = {
@@ -58,7 +58,7 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
         {save > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">Save {save}%</span>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {n} AI {n === 1 ? "interview" : "interviews"}, about {rupees(n ? Math.round(pkg.price / n / 100) * 100 : 0)} each
+        {n} AI {n === 1 ? "interview" : "interviews"}
       </p>
 
       {/* The count sits right before what it counts ("2× Easy 15 min"), so it reads as one line. */}
@@ -72,9 +72,16 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
         ))}
       </ul>
 
-      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CalendarClock className="size-3.5 shrink-0" aria-hidden />
-        Use within {Number.isInteger(pkg.validityDays) && pkg.validityDays > 0 ? validityLabel(pkg.validityDays) : "…"} · no refunds
+      {/* Exact days and when they start counting, not "3 months" (owner, December 7, 2026). */}
+      <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <CalendarClock className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
+        <span>
+          <strong className="font-semibold text-foreground">
+            Valid for {Number.isInteger(pkg.validityDays) && pkg.validityDays > 0 ? `${pkg.validityDays} ${pkg.validityDays === 1 ? "day" : "days"}` : "…"}
+          </strong>{" "}
+          from the day you buy
+          <span className="block">No refunds</span>
+        </span>
       </p>
       {action && <div className="mt-auto pt-4">{action}</div>}
     </div>
