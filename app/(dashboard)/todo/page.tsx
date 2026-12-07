@@ -24,9 +24,6 @@ export default function TodoPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h1 className="text-lg font-semibold tracking-tight">To-do</h1>
-        <p className="hidden text-sm text-muted-foreground sm:block">
-          Follow-ups and next steps across your open jobs.
-        </p>
       </div>
 
       {!groups.ready ? null : isEmpty ? (
@@ -35,10 +32,6 @@ export default function TodoPage() {
             <ListChecks className="size-5" aria-hidden />
           </span>
           <p className="mt-3 text-sm font-medium">You&apos;re all caught up</p>
-          <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-            Follow-ups you schedule and open jobs needing a decision will show up
-            here.
-          </p>
         </div>
       ) : (
         <div className="space-y-5">

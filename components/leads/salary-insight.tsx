@@ -419,11 +419,7 @@ export function SalaryInsightSection({ lead }: { lead: JobLead }) {
         {allowed && insight ? (
           <SalaryInsightView insight={insight} />
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {allowed
-              ? "Estimate a fair salary range for this job from its description, location and your default résumé."
-              : LOCKED_COPY}
-          </p>
+          !allowed && <p className="text-xs text-muted-foreground">{LOCKED_COPY}</p>
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {allowed && <AiTriesLeft action="salary_insight" leadId={lead.id} version={busy} />}

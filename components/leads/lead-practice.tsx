@@ -195,13 +195,7 @@ export function PracticePanel({
                 </span>
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                {r.practiced > 0
-                  ? "Your report is on its way."
-                  : highlight
-                    ? "Practice with a mock interview built from this job's description and your resume."
-                    : "A mock interview built from this job's description and your resume."}
-              </p>
+              r.practiced > 0 && <p className="text-xs text-muted-foreground">Your report is on its way.</p>
             )}
           </div>
         </div>

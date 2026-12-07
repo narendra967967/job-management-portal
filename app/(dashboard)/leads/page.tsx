@@ -26,9 +26,6 @@ export default function LeadsPage() {
     <div className={cn("mx-auto space-y-3", showBoard ? "max-w-none" : "max-w-5xl")}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h1 className="text-lg font-semibold tracking-tight">Leads</h1>
-        <p className="hidden text-sm text-muted-foreground sm:block">
-          Job alerts you forward, and leads you add.
-        </p>
         {/* View toggle — laptop only */}
         <div data-tour="view-toggle" className="ml-auto hidden rounded-lg border bg-card p-0.5 lg:inline-flex">
           <ViewButton
