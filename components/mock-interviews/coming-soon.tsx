@@ -36,9 +36,7 @@ export function ComingSoon({
 export function AiComingSoon() {
   return (
     <ComingSoon title="AI mock interviews" icon={Bot}>
-      Pick the role you&apos;re going for, add your resume and the job description, and practice with an interviewer that
-      asks the questions that role gets, with follow-ups when an answer is thin. You finish with a scored report
-      showing what went well and what to work on.
+      Practice with an AI interviewer that knows your role, resume and the job, then get a scored report.
     </ComingSoon>
   );
 }
@@ -46,8 +44,7 @@ export function AiComingSoon() {
 export function ExpertComingSoon() {
   return (
     <ComingSoon title="Expert interviews" icon={UserRound}>
-      Book a mock interview with someone who has done the job you want. Choose an interviewer by role, experience and
-      price, meet on a video call, and get the same kind of scored report afterward.
+      Book a video mock interview with someone who has done the job you want, and get a scored report.
     </ComingSoon>
   );
 }
@@ -55,7 +52,7 @@ export function ExpertComingSoon() {
 export function HistoryComingSoon() {
   return (
     <ComingSoon title="Interview history" icon={History}>
-      Every mock interview you finish, with the AI interviewer or with a person, will be listed here with its report.
+      Your finished mock interviews, each with its report.
     </ComingSoon>
   );
 }
@@ -63,8 +60,7 @@ export function HistoryComingSoon() {
 export function PerformanceComingSoon() {
   return (
     <ComingSoon title="Performance" icon={TrendingUp}>
-      Your scores from every mock interview in one place, so you can see which skills are getting stronger and which
-      still need work.
+      See which skills are getting stronger across your mock interviews.
     </ComingSoon>
   );
 }
