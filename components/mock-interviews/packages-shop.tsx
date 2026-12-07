@@ -38,7 +38,6 @@ import {
   savingPercent,
   sortItems,
   typeLabel,
-  validityLabel,
 } from "@/lib/mock-interviews/packages-model";
 import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
 import { useMounted } from "@/lib/use-mounted";
@@ -76,10 +75,6 @@ export function PackagesShop({
             <h1 className="text-xl font-semibold tracking-tight">
               AI interview packages
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Buy several AI mock interviews at once for less than booking them
-              one by one.
-            </p>
           </div>
         </div>
       </section>
@@ -259,9 +254,6 @@ function BoughtCard({
             <strong className="tabular-nums">{pkg.left}</strong> of {pkg.total}{" "}
             left
           </span>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {pkg.total - pkg.left} used
-          </span>
         </div>
         <div
           className="mt-1.5 h-2 overflow-hidden rounded-full bg-primary/15"
@@ -429,8 +421,7 @@ function BuyDialog({
             <ul className="space-y-1.5 text-xs text-muted-foreground">
               <li className="flex gap-2">
                 <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                Each credit is for that exact level and length. Credits last{" "}
-                {validityLabel(pkg.validityDays)} from today.
+                Each credit is for that exact level and length.
               </li>
               <li className="flex gap-2">
                 <AlertTriangle
