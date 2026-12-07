@@ -48,7 +48,7 @@ export function CaptchaCard({ initial }: { initial: AdminSettings["captcha"] }) 
       {initial.forcedOff && (
         <p className="mt-3 flex items-start gap-2 rounded-lg bg-status-shortlisted px-3 py-2 text-xs text-status-shortlisted-foreground">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Turned off on the server (RECAPTCHA_FORCE_OFF=true) — no page is checked until that&apos;s removed.
+          Turned off on the server (RECAPTCHA_FORCE_OFF=true). No page is checked until that&apos;s removed.
         </p>
       )}
 

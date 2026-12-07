@@ -400,7 +400,7 @@ function GeneralCard({ initial, branding }: { initial: AdminSettings["general"];
           hasAsset={branding.hasFavicon}
         />
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">Applies across the whole site. Favicon changes may take a moment to show in the browser tab.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">Favicon changes can take a moment to show in the browser tab.</p>
     </section>
   );
 }
@@ -952,7 +952,7 @@ function CronCard({ initial, gmailEnabled }: { initial: AdminSettings["cron"]; g
       <h2 className="text-sm font-medium">Cron & schedule</h2>
       {gmailEnabled && (
       <>
-      <p className="mt-2 text-xs text-muted-foreground">Each user sets their own sync frequency; the scheduler just honors it. These controls are global overrides.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Each user sets their own sync frequency. These controls override it for everyone.</p>
 
       <SubHead>Quiet hours</SubHead>
       <Toggle checked={quietEnabled} onChange={setQuietEnabled} label="Pause syncs during quiet hours" hint="No background syncs run in this window" />
@@ -975,7 +975,7 @@ function CronCard({ initial, gmailEnabled }: { initial: AdminSettings["cron"]; g
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">For an overnight window, pick the start day — it carries through past midnight (e.g. Sat covers Sat night to the next morning). No days = every day.</p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">For an overnight window, pick the start day; it carries past midnight (Sat covers Saturday night into Sunday morning). No days picked means every day.</p>
         </div>
       </div>
       </>

@@ -189,7 +189,7 @@ export function UserFormDialog({
             <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
               We&rsquo;ll email{" "}
               <span className="font-medium text-foreground">{email.trim() || "the user"}</span>{" "}
-              a secure link to set their own password and sign in — no password is sent in the email.
+              a secure link to set their own password and sign in. No password is sent in the email.
             </div>
           )}
 

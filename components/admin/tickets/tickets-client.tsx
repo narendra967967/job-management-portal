@@ -453,7 +453,6 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
         <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-14 text-center">
           <LifeBuoy className="size-6 text-muted-foreground" aria-hidden />
           <p className="mt-3 text-sm font-medium">No tickets</p>
-          <p className="mt-1 text-xs text-muted-foreground">Support messages from users show up here.</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">

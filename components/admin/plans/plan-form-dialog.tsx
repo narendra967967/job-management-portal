@@ -366,7 +366,7 @@ export function PlanFormDialog({
                   Default plan for new sign-ups
                   <span className="block text-xs text-muted-foreground">
                     New users (self sign-up and admin-created) land on this plan. Only one plan can be
-                    the default — setting this unsets any other. Registration is disabled when no default
+                    the default, so setting this unsets any other. Registration is disabled when no default
                     plan exists.
                   </span>
                 </span>

@@ -150,7 +150,7 @@ export function PackageEditor({
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">AI interviews in the package</h2>
               <InfoTip label="About interview types">
-                Each type is a level and a length. Every interview bought gives the buyer one credit, usable only for that exact level and length.
+                Each interview bought gives the buyer one credit, usable only for that exact level and length.
               </InfoTip>
             </div>
             {locked && (
