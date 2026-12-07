@@ -100,7 +100,6 @@ export function HistoryTable({ interviews }: { interviews: InterviewSummary[] })
             </span>
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight">Interview history</h1>
-              <p className="text-sm text-muted-foreground">Every interview you&apos;ve done, with its score and report.</p>
             </div>
           </div>
           <dl className="grid grid-cols-3 gap-2 rounded-xl border bg-white/70 p-2 text-center md:w-[26rem]">

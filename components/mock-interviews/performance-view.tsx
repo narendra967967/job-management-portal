@@ -221,7 +221,7 @@ export function PerformanceView({ interviews }: { interviews: InterviewSummary[]
               <h2 className="text-base font-semibold">Skill by skill</h2>
               <p className="text-xs text-muted-foreground">
                 Average of your last {recent.length} {recent.length === 1 ? "interview" : "interviews"}
-                {before.length ? `, compared with the ${before.length} before` : ""}
+                {before.length ? `, compared with the ${before.length} before` : ". Nothing earlier to compare yet."}
               </p>
             </div>
             <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -274,7 +274,6 @@ function Hero({ latest, first, count }: { latest?: number; first?: number; count
           </span>
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight">Performance</h1>
-            <p className="text-sm text-muted-foreground">How your scores are moving, skill by skill, across AI and interviewer reports.</p>
           </div>
         </div>
         {latest !== undefined && (
@@ -318,7 +317,7 @@ function Tile({ icon: Icon, tone, label, value }: { icon: LucideIcon; tone: keyo
 }
 
 function Delta({ value }: { value: number | null }) {
-  if (value === null) return <span className="text-[11px] text-muted-foreground">Not enough to compare yet</span>;
+  if (value === null) return <span aria-hidden />;
   const up = value > 0;
   const down = value < 0;
   const Icon = up ? ArrowUpRight : down ? ArrowDownRight : Minus;
