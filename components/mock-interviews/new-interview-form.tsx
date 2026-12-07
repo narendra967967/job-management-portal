@@ -402,9 +402,6 @@ export function NewInterviewForm({
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="text-xl font-semibold tracking-tight">{editing ? "Edit your booking" : "Set up your interview"}</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Tell the interviewer what you&apos;re preparing for. It plans its questions around your answers here.
-            </p>
           </div>
           <div className="w-full shrink-0 sm:w-44">
             <div className="flex items-baseline justify-between text-xs">
@@ -765,11 +762,6 @@ export function NewInterviewForm({
                   ariaLabel="Job description"
                 />
               )}
-              {jdMode === "general" && (
-                <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                  No specific job: the questions follow the role, industry and kind of interview you picked.
-                </p>
-              )}
               {err("jd")}
             </fieldset>
           </Step>
@@ -787,20 +779,15 @@ export function NewInterviewForm({
               />
               {topicLeadId && (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-2.5 sm:flex-row sm:items-center">
-                  <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                    {suggestNote || "Not sure what to practice? Get topics from this lead's job description."}
-                  </p>
+                  {/* The button says what it does; the note only reports a result. */}
+                  <p className="min-w-0 flex-1 text-xs text-muted-foreground">{suggestNote}</p>
                   <Button type="button" variant="outline" size="lg" disabled={suggesting} onClick={suggestTopics} className="shrink-0 bg-background">
                     {suggesting ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <WandSparkles className="size-4" aria-hidden />}
                     {suggesting ? "Suggesting…" : "Suggest topics from this job"}
                   </Button>
                 </div>
               )}
-              {topicMode === "all" ? (
-                <p className="text-xs text-muted-foreground">
-                  The interviewer spreads the questions across the whole role, the job description and your resume.
-                </p>
-              ) : (
+              {topicMode === "pick" && (
                 <>
                   <ChipInput
                     value={topics}
@@ -810,9 +797,7 @@ export function NewInterviewForm({
                     placeholder="Type a topic and press Enter"
                     ariaLabel="Topics to cover"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Type your own or tap a suggestion, up to {LIMITS.topics}. The interviewer makes sure each one comes up.
-                  </p>
+                  <p className="text-xs text-muted-foreground">Each one will come up.</p>
                 </>
               )}
             </div>
@@ -859,15 +844,15 @@ export function NewInterviewForm({
             </dl>
 
             <div className="space-y-3 p-4">
+              {/* Included on a plan: Cost already says "Included", so no line. */}
+              {(editing || !included || allowance.kind === "free") && (
               <p className="text-xs text-muted-foreground">
                 {editing ? (
                   "Already booked. Saving changes costs nothing."
                 ) : included ? (
                   allowance.kind === "free" ? (
                     "Uses your one free AI interview."
-                  ) : (
-                    `Uses 1 of the ${left} interviews left on your plan.`
-                  )
+                  ) : null
                 ) : credit ? (
                   <>
                     Uses 1 of your {credit.left} {credit.left === 1 ? "credit" : "credits"} for {credit.difficulty} · {credit.durationMin} min, from {credit.packageName}
@@ -884,6 +869,7 @@ export function NewInterviewForm({
                   </>
                 )}
               </p>
+              )}
 
               <ul className="space-y-1.5" aria-label="What's ready">
                 {checklist.map((c) => (
@@ -910,7 +896,7 @@ export function NewInterviewForm({
               </p>
               {otherCredits.length > 0 && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
-                  <p className="font-medium">Your AI interview credits are for:</p>
+                  <p className="font-medium">Use a credit instead:</p>
                   <ul className="mt-1.5 flex flex-wrap gap-1.5">
                     {otherCredits.map((c) => (
                       <li key={`${c.difficulty}-${c.durationMin}`}>
@@ -927,7 +913,6 @@ export function NewInterviewForm({
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1.5 text-muted-foreground">Pick one to use a credit instead of paying.</p>
                 </div>
               )}
               {!editing && !included && !credit && (

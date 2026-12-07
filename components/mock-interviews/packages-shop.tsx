@@ -200,7 +200,7 @@ function BoughtPackages({
         <h2 id="bought-packages" className="text-base font-semibold">
           Packages you&apos;ve bought
         </h2>
-        <span className="rounded-full bg-fuchsia-100 px-2.5 py-1 text-xs font-semibold text-fuchsia-800 tabular-nums">
+        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary tabular-nums">
           {left} {left === 1 ? "interview" : "interviews"} left
         </span>
       </div>
@@ -235,7 +235,7 @@ function BoughtCard({
       )}
     >
       <div className="flex items-start gap-3 p-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fuchsia-100 text-fuchsia-700">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <PackageOpen className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -264,7 +264,7 @@ function BoughtCard({
           </span>
         </div>
         <div
-          className="mt-1.5 h-2 overflow-hidden rounded-full bg-fuchsia-100"
+          className="mt-1.5 h-2 overflow-hidden rounded-full bg-primary/15"
           role="progressbar"
           aria-label={`${pkg.name}: ${pkg.left} of ${pkg.total} left`}
           aria-valuenow={leftPct}
@@ -272,7 +272,7 @@ function BoughtCard({
           aria-valuemax={100}
         >
           <div
-            className="h-full rounded-full bg-fuchsia-500"
+            className="h-full rounded-full bg-primary"
             style={{ width: `${leftPct}%` }}
           />
         </div>

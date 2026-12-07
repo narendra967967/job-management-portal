@@ -212,7 +212,7 @@ export function AiHome({
           {credits && (
             <Tile
               icon={PackageOpen}
-              tone="fuchsia"
+              tone="violet"
               label={`Package credits left, of ${credits.reduce((n, c) => n + c.total, 0)} bought`}
               value={credits.reduce((n, c) => n + c.left, 0)}
               active={pay === "pack"}
@@ -431,7 +431,7 @@ function CreditsCard({ credits: raw, mounted }: { credits: MyCredit[]; mounted: 
     <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="package-credits">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="package-credits" className="flex items-center gap-2 text-sm font-semibold">
-          <PackageOpen className="size-4 text-fuchsia-700" aria-hidden />
+          <PackageOpen className="size-4 text-primary" aria-hidden />
           Your package credits
         </h2>
         <span className="text-xs text-muted-foreground">Tap one to book</span>
@@ -451,7 +451,7 @@ function CreditsCard({ credits: raw, mounted }: { credits: MyCredit[]; mounted: 
               >
                 {soon && <AlarmClock className="size-3.5" aria-hidden />}
                 {typeLabel(c)}
-                <span className="rounded-full bg-fuchsia-100 px-1.5 text-[11px] font-semibold text-fuchsia-800 tabular-nums">{c.left}</span>
+                <span className="rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold text-primary tabular-nums">{c.left}</span>
               </Link>
             </li>
           );
@@ -566,7 +566,6 @@ const TILE_TONE = {
   amber: { icon: "bg-amber-100 text-amber-700", ring: "border-amber-400 ring-2 ring-amber-200" },
   emerald: { icon: "bg-emerald-100 text-emerald-700", ring: "border-emerald-400 ring-2 ring-emerald-200" },
   violet: { icon: "bg-violet-100 text-violet-700", ring: "border-violet-400 ring-2 ring-violet-200" },
-  fuchsia: { icon: "bg-fuchsia-100 text-fuchsia-700", ring: "border-fuchsia-400 ring-2 ring-fuchsia-200" },
 } as const;
 
 function Tile({
@@ -663,7 +662,7 @@ function PaidChip({ b }: { b: BookingRow }) {
   if (p.kind === "free") return <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Free interview</span>;
   if (p.kind === "credit") return <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800">Given back</span>;
   if (p.kind === "pack")
-    return <span className="inline-flex rounded-full bg-fuchsia-50 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-800">Package credit · {p.packageName}</span>;
+    return <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Package credit · {p.packageName}</span>;
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
       {rupees(p.final)}

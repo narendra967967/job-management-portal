@@ -244,7 +244,7 @@ function SidebarPromos() {
               "flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-sm transition-colors",
               active
                 ? "border-transparent bg-gradient-to-r from-primary to-[oklch(0.5_0.2_308)] text-primary-foreground shadow-sm"
-                : "border-primary/25 bg-gradient-to-r from-primary/10 via-violet-500/8 to-fuchsia-500/10 text-foreground hover:border-primary/50",
+                : "border-primary/25 bg-gradient-to-r from-primary/10 to-violet-500/8 text-foreground hover:border-primary/50",
             )}
           >
             <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", active ? "bg-white/20" : "bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm")}>
