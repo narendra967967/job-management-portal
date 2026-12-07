@@ -181,7 +181,7 @@ function PackagesTab({
   function exportSelected() {
     const chosen = packages.filter((p) => selection.isSelected(p.id));
     downloadCsv(
-      "interview-packages.csv",
+      "ai-interview-packages.csv",
       ["Package", "Status", "Contents", "Interviews", "Actual (INR)", "One by one (INR)", "Package price (INR)", "Discount %", "Margin %", "Validity days", "Popular", "Sold", "Revenue (INR)", "Credits unused"],
       chosen.map((p) => {
         const n = numbers.get(p.id)!;
@@ -222,13 +222,13 @@ function PackagesTab({
           <option value="needs">Needs a look</option>
         </select>
         <Link href="/jmp-admin/mock-interviews/packages/new" className={cn(buttonVariants(), "ml-auto h-11 sm:h-9")}>
-          <Plus className="size-4" /> New package
+          <Plus className="size-4" /> New AI interview package
         </Link>
       </div>
 
       {/* Counts that filter the list. Money is on Sales → Package purchases. */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <StatBox label="All packages" value={String(packages.length)} active={status === "all"} onClick={() => setStatus("all")} />
+        <StatBox label="All AI packages" value={String(packages.length)} active={status === "all"} onClick={() => setStatus("all")} />
         {PACKAGE_STATUSES.map((s) => (
           <StatBox key={s} label={PACKAGE_STATUS_LABELS[s]} value={count(s)} active={status === s} onClick={() => setStatus(status === s ? "all" : s)} />
         ))}
@@ -459,7 +459,7 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
   function exportSelected() {
     const chosen = purchases.filter((p) => selection.isSelected(p.id));
     downloadCsv(
-      `package-purchases-${range.from}-to-${range.to}.csv`,
+      `ai-package-purchases-${range.from}-to-${range.to}.csv`,
       ["Bought", "Name", "Email", "Package", "Contents", "Paid (INR)", "Source", "Credits used", "Credits total", "Expires", "Status", "Invoice", "Note"],
       chosen.map((p) => [
         p.purchasedAt,
@@ -734,16 +734,16 @@ function GiveCreditsDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Give interview credits</DialogTitle>
-          <DialogDescription>Free of charge, marked as added by admin.</DialogDescription>
+          <DialogTitle>Give AI interview credits</DialogTitle>
+          <DialogDescription>AI mock interviews only, free of charge, marked as added by admin.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Buyer's email" hint={tried && errors.email ? errors.email : undefined}>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 sm:h-9" placeholder="name@example.com" />
           </Field>
-          <Field label="Interviews to give" hint={tried && errors.pk ? errors.pk : "The same interviews as one of your packages."}>
+          <Field label="Interviews to give" hint={tried && errors.pk ? errors.pk : "The same AI interviews as one of your AI interview packages."}>
             <select className={cn(tableSelectCls, "h-11 w-full sm:h-9")} value={pkId} onChange={(e) => setPkId(e.target.value)}>
-              <option value="">Choose a package</option>
+              <option value="">Choose an AI interview package</option>
               {packages.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}: {contentsLabel(p.items)}

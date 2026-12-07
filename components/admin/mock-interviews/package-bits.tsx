@@ -35,7 +35,7 @@ export function SampleNote() {
   return (
     <p className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
       <FlaskConical className="size-4 shrink-0 text-amber-700" aria-hidden />
-      Sample packages and sales. Prices use your real interview rates; saving comes in the backend step.
+      Sample AI interview packages and sales. Prices use your real AI interview rates; saving comes in the backend step.
     </p>
   );
 }

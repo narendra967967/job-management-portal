@@ -1,4 +1,4 @@
-# Interview packages (buy AI mock interviews in bulk): spec
+# AI interview packages (buy AI mock interviews in bulk): spec
 
 Status: **owner's answers in, December 7, 2026.** Nothing is built. Decisions marked *owner* were made by
 the owner on December 7, 2026; the rest are recommendations in this spec. Section 5 records the answers to
@@ -10,8 +10,8 @@ level's per-minute rate Ã— the length, minus that level's discount (list Easy â‚
 minute; launch discounts 25%, 30%, 35%). Packages let a candidate pay once, up front, for several
 interviews at a better price, and give admin a way to sell bundles without guessing at the profit.
 
-Scope: **AI interviews only.** Expert interviews aren't built yet (Release 2); packages can grow to cover
-them later.
+Scope: **AI interviews only.** *owner* Packages are never for Expert interviews or Lead management, and every
+screen says so: they're called **AI interview packages** (menus, titles, buttons, buyer pages).
 
 ---
 

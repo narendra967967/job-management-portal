@@ -112,13 +112,13 @@ export function PackageEditor({
     done(next === "draft" ? "Draft saved" : "Changes saved");
   }
 
-  const title = mode === "edit" ? (initial?.name ?? "Package") : mode === "copy" ? "New package (copy)" : "New package";
+  const title = mode === "edit" ? (initial?.name ?? "Package") : mode === "copy" ? "New AI interview package (copy)" : "New AI interview package";
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <SampleNote />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={LIST} className={cn(buttonVariants({ variant: "ghost" }), "h-11 sm:h-9")}>
-          <ArrowLeft className="size-4" /> Packages
+          <ArrowLeft className="size-4" /> AI interview packages
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         <PackageStatusBadge status={status} />
@@ -149,7 +149,7 @@ export function PackageEditor({
 
           <section className={cardCls}>
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold">Interviews in the package</h2>
+              <h2 className="text-base font-semibold">AI interviews in the package</h2>
               <InfoTip label="About interview types">
                 Each type is a level and a length. Every interview bought gives the buyer one credit, usable only for that exact level and length.
               </InfoTip>
@@ -333,6 +333,7 @@ function BuyerPreview({
           </span>
         )}
       </div>
+      <p className="mt-0.5 text-[11px] font-medium tracking-wide text-primary uppercase">AI mock interviews</p>
       {description.trim() && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       <div className="mt-3 flex items-baseline gap-2">
         <span className="text-2xl font-semibold tabular-nums">{rupees(price)}</span>
@@ -341,7 +342,7 @@ function BuyerPreview({
       </div>
       <ContentsChips items={items} className="mt-3" />
       <p className="mt-3 text-xs text-muted-foreground">
-        {interviewCount(items)} interviews · use within {Number.isInteger(validityDays) && validityDays > 0 ? validityLabel(validityDays) : "…"} · no refunds
+        {interviewCount(items)} AI interviews · use within {Number.isInteger(validityDays) && validityDays > 0 ? validityLabel(validityDays) : "…"} · no refunds
       </p>
     </div>
   );

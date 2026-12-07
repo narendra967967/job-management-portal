@@ -86,7 +86,7 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/orders", label: "Orders & payments", icon: CreditCard },
       { href: "/jmp-admin/renewals", label: "Renewals", icon: CalendarClock },
       // Interview package sales; sample data until the backend step, so "soon" in production.
-      { href: "/jmp-admin/package-purchases", label: "Package purchases", icon: PackageCheck, soon: process.env.NODE_ENV === "production" },
+      { href: "/jmp-admin/package-purchases", label: "AI package purchases", icon: PackageCheck, soon: process.env.NODE_ENV === "production" },
       { label: "Revenue", icon: TrendingUp, soon: true },
       { label: "Coupons & discounts", icon: Ticket, soon: true },
     ],
@@ -108,7 +108,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/jmp-admin/mock-interviews/ai", label: "AI interviews", icon: Bot },
       // Interview packages run on sample data until their backend step, so production shows "soon".
-      { href: "/jmp-admin/mock-interviews/packages", label: "Packages", icon: Package, soon: process.env.NODE_ENV === "production" },
+      { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package, soon: process.env.NODE_ENV === "production" },
       { href: "/jmp-admin/mock-interviews/settings", label: "Module settings", icon: SlidersHorizontal },
       { label: "Interviewers", icon: UserRound, soon: true },
       { label: "Bookings", icon: CalendarCheck, soon: true },
@@ -148,8 +148,8 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/email-templates": "Email templates",
   "/jmp-admin/mock-interviews/ai": "AI interviews",
   "/jmp-admin/mock-interviews/settings": "Mock interviews settings",
-  "/jmp-admin/mock-interviews/packages": "Interview packages",
-  "/jmp-admin/package-purchases": "Package purchases",
+  "/jmp-admin/mock-interviews/packages": "AI interview packages",
+  "/jmp-admin/package-purchases": "AI interview package purchases",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";
@@ -296,7 +296,7 @@ export function AdminShell({
       : pathname.startsWith(KB_HREF)
         ? "Knowledge base"
         : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
-          ? "Interview package"
+          ? "AI interview package"
         : pathname.startsWith("/jmp-admin/broadcasts/")
           ? "Broadcast"
           : pathname.startsWith("/jmp-admin/email-templates/")

@@ -58,7 +58,7 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "rules", label: "Interview rules", icon: ListChecks },
   { id: "pricing", label: "Pricing", icon: IndianRupee },
   // Interview packages (docs/interview-packs/spec.md): sample until their backend step.
-  ...(process.env.NODE_ENV === "production" ? [] : [{ id: "packages" as const, label: "Packages", icon: Package }]),
+  ...(process.env.NODE_ENV === "production" ? [] : [{ id: "packages" as const, label: "AI interview packages", icon: Package }]),
   { id: "bookings", label: "Bookings", icon: CalendarClock },
   { id: "scoring", label: "Scoring", icon: Scale },
   { id: "prompts", label: "Prompts", icon: MessageSquareText },
@@ -382,9 +382,9 @@ function PackagesSettings() {
   return (
     <section className={cardCls}>
       <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold">Packages</h2>
+        <h2 className="text-base font-semibold">AI interview packages</h2>
         <InfoTip label="About package settings">
-          Used by the profit section and the guardrails when you build a package in Mock interviews → Packages. They don&apos;t change any price.
+          Used by the profit section and the guardrails when you build a package in Mock interviews → AI interview packages. Packages are for AI mock interviews only. They don&apos;t change any price.
         </InfoTip>
       </div>
       <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample screen: these values aren&apos;t saved until the backend step.</p>
