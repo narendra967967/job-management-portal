@@ -143,15 +143,9 @@ function PaymentsCard() {
 
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-4 md:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
-          <Receipt className="size-4 text-muted-foreground" aria-hidden />
-          Payments
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Paid in these dates: <span className="font-semibold text-foreground tabular-nums">₹{formatPaise(totalPaid)}</span>
-        </p>
-      </div>
+      <p className="text-xs text-muted-foreground">
+        Total paid: <span className="font-semibold text-foreground tabular-nums">₹{formatPaise(totalPaid)}</span>
+      </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["paid", "failed", "pending", "cancelled"] as PaymentStatus[]).map((s) => (
@@ -187,7 +181,8 @@ function PaymentsCard() {
             </option>
           ))}
         </select>
-        <div className="flex gap-2">
+        {/* Phones: the two dates split the row instead of running past the card. */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&_input]:w-full [&_input]:min-w-0 sm:[&_input]:w-[9.5rem] [&>label]:min-w-0">
           <DateRangeFields from={from} to={to} onFrom={setFrom} onTo={setTo} error={dateError} />
         </div>
       </div>
@@ -215,9 +210,6 @@ function PaymentsCard() {
         <div className="rounded-xl border border-dashed p-8 text-center">
           <Receipt className="mx-auto size-8 text-primary/60" aria-hidden />
           <p className="mt-2 text-sm font-medium">{all.length === 0 ? "No payments yet" : "No payments match these filters"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {all.length === 0 ? "When you buy a plan or an AI mock interview, it shows up here with its invoice." : "Try a wider date range, or clear the filters."}
-          </p>
         </div>
       ) : (
         <TableBox minWidth={680}>
