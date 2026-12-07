@@ -7,7 +7,7 @@ import { useState } from "react";
 import { AlertTriangle, Ban, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { InfoTip } from "@/components/ui/info-tip";
-import { DIFFICULTIES, rupees } from "@/lib/mock-interviews/model";
+import { DIFFICULTIES, rupees, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_STATUS_LABELS,
   margin,
@@ -59,10 +59,16 @@ export function ContentsChips({ items, className }: { items: PackageItem[]; clas
 }
 
 /** The three prices side by side (P7). */
-export function PriceTrio({ prices, discountPercent }: { prices: PackagePrices; discountPercent: number }) {
+export function PriceTrio({ prices, discountPercent, levelDiscounts }: { prices: PackagePrices; discountPercent: number; levelDiscounts: string }) {
   const boxes = [
     { n: 1, label: "Actual price", value: prices.actual, note: "List rate × minutes for every interview, added up." },
-    { n: 2, label: "One by one", value: prices.oneByOne, note: "What booking them one at a time costs today, with each level's current discount." },
+    {
+      n: 2,
+      label: "One by one",
+      value: prices.oneByOne,
+      note: "What booking them one at a time costs today, with each level's discount from Module settings → Pricing.",
+      sub: levelDiscounts,
+    },
     { n: 3, label: "Package price", value: prices.package, note: `Actual price less ${discountPercent || 0}%, rounded to the rupee. This is what the buyer pays.` },
   ];
   return (
@@ -75,10 +81,21 @@ export function PriceTrio({ prices, discountPercent }: { prices: PackagePrices; 
             <InfoTip label={`About ${b.label}`}>{b.note}</InfoTip>
           </p>
           <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", b.n === 3 && "text-primary")}>{rupees(b.value)}</p>
+          {b.sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{b.sub}</p>}
         </div>
       ))}
     </div>
   );
+}
+
+/** "Medium 30% off, Hard 35% off", or why one by one equals the actual price. */
+export function levelDiscountNote(items: PackageItem[], pricing: PricingByDifficulty): string {
+  const used = DIFFICULTIES.filter((d) => items.some((it) => it.difficulty === d));
+  const on = used.filter((d) => pricing[d].discountOn && pricing[d].discountPercent > 0);
+  if (used.length === 0) return "";
+  if (on.length === 0) return "No level discount is on in Module settings → Pricing, so this equals the actual price.";
+  const parts = used.map((d) => (on.includes(d) ? `${d} ${pricing[d].discountPercent}% off` : `${d} no discount`));
+  return parts.join(", ");
 }
 
 /** Problems with the current numbers, beside them (P12, P13). */

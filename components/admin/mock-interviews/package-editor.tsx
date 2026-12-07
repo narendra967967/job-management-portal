@@ -14,7 +14,7 @@ import { toast } from "@/components/admin/ui/toast";
 import { tableSelectCls } from "@/components/admin/ui/data-table";
 import { Field, Toggle } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { CheckNotes, ContentsChips, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls } from "@/components/admin/mock-interviews/package-bits";
+import { CheckNotes, ContentsChips, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
 import { DIFFICULTIES, aiInterviewQuote, rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_LIMITS,
@@ -238,7 +238,7 @@ export function PackageEditor({
               </Field>
             </div>
             <div className="mt-3 space-y-3">
-              <PriceTrio prices={prices} discountPercent={Number.isFinite(discountNum) ? discountNum : 0} />
+              <PriceTrio prices={prices} discountPercent={Number.isFinite(discountNum) ? discountNum : 0} levelDiscounts={levelDiscountNote(items, pricing)} />
               <CheckNotes checks={checks} settings={settings} />
             </div>
           </section>
