@@ -5,7 +5,7 @@
 
 import { CalendarClock, Star } from "lucide-react";
 import { rupees } from "@/lib/mock-interviews/model";
-import { interviewCount, savingPercent, sortItems, typeLabel, validityLabel, type PackageItem } from "@/lib/mock-interviews/packages-model";
+import { interviewCount, savingPercent, sortItems, validityLabel, type PackageItem } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
 
 const LEVEL_TONE = {
@@ -61,11 +61,13 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
         {n} AI {n === 1 ? "interview" : "interviews"}, about {rupees(n ? Math.round(pkg.price / n / 100) * 100 : 0)} each
       </p>
 
-      <ul className="mt-4 space-y-1.5" aria-label="What's inside">
+      {/* The count sits right before what it counts ("2× Easy 15 min"), so it reads as one line. */}
+      <ul className="mt-4 divide-y rounded-xl border bg-muted/30" aria-label="What's inside">
         {items.map((it) => (
-          <li key={`${it.difficulty}-${it.durationMin}`} className="flex items-center justify-between gap-2 text-sm">
-            <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", LEVEL_TONE[it.difficulty])}>{typeLabel(it)}</span>
-            <span className="text-muted-foreground tabular-nums">× {it.count}</span>
+          <li key={`${it.difficulty}-${it.durationMin}`} className="flex items-center gap-2.5 px-3 py-2 text-sm">
+            <span className="w-7 shrink-0 font-semibold tabular-nums">{it.count}×</span>
+            <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", LEVEL_TONE[it.difficulty])}>{it.difficulty}</span>
+            <span>{it.durationMin} min</span>
           </li>
         ))}
       </ul>
