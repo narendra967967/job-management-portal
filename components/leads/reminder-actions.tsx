@@ -73,7 +73,7 @@ export function ReminderActions({ reminder }: { reminder: Reminder }) {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Resolve reminder"
-              title="Resolve — record outcome"
+              title="Resolve and record the outcome"
               className={`${iconBtn} hover:text-status-applied-foreground`}
             >
               <CheckCheck className="size-4" aria-hidden />

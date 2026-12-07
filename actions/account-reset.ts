@@ -85,7 +85,7 @@ export async function exportLeadsCsvAction(): Promise<{ filename: string; csv: s
     : [];
   const byLead = new Map<string, string[]>();
   for (const p of people) {
-    const s = [p.name, p.title, p.url].filter(Boolean).join(" — ");
+    const s = [p.name, p.title, p.url].filter(Boolean).join(" · ");
     byLead.set(p.leadId, [...(byLead.get(p.leadId) ?? []), s]);
   }
 
@@ -145,7 +145,7 @@ export async function resetLeadsAction(code: string): Promise<{ ok: true; delete
     });
   } catch (e) {
     console.error("[reset-leads] failed:", e instanceof Error ? e.message : e);
-    return { ok: false, error: "The reset didn't go through — nothing was deleted. Please try again." };
+    return { ok: false, error: "The reset didn't go through, so nothing was deleted. Please try again." };
   }
 
   // Confirmation email — best effort; the reset itself is done.

@@ -59,10 +59,10 @@ export async function submitSupportTicketAction(input: unknown): Promise<Result>
       .where(and(eq(supportTickets.userId, u.id), gt(supportTickets.createdAt, hourAgo))),
   ]);
   if (recent.length >= MAX_PER_HOUR) {
-    return { ok: false, error: "You've sent several requests recently — please wait a bit before sending more." };
+    return { ok: false, error: "You've sent several requests recently. Please wait a bit before sending more." };
   }
   if (open.length >= MAX_OPEN_PER_USER) {
-    return { ok: false, error: "You already have several open requests — we'll get back to you soon." };
+    return { ok: false, error: "You already have several open requests. We'll get back to you soon." };
   }
 
   const ticketId = await createSupportTicket({

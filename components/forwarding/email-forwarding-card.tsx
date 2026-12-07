@@ -182,7 +182,7 @@ export function EmailForwardingCard() {
         → <b>Add a forwarding address</b>, paste your address and click <b>Next</b> → <b>Proceed</b>.
       </Step>
       <Step {...stepProps(2)} title="Confirm it">
-        Gmail sends a confirmation to your Jobtiva address — a <b>Confirm forwarding</b> button appears{" "}
+        Gmail sends a confirmation to your Jobtiva address, and a <b>Confirm forwarding</b> button appears{" "}
         <b>at the top of this card</b> within a few seconds. Click it to approve. Leave the forwarding option
         itself on <b>Disable forwarding</b>; the filter below forwards only job alerts.
       </Step>
@@ -379,8 +379,8 @@ export function EmailForwardingCard() {
             </>
           }
         >
-          Some organizations block automatic forwarding. Forward an alert by hand to your address instead —
-          from the email you sign in with, or the Gmail you set forwarding up from — or use Add with AI on the
+          Some organizations block automatic forwarding. Forward an alert by hand to your address instead
+          (from the email you sign in with, or the Gmail you set forwarding up from), or use Add with AI on the
           Leads page.
         </InfoTip>
         <span className="ml-auto inline-flex items-center gap-1">

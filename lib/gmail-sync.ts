@@ -219,7 +219,7 @@ export async function runSyncForAllUsers(): Promise<
     return users.map(({ userId }) => ({
       userId,
       skipped: true,
-      result: { connected: true, fetched: 0, inserted: 0, renewed: 0, errors: 0, message: "Quiet hours — paused." },
+      result: { connected: true, fetched: 0, inserted: 0, renewed: 0, errors: 0, message: "Paused for quiet hours." },
     }));
   }
 

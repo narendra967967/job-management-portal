@@ -42,7 +42,7 @@ export default async function MaintenancePage() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">We’ll be right back</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
             {appName} is offline for a short spell of maintenance while we tidy a few things up.
-            It’ll be back shortly — thanks for your patience.
+            It’ll be back shortly. Thanks for your patience.
           </p>
 
           {supportEmail && (

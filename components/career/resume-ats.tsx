@@ -49,7 +49,7 @@ const BAR_CLS = {
 } as const;
 
 const LOCKED_COPY =
-  "Check how well each résumé would pass an applicant tracking system (ATS): keywords and skills for your target roles, standard sections, measurable impact and contact details — with specific fixes.";
+  "Check how well each résumé would pass an applicant tracking system (ATS): keywords and skills for your target roles, standard sections, measurable impact and contact details, with specific fixes.";
 
 export function ResumeAtsStrip({
   resumeId,
@@ -109,7 +109,7 @@ export function ResumeAtsStrip({
             className="inline-flex min-h-11 items-center gap-1 rounded-md px-1 font-medium text-primary hover:underline sm:min-h-8"
           >
             <Lock className="size-3.5" aria-hidden />
-            On higher plans — see what it does
+            On higher plans. See what it does
           </button>
         </div>
         {locked && <PremiumLockedDialog feature="Résumé ATS check" description={LOCKED_COPY} onClose={() => setLocked(false)} />}
@@ -128,7 +128,7 @@ export function ResumeAtsStrip({
     );
   }
   if (!hasText) {
-    return hint(<TriangleAlert className="size-3.5 shrink-0" aria-hidden />, "No résumé text yet — add it with the résumé-text button to check it.");
+    return hint(<TriangleAlert className="size-3.5 shrink-0" aria-hidden />, "No résumé text yet. Add it with the résumé-text button to check it.");
   }
 
   return (
@@ -140,7 +140,7 @@ export function ResumeAtsStrip({
           <button
             type="button"
             onClick={() => setDetails(true)}
-            aria-label={`ATS score ${check.result.score} out of 100 — view details`}
+            aria-label={`ATS score ${check.result.score} out of 100. View details`}
             className={cn(
               "inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold tabular-nums sm:min-h-7",
               TONE_CLS[atsTone(check.result.score)],
@@ -211,7 +211,7 @@ function AtsDetailsDialog({
           <DialogTitle>ATS score · {label}</DialogTitle>
           <DialogDescription>
             Checked {formatDateTime(check.checkedAt)} against your career profile.
-            {check.outdated && " Your résumé or profile changed since — re-check for an up-to-date score."}
+            {check.outdated && " Your résumé or profile changed since then. Re-check for an up-to-date score."}
           </DialogDescription>
         </DialogHeader>
 
@@ -222,10 +222,10 @@ function AtsDetailsDialog({
           </span>
           <p className="text-sm text-muted-foreground">
             {tone === "good"
-              ? "Strong — this résumé should parse and match well."
+              ? "Strong. This résumé should parse and match well."
               : tone === "fair"
-                ? "Decent — a few fixes below would lift it."
-                : "Needs work — start with the fixes below."}
+                ? "Decent. A few fixes below would lift it."
+                : "Needs work. Start with the fixes below."}
           </p>
         </div>
 

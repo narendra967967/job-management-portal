@@ -228,7 +228,7 @@ export async function structureContactAction(
     if (err instanceof SyntaxError) {
       return {
         ok: false,
-        error: "Couldn't parse that automatically — please fill the fields manually.",
+        error: "Couldn't parse that automatically. Please fill in the fields by hand.",
       };
     }
     return { ok: false, error: friendly(err) };
@@ -390,7 +390,7 @@ export async function scoreFitAction(
       return {
         ok: false,
         error:
-          "Couldn't read a score from the AI response — try again or adjust the score prompt.",
+          "Couldn't read a score from the AI response. Try again, or adjust the score prompt.",
       };
     }
     const { score, rationale } = parsedScore;
@@ -508,7 +508,7 @@ function extractFailure(err: unknown): { ok: false; error: string } {
     return {
       ok: false,
       error:
-        "Couldn't read structured details from that — try clearer text/image, or fill the form manually.",
+        "Couldn't read the details from that. Try clearer text or a clearer image, or fill in the form by hand.",
     };
   }
   return { ok: false, error: friendly(err) };
@@ -560,7 +560,7 @@ export async function extractLeadFromImageAction(
     return { ok: false, error: "Add an image to extract from." };
   }
   if (files.length > IMAGE_MAX_COUNT) {
-    return { ok: false, error: "That screenshot is too long — crop it to the job post." };
+    return { ok: false, error: "That screenshot is too long. Crop it to the job post." };
   }
   if (files.some((f) => !IMAGE_TYPES.includes(f.type))) {
     return { ok: false, error: "Use a PNG, JPEG, or WebP image." };

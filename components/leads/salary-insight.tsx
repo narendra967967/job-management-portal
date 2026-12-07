@@ -41,7 +41,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 
 const LOCKED_COPY =
-  "Get an AI estimate of what this job should pay — based on the role, location and your résumé — so you know what to ask for.";
+  "Get an AI estimate of what this job should pay, based on the role, location and your résumé, so you know what to ask for.";
 
 function money(n: number, currency: string): string {
   try {
@@ -85,9 +85,9 @@ const CONFIDENCE: Record<
 
 const SOURCE_TEXT: Record<MarketSource | "inferred", string> = {
   location: "from the job's location",
-  profile: "from your profile country — the job's location doesn't say",
-  mobile: "from your mobile number's country code — the job's location doesn't say",
-  default: "default — the job's location doesn't say and no country is set",
+  profile: "from your profile country, since the job's location doesn't say",
+  mobile: "from your mobile number's country code, since the job's location doesn't say",
+  default: "default, since the job's location doesn't say and no country is set",
   inferred: "inferred by the AI (older estimate)",
 };
 
@@ -135,7 +135,7 @@ function MarketNote({ lead, insight }: { lead: JobLead; insight: SalaryInsight |
           How is the market chosen?
         </summary>
         <ol className="mt-1 list-decimal space-y-0.5 pl-4">
-          <li>The job&apos;s location — a country, city or region like “Remote (EU)”.</li>
+          <li>The job&apos;s location: a country, city or region like “Remote (EU)”.</li>
           <li>If that doesn&apos;t say, the country in your profile.</li>
           <li>Otherwise, your mobile number&apos;s country code.</li>
           <li>If none of these is available, India.</li>
@@ -298,7 +298,7 @@ export function SalaryInsightView({ insight }: { insight: SalaryInsight }) {
           AI estimate
           {insight.basis.resumeLabel ? ` using your résumé “${insight.basis.resumeLabel}”` : ""}
           {mounted ? ` · ${formatDateTime(insight.generatedAt)}` : ""}. Based on the model&apos;s
-          general knowledge — not live salary data. Use it as a starting point and check current
+          general knowledge, not live salary data. Use it as a starting point and check current
           listings.
         </span>
       </p>

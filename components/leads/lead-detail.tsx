@@ -293,7 +293,7 @@ export function LeadDetailContent({
                 <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <div className="min-w-0 text-sm">
                   <p className="font-semibold">
-                    Closed — {CLOSE_OUTCOME_LABELS[closeOutcome]}
+                    Closed · {CLOSE_OUTCOME_LABELS[closeOutcome]}
                   </p>
                   <p className="text-xs opacity-80">
                     Reopen it from the status menu if you need to work it again.
@@ -795,7 +795,7 @@ function RemindersTab({ leadId }: { leadId: string }) {
       <EmptyState
         icon={<Clock className="size-5" aria-hidden />}
         title="No reminders"
-        body="One is scheduled automatically when you mark a message sent — or add one via the actions menu (⋯)."
+        body="One is scheduled automatically when you mark a message sent, or add one from the actions menu (⋯)."
       />
     );
   }

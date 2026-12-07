@@ -51,7 +51,7 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
         <h2 className="mt-4 text-base font-semibold">Check your email</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">
           We sent a verification link to <span className="font-medium text-foreground">{email}</span>.
-          Click it to activate your account — it expires in 1 hour.
+          Click it to activate your account. It expires in 1 hour.
         </p>
         <Link href="/login" className="mt-5 text-sm font-medium text-primary hover:underline">
           Back to sign in

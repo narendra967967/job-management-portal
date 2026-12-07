@@ -540,7 +540,7 @@ export async function createLeadAction(input: {
     if (isUniqueViolation(e)) {
       return {
         ok: false,
-        error: "This job is already in your leads — search for it on the Leads page.",
+        error: "This job is already in your leads. Search for it on the Leads page.",
       };
     }
     console.error("[leads] create failed:", e instanceof Error ? e.message : e);
@@ -748,7 +748,7 @@ export async function markSentAction(input: {
       userId,
       jobId: data.leadId,
       reminderId: rem.id,
-      title: `Follow up — ${lead?.company ?? "lead"}`,
+      title: `Follow up: ${lead?.company ?? "lead"}`,
       kind: "follow-up",
       dueDate: dueDay,
       status: "open",
@@ -817,7 +817,7 @@ export async function addReminderManualAction(input: {
       userId,
       jobId: data.leadId,
       reminderId: rem.id,
-      title: data.label || `Follow up — ${lead?.company ?? "lead"}`,
+      title: data.label || `Follow up: ${lead?.company ?? "lead"}`,
       kind: "follow-up",
       dueDate: localDay(data.dueDate, data.timeZone), // task board is day-granular
       status: "open",
@@ -931,7 +931,7 @@ async function scheduleNextFollowUp(
     userId,
     jobId: rem.leadId,
     reminderId: created.id,
-    title: `Follow up #${number} — ${lead.company}`,
+    title: `Follow up #${number}: ${lead.company}`,
     kind: "follow-up",
     dueDate: localDay(due, timeZone),
     status: "open",

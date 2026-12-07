@@ -13,7 +13,7 @@ export function CareerProfileNotice({ percent }: { percent: number }) {
       <Briefcase className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-medium">Career profile {percent}% complete</span>
-        <span className="hidden sm:inline"> — finish it for sharper fit scores and drafts.</span>
+        <span className="hidden sm:inline">. Finish it for sharper fit scores and drafts.</span>
       </span>
       <span className="inline-flex shrink-0 items-center gap-1 font-medium">
         Complete

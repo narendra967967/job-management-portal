@@ -113,7 +113,7 @@ function renderText(opts: AppEmailOptions, appName: string): string {
     parts.push(opts.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
   }
   if (opts.button) parts.push(`${opts.button.label}: ${opts.button.url}`);
-  parts.push(`— ${appName}`);
+  parts.push(appName);
   return parts.filter(Boolean).join("\n\n");
 }
 

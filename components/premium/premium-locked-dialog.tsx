@@ -44,7 +44,7 @@ export function PremiumLockedDialog({
               onClose();
               openSupport({
                 category: "billing",
-                subject: `Upgrade request — ${feature}`,
+                subject: `Upgrade request: ${feature}`,
                 message: `<p>I'd like to upgrade my plan to use ${feature}. Please help me move to a plan that includes it.</p>`,
                 source: "plan",
               });

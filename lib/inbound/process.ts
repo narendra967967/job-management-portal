@@ -181,7 +181,7 @@ export async function processInbound(raw: Buffer, recipient: string): Promise<Sm
         gmailCodeAt: new Date(),
       })
       .where(eq(addressesT.userId, userId));
-    const how = confirm ? "link/code found" : `email shown only — ${describeConfirmationEmail(parsed)}`;
+    const how = confirm ? "link/code found" : `email shown only: ${describeConfirmationEmail(parsed)}`;
     await log({ userId, status: "gmail_code", reason: `Gmail confirmation shown to user (${how})`, fromAddress: from, fromDomain, signingDomain: vouched, sizeBytes: raw.length, messageId });
     return { code: 250, message: "Accepted" };
   }

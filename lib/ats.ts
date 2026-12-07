@@ -58,7 +58,7 @@ function checkSections(lines: string[]): CodeCheck {
   return {
     score,
     fixes: missing.length
-      ? [`Add a clearly titled ${missing.join(", ")} section${missing.length > 1 ? "s" : ""} — ATS parsers look for standard headings.`]
+      ? [`Add a clearly titled ${missing.join(", ")} section${missing.length > 1 ? "s" : ""}. ATS parsers look for standard headings.`]
       : [],
   };
 }
@@ -87,7 +87,7 @@ function checkImpact(lines: string[]): CodeCheck {
     score,
     fixes:
       quantified < 6
-        ? [`Quantify more achievements (found ${quantified}) — add numbers like %, revenue, users or team size.`]
+        ? [`Quantify more achievements (found ${quantified}). Add numbers like %, revenue, users or team size.`]
         : [],
   };
 }
@@ -97,12 +97,12 @@ function checkLength(words: number): CodeCheck {
   if (words < 400) {
     return {
       score: words >= 300 ? 75 : words >= 200 ? 50 : 25,
-      fixes: ["Your résumé is short — expand your recent roles with achievements and skills."],
+      fixes: ["Your résumé is short. Expand your recent roles with achievements and skills."],
     };
   }
   return {
     score: words <= 1200 ? 75 : words <= 1600 ? 50 : 25,
-    fixes: ["Your résumé is long — trim older roles and keep it to 1–2 pages."],
+    fixes: ["Your résumé is long. Trim older roles and keep it to 1–2 pages."],
   };
 }
 

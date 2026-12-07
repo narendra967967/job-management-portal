@@ -66,7 +66,7 @@ export async function signUpAction(input: unknown): Promise<Result> {
   const h = await headers();
   const ip = (h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop() ?? "unknown").trim();
   if (rateLimited(ip)) {
-    return { ok: false, error: "Too many sign-ups from here — please try again later." };
+    return { ok: false, error: "Too many sign-ups from here. Please try again later." };
   }
 
   // reCAPTCHA (no-op while it's switched off in admin Settings → Security).

@@ -129,7 +129,7 @@ export async function runLeadPurge(): Promise<PurgeRunResult> {
     await createNotification(userId, {
       type: "lead-purge",
       title: "Old leads cleared",
-      body: `${total} old lead${total === 1 ? "" : "s"} removed (${breakdown}) as part of routine database cleanup. Preset policy: leads marked ${policyStatuses} with no activity for ${days}+ days are removed automatically — no action needed.`,
+      body: `${total} old lead${total === 1 ? "" : "s"} removed (${breakdown}) as part of routine database cleanup. Preset policy: leads marked ${policyStatuses} with no activity for ${days}+ days are removed automatically. No action needed.`,
     });
 
     const notified = await emailUser(userId, counts, total, days, statuses);

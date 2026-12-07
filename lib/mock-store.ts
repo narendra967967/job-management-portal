@@ -789,7 +789,7 @@ export async function setReminderOutcome(id: string, outcome: ReminderOutcome) {
       isJobOpen(lead.status) &&
       OPEN_LEAD_STATUSES.indexOf(lead.status) < OPEN_LEAD_STATUSES.indexOf("interview")
     ) {
-      toast.info("Got a reply — move to Interview?", `${lead.title} · ${lead.company}`, {
+      toast.info("Got a reply. Move to Interview?", `${lead.title} · ${lead.company}`, {
         label: "Move to Interview",
         onClick: () => void setLeadStatus(lead.id, "interview"),
       });
@@ -1221,7 +1221,7 @@ export function useLeadTimeline(leadId: string): TimelineEvent[] {
       id: `contact-${c.id}`,
       kind: "contact-added",
       date: c.addedAt,
-      title: `Contact added — ${c.name}`,
+      title: `Contact added: ${c.name}`,
       detail: c.title || undefined,
     });
   }
@@ -1355,7 +1355,7 @@ function nudgeMessage(status: LeadStatus): string {
   if (status === "interview") return "Prepare, then log how the interview went";
   if (status === "applied") return "Follow up or close this lead";
   if (status === "shortlisted") return "Decide next step or close";
-  return "Review — add a contact, or discard";
+  return "Review: add a contact, or discard";
 }
 
 export function useTodos(): TodoGroups {

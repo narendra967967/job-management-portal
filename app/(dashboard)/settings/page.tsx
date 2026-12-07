@@ -856,7 +856,7 @@ function GoogleCard() {
           {paused && (
             <p className="text-xs text-status-shortlisted-foreground">
               Syncing is paused{mounted && syncStatus.pausedAt ? ` since ${formatDateTime(syncStatus.pausedAt)}` : ""}. Your
-              Google account stays connected — no new job alerts are fetched until you resume.
+              Google account stays connected, but no new job alerts are fetched until you resume.
             </p>
           )}
           {syncMsg && (
@@ -872,7 +872,7 @@ function GoogleCard() {
           <p className="mt-2 text-[11px] text-muted-foreground">
             {google.configured
               ? "Grants read-only Gmail access so Jobtiva can fetch your LinkedIn job alerts."
-              : "Gmail connection isn’t available yet — an administrator needs to configure Google access for this workspace."}
+              : "Gmail connection isn’t available yet. An administrator needs to configure Google access for this workspace."}
           </p>
         </div>
       )}
@@ -904,7 +904,7 @@ function GoogleCard() {
               <span className="text-[11px] text-destructive">{sendersError}</span>
             ) : (
               <span className="text-[11px] text-muted-foreground">
-                Required — at least one sender, or a Gmail label below.
+                Required: at least one sender, or a Gmail label below.
               </span>
             )}
           </Field>
@@ -1406,7 +1406,7 @@ function FollowUpsCard() {
             label="Update status automatically"
           />
           <span className="block text-[11px] text-muted-foreground">
-            Moves a job forward from what you do — e.g. adding a contact →
+            Moves a job forward from what you do, e.g. adding a contact →
             Shortlisted, sending cold outreach → Applied. Never moves backwards,
             and you can always undo.
           </span>
@@ -1986,7 +1986,7 @@ function ResumesCard() {
                   value={pendingName}
                   onChange={(e) => setPendingName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && confirmUpload()}
-                  placeholder="e.g. PM — Fintech"
+                  placeholder="e.g. PM, Fintech"
                   autoFocus
                 />
                 {nameError && (
@@ -2026,7 +2026,7 @@ function ResumesCard() {
             <DialogTitle>Résumé text</DialogTitle>
             <DialogDescription>
               Paste the plain text of this résumé. It&apos;s used only to score
-              how well leads fit — nothing is sent anywhere until you press
+              how well leads fit. Nothing is sent anywhere until you press
               Calculate/Rescore on a lead.
             </DialogDescription>
           </DialogHeader>

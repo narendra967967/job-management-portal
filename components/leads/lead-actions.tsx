@@ -563,7 +563,7 @@ function AddReminderDialog({
         <Field label="Link to a sent message (optional)">
           <Select
             items={{
-              none: "None — standalone reminder",
+              none: "None (standalone reminder)",
               ...Object.fromEntries(
                 messages.map((m) => [
                   m.id,
@@ -578,7 +578,7 @@ function AddReminderDialog({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">None — standalone reminder</SelectItem>
+              <SelectItem value="none">None (standalone reminder)</SelectItem>
               {messages.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {OUTREACH_KIND_LABELS[m.kind]} · {m.channel}
@@ -844,7 +844,7 @@ function DraftOutreachDialog({
               />
               <p className="mt-2 flex items-start gap-1.5 text-xs text-ai">
                 <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                Jobtiva never sends for you — copy the final text, send it yourself,
+                Jobtiva never sends for you. Copy the final text, send it yourself,
                 then mark it sent to start the follow-up clock.
               </p>
             </div>

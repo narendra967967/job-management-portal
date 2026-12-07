@@ -320,7 +320,7 @@ export function LeadCoreFields({
         <MarkdownEditor
           value={value.jdText}
           onChange={(v) => onChange({ jdText: v })}
-          placeholder="Paste the full job description (optional — you can add it later)…"
+          placeholder="Paste the full job description (optional, you can add it later)…"
           className="min-h-28"
           ariaLabel="Job description"
         />
@@ -671,7 +671,7 @@ function AiExtractPanel({
     } catch {
       toast.error(
         "Clipboard blocked",
-        "Your browser blocked clipboard access — press Ctrl/Cmd+V instead.",
+        "Your browser blocked clipboard access. Press Ctrl/Cmd+V instead.",
       );
     }
   }

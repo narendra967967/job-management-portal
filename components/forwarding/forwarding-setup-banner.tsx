@@ -27,7 +27,7 @@ export function ForwardingSetupBanner() {
         <p className="text-xs text-muted-foreground">
           {midway
             ? "One more step in Gmail and your job alerts will start arriving here."
-            : "Forward your job alerts from Gmail to your private Jobtiva address — a 2-minute, one-time setup."}
+            : "Forward your job alerts from Gmail to your private Jobtiva address. It's a 2-minute, one-time setup."}
         </p>
       </div>
       <Link

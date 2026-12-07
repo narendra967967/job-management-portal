@@ -118,7 +118,7 @@ function ResetExplainDialog({
 
   const n = (v: number | undefined) => (summary ? String(v) : "…");
   const goes = [
-    `${n(summary?.leads)} leads — with their job descriptions, AI summaries, salary insights and fit scores`,
+    `${n(summary?.leads)} leads, with their job descriptions, AI summaries, salary insights and fit scores`,
     `${n(summary?.contacts)} contacts`,
     `${n(summary?.outreach)} outreach drafts and messages`,
     `${n(summary?.reminders)} reminders and ${n(summary?.tasks)} to-dos`,
@@ -139,7 +139,7 @@ function ResetExplainDialog({
         <DialogHeader>
           <DialogTitle>Reset all your leads?</DialogTitle>
           <DialogDescription>
-            This deletes every lead and everything attached to it — for good. It&apos;s a clean slate
+            This deletes every lead and everything attached to it, for good. It&apos;s a clean slate
             for a new job search. It can&apos;t be undone.
           </DialogDescription>
         </DialogHeader>
@@ -154,8 +154,8 @@ function ResetExplainDialog({
             </ul>
             <h3 className="mt-3 font-medium">When it doesn&apos;t</h3>
             <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
-              <li>To tidy up a few leads — archive or delete those instead.</li>
-              <li>If you may need the history later — download a backup first.</li>
+              <li>To tidy up a few leads: archive or delete those instead.</li>
+              <li>If you may need the history later: download a backup first.</li>
             </ul>
           </div>
 
@@ -488,7 +488,7 @@ function DeleteAccountDialog({
                 "All leads, contacts, outreach, reminders and to-dos",
                 "Résumés, profile and career profile",
                 "Settings, AI prompts, email forwarding address and Gmail connection",
-                "Your login — you won't be able to sign in again",
+                "Your login, so you won't be able to sign in again",
               ].map((g) => (
                 <li key={g} className="flex gap-1.5">
                   <XCircle className="mt-px size-3.5 shrink-0 text-destructive" aria-hidden />
@@ -499,7 +499,7 @@ function DeleteAccountDialog({
             <div className="rounded-xl border bg-white/50 p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">Before you go</p>
               <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                <li>Only want a clean start? Use Reset leads instead — your account stays.</li>
+                <li>Only want a clean start? Use Reset leads instead; your account stays.</li>
                 <li>Want to keep your leads? Download them first from Reset leads.</li>
                 <li>Your request goes to our team; you can keep using your account and cancel until it&apos;s done.</li>
               </ul>

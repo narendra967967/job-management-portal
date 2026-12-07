@@ -605,7 +605,7 @@ function SummarySection({ profile, onSaved }: SectionProps) {
       id="summary"
       title="Professional summary"
       required
-      tip={<>A few lines on who you are, what you deliver and your strongest results. Recruiters skim this first — aim for {SUMMARY_TIP}+ characters.</>}
+      tip={<>A few lines on who you are, what you deliver and your strongest results. Recruiters skim this first, so aim for {SUMMARY_TIP}+ characters.</>}
       dirty={s.dirty}
       busy={s.busy}
       error={s.error}
@@ -620,7 +620,7 @@ function SummarySection({ profile, onSaved }: SectionProps) {
       />
       <p className="flex items-center justify-between gap-2 text-xs">
         <span className="text-muted-foreground">
-          {n < SUMMARY_MIN ? `At least ${SUMMARY_MIN} characters needed` : n < SUMMARY_TIP ? `Good — ${SUMMARY_TIP}+ is even better` : "Great length"}
+          {n < SUMMARY_MIN ? `At least ${SUMMARY_MIN} characters needed` : n < SUMMARY_TIP ? `Good. ${SUMMARY_TIP}+ is even better` : "Great length"}
         </span>
         <span className={cn("font-medium tabular-nums", n >= SUMMARY_TIP ? "text-status-applied-foreground" : n >= SUMMARY_MIN ? "text-foreground" : "text-muted-foreground")}>
           {n}
@@ -682,7 +682,7 @@ function ExperienceSection({ profile, onSaved }: SectionProps) {
       id="experience"
       title="Work experience"
       required
-      tip="Your relevant roles from the last 10 years, most recent first. Note achievements as bullets — “Achieved X by doing Y”. It doesn't need to be perfect."
+      tip="Your relevant roles from the last 10 years, most recent first. Note achievements as bullets, like “Achieved X by doing Y”. It doesn't need to be perfect."
       dirty={s.dirty}
       busy={s.busy}
       error={s.error}
@@ -828,7 +828,7 @@ function EducationSection({ profile, onSaved }: SectionProps) {
               <Field label="End year (or expected)">
                 <Choice ariaLabel="End year" placeholder="Year" options={YEAR_OPTIONS} value={e.endYear ? String(e.endYear) : ""} onChange={(v) => set(i, { endYear: v ? Number(v) : null })} />
               </Field>
-              <Field label="Grade" tip="Optional — e.g. 8.2 CGPA, 72%, First class.">
+              <Field label="Grade" tip="Optional. For example 8.2 CGPA, 72% or First class.">
                 <Input className={FIELD_CLS} value={e.grade} maxLength={40} onChange={(ev) => set(i, { grade: ev.target.value })} />
               </Field>
             </div>
@@ -939,7 +939,7 @@ function EligibilitySection({ profile, onSaved }: SectionProps) {
       <Field label="Countries you're eligible to work in" tip="Where you already have the legal right to work.">
         <ChipInput ariaLabel="Countries you're eligible to work in" value={s.v.workCountries} onChange={(v) => s.patch({ workCountries: v })} suggestions={COUNTRY_OPTIONS} suggestWhileTypingOnly max={LIMITS.countries} placeholder="Type a country" />
       </Field>
-      <Field label="Will you now or in the future need visa sponsorship?" tip="A common screening question on job applications — answer it the way you would there.">
+      <Field label="Will you now or in the future need visa sponsorship?" tip="A common screening question on job applications. Answer it the way you would there.">
         <YesNo ariaLabel="Needs visa sponsorship" value={s.v.needsSponsorship} onChange={(v) => s.patch({ needsSponsorship: v })} />
       </Field>
       {s.v.needsSponsorship === true && (
@@ -1066,7 +1066,7 @@ function OptionalSection({ profile, onSaved }: SectionProps) {
     <SectionCard
       id="optional"
       title="Optional questions"
-      tip="Some applications ask these for equal-opportunity reporting. Answering is optional — they're kept private, never sent to AI and never used to score you."
+      tip="Some applications ask these for equal-opportunity reporting. Answering is optional. They're kept private, never sent to AI and never used to score you."
       dirty={s.dirty}
       busy={s.busy}
       error={s.error}

@@ -85,7 +85,7 @@ export async function requestReactivationAction(input: unknown): Promise<{ ok: b
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (msg === SMTP_NOT_CONFIGURED) {
-      return { ok: false, error: "Email isn't set up yet — please reach the admin another way." };
+      return { ok: false, error: "Email isn't set up yet. Please reach the admin another way." };
     }
     return { ok: false, error: "Couldn't send right now. Please try again later." };
   }
