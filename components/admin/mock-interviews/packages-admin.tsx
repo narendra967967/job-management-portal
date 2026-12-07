@@ -123,7 +123,8 @@ function PackagesTab({
   const router = useRouter();
   const sp = useInitialQuery();
   const [query, setQuery] = useState(sp.get("q") ?? "");
-  const [status, setStatus] = useState<"all" | PackageStatus>(() => pick(sp.get("status"), ["all", ...PACKAGE_STATUSES], "all"));
+  // "needs" = active packages whose numbers went wrong since they were saved (P14).
+  const [status, setStatus] = useState<"all" | "needs" | PackageStatus>(() => pick(sp.get("status"), ["all", "needs", ...PACKAGE_STATUSES], "all"));
   const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; destructive?: boolean; run: () => void } | null>(null);
   useQuerySync({ q: query.trim(), status }, { status: "all" });
 
@@ -141,25 +142,20 @@ function PackagesTab({
     [packages, pricing, basis, settings],
   );
 
+  const needsLook = (p: InterviewPackage) => p.status === "active" && Object.values(numbers.get(p.id)!.checks).some(Boolean);
+  const flagged = packages.filter(needsLook).length;
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return packages
-      .filter((p) => (status === "all" || p.status === status) && (!needle || [p.name, p.description, contentsLabel(p.items)].some((v) => v.toLowerCase().includes(needle))))
+      .filter((p) => (status === "all" || (status === "needs" ? needsLook(p) : p.status === status)) && (!needle || [p.name, p.description, contentsLabel(p.items)].some((v) => v.toLowerCase().includes(needle))))
       .sort((a, b) => PACKAGE_STATUSES.indexOf(a.status) - PACKAGE_STATUSES.indexOf(b.status) || a.sortOrder - b.sortOrder);
-  }, [packages, query, status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packages, query, status, numbers]);
 
   const selection = useRowSelection(filtered.map((p) => p.id));
   const paging = usePagination(filtered, `${query}|${status}`);
   const count = (s: PackageStatus) => String(packages.filter((p) => p.status === s).length);
-  const totals = useMemo(
-    () => ({
-      revenue: packages.reduce((n, p) => n + p.revenuePaise, 0),
-      sold: packages.reduce((n, p) => n + p.sold, 0),
-      unused: packages.reduce((n, p) => n + p.creditsUnused, 0),
-      flagged: packages.filter((p) => p.status === "active" && Object.values(numbers.get(p.id)!.checks).some(Boolean)).length,
-    }),
-    [packages, numbers],
-  );
 
   const update = (ids: string[], patch: Partial<InterviewPackage>) => {
     setPackages((cur) => cur.map((p) => (ids.includes(p.id) ? { ...p, ...patch } : p)));
@@ -223,28 +219,25 @@ function PackagesTab({
               {PACKAGE_STATUS_LABELS[s]}
             </option>
           ))}
+          <option value="needs">Needs a look</option>
         </select>
         <Link href="/jmp-admin/mock-interviews/packages/new" className={cn(buttonVariants(), "ml-auto h-11 sm:h-9")}>
           <Plus className="size-4" /> New package
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Counts that filter the list. Money is on Sales → Package purchases. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <StatBox label="All packages" value={String(packages.length)} active={status === "all"} onClick={() => setStatus("all")} />
         {PACKAGE_STATUSES.map((s) => (
           <StatBox key={s} label={PACKAGE_STATUS_LABELS[s]} value={count(s)} active={status === s} onClick={() => setStatus(status === s ? "all" : s)} />
         ))}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Money label="Revenue from packages" value={rupees(totals.revenue)} tone="text-emerald-700" />
-        <Money label="Packages sold" value={totals.sold.toLocaleString("en-IN")} />
-        <Money label="Credits not used yet" value={totals.unused.toLocaleString("en-IN")} note="Interviews bought in packages that haven't been taken and haven't expired." />
-        <Money
-          label="Active, needing a look"
-          value={String(totals.flagged)}
-          tone={totals.flagged ? "text-amber-700" : undefined}
-          note="Active packages whose price no longer covers cost, is under your minimum margin, or now costs more than booking one by one, because rates or costs changed since they were saved."
+        <StatBox
+          label="Needs a look"
+          value={String(flagged)}
+          active={status === "needs"}
+          onClick={() => setStatus(status === "needs" ? "all" : "needs")}
+          className={flagged ? "border-amber-400/60 [&_p:last-child]:text-amber-700" : undefined}
         />
       </div>
 
@@ -493,6 +486,14 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email, package or invoice" aria-label="Search purchases" className="h-9 pl-8" />
         </div>
+        <select aria-label="Status" className={tableSelectCls} value={state} onChange={(e) => setState(e.target.value as typeof state)}>
+          <option value="all">All statuses</option>
+          {PURCHASE_STATES.map((st) => (
+            <option key={st} value={st}>
+              {PURCHASE_STATE[st].label}
+            </option>
+          ))}
+        </select>
         <select aria-label="Bought how" className={tableSelectCls} value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
           <option value="all">Paid and added</option>
           <option value="paid">Paid</option>
@@ -504,13 +505,6 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
         </Button>
       </div>
       {rangeError && <p className="-mt-2 text-xs text-destructive">{rangeError}</p>}
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <StatBox label="Purchases" value={String(inRange.length)} active={state === "all"} onClick={() => setState("all")} />
-        {PURCHASE_STATES.map((s) => (
-          <StatBox key={s} label={PURCHASE_STATE[s].label} value={String(inRange.filter((p) => stateOf(p, now) === s).length)} active={state === s} onClick={() => setState(state === s ? "all" : s)} />
-        ))}
-      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Money label="Paid" value={rupees(totals.revenue)} tone="text-emerald-700" />
