@@ -255,9 +255,6 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
-        <p className="hidden text-sm text-muted-foreground sm:block">
-          Manage your profile, resumes, and how job alerts reach you.
-        </p>
       </div>
 
       <div className="mt-5 lg:flex lg:gap-6">
@@ -379,9 +376,6 @@ function ProfileCard() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium">Profile</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Used to identify you and sign in.
-          </p>
         </div>
         {profile.plan && (
           <PlanBadge name={profile.plan.name} accent={profile.plan.accent} className="shrink-0" />
@@ -469,7 +463,7 @@ function ProfileCard() {
             title="Your login email can't be changed here"
           />
           <span className="text-[11px] text-muted-foreground">
-            Used to sign in — can&apos;t be changed here.
+            Can&apos;t be changed here.
           </span>
         </Field>
       </div>
@@ -564,7 +558,6 @@ function PlanDetailsCard() {
       <div className="flex items-start justify-between gap-3 border-b p-4 md:p-5">
         <div>
           <h2 className="text-sm font-medium">Your plan</h2>
-          <p className="text-xs text-muted-foreground">Your current plan and what&apos;s included.</p>
         </div>
         {/* Past payments and their invoices live on their own page. */}
         <Link
@@ -1126,7 +1119,7 @@ function IngestionIssuesCard() {
 
       {errors.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-          No issues — every alert parsed cleanly.
+          No issues. Every alert was read.
         </p>
       ) : (
         <ul className="mt-4 space-y-2">
@@ -1225,10 +1218,8 @@ function AiPromptsEditor() {
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">AI prompts</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Change how “Summarize with AI”, “Draft with AI” and fit scoring write. Leave a box
-        empty to use {"Jobtiva's"} prompt. Write instructions only; the job, your résumé and
-        the contact are added for you. Use <span className="font-medium">Compare</span> to see
-        your prompt and {"Jobtiva's"} side by side on one of your jobs before you save.
+        Leave a box empty to use {"Jobtiva's"} prompt. Write instructions only; the job, your
+        résumé and the contact are added for you.
       </p>
 
       <div className="mt-4 space-y-6">
@@ -1353,9 +1344,6 @@ function FollowUpsCard() {
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Follow-ups</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        How reminders are scheduled and when stalled leads get flagged.
-      </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field label="Reminder interval (days)">
           <Input
@@ -1457,8 +1445,7 @@ function LeadRulesCard() {
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Automatic cleanup</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Jobs fill up while leads sit untouched, so Jobtiva moves them on once a day. Each card
-        says why it moved and has an Undo button.
+        Runs once a day. Each moved card says why and has an Undo button.
       </p>
       <div className="mt-4 divide-y">
         <LeadRuleRow
@@ -1580,16 +1567,13 @@ function NotificationPrefsCard() {
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Notifications</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Messages from the Jobtiva team, in the app and by email.
-      </p>
       <div className="mt-4 divide-y">
         <div className="flex items-start gap-3 py-3 first:pt-0">
           <SettingSwitch checked={!optOut} onChange={(on) => setPromoOptOut(!on)} label="Promotional messages" />
           <div className="min-w-0">
             <p className="text-sm font-medium">Promotional messages</p>
             <p className="text-xs text-muted-foreground">
-              New features, tips and offers. Turning this off stops them in the app and by email.
+              New features, tips and offers, in the app and by email.
             </p>
           </div>
         </div>
@@ -1769,8 +1753,7 @@ function ResumesCard() {
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Resumes</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Upload PDF or Word (.docx) résumés. On upload the text is extracted and
-        stored for AI fit scoring — edit it any time with the{" "}
+        The text is read on upload for AI fit scoring. Edit it any time with the{" "}
         <ScrollText className="inline size-3" aria-hidden /> button.
       </p>
 
@@ -2103,9 +2086,6 @@ function HelpSupportCard() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium">Help &amp; support</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Have a question or hit a problem? Send us a message and the replies show up right here.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/guides" className={cn(buttonVariants({ variant: "outline" }), "min-h-11 sm:min-h-8")}>
@@ -2214,9 +2194,6 @@ function AccountCard() {
   return (
     <section className="rounded-2xl border bg-card p-4 md:p-5">
       <h2 className="text-sm font-medium">Account</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Change your password or sign out.
-      </p>
 
       <div className="mt-4 space-y-3">
         <Field label="Current password">

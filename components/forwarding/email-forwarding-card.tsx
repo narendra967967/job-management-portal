@@ -212,7 +212,6 @@ export function EmailForwardingCard() {
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-sm font-medium">Email forwarding</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">Your job alerts, straight into Leads.</p>
       </div>
       {/* Phones: pill under the switch, since "Waiting for first alert" is long. */}
       <div className="flex shrink-0 flex-col-reverse items-end sm:flex-row sm:items-center sm:gap-3">
@@ -257,11 +256,10 @@ export function EmailForwardingCard() {
         {header}
         <p className="mt-3 text-sm text-muted-foreground">
           New job alerts won&rsquo;t become leads while this is off, even ones you forward by hand. Your address
-          and Gmail setup are saved, so turning it back on picks up where you left off.
+          and Gmail setup are kept for when you turn it back on.
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
-          Gmail keeps sending alerts here until you delete the filter there, and Jobtiva ignores them. To bring
-          one in later, turn this back on and forward that email by hand.
+          Gmail keeps forwarding alerts until you delete its filter; Jobtiva ignores them.
         </p>
         {dialog}
       </section>

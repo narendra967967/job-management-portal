@@ -160,9 +160,6 @@ export function EmailLogCard() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium">Email log</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Emails that reached your forwarding address, and what happened to each.
-          </p>
         </div>
         <Button variant="outline" size="icon" onClick={() => void load()} disabled={busy} aria-label="Refresh" className="shrink-0 bg-white/50">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
