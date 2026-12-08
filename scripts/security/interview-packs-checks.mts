@@ -280,8 +280,8 @@ if (!tu) {
       }
       check("E1", "and drops off the buyer's credits", !(await listMyCredits(tu.id)).some((c) => c.purchaseId === g.purchaseId));
       // R: the reminder, once.
-      await q(`update interview_credits set expires_at = now() + interval '3 days' where purchase_id = $1`, [g.purchaseId]);
-      await q(`update interview_package_purchases set expires_at = now() + interval '3 days' where id = $1`, [g.purchaseId]);
+      await q(`update interview_credits set expires_at = now() + interval '3 days' - interval '1 hour' where purchase_id = $1`, [g.purchaseId]);
+      await q(`update interview_package_purchases set expires_at = now() + interval '3 days' - interval '1 hour' where id = $1`, [g.purchaseId]);
       await sendCreditExpiryReminders();
       const [sent] = await q(`select expiry_reminder_sent_at from interview_package_purchases where id = $1`, [g.purchaseId]);
       check("R1", "credits expiring within 7 days get the reminder", !!sent?.expiry_reminder_sent_at && skippedMail.some((s) => /expire in 3 days/.test(s)));
