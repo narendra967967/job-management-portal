@@ -209,26 +209,26 @@ interface Promo {
   line: string;
   badge?: string;
   icon: LucideIcon;
-  /** Off in production while its screens run on sample data. */
-  show: boolean;
 }
 
 const PROMOS: Promo[] = [
   {
-    // AI interview packages (docs/interview-packs): sample screens until the backend step.
+    // AI interview packages (docs/interview-packs): shown while one is on sale and AI interviews are open.
     id: "ai-interview-packages",
     href: "/mock-interviews/packages",
     title: "AI interview packages",
     line: "Buy in bulk and save",
     badge: "Save",
     icon: PackageOpen,
-    show: process.env.NODE_ENV !== "production",
   },
 ];
 
-function SidebarPromos() {
+/** The offers that have something to sell right now, worked out by the dashboard layout. */
+export type PromoId = (typeof PROMOS)[number]["id"];
+
+function SidebarPromos({ ids }: { ids: string[] }) {
   const pathname = usePathname();
-  const promos = PROMOS.filter((p) => p.show);
+  const promos = PROMOS.filter((p) => ids.includes(p.id));
   if (promos.length === 0) return null;
   return (
     <section aria-label="Offers" className="space-y-2 px-3 pb-3">
@@ -406,7 +406,7 @@ export function SidebarNav() {
 }
 
 /** Sidebar footer — desktop: Settings link + profile + logout. */
-export function SidebarFooter() {
+export function SidebarFooter({ promoIds = [] }: { promoIds?: string[] }) {
   const pathname = usePathname();
   const limited = useLimitedMode();
   const profile = useProfile();
@@ -415,7 +415,7 @@ export function SidebarFooter() {
   const ordersActive = isActive(pathname, "/orders");
   return (
     <div className="mt-auto">
-      <SidebarPromos />
+      <SidebarPromos ids={promoIds} />
       <div className="border-t p-3">
       <div data-tour="help">
       <SupportNavButton className="mb-1" />
@@ -543,7 +543,7 @@ export function AccountMenu() {
 }
 
 /** Hamburger + slide-in sidebar drawer — mobile only (below md). */
-export function MobileNav({ name }: { name?: string }) {
+export function MobileNav({ name, promoIds = [] }: { name?: string; promoIds?: string[] }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -615,7 +615,7 @@ export function MobileNav({ name }: { name?: string }) {
                 }}
               >
                 <SidebarNav />
-                <SidebarFooter />
+                <SidebarFooter promoIds={promoIds} />
               </div>
             </aside>
           </div>,

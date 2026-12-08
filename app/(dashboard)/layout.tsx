@@ -42,6 +42,18 @@ import { FreshPage } from "@/lib/nav-reset";
 import { LeadAreaOnly } from "@/components/app-shell/use-nav-area";
 import { HideDuringInterview } from "@/components/mock-interviews/hide-during-interview";
 import { InterviewPromptHost } from "@/components/leads/interview-date";
+import { candidateAiOpen } from "@/lib/mock-interviews/config";
+import { listPackagesOnSale } from "@/lib/mock-interviews/packages-data";
+
+/** Sidebar offers with something to sell right now (AI interview packages: on sale and AI interviews open). */
+async function activePromos(): Promise<string[]> {
+  try {
+    if (!(await candidateAiOpen())) return [];
+    return (await listPackagesOnSale()).length > 0 ? ["ai-interview-packages"] : [];
+  } catch {
+    return [];
+  }
+}
 
 // Per-user, session-gated routes — never statically prerendered (no DB at build).
 export const dynamic = "force-dynamic";
@@ -70,11 +82,12 @@ export default async function DashboardLayout({
     const path = (await headers()).get("x-pathname");
     if (path && !allowedInLimitedMode(path)) redirect("/upgrade");
   }
-  const [workspace, appName, career, showTour] = await Promise.all([
+  const [workspace, appName, career, showTour, promoIds] = await Promise.all([
     loadWorkspace(u.id),
     getAppName(),
     careerCompletionFor(u.id),
     tourDue(u.id),
+    activePromos(),
   ]);
   return (
     // App shell: full-height flex. On mobile the header + bottom nav are
@@ -101,14 +114,14 @@ export default async function DashboardLayout({
           <Logo name={appName} />
         </div>
         <SidebarNav />
-        <SidebarFooter />
+        <SidebarFooter promoIds={promoIds} />
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
         {/* Top app bar */}
         <header className="shrink-0 border-b border-white/80 bg-white/55 shadow-[0_1px_2px_-1px_oklch(0.51_0.24_277_/_0.12)] backdrop-blur-md">
           <div className="flex h-16 items-center gap-2 px-4 md:gap-3 md:px-6">
-            <MobileNav name={appName} />
+            <MobileNav name={appName} promoIds={promoIds} />
             <div className="md:hidden">
               <Logo showName={false} name={appName} />
             </div>

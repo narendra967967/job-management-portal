@@ -2,16 +2,19 @@
 
 // Mock interviews → AI interview packages (docs/interview-packs/spec.md P15–P18).
 // The buyer's unused credits, the packages on sale, and a confirm-and-pay step.
-// Build step 1: sample data; paying isn't wired yet.
+// Paying runs through Razorpay; the server confirms the payment before any credit exists.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Bot,
   CalendarClock,
   CheckCircle2,
+  Gift,
   Info,
+  Loader2,
   PackageOpen,
   Receipt,
   ShieldCheck,
@@ -39,8 +42,14 @@ import {
   sortItems,
   typeLabel,
 } from "@/lib/mock-interviews/packages-model";
-import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
+import type { MyCredit } from "@/lib/mock-interviews/packages-model";
 import { useMounted } from "@/lib/use-mounted";
+import { openRazorpay } from "@/lib/razorpay-checkout";
+import { startPackageCheckoutAction } from "@/actions/packages";
+import { closeCheckoutAction, verifyCheckoutAction } from "@/actions/payments";
+import { BillingDetailsDialog } from "@/components/billing/billing-details-form";
+import { getMyBillingAction, saveMyBillingAction } from "@/actions/billing-details";
+import { EMPTY_BILLING, type BillingDetails } from "@/lib/invoices/billing-details";
 import { cn } from "@/lib/utils";
 
 type ShopPackage = PackageCardData & { id: string };
@@ -146,9 +155,11 @@ export function PackagesShop({
 
 /** One package the buyer has paid for, with its credits (P17–P18). */
 interface BoughtPackage {
+  purchaseId: string;
   name: string;
   boughtAt: string;
-  invoiceNumber: string;
+  invoiceNumber: string | null;
+  source: "paid" | "admin";
   expiresAt: string;
   credits: MyCredit[];
   left: number;
@@ -158,11 +169,13 @@ interface BoughtPackage {
 function groupByPackage(credits: MyCredit[]): BoughtPackage[] {
   const map = new Map<string, BoughtPackage>();
   for (const c of credits) {
-    // One purchase = one invoice, so two buys of the same package stay apart.
-    const g = map.get(c.invoiceNumber) ?? {
+    // Grouped by purchase, so two buys of the same package stay apart.
+    const g = map.get(c.purchaseId) ?? {
+      purchaseId: c.purchaseId,
       name: c.packageName,
       boughtAt: c.boughtAt,
       invoiceNumber: c.invoiceNumber,
+      source: c.source,
       expiresAt: c.expiresAt,
       credits: [],
       left: 0,
@@ -171,7 +184,8 @@ function groupByPackage(credits: MyCredit[]): BoughtPackage[] {
     g.credits.push(c);
     g.left += c.left;
     g.total += c.total;
-    map.set(c.invoiceNumber, g);
+    if (c.left > 0 && c.expiresAt < g.expiresAt) g.expiresAt = c.expiresAt;
+    map.set(c.purchaseId, g);
   }
   // Soonest to run out first; packages with nothing left drop off.
   return [...map.values()]
@@ -201,7 +215,7 @@ function BoughtPackages({
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-1">
         {bought.map((g) => (
-          <BoughtCard key={g.invoiceNumber} pkg={g} mounted={mounted} />
+          <BoughtCard key={g.purchaseId} pkg={g} mounted={mounted} />
         ))}
       </ul>
     </section>
@@ -236,13 +250,20 @@ function BoughtCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-semibold">{pkg.name}</h3>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-              <CheckCircle2 className="size-3" aria-hidden />
-              Paid
-            </span>
+            {pkg.source === "admin" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <Gift className="size-3" aria-hidden />
+                From support
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <CheckCircle2 className="size-3" aria-hidden />
+                Paid
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Bought {mounted ? longDate(pkg.boughtAt) : "…"}
+            {pkg.source === "admin" ? "Added" : "Bought"} {mounted ? longDate(pkg.boughtAt) : "…"}
           </p>
         </div>
       </div>
@@ -338,19 +359,21 @@ function BoughtCard({
             <>Use by {mounted ? longDate(pkg.expiresAt) : "…"}</>
           )}
         </span>
-        <Link
-          href="/orders"
-          className="inline-flex min-h-11 items-center gap-1 font-medium hover:underline sm:min-h-0"
-        >
-          <Receipt className="size-3.5" aria-hidden />
-          Invoice {pkg.invoiceNumber}
-        </Link>
+        {pkg.invoiceNumber && (
+          <Link
+            href="/orders"
+            className="inline-flex min-h-11 items-center gap-1 font-medium hover:underline sm:min-h-0"
+          >
+            <Receipt className="size-3.5" aria-hidden />
+            Invoice {pkg.invoiceNumber}
+          </Link>
+        )}
       </div>
     </li>
   );
 }
 
-/** Confirm what's being bought, then pay (P4, P5, P15, P26). Sample: paying isn't wired. */
+/** Confirm what's being bought, then pay (P4, P5, P15, P26). */
 function BuyDialog({
   pkg: openPkg,
   mounted,
@@ -367,7 +390,63 @@ function BuyDialog({
     if (openPkg) setLast(openPkg);
   }, [openPkg]);
   const pkg = openPkg ?? last;
+  const router = useRouter();
+  const [paying, setPaying] = useState(false);
+  // Billing details are needed before any payment (invoices spec I4): asked once, then checkout carries on.
+  const [askBilling, setAskBilling] = useState(false);
+  const [billingInitial, setBillingInitial] = useState<BillingDetails>(EMPTY_BILLING);
   const items = pkg ? sortItems(pkg.items) : [];
+
+  async function pay() {
+    if (!pkg) return;
+    setPaying(true);
+    try {
+      const r = await startPackageCheckoutAction(pkg.id);
+      if (!r.ok) {
+        if (r.needsBilling) {
+          setBillingInitial((await getMyBillingAction().catch(() => null)) ?? EMPTY_BILLING);
+          setAskBilling(true);
+          return;
+        }
+        toast.error("Couldn't start the payment", r.error);
+        return;
+      }
+      const c = r.checkout;
+      const outcome = await openRazorpay({
+        key: c.keyId,
+        orderId: c.gatewayOrderId,
+        amount: c.amount,
+        currency: c.currency,
+        name: c.merchantName,
+        description: c.description,
+        prefill: c.prefill,
+        onFailedAttempt: (reason) => void closeCheckoutAction({ orderId: c.orderId, outcome: "failed", reason }),
+      });
+      if (outcome.kind !== "success") {
+        void closeCheckoutAction({ orderId: c.orderId, outcome: outcome.kind === "load-error" ? "failed" : "cancelled", ...(outcome.kind === "load-error" ? { reason: "The payment window didn't load" } : {}) });
+        toast.info(outcome.kind === "load-error" ? "The payment window didn't open" : "Payment not made", "Nothing was charged. You can try again whenever you like.");
+        return;
+      }
+      const res = await verifyCheckoutAction({
+        orderId: c.orderId,
+        razorpayOrderId: outcome.orderId,
+        razorpayPaymentId: outcome.paymentId,
+        razorpaySignature: outcome.signature,
+      });
+      if (!res.ok) {
+        toast.error("Payment not confirmed yet", res.error);
+        return;
+      }
+      toast.success("Package bought", "Your credits are ready, and your invoice is on its way by email.");
+      onClose();
+      router.replace("/mock-interviews/packages");
+      router.refresh();
+    } catch {
+      toast.error("Something went wrong", "Check your connection and try again.");
+    } finally {
+      setPaying(false);
+    }
+  }
   const n = interviewCount(items);
   const until =
     pkg && mounted
@@ -379,7 +458,8 @@ function BuyDialog({
     ? savingPercent({ actual: pkg.actual, package: pkg.price })
     : 0;
   return (
-    <Dialog open={openPkg !== null} onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open={openPkg !== null} onOpenChange={(o) => !o && !paying && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -451,25 +531,37 @@ function BuyDialog({
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={paying}>
             Cancel
           </Button>
           <CtaGlow className="w-full sm:w-auto">
             <button
               type="button"
               className={cn(ctaClass({ size: "md" }), "w-full sm:w-auto")}
-              onClick={() =>
-                toast.info(
-                  "Sample screen",
-                  "Paying for AI interview packages comes in the backend step.",
-                )
-              }
+              onClick={pay}
+              disabled={paying}
             >
+              {paying && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
               Pay {pkg ? rupees(pkg.price) : ""}
             </button>
           </CtaGlow>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <BillingDetailsDialog
+      open={askBilling}
+      onOpenChange={setAskBilling}
+      initial={billingInitial}
+      reason="checkout"
+      submitLabel="Save and continue to pay"
+      onSave={async (d) => {
+        const r = await saveMyBillingAction(d);
+        if (!r.ok) return r.error;
+        setAskBilling(false);
+        void pay();
+        return null;
+      }}
+    />
+    </>
   );
 }

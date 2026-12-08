@@ -31,6 +31,7 @@ import {
 } from "@/lib/invoices/model";
 import { splitTax } from "@/lib/invoices/tax";
 import { siteUrl } from "@/lib/site-url";
+import { splitByListPrice, typeLabel } from "@/lib/mock-interviews/packages-model";
 
 type Order = typeof paymentOrders.$inferSelect;
 
@@ -80,7 +81,8 @@ export function buildInvoiceDoc(
   }
   const place = stateByCode(placeCode);
 
-  const isPlan = o.kind !== "ai_interview";
+  const isPlan = o.kind !== "ai_interview" && o.kind !== "ai_interview_package";
+  const pack = o.kind === "ai_interview_package" ? o.packageSnapshot : null;
   const lineDescription = isPlan ? `${o.planName} plan, ${o.period ? PERIOD_LABELS[o.period].toLowerCase() : ""}`.replace(/, $/, "") : o.planName;
   const lineDetail = isPlan
     ? o.termStartsAt && o.termEndsAt
@@ -140,7 +142,7 @@ export function buildInvoiceDoc(
       split: !registered ? null : igst > 0 ? "inter" : "intra",
       utgst: registered && igst === 0 && !!sellerState?.utgst,
     },
-    lines: [{ description: lineDescription, detail: lineDetail, sac: registered ? (snap?.sacCode ?? null) : null, quantity: 1, taxable: o.baseAmount }],
+    lines: pack ? packageLines(pack, o.baseAmount, o.termEndsAt, registered ? (snap?.sacCode ?? null) : null) : [{ description: lineDescription, detail: lineDetail, sac: registered ? (snap?.sacCode ?? null) : null, quantity: 1, taxable: o.baseAmount }],
     totals: { taxable: o.baseAmount, cgst, sgst, igst, total: o.totalAmount },
     payment: {
       paidAt: paidAt.toISOString(),
@@ -153,6 +155,26 @@ export function buildInvoiceDoc(
     links: { terms: `${ctx.website}/terms`, privacy: `${ctx.website}/privacy`, refunds: `${ctx.website}/refunds` },
     declarations,
   };
+}
+
+/**
+ * An AI interview package prints one line per interview type (packages spec
+ * P26), the taxable amount split by each type's list price so the lines add up
+ * to the order's taxable total.
+ */
+function packageLines(pack: NonNullable<Order["packageSnapshot"]>, taxable: number, useBy: Date | null, sac: string | null) {
+  const perInterview = splitByListPrice(pack.items, pack.itemListPaise ?? [], taxable);
+  let n = 0;
+  return pack.items.map((it, i) => {
+    const amount = perInterview.slice(n, (n += it.count)).reduce((a, b) => a + b, 0);
+    return {
+      description: `AI mock interview: ${typeLabel(it)}`,
+      detail: i === 0 ? `${pack.name}${useBy ? `, use by ${longDate(useBy)}` : ""}` : pack.name,
+      sac,
+      quantity: it.count,
+      taxable: amount,
+    };
+  });
 }
 
 export interface IssuedInvoice {

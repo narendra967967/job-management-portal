@@ -40,15 +40,50 @@ export interface InterviewPackage {
 
 /** What a package was when checkout started (P23), stored on the payment order
  *  and copied onto the purchase, so later edits never change what was sold.
- *  Paise, before GST. */
+ *  Paise, as shown to the buyer (GST included when GST is on; the split is on
+ *  the payment order). */
 export interface PackageSnapshot {
   packageId: string;
   name: string;
   items: PackageItem[];
+  /** List price of one interview of each item's type, in the same order as items:
+   *  weights for the invoice lines and each credit's value. */
+  itemListPaise?: number[];
   actualPaise: number;
   oneByOnePaise: number;
   pricePaise: number;
   validityDays: number;
+}
+
+/** Split `totalPaise` over the items' interviews in proportion to their list
+ *  prices. Returns one value per interview (items expanded by count), whole
+ *  paise; the rounding remainder goes to the first ones. */
+export function splitByListPrice(items: PackageItem[], listPaise: number[], totalPaise: number): number[] {
+  const weights = items.flatMap((it, i) => Array.from({ length: it.count }, () => Math.max(1, listPaise[i] ?? 1)));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!weights.length || totalPaise <= 0) return weights.map(() => 0);
+  const values = weights.map((w) => Math.floor((totalPaise * w) / sum));
+  let left = totalPaise - values.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % values.length, left--) values[i]++;
+  return values;
+}
+
+/** A buyer's credits of one type from one purchase (P17–P18). */
+export interface MyCredit {
+  purchaseId: string;
+  difficulty: Difficulty;
+  durationMin: number;
+  /** Unused and not expired. */
+  left: number;
+  total: number;
+  /** The soonest expiry among the ones left (or the purchase's, when none are). */
+  expiresAt: string;
+  packageName: string;
+  /** When the package was bought, and its invoice: so the buyer sees these are paid for.
+   *  Credits given by support have no invoice. */
+  boughtAt: string;
+  invoiceNumber: string | null;
+  source: "paid" | "admin";
 }
 
 /** Module settings → Packages (spec §2). */

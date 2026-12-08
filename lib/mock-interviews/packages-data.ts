@@ -12,6 +12,7 @@ import {
   PACKAGE_DEFAULTS,
   sortItems,
   type InterviewPackage,
+  type MyCredit,
   type PackageItem,
   type PackageSettings,
   type PackageStatus,
@@ -155,4 +156,54 @@ export async function listPackagesOnSale(opts: { popularOnly?: boolean } = {}): 
     .orderBy(asc(interviewPackages.sortOrder), asc(interviewPackages.createdAt));
   const items = await itemsFor(rows.map((r) => r.id));
   return rows.map((r) => toPackage(r, items.get(r.id) ?? [])).filter((p) => p.items.length > 0);
+}
+
+/**
+ * The buyer's credits from purchases that still have any left, one row per
+ * purchase and type (P17–P18). Scoped to `userId`; nothing else is read.
+ */
+export async function listMyCredits(userId: string): Promise<MyCredit[]> {
+  const rows = await db.execute(sql`
+    select c.purchase_id, p.package_name, p.purchased_at, p.source, i.number as invoice,
+           c.difficulty, c.duration_min,
+           count(*)::int as total,
+           (count(*) filter (where c.used_at is null and c.expires_at > now()))::int as left_n,
+           min(c.expires_at) filter (where c.used_at is null and c.expires_at > now()) as soonest,
+           max(c.expires_at) as latest
+      from interview_credits c
+      join interview_package_purchases p on p.id = c.purchase_id
+      left join invoices i on i.order_id = p.payment_order_id
+     where c.user_id = ${userId}
+     group by c.purchase_id, p.package_name, p.purchased_at, p.source, i.number, c.difficulty, c.duration_min`);
+  type Row = {
+    purchase_id: string;
+    package_name: string;
+    purchased_at: Date | string;
+    source: string;
+    invoice: string | null;
+    difficulty: string;
+    duration_min: number;
+    total: number;
+    left_n: number;
+    soonest: Date | string | null;
+    latest: Date | string;
+  };
+  const iso = (d: Date | string) => new Date(d).toISOString();
+  const all = (rows.rows as Row[]).filter((r) => isDifficulty(r.difficulty));
+  // Only purchases with something left; a used-up type still shows inside one.
+  const live = new Set(all.filter((r) => r.left_n > 0).map((r) => r.purchase_id));
+  return all
+    .filter((r) => live.has(r.purchase_id))
+    .map((r) => ({
+      purchaseId: r.purchase_id,
+      difficulty: r.difficulty as Difficulty,
+      durationMin: r.duration_min,
+      left: r.left_n,
+      total: r.total,
+      expiresAt: iso(r.soonest ?? r.latest),
+      packageName: r.package_name,
+      boughtAt: iso(r.purchased_at),
+      invoiceNumber: r.invoice,
+      source: r.source === "admin" ? "admin" : "paid",
+    }));
 }

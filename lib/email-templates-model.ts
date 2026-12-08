@@ -64,6 +64,8 @@ export type EmailTemplateKey =
   | "mock_interview_receipt"
   | "mock_interview_expiring"
   | "mock_interview_report"
+  | "interview_package_receipt"
+  | "interview_credits_expiring"
   | "old_leads_cleared"
   | "ticket_received"
   | "ticket_resolved"
@@ -507,6 +509,62 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         "<p>It shows how you did on each of the five skills, what went well, the answers worth another look and a better way to give them.</p>",
       buttonLabel: "Read my report",
       footerNote: "",
+    },
+  },
+  {
+    key: "interview_package_receipt",
+    group: "Mock interviews",
+    name: "AI interview package bought",
+    trigger: "An AI interview package payment succeeds, or an admin resends the receipt",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "package_name", label: "The package's name", sample: "Job switch pack" },
+      { key: "package_contents", label: "What's in it, e.g. \"3 × Medium · 30 min, 2 × Hard · 45 min\"", sample: "3 × Medium · 30 min, 2 × Hard · 45 min" },
+      { key: "valid_until", label: "The last day the credits can be used", sample: "June 5, 2027" },
+      { key: "total_paid", label: "The amount paid", sample: "₹486.00" },
+      {
+        key: "receipt_details",
+        label: "The payment table: invoice number, date, package, tax, total, payment ID",
+        sample:
+          '<table style="width:100%;border-collapse:collapse;margin:8px 0 18px;font-size:14px"><tr><td style="padding:7px 0;border-bottom:1px solid #E5E7EB;color:#6B7280">Invoice number</td><td style="padding:7px 0;border-bottom:1px solid #E5E7EB;text-align:right">JT/26-27/00009</td></tr><tr><td style="padding:7px 0;border-bottom:1px solid #E5E7EB;color:#6B7280">Total paid</td><td style="padding:7px 0;border-bottom:1px solid #E5E7EB;text-align:right;font-weight:bold">₹486.00</td></tr></table>',
+        required: true,
+        block: true,
+      },
+    ],
+    defaults: {
+      subject: "Payment received: {{package_name}}",
+      heading: "Your AI interview credits are ready",
+      bodyHtml:
+        "<p>Hi {{user_name}}, thanks for buying {{package_name}}. These AI mock interviews are now yours to book:</p><p><strong>{{package_contents}}</strong></p>" +
+        "<p>Use them any time until {{valid_until}}. Each credit is for that exact level and length, and unused credits aren't refunded.</p>{{receipt_details}}",
+      buttonLabel: "Book an interview",
+      footerNote: "Your invoice is attached as a PDF. You can download it again any time from Orders & payments.",
+    },
+  },
+  {
+    key: "interview_credits_expiring",
+    group: "Mock interviews",
+    name: "AI interview credits expire soon",
+    trigger: "7 days before an AI interview package's credits expire, if any are still unused",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "package_name", label: "The package's name", sample: "Job switch pack" },
+      { key: "credits_left", label: "Unused credits, e.g. \"2 × Medium · 30 min\"", sample: "2 × Medium · 30 min" },
+      { key: "expires_on", label: "The last day they can be used", sample: "June 5, 2027" },
+      { key: "expires_when", label: "\"tomorrow\", or \"in 7 days\"", sample: "in 7 days" },
+    ],
+    defaults: {
+      subject: "Your AI interview credits expire {{expires_when}}",
+      heading: "You still have interviews to use",
+      bodyHtml:
+        "<p>Hi {{user_name}}, you haven't used all the AI mock interviews from {{package_name}} yet:</p><p><strong>{{credits_left}}</strong></p>" +
+        "<p>They expire on {{expires_on}}, and after that they can't be used or refunded. Book one soon while you still can.</p>",
+      buttonLabel: "Book an interview",
+      footerNote: "We send this once per package.",
     },
   },
 

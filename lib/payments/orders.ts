@@ -36,6 +36,7 @@ import { greetingName } from "@/lib/email-templates-model";
 import { absoluteUrl } from "@/lib/site-url";
 import { getAppName } from "@/lib/branding";
 import { confirmAiInterviewPayment, sendAiInterviewReceipt } from "@/lib/payments/ai-interview-orders";
+import { confirmPackagePayment, sendPackageReceipt } from "@/lib/payments/package-orders";
 import { getUserBilling } from "@/lib/invoices/billing-profile";
 import { isBillingComplete } from "@/lib/invoices/billing-details";
 import { splitTax } from "@/lib/invoices/tax";
@@ -228,6 +229,8 @@ export type ConfirmResult =
 export async function confirmPayment(order: Order, payment: RazorpayPayment, creds: RazorpayCreds): Promise<ConfirmResult> {
   // A paid AI mock interview has its own confirmation (lib/payments/ai-interview-orders.ts).
   if (order.kind === "ai_interview") return confirmAiInterviewPayment(order, payment, creds);
+  // An AI interview package has its own too (lib/payments/package-orders.ts).
+  if (order.kind === "ai_interview_package") return confirmPackagePayment(order, payment, creds);
   const period = order.period;
   if (!period) return { ok: false, error: "This order isn't for a plan." };
   if (payment.order_id !== order.gatewayOrderId) return { ok: false, error: "That payment belongs to another order." };
@@ -371,6 +374,7 @@ export async function sendReceipt(orderId: string): Promise<void> {
   const [o] = await db.select().from(paymentOrders).where(eq(paymentOrders.id, orderId));
   if (!o || o.status !== "paid" || !o.userEmail) throw new Error("Only a paid order with an email has a receipt.");
   if (o.kind === "ai_interview") return sendAiInterviewReceipt(orderId);
+  if (o.kind === "ai_interview_package") return sendPackageReceipt(orderId);
   // The invoice goes with the email; its number replaces the old receipt number (spec I5).
   const file = await invoiceFile(o.id).catch((err) => {
     console.error("[invoices] couldn't attach the invoice:", err instanceof Error ? err.message : err);

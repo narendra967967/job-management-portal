@@ -28,7 +28,7 @@ import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { PackageCard } from "@/components/mock-interviews/package-card";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { packagePrices } from "@/lib/mock-interviews/packages-model";
-import { SAMPLE_PACKAGES, SAMPLE_PACKAGE_LIST } from "@/lib/mock-interviews/packages-sample";
+import { listPackagesOnSale } from "@/lib/mock-interviews/packages-data";
 
 // Level colors match the booking form: Easy green, Medium amber, Hard red.
 const LEVEL_LOOK: Record<Difficulty, { bar: string; chip: string; blurb: string }> = {
@@ -90,16 +90,12 @@ export default async function AiMockInterviewsPage() {
   if (!ai) notFound();
   const loggedIn = !!sessionId;
   // AI interview packages (docs/interview-packs P6a): only Popular ones here, and Buy
-  // always goes into the signed-in app. Build step 1: sample packages, outside production only.
-  const pricing = SAMPLE_PACKAGES ? (await getModuleSettings()).pricing : null;
-  const popularPackages = pricing
-    ? SAMPLE_PACKAGE_LIST.filter((p) => p.status === "active" && p.popular)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((p) => {
-          const prices = packagePrices(p.items, pricing, p.discountPercent);
-          return { ...p, actual: prices.actual, price: prices.package };
-        })
-    : [];
+  // always goes into the signed-in app.
+  const [{ pricing }, onSale] = await Promise.all([getModuleSettings(), listPackagesOnSale({ popularOnly: true }).catch(() => [])]);
+  const popularPackages = onSale.map((p) => {
+    const prices = packagePrices(p.items, pricing, p.discountPercent);
+    return { ...p, actual: prices.actual, price: prices.package };
+  });
   const free = plans.find((p) => p.isFree && p.aiInterviewsIncluded > 0);
   const paidWithInterviews = plans.filter((p) => !p.isFree && (p.aiInterviewsIncluded > 0 || p.aiInterviewsIncludedYearly > 0));
   const lengths = ai.durations.map(String);

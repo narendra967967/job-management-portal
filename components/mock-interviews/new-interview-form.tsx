@@ -61,7 +61,7 @@ import {
 } from "@/lib/mock-interviews/model";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
-import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
+import type { MyCredit } from "@/lib/mock-interviews/packages-model";
 import { OTHER_FIELDS, OTHER_MAX, cleanOther, otherError } from "@/lib/other-answers-model";
 import { scrollIntoMain } from "@/components/mock-interviews/scroll-into-main";
 import { LeadPicker } from "@/components/mock-interviews/lead-picker";

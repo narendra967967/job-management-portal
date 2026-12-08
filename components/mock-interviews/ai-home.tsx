@@ -52,7 +52,7 @@ import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "@/lib/mock-interviews/packages-model";
-import type { MyCredit } from "@/lib/mock-interviews/packages-sample";
+import type { MyCredit } from "@/lib/mock-interviews/packages-model";
 
 
 // AI mock interviews: the candidate's booked AI interviews (spec D13a to D13d).

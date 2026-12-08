@@ -169,28 +169,19 @@ export const SAMPLE_PURCHASES: PackagePurchase[] = [
 ];
 
 /** The signed-in buyer's unused credits, by interview type (sample for the user screens). */
-export interface MyCredit {
-  difficulty: Difficulty;
-  durationMin: number;
-  left: number;
-  total: number;
-  expiresAt: string;
-  packageName: string;
-  /** When the package was bought, and its invoice: so the buyer sees these are paid for. */
-  boughtAt: string;
-  invoiceNumber: string;
-}
+export type { MyCredit } from "./packages-model";
+import type { MyCredit } from "./packages-model";
 
 export const SAMPLE_MY_CREDITS: MyCredit[] = [
   // Job switch pack: 180 days, bought 27 days ago.
-  { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139" },
-  { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139" },
+  { difficulty: "Medium", durationMin: 30, left: 2, total: 3, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139", purchaseId: "sample-0139", source: "paid" },
+  { difficulty: "Hard", durationMin: 45, left: 2, total: 2, expiresAt: ahead(153), packageName: "Job switch pack", boughtAt: days(27), invoiceNumber: "JT/26-27/0139", purchaseId: "sample-0139", source: "paid" },
   // Starter pack: 90 days, bought 85 days ago, so it runs out soon; its Medium credits are used up.
-  { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
-  { difficulty: "Medium", durationMin: 30, left: 0, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131" },
+  { difficulty: "Easy", durationMin: 15, left: 1, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131", purchaseId: "sample-0131", source: "paid" },
+  { difficulty: "Medium", durationMin: 30, left: 0, total: 2, expiresAt: ahead(5), packageName: "Starter pack", boughtAt: days(85), invoiceNumber: "JT/26-27/0131", purchaseId: "sample-0131", source: "paid" },
   // Interview week: 30 days, bought 4 days ago (a third purchase, so the slider has more than fits).
-  { difficulty: "Medium", durationMin: 30, left: 4, total: 5, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147" },
-  { difficulty: "Hard", durationMin: 60, left: 2, total: 2, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147" },
+  { difficulty: "Medium", durationMin: 30, left: 4, total: 5, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147", purchaseId: "sample-0147", source: "paid" },
+  { difficulty: "Hard", durationMin: 60, left: 2, total: 2, expiresAt: ahead(26), packageName: "Interview week", boughtAt: days(4), invoiceNumber: "JT/26-27/0147", purchaseId: "sample-0147", source: "paid" },
 ];
 
 /** Sample package purchases in the buyer's Orders & payments (P25–P26). */
