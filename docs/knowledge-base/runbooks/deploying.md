@@ -77,6 +77,16 @@ It confirms signed-out visitors and candidate accounts are turned away from ever
 
 It never calls OpenAI, Razorpay or a mail server: inside the script those are stand-ins, and its HTTP requests are all ones that must be refused before any of that happens. It flips Interview settings, the Razorpay row, the Free plan's allowance and ui-test's plan while it runs, then puts every one back exactly and deletes the bookings and orders it made. The price checks need Billing complete locally and fewer than 7 payment orders on ui-test in the last hour.
 
+## Before deploying AI interview package changes
+
+Anything that touches AI interview packages (prices, the editor, buying, credits, booking with a credit, the sales page or the reminder) has its own check, also part of `npm run check:release`:
+
+```bash
+node --env-file=.env.local --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/interview-packs-checks.mts
+```
+
+It works through the price maths and guardrails, then the database guards (inside a transaction it rolls back), then a real purchase on ui-test with Razorpay stood in: one order at the package price, a payment confirmed twice giving one purchase, a wrong amount refused, credits that add up to what was earned, an invoice line per type, and a package edited after checkout still selling what was frozen. Then it books: a different level or length never takes a credit, two bookings at the same moment each take their own credit and none twice, an expired credit is skipped, and the reminder goes out once. Archived packages and Coming soon refuse to sell. It makes a throwaway package, switches AI interviews to Open if they weren't, and afterwards deletes everything it made for ui-test and puts the switch and invoice counters back.
+
 ## Before deploying AI changes
 
 Anything that touches how AI is called (the keys in Settings → AI, failover to the backup, the model groups, plan AI tokens, or the alerts) gets the central AI check. Run it with the app running locally:
