@@ -109,23 +109,7 @@ export const SAMPLE_REAL_COSTS: Partial<Record<Difficulty, RealLevelCost>> = {
   Hard: { paisePerMin: 81, interviews: 6, typicalShare: 0.93 },
 };
 
-export interface PackagePurchase {
-  id: string;
-  user: { name: string; email: string };
-  packageId: string | null;
-  packageName: string;
-  items: PackageItem[];
-  /** Paid (0 for credits added by admin). */
-  paidPaise: number;
-  purchasedAt: string;
-  expiresAt: string;
-  source: "paid" | "admin";
-  note: string | null;
-  /** Credits used and in total. */
-  used: number;
-  total: number;
-  invoiceNo: string | null;
-}
+type PackagePurchase = Omit<import("./packages-model").PackagePurchase, "byType" | "owedPaise" | "expiredUnused">;
 
 const P = (
   id: string,

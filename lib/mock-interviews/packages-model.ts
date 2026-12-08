@@ -68,6 +68,30 @@ export function splitByListPrice(items: PackageItem[], listPaise: number[], tota
   return values;
 }
 
+/** One purchase on admin's Sales → AI interview package sales (P28–P29). */
+export interface PackagePurchase {
+  id: string;
+  user: { name: string; email: string };
+  packageId: string | null;
+  packageName: string;
+  items: PackageItem[];
+  /** What the buyer paid, GST included (0 for credits added by admin). */
+  paidPaise: number;
+  purchasedAt: string;
+  expiresAt: string;
+  source: "paid" | "admin";
+  note: string | null;
+  /** Credits used and in total. */
+  used: number;
+  total: number;
+  invoiceNo: string | null;
+  /** Per type: used, still usable, and expired without being used. */
+  byType: { difficulty: Difficulty; durationMin: number; used: number; left: number; expired: number }[];
+  /** Still owed in service: the pre-GST value of unused, unexpired credits (P28). */
+  owedPaise: number;
+  expiredUnused: number;
+}
+
 /** A buyer's credits of one type from one purchase (P17–P18). */
 export interface MyCredit {
   purchaseId: string;

@@ -3,7 +3,7 @@
 // Interview packages, admin side (docs/interview-packs/spec.md §2, P22–P29):
 // PackagesAdmin = Mock interviews → Packages (what's for sale);
 // PurchasesAdmin = Sales → Package purchases (sales, credits, giving credits).
-// Packages are live; purchases still show sample data until the sales step.
+// Both read and write the database; the server re-checks every action.
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -34,7 +34,7 @@ import {
 } from "@/components/admin/ui/data-table";
 import { Field } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { ContentsChips, PackageStatusBadge, SampleNote, marginTone } from "@/components/admin/mock-interviews/package-bits";
+import { ContentsChips, PackageStatusBadge, marginTone } from "@/components/admin/mock-interviews/package-bits";
 import { rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_STATUSES,
@@ -52,9 +52,9 @@ import {
   type PackageStatus,
   type RealLevelCost,
 } from "@/lib/mock-interviews/packages-model";
-import type { PackagePurchase } from "@/lib/mock-interviews/packages-sample";
+import type { PackagePurchase } from "@/lib/mock-interviews/packages-model";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
-import { deletePackageDraftAction, setPackagePopularAction, setPackagesStatusAction } from "@/actions/admin-packages";
+import { deletePackageDraftAction, giveCreditsAction, setPackagePopularAction, setPackagesStatusAction } from "@/actions/admin-packages";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -95,11 +95,11 @@ export function PackagesAdmin({
 }
 
 /** Sales → Package purchases. */
-export function PurchasesAdmin({ purchases, packages }: { purchases: PackagePurchase[]; packages: InterviewPackage[] }) {
+export function PurchasesAdmin({ purchases, packages, capped }: { purchases: PackagePurchase[]; packages: InterviewPackage[]; capped: boolean }) {
   return (
     <div className="space-y-4">
-      <SampleNote />
       <PurchasesTab purchases={purchases} packages={packages} />
+      {capped && <p className="text-xs text-muted-foreground">Showing the newest 5,000 purchases.</p>}
     </div>
   );
 }
@@ -434,11 +434,10 @@ function stateOf(p: PackagePurchase, now: number): PurchaseState {
   return left <= SOON_DAYS * 86_400_000 ? "soon" : "active";
 }
 
-function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurchase[]; packages: InterviewPackage[] }) {
+function PurchasesTab({ purchases, packages }: { purchases: PackagePurchase[]; packages: InterviewPackage[] }) {
   const router = useRouter();
   const mounted = useMounted();
   const sp = useInitialQuery();
-  const [purchases, setPurchases] = useState(initial);
   const [query, setQuery] = useState(sp.get("q") ?? "");
   const [state, setState] = useState<"all" | PurchaseState>(() => pick(sp.get("state"), ["all", ...PURCHASE_STATES], "all"));
   const [source, setSource] = useState<"all" | "paid" | "admin">(() => pick(sp.get("source"), ["all", "paid", "admin"] as const, "all"));
@@ -475,19 +474,17 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
       expired = 0,
       unused = 0,
       owed = 0;
+    // Exact counts per credit (a credit's own expiry), and what's owed from each unused credit's value.
     for (const p of inRange) {
       revenue += p.paidPaise;
       sold += p.total;
       used += p.used;
-      const left = p.total - p.used;
-      if (stateOf(p, now) === "expired") expired += left;
-      else {
-        unused += left;
-        owed += p.total ? (p.paidPaise * left) / p.total : 0;
-      }
+      expired += p.expiredUnused;
+      unused += p.total - p.used - p.expiredUnused;
+      owed += p.owedPaise;
     }
-    return { revenue, sold, used, expired, unused, owed: Math.round(owed / 100) * 100 };
-  }, [inRange, now]);
+    return { revenue, sold, used, expired, unused, owed };
+  }, [inRange]);
 
   function exportSelected() {
     const chosen = purchases.filter((p) => selection.isSelected(p.id));
@@ -548,7 +545,7 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
           label="Owed in service"
           value={rupees(totals.owed)}
           tone="text-amber-700"
-          note="Unused, unexpired credits × the price paid per credit: interviews people have paid for and can still take."
+          note="The pre-GST value of credits that are unused and not expired: interviews people have paid for and can still take."
         />
       </div>
 
@@ -639,34 +636,21 @@ function PurchasesTab({ purchases: initial, packages }: { purchases: PackagePurc
         initialEmail={giving?.email ?? ""}
         packages={packages.filter((p) => p.status !== "draft")}
         onClose={() => setGiving(null)}
-        onGive={(email, pk, validityDays, note) => {
-          const added: PackagePurchase = {
-            id: `pp-${Date.now()}`,
-            user: { name: email.split("@")[0], email },
-            packageId: pk.id,
-            packageName: pk.name,
-            items: pk.items,
-            paidPaise: 0,
-            purchasedAt: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + validityDays * 86_400_000).toISOString(),
-            source: "admin",
-            note,
-            used: 0,
-            total: interviewCount(pk.items),
-            invoiceNo: null,
-          };
-          setPurchases((cur) => [added, ...cur]);
+        onGive={async (email, pk, validityDays, note) => {
+          const r = await giveCreditsAction({ email, packageId: pk.id, validityDays, note });
+          if (!r.ok) return r.error;
           setGiving(null);
-          toast.success("Credits given", `${email} now has ${added.total} interviews from "${pk.name}". (Sample: not saved.)`);
+          toast.success("Credits given", `${email} now has ${interviewCount(pk.items)} AI interviews from "${pk.name}".`);
+          router.refresh();
+          return null;
         }}
       />
     </div>
   );
 }
 
-/** One purchase's credits, type by type (sample: used ones are the first of each type). */
+/** One purchase's credits, type by type. */
 function CreditsDialog({ purchase: p, mounted, onClose }: { purchase: PackagePurchase | null; mounted: boolean; onClose: () => void }) {
-  let usedLeft = p?.used ?? 0;
   return (
     <Dialog open={p !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
@@ -679,18 +663,14 @@ function CreditsDialog({ purchase: p, mounted, onClose }: { purchase: PackagePur
         {p && (
           <div className="space-y-3 text-sm">
             <ul className="divide-y rounded-xl border">
-              {p.items.map((it) => {
-                const used = Math.min(it.count, usedLeft);
-                usedLeft -= used;
-                return (
-                  <li key={`${it.difficulty}-${it.durationMin}`} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <ContentsChips items={[{ ...it, count: it.count }]} />
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {used} used · {it.count - used} left
-                    </span>
-                  </li>
-                );
-              })}
+              {p.byType.map((t) => (
+                <li key={`${t.difficulty}-${t.durationMin}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <ContentsChips items={[{ difficulty: t.difficulty, durationMin: t.durationMin, count: t.used + t.left + t.expired }]} />
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {t.used} used · {t.left} left{t.expired > 0 ? ` · ${t.expired} expired` : ""}
+                  </span>
+                </li>
+              ))}
             </ul>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
               <dt className="text-muted-foreground">Bought</dt>
@@ -736,8 +716,11 @@ function GiveCreditsDialog({
   initialEmail: string;
   packages: InterviewPackage[];
   onClose: () => void;
-  onGive: (email: string, pk: InterviewPackage, validityDays: number, note: string) => void;
+  /** Returns an error to show, or null when done. */
+  onGive: (email: string, pk: InterviewPackage, validityDays: number, note: string) => Promise<string | null>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [serverError, setServerError] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [pkId, setPkId] = useState("");
   const [validity, setValidity] = useState("");
@@ -752,6 +735,7 @@ function GiveCreditsDialog({
       setValidity("");
       setNote("");
       setTried(false);
+      setServerError("");
     }
   }
   const pk = packages.find((p) => p.id === pkId) ?? null;
@@ -760,7 +744,7 @@ function GiveCreditsDialog({
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "" : "Enter the buyer's email.",
     pk: pk ? "" : "Pick which interviews to give.",
     validity: Number.isInteger(days) && days >= 7 && days <= 730 ? "" : "Between 7 and 730 days.",
-    note: note.trim().length >= 5 ? "" : "Say why, for the record (5 characters or more).",
+    note: note.trim().length >= 10 ? "" : "Say why, for the record (10 characters or more).",
   };
   const bad = Object.values(errors).some(Boolean);
   return (
@@ -791,14 +775,24 @@ function GiveCreditsDialog({
             <Input value={note} onChange={(e) => setNote(e.target.value)} className="h-11 sm:h-9" maxLength={200} />
           </Field>
         </div>
+        {serverError && <p className="text-xs text-destructive">{serverError}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            onClick={() => {
+            disabled={busy}
+            onClick={async () => {
               setTried(true);
-              if (!bad && pk) onGive(email.trim().toLowerCase(), pk, days, note.trim());
+              if (bad || !pk) return;
+              setBusy(true);
+              try {
+                setServerError((await onGive(email.trim().toLowerCase(), pk, days, note.trim())) ?? "");
+              } catch {
+                setServerError("Something went wrong. Try again.");
+              } finally {
+                setBusy(false);
+              }
             }}
           >
             <Gift className="size-4" /> Give credits

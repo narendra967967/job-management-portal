@@ -9,7 +9,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
-import { interviewPackageItems, interviewPackages, mockInterviewConfig } from "@/db/schema";
+import { interviewPackageItems, interviewPackages, mockInterviewConfig, user } from "@/db/schema";
+import { grantPackage } from "@/lib/mock-interviews/package-purchases";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { getPackageForAdmin, getPackageSettings, getRealLevelCosts } from "@/lib/mock-interviews/packages-data";
 import { DIFFICULTIES } from "@/lib/mock-interviews/model";
@@ -219,5 +220,54 @@ export async function savePackageSettingsAction(input: unknown): Promise<Result>
     .values({ id: "app", pricing: moduleSettings.pricing, weights: moduleSettings.weights, ...row })
     .onConflictDoUpdate({ target: mockInterviewConfig.id, set: row });
   revalidatePath("/jmp-admin/mock-interviews", "layout");
+  return { ok: true };
+}
+
+/**
+ * Give a user AI interview credits by hand, for support cases (P29): the same
+ * interviews as one of the packages, free of charge, marked as added by admin,
+ * with the reason kept on the purchase.
+ */
+export async function giveCreditsAction(input: unknown): Promise<Result> {
+  const adminId = await requireAdmin();
+  const p = z
+    .object({
+      email: z.string().trim().toLowerCase().email("Enter the person's email."),
+      packageId: z.string().uuid("Pick which interviews to give."),
+      validityDays: z.number().int().min(L.validityMin, `Between ${L.validityMin} and ${L.validityMax} days.`).max(L.validityMax, `Between ${L.validityMin} and ${L.validityMax} days.`),
+      note: z.string().trim().min(10, "Say why, for the record (10 characters or more).").max(200, "Keep the reason under 200 characters."),
+    })
+    .safeParse(input);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Check the details.");
+  const v = p.data;
+  const [target] = await db.select({ id: user.id, name: user.name, email: user.email, role: user.role }).from(user).where(sql`lower(${user.email}) = ${v.email}`);
+  if (!target || target.role === "admin") return fail("No user account has that email.");
+  const pk = await getPackageForAdmin(v.packageId);
+  if (!pk || pk.status === "draft" || pk.items.length === 0) return fail("Pick a package that has been on sale.");
+  const moduleSettings = await getModuleSettings();
+  const prices = packagePrices(pk.items, moduleSettings.pricing, pk.discountPercent);
+  await db.transaction((tx) =>
+    grantPackage(tx, {
+      userId: target.id,
+      userName: target.name,
+      userEmail: target.email,
+      source: "admin",
+      addedBy: adminId,
+      note: v.note,
+      earnedPaise: 0,
+      pricing: moduleSettings.pricing,
+      snapshot: {
+        packageId: pk.id,
+        name: pk.name,
+        items: pk.items,
+        actualPaise: prices.actual,
+        oneByOnePaise: prices.oneByOne,
+        pricePaise: 0,
+        validityDays: v.validityDays,
+      },
+    }),
+  );
+  revalidatePath("/jmp-admin/package-purchases");
+  revalidatePath("/mock-interviews", "layout");
   return { ok: true };
 }

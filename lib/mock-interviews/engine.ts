@@ -12,6 +12,7 @@ import { absoluteUrl } from "@/lib/site-url";
 import { careerBriefFor } from "@/lib/career-data";
 import { getModuleSettings } from "./config";
 import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview";
+import { sendCreditExpiryReminders } from "./package-reminders";
 import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type PlannedQuestion } from "./model";
 import {
   evaluationSchema,
@@ -744,7 +745,7 @@ async function sendReportEmail(i: Row, overall: number) {
  * reminders and clear unpaid bookings. Safe to run twice.
  */
 export async function runMockInterviewJob(): Promise<Record<string, number>> {
-  const out = { settled: 0, reports: 0, expired: 0, reminders: 0, unpaidCleared: 0, interviewReminders: 0 };
+  const out = { settled: 0, reports: 0, expired: 0, reminders: 0, unpaidCleared: 0, interviewReminders: 0, creditReminders: 0 };
   const now = new Date();
 
   // 1. Dropped connections and closed windows.
@@ -844,6 +845,11 @@ export async function runMockInterviewJob(): Promise<Record<string, number>> {
   // (lead ↔ interview link, item 7). Its own failure never stops the rest.
   out.interviewReminders = await sendInterviewReminders(now).catch((err) => {
     console.error("[mock-interviews] interview reminders failed:", err instanceof Error ? err.message : err);
+    return 0;
+  });
+  // 7. "Your AI interview credits expire soon", 7 days before (packages spec P27).
+  out.creditReminders = await sendCreditExpiryReminders(now).catch((err) => {
+    console.error("[mock-interviews] credit expiry reminders failed:", err instanceof Error ? err.message : err);
     return 0;
   });
   return out;

@@ -13,6 +13,7 @@ import {
   sortItems,
   type InterviewPackage,
   type MyCredit,
+  type PackagePurchase,
   type PackageItem,
   type PackageSettings,
   type PackageStatus,
@@ -206,4 +207,73 @@ export async function listMyCredits(userId: string): Promise<MyCredit[]> {
       invoiceNumber: r.invoice,
       source: r.source === "admin" ? "admin" : "paid",
     }));
+}
+
+const ADMIN_PURCHASES_MAX = 5000;
+
+/** Sales → AI interview package sales: every purchase, newest first, with exact credit counts. */
+export async function listPurchasesForAdmin(): Promise<{ rows: PackagePurchase[]; capped: boolean }> {
+  const purchases = await db.execute(sql`
+    select p.id, p.user_name, p.user_email, p.package_id, p.package_name, p.items, p.purchased_at, p.expires_at,
+           p.source, p.note, o.total_amount, i.number as invoice
+      from interview_package_purchases p
+      left join payment_orders o on o.id = p.payment_order_id
+      left join invoices i on i.order_id = p.payment_order_id
+     order by p.purchased_at desc
+     limit ${ADMIN_PURCHASES_MAX + 1}`);
+  type P = {
+    id: string;
+    user_name: string;
+    user_email: string;
+    package_id: string | null;
+    package_name: string;
+    items: PackageItem[];
+    purchased_at: Date | string;
+    expires_at: Date | string;
+    source: string;
+    note: string | null;
+    total_amount: number | null;
+    invoice: string | null;
+  };
+  const list = (purchases.rows as P[]).slice(0, ADMIN_PURCHASES_MAX);
+  const ids = list.map((p) => p.id);
+  const credits = ids.length
+    ? await db.execute(sql`
+        select purchase_id, difficulty, duration_min,
+               (count(*) filter (where used_at is not null))::int as used,
+               (count(*) filter (where used_at is null and expires_at > now()))::int as left_n,
+               (count(*) filter (where used_at is null and expires_at <= now()))::int as expired,
+               coalesce(sum(value_paise) filter (where used_at is null and expires_at > now()), 0)::int as owed
+          from interview_credits
+         where purchase_id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
+         group by purchase_id, difficulty, duration_min`)
+    : { rows: [] };
+  type C = { purchase_id: string; difficulty: string; duration_min: number; used: number; left_n: number; expired: number; owed: number };
+  const byPurchase = new Map<string, C[]>();
+  for (const c of credits.rows as C[]) byPurchase.set(c.purchase_id, [...(byPurchase.get(c.purchase_id) ?? []), c]);
+  const iso = (d: Date | string) => new Date(d).toISOString();
+  const rows = list.map((p): PackagePurchase => {
+    const cs = (byPurchase.get(p.id) ?? []).filter((c) => isDifficulty(c.difficulty));
+    const used = cs.reduce((n, c) => n + c.used, 0);
+    const total = cs.reduce((n, c) => n + c.used + c.left_n + c.expired, 0);
+    return {
+      id: p.id,
+      user: { name: p.user_name, email: p.user_email },
+      packageId: p.package_id,
+      packageName: p.package_name,
+      items: sortItems(p.items),
+      paidPaise: p.source === "paid" ? (p.total_amount ?? 0) : 0,
+      purchasedAt: iso(p.purchased_at),
+      expiresAt: iso(p.expires_at),
+      source: p.source === "admin" ? "admin" : "paid",
+      note: p.note,
+      used,
+      total,
+      invoiceNo: p.invoice,
+      byType: cs.map((c) => ({ difficulty: c.difficulty as Difficulty, durationMin: c.duration_min, used: c.used, left: c.left_n, expired: c.expired })),
+      owedPaise: cs.reduce((n, c) => n + c.owed, 0),
+      expiredUnused: cs.reduce((n, c) => n + c.expired, 0),
+    };
+  });
+  return { rows, capped: (purchases.rows as P[]).length > ADMIN_PURCHASES_MAX };
 }
