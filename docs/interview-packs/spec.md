@@ -1,6 +1,6 @@
 # AI interview packages (buy AI mock interviews in bulk): spec
 
-Status: **screens built on sample data (step 1) and data built (step 2, December 8, 2026); wiring (step 3) next.** Decisions marked *owner* were made by
+Status: **steps 1 to 3 built (screens, data, wiring), December 8, 2026. Step 4 (check script, How-to guide section) next.** Decisions marked *owner* were made by
 the owner on December 7, 2026; the rest are recommendations in this spec. Section 5 records the answers to
 the last open questions. It extends the Interview Preparation spec (`docs/interview-prep/spec.md`), whose rules
 still apply, and the project rules in `CLAUDE.md` win over both.
@@ -62,7 +62,7 @@ on. The list rates are genuine published prices.
 | P17 | When booking, Jobtiva uses, in this order: **1. the plan allowance**, **2. a package credit** for that exact type (the one expiring soonest), **3. pay** as today. The booking form says which one it will use before the candidate confirms. |
 | P18 | If the candidate has a credit but picks a different level or length, the form says so ("Your credits are for Medium · 30 min") so they can switch. |
 | P19 | A booking made with a credit is recorded with coverage **pack**, linked to the credit, and costs nothing at booking. |
-| P20 | If an interview fails on our side, the existing **give-back once** rule applies: the credit comes back. If that credit has meanwhile expired, or expires within 7 days, it gets 7 days from the give-back. |
+| P20 | If an interview fails on our side, the existing **give-back once** rule applies. *Built (December 8, 2026):* admin's Give back makes a new booking of the same interview at no charge, as for every other interview, instead of returning the credit. Same result for the candidate (with the full booking validity, so more than 7 days), and no new fields. |
 | P21 | Expired credits can't be used and are kept for reporting. |
 
 ### Packages over time

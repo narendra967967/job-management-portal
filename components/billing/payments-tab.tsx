@@ -41,7 +41,6 @@ import {
   type SaleKind,
 } from "@/lib/invoices/payments-model";
 import { useMounted } from "@/lib/use-mounted";
-import { SAMPLE_PACKAGES, SAMPLE_PACKAGE_PAYMENTS } from "@/lib/mock-interviews/packages-sample";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<PaymentStatus, string> = {
@@ -58,7 +57,7 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { mo
 const shortTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 // Sample AI interview package rows (build step 1) have no real invoice yet.
-const pdfHref = (r: PaymentRow, download: boolean) => (r.id.startsWith("sample-") ? "/invoice-unavailable" : `/api/invoices/${r.id}${download ? "?download=1" : ""}`);
+const pdfHref = (r: PaymentRow, download: boolean) => `/api/invoices/${r.id}${download ? "?download=1" : ""}`;
 
 export function PaymentsTab() {
   return <PaymentsCard />;
@@ -81,7 +80,7 @@ function PaymentsCard() {
   }, []);
   // AI interview packages, build step 1: sample package purchases shown outside production.
   const all = useMemo(
-    () => (loaded ? (SAMPLE_PACKAGES ? [...loaded, ...SAMPLE_PACKAGE_PAYMENTS].sort((x, y) => y.at.localeCompare(x.at)) : loaded) : []),
+    () => loaded ?? [],
     [loaded],
   );
   const initial = useMemo(() => lastDays(PAYMENTS_DEFAULT_DAYS), []);
@@ -127,7 +126,7 @@ function PaymentsCard() {
     const paid = list.filter((r) => r.invoiceNumber);
     if (!paid.length) return toast.info("Nothing to send", "Only paid payments have invoices.");
     setSending(true);
-    const r = await emailMyInvoicesAction(paid.filter((p) => !p.id.startsWith("sample-")).map((p) => p.id)).catch(() => ({ ok: false as const, error: "Check your connection and try again." }));
+    const r = await emailMyInvoicesAction(paid.map((p) => p.id)).catch(() => ({ ok: false as const, error: "Check your connection and try again." }));
     setSending(false);
     if (!r.ok) return toast.error("Not sent", r.error);
     toast.success(r.sent === 1 ? "Invoice on its way" : `${r.sent} invoices on their way`, "They're attached to one email to your account's address.");

@@ -4,7 +4,7 @@
 // (docs/interview-packs/spec.md P7–P13).
 
 import { useState } from "react";
-import { AlertTriangle, Ban, FlaskConical } from "lucide-react";
+import { AlertTriangle, Ban } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { InfoTip } from "@/components/ui/info-tip";
 import { DIFFICULTIES, rupees, type PricingByDifficulty } from "@/lib/mock-interviews/model";
@@ -29,16 +29,6 @@ export const LEVEL_TONE = {
   Medium: "bg-amber-500/15 text-amber-800",
   Hard: "bg-rose-500/10 text-rose-800",
 } as const;
-
-/** Build step 1 marker: these screens aren't connected to real data yet. */
-export function SampleNote() {
-  return (
-    <p className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-      <FlaskConical className="size-4 shrink-0 text-amber-700" aria-hidden />
-      Sample AI interview packages and sales. Prices use your real AI interview rates; saving comes in the backend step.
-    </p>
-  );
-}
 
 export function PackageStatusBadge({ status }: { status: PackageStatus }) {
   const variant = status === "active" ? "success" : status === "draft" ? "warning" : "neutral";

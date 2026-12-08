@@ -28,9 +28,21 @@ Once everything is ready and they have bookings, it folds into one line. Finishe
 
 Below the counts, **Interviews coming up** lists the user's Interview-stage leads with where each one's practice stands. The **How it works** steps at the bottom of the page show only until the user's first booking.
 
-## AI interview packages (not live yet)
+## AI interview packages
 
-Packages let a candidate buy several AI interviews at once for less than booking them one by one. Each credit is for one exact level and length. The spec is `docs/interview-packs/spec.md`. As of December 7, 2026 only the screens exist, on sample data: Mock interviews → AI interview packages and Sales → AI interview package sales on the admin side, and the packages page, the credits card on the AI mock interviews page and the credit option on the booking form for candidates. **Book with a credit** and **Pay** only show a "Sample screen" message; nothing is booked, charged or saved. In production all of it is hidden: the pages return 404 and the admin menu items show "soon".
+A package lets a candidate buy several AI mock interviews at once for less than booking them one by one. They're for AI mock interviews only, never Expert interviews or Lead management. The full rules are in `docs/interview-packs/spec.md`.
+
+**Building one.** Mock interviews → AI interview packages → New AI interview package. A package is a list of interview types (a level and a length) with a count each, a discount off the list price, a validity in days, and an optional Popular badge. The editor shows three prices (list, booking them one by one at today's level discounts, and the package price) and the profit at worst case (every interview runs its full length) and typical (minutes people actually use). AI cost per minute comes from the last 30 days of completed interviews of that level; until a level has enough of them (Interview settings → AI interview packages), the estimate you set there is used instead.
+
+**Putting it on sale.** Save and make active, or Make active from the list. The server checks again: a price below the AI cost plus the gateway fee is refused, and a margin under your minimum asks you to confirm. Once a package has been on sale its interview types and discount are locked; duplicate it to sell a different mix. Name, description, Popular, display order and validity can still change. Archive takes it off sale without touching credits already sold. A draft that never went on sale can be deleted. Packages are only on sale while AI interviews are Open.
+
+**Buying.** Candidates buy inside the app, on Mock interviews → AI interview packages (the public AI mock interviews page lists only Popular packages and sends Buy there, through sign-in). Billing details are asked for first, as for every payment. The price is worked out on the server and frozen on the order, so a later edit never changes what someone bought. When Razorpay confirms the payment, the buyer gets one credit per interview, an invoice with one line per interview type, and the "AI interview package bought" email (Engagement → Email templates). The purchase shows in their Orders & payments.
+
+**Using credits.** When booking, the plan's own interviews are used first, then a credit of exactly that level and length (the one expiring soonest), then paying. A credit can't be used for a different level or length. The booking says "Package credit" in the candidate's list and in AI interview sessions. If an interview booked with a credit fails on our side, Give back works as for any interview: a new booking of the same interview at no charge.
+
+**Expiry.** Credits expire after the package's validity, counted from the payment. Seven days before, if any are still unused, the daily mock interviews job sends "AI interview credits expire soon" once per purchase. Expired credits stay on record. There are no refunds for unused credits.
+
+**Sales and support.** Sales → AI interview package sales lists every purchase with credits used, left and expired, what was paid, the invoice, and "Owed in service": the value, before GST, of credits that are unused and not expired. Give credits adds the interviews of any package that has been on sale to a user's account by hand, free, with a reason of at least 10 characters; they show as "From support" to the user. Purchases and credits are never deleted, by the database itself.
 
 ## Practice on leads
 
