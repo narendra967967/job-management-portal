@@ -9,7 +9,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { extractResumeText } from "@/lib/resume-extract";
-import { aiInterviews, jobLeadDetails, jobLeads, plans, resumes, user } from "@/db/schema";
+import { aiInterviews, interviewCredits, jobLeadDetails, jobLeads, plans, resumes, user } from "@/db/schema";
 import { aiInterviewsOpen, getModuleSettings, settingsSnapshot } from "@/lib/mock-interviews/config";
 import { DIFFICULTIES, INDUSTRIES, aiInterviewQuote, includedInterviews } from "@/lib/mock-interviews/model";
 import { cleanOther, otherError } from "@/lib/other-answers-model";
@@ -157,9 +157,11 @@ export function parseForm(form: FormData): { setup: Setup; file: File | null } |
 }
 
 /**
- * Book an AI interview (D13a). It spends the allowance: the Free plan's one, or
- * one of the plan's for this period. The user's row is locked while counting,
- * so two quick bookings can't both take the last one.
+ * Book an AI interview (D13a). What covers it, in this order (packages spec
+ * P17): the plan allowance (the Free plan's one, or one of the plan's for this
+ * period), then an AI interview package credit of exactly this level and length
+ * (the soonest to expire), then paying. The user's row is locked while
+ * counting, so two quick bookings can't both take the last one.
  */
 export async function bookAiInterview(userId: string, form: FormData): Promise<BookingResult> {
   const settings = await getModuleSettings();
@@ -189,7 +191,8 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
     if (!planRow) return { ok: false, error: "Your session ended. Sign in again." } as Result;
     const u = { ...planRow, included: includedInterviews(planRow, planRow.planPeriod) };
 
-    let coverage: "plan" | "free" | null = null;
+    let coverage: "plan" | "free" | "pack" | null = null;
+    let creditId: string | null = null;
     let allowancePeriodEnds: Date | null = null;
     if (u.included) {
       if (u.isFree) {
@@ -209,7 +212,29 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
         }
       }
     }
-    // Outside the allowance: priced per minute at the level's rate, less its
+    // Then a package credit of exactly this type, soonest to expire (P3, P17).
+    // Locked with the user's row held, and claimed below with a guarded update.
+    if (!coverage) {
+      const [c] = await tx
+        .select({ id: interviewCredits.id })
+        .from(interviewCredits)
+        .where(
+          and(
+            eq(interviewCredits.userId, userId),
+            eq(interviewCredits.difficulty, v.difficulty),
+            eq(interviewCredits.durationMin, v.durationMin),
+            sql`${interviewCredits.usedAt} is null and ${interviewCredits.expiresAt} > now()`,
+          ),
+        )
+        .orderBy(interviewCredits.expiresAt)
+        .limit(1)
+        .for("update", { skipLocked: true });
+      if (c) {
+        coverage = "pack";
+        creditId = c.id;
+      }
+    }
+    // Outside the allowance and credits: priced per minute at the level's rate, less its
     // discount (D5). The booking waits as pending_payment until it's paid.
     const quote = coverage ? null : aiInterviewQuote(v.durationMin, settings.pricing[v.difficulty]);
     if (quote && !(await aiPaymentAvailable())) return { ok: false, error: "Online payment isn't available right now. Please try again later." } as Result;
@@ -230,6 +255,7 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
         topics: v.topics,
         ...m,
         coverage: coverage ?? "paid",
+        creditId,
         planName: coverage === "plan" ? u.planName : null,
         ...(quote ? { priceFullPaise: quote.full, pricePaise: quote.final, discountPercent: quote.percent } : {}),
         allowancePeriodEnds,
@@ -237,6 +263,15 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
         settings: settingsSnapshot(settings, v.difficulty),
       })
       .returning({ id: aiInterviews.id });
+    if (creditId) {
+      // Claim the credit for this booking. The guard means a credit is only ever used once.
+      const claimed = await tx
+        .update(interviewCredits)
+        .set({ usedAt: new Date(), usedByInterviewId: row.id })
+        .where(and(eq(interviewCredits.id, creditId), sql`${interviewCredits.usedAt} is null`))
+        .returning({ id: interviewCredits.id });
+      if (!claimed.length) throw new Error("credit was taken by another booking");
+    }
     return { ok: true, id: row.id, pay: !!quote } as const;
   });
   if (!booked.ok) return booked;

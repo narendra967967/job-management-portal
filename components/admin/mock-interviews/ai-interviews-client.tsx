@@ -49,7 +49,7 @@ const STATUS: Record<AdminSessionStatus, { label: string; variant: "success" | "
 };
 const STATUSES = Object.keys(STATUS) as AdminSessionStatus[];
 type PayKind = AdminSession["payment"]["kind"];
-const PAY_LABEL: Record<PayKind, string> = { paid: "Paid", plan: "Plan", free: "Free trial", credit: "Given back" };
+const PAY_LABEL: Record<PayKind, string> = { paid: "Paid", plan: "Plan", free: "Free trial", credit: "Given back", pack: "Package credit" };
 
 /** Filters that only come in with a dashboard link (?issue=), shown as a removable chip. */
 const ISSUES = {
@@ -101,7 +101,7 @@ export function AiInterviewsClient({ rows: initialRows, capped }: { rows: AdminS
   const [status, setStatus] = useState<"all" | AdminSessionStatus>(() => pick(sp.get("status"), ["all", ...STATUSES], "all"));
   const [level, setLevel] = useState<"all" | Difficulty>(() => pick(sp.get("level"), ["all", "Easy", "Medium", "Hard"] as const, "all"));
   // "included" (from the dashboard) means every way of paying except paid per minute.
-  const [pay, setPay] = useState<"all" | "included" | PayKind>(() => pick(sp.get("pay"), ["all", "included", "paid", "plan", "free", "credit"] as const, "all"));
+  const [pay, setPay] = useState<"all" | "included" | PayKind>(() => pick(sp.get("pay"), ["all", "included", "paid", "plan", "free", "credit", "pack"] as const, "all"));
   const [issue, setIssue] = useState<"all" | Issue>(() => pick(sp.get("issue"), ["all", "running", "paused", "problem", "report"] as const, "all"));
   const initial = useMemo(() => {
     const from = dateParam(sp.get("from"));

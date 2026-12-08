@@ -206,10 +206,10 @@ export function AiHome({
                 setView("all");
               }
             }}
-            className={credits ? "col-span-1 lg:col-span-2 xl:col-span-1" : "col-span-2 lg:col-span-4 xl:col-span-2"}
+            className={credits?.length ? "col-span-1 lg:col-span-2 xl:col-span-1" : "col-span-2 lg:col-span-4 xl:col-span-2"}
           />
           {/* AI interview package credits left, of all bought; filters to the interviews they paid for (owner, December 7, 2026). */}
-          {credits && (
+          {!!credits?.length && (
             <Tile
               icon={PackageOpen}
               tone="violet"

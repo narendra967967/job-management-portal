@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiInterviewMessages, aiInterviews, interviewEvaluations, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
+import { aiInterviewMessages, aiInterviews, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
 import { careerCompletionFor } from "@/lib/career-data";
 import { aiPaymentAvailable } from "@/lib/payments/ai-interview-orders";
 import { AWAY_SHOWN_SEC, awayLeftSeconds, settleInterview, type Phase } from "./engine";
@@ -119,7 +119,7 @@ function shownAway(i: InterviewRow, now: number): boolean {
   return i.status === "in_progress" && !!i.lastActiveAt && now - i.lastActiveAt.getTime() > AWAY_SHOWN_SEC * 1000;
 }
 
-function toBooking(i: InterviewRow, reportId: string | undefined, now: number, orderId?: string): BookingRow {
+function toBooking(i: InterviewRow, reportId: string | undefined, now: number, orderId?: string, packageName?: string): BookingRow {
   const away = shownAway(i, now);
   const status = away ? "interrupted" : bookingStatus(i, now);
   const awayLeft = awayLeftSeconds(away ? { ...i, status: "interrupted", interruptedAt: i.lastActiveAt } : i, now);
@@ -140,7 +140,9 @@ function toBooking(i: InterviewRow, reportId: string | undefined, now: number, o
           ? { kind: "plan", planName: i.planName ?? "" }
           : i.coverage === "credit"
             ? { kind: "credit" }
-            : { kind: "free" },
+            : i.coverage === "pack"
+              ? { kind: "pack", packageName: packageName ?? "AI interview package" }
+              : { kind: "free" },
     status,
     ...(status === "interrupted" ? { resumeSecondsLeft: awayLeft, resumeBy: new Date(now + awayLeft * 1000).toISOString() } : {}),
     // Also while in progress, so the prep page shows what's really left, not the full allowance.
@@ -177,8 +179,18 @@ export async function listBookings(userId: string): Promise<BookingRow[]> {
         .where(and(inArray(paymentOrders.aiInterviewId, paidIds), eq(paymentOrders.userId, userId), eq(paymentOrders.status, "paid")))
     : [];
   const orderOf = new Map(orders.map((o) => [o.interviewId!, o.id]));
+  // Each package booking's package name, from the purchase its credit came from.
+  const creditIds = list.flatMap((i) => (i.coverage === "pack" && i.creditId ? [i.creditId] : []));
+  const packs = creditIds.length
+    ? await db
+        .select({ creditId: interviewCredits.id, name: interviewPackagePurchases.packageName })
+        .from(interviewCredits)
+        .innerJoin(interviewPackagePurchases, eq(interviewCredits.purchaseId, interviewPackagePurchases.id))
+        .where(inArray(interviewCredits.id, creditIds))
+    : [];
+  const packOf = new Map(packs.map((r) => [r.creditId, r.name]));
   const now = Date.now();
-  return list.map((i) => toBooking(i, reports.has(i.id) ? i.id : undefined, now, orderOf.get(i.id)));
+  return list.map((i) => toBooking(i, reports.has(i.id) ? i.id : undefined, now, orderOf.get(i.id), i.creditId ? packOf.get(i.creditId) : undefined));
 }
 
 async function ownInterview(userId: string, id: string): Promise<InterviewRow | undefined> {

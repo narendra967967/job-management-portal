@@ -104,7 +104,7 @@ export function NewInterviewForm({
   allowance: AllowanceState;
   options: FormOptions;
   leadId?: string;
-  /** Unused AI interview package credits (spec P17–P18). Build step 1: sample. */
+  /** Unused AI interview package credits (spec P17–P18). */
   credits?: MyCredit[];
   /** Level and length to start on, e.g. from "Use a credit". */
   initialType?: { difficulty: Difficulty; durationMin: number };
@@ -257,11 +257,7 @@ export function NewInterviewForm({
       scrollIntoMain(document.getElementById(`field-${first}`));
       return;
     }
-    // Build step 1 of AI interview packages: booking with a credit isn't wired yet.
-    if (credit) {
-      toast.info("Sample screen", "Booking with a package credit comes in the backend step.");
-      return;
-    }
+    // The server decides what covers it (plan, then a package credit, then paying, P17).
     void submit();
   }
 

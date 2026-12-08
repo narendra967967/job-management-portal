@@ -43,7 +43,7 @@ export async function loadAdminSessions(): Promise<{ rows: AdminSession[]; cappe
     const status = STATUS[i.status];
     if (!status || !i.startedAt) return [];
     const payment: AdminSession["payment"] =
-      i.coverage === "paid" ? { kind: "paid", paise: i.pricePaise } : i.coverage === "plan" ? { kind: "plan" } : i.coverage === "credit" ? { kind: "credit" } : { kind: "free" };
+      i.coverage === "paid" ? { kind: "paid", paise: i.pricePaise } : i.coverage === "plan" ? { kind: "plan" } : i.coverage === "credit" ? { kind: "credit" } : i.coverage === "pack" ? { kind: "pack" } : { kind: "free" };
     return [
       {
         id: i.id,
