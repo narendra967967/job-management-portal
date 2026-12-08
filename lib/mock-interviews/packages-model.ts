@@ -110,6 +110,22 @@ export interface MyCredit {
   source: "paid" | "admin";
 }
 
+/**
+ * One entry per level and length across all purchases: unused counts added,
+ * the soonest expiry kept. For lists where the same type must appear once
+ * (credit chips), since a buyer can hold one type from several purchases.
+ */
+export function mergeCreditsByType(credits: MyCredit[]): MyCredit[] {
+  const merged = new Map<string, MyCredit>();
+  for (const c of credits) {
+    if (c.left <= 0) continue;
+    const k = `${c.difficulty}-${c.durationMin}`;
+    const m = merged.get(k);
+    merged.set(k, m ? { ...m, left: m.left + c.left, total: m.total + c.total, expiresAt: c.expiresAt < m.expiresAt ? c.expiresAt : m.expiresAt } : c);
+  }
+  return [...merged.values()].sort((a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty) || a.durationMin - b.durationMin);
+}
+
 /** Module settings → Packages (spec §2). */
 export interface PackageSettings {
   /** Payment gateway fee as a share of the price, GST on it included (P11). */

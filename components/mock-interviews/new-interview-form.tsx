@@ -61,7 +61,7 @@ import {
 } from "@/lib/mock-interviews/model";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
-import type { MyCredit } from "@/lib/mock-interviews/packages-model";
+import { mergeCreditsByType, type MyCredit } from "@/lib/mock-interviews/packages-model";
 import { OTHER_FIELDS, OTHER_MAX, cleanOther, otherError } from "@/lib/other-answers-model";
 import { scrollIntoMain } from "@/components/mock-interviews/scroll-into-main";
 import { LeadPicker } from "@/components/mock-interviews/lead-picker";
@@ -189,7 +189,10 @@ export function NewInterviewForm({
   // Order of use (P17): plan allowance, then a package credit for this exact
   // level and length (soonest to expire), then pay.
   const credit = !included && !editing ? soonestCredit(credits, difficulty, duration) : null;
-  const otherCredits = !included && !editing && !credit ? credits.filter((c) => c.left > 0) : [];
+  // Each level and length once, even when it comes from several purchases.
+  const otherCredits = !included && !editing && !credit ? mergeCreditsByType(credits) : [];
+  // Every credit of the chosen type, across purchases (the summary counts them all).
+  const typeLeft = credit ? credits.filter((c) => c.difficulty === credit.difficulty && c.durationMin === credit.durationMin).reduce((n, c) => n + c.left, 0) : 0;
   // Prices only matter for a new booking that isn't included or covered by a credit.
   const showPrices = !included && !credit && !editing;
 
@@ -851,7 +854,7 @@ export function NewInterviewForm({
                   ) : null
                 ) : credit ? (
                   <>
-                    Uses 1 of your {credit.left} {credit.left === 1 ? "credit" : "credits"} for {credit.difficulty} · {credit.durationMin} min, from {credit.packageName}
+                    Uses 1 of your {typeLeft} {typeLeft === 1 ? "credit" : "credits"} for {credit.difficulty} · {credit.durationMin} min, from {credit.packageName}
                     {mounted ? `, valid until ${longDate(credit.expiresAt)}` : ""}.
                   </>
                 ) : (

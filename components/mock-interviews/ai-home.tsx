@@ -52,7 +52,7 @@ import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
 import { cn } from "@/lib/utils";
 import { typeLabel } from "@/lib/mock-interviews/packages-model";
-import type { MyCredit } from "@/lib/mock-interviews/packages-model";
+import { mergeCreditsByType, type MyCredit } from "@/lib/mock-interviews/packages-model";
 
 
 // AI mock interviews: the candidate's booked AI interviews (spec D13a to D13d).
@@ -420,13 +420,7 @@ export function AiHome({
 function CreditsCard({ credits: raw, mounted }: { credits: MyCredit[]; mounted: boolean }) {
   const soonMs = 7 * DAY;
   // One chip per level and length, across packages: counts added, the soonest expiry kept.
-  const merged = new Map<string, MyCredit>();
-  for (const c of raw) {
-    const k = `${c.difficulty}-${c.durationMin}`;
-    const m = merged.get(k);
-    merged.set(k, m ? { ...m, left: m.left + c.left, expiresAt: c.expiresAt < m.expiresAt ? c.expiresAt : m.expiresAt } : c);
-  }
-  const credits = [...merged.values()];
+  const credits = mergeCreditsByType(raw);
   return (
     <section className="rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby="package-credits">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
