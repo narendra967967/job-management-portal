@@ -2,18 +2,24 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/current-user";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { PackageEditor } from "@/components/admin/mock-interviews/package-editor";
-import { PACKAGE_DEFAULTS } from "@/lib/mock-interviews/packages-model";
-import { SAMPLE_PACKAGES, SAMPLE_PACKAGE_LIST, SAMPLE_REAL_COSTS } from "@/lib/mock-interviews/packages-sample";
+import { getPackageForAdmin, getPackageSettings, getRealLevelCosts } from "@/lib/mock-interviews/packages-data";
 
-// Admin → Mock interviews → Packages → New / Edit (spec §2). Build step 1: real
-// rates and lengths, sample packages and costs; saving isn't wired yet.
+// Admin → Mock interviews → AI interview packages → New / Edit (spec §2).
 export const dynamic = "force-dynamic";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function AdminPackageEditorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ copy?: string }> }) {
   await requireAdmin();
-  if (!SAMPLE_PACKAGES) notFound();
-  const [{ id }, sp, settings] = await Promise.all([params, searchParams, getModuleSettings()]);
-  const source = SAMPLE_PACKAGE_LIST.find((p) => p.id === (id === "new" ? sp.copy : id)) ?? null;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const sourceId = id === "new" ? sp.copy : id;
+  if (id !== "new" && !UUID.test(id)) notFound();
+  const [settings, packageSettings, realCosts, source] = await Promise.all([
+    getModuleSettings(),
+    getPackageSettings(),
+    getRealLevelCosts(),
+    sourceId && UUID.test(sourceId) ? getPackageForAdmin(sourceId) : null,
+  ]);
   if (id !== "new" && !source) notFound();
   return (
     <PackageEditor
@@ -21,8 +27,8 @@ export default async function AdminPackageEditorPage({ params, searchParams }: {
       initial={source}
       pricing={settings.pricing}
       durations={settings.durations}
-      realCosts={SAMPLE_REAL_COSTS}
-      settings={PACKAGE_DEFAULTS}
+      realCosts={realCosts}
+      settings={packageSettings}
     />
   );
 }

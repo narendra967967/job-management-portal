@@ -1,9 +1,9 @@
 "use client";
 
 // Admin → Mock interviews → Packages → New / Edit (docs/interview-packs/spec.md
-// §2, P1–P16, P22–P24). Build step 1: real rates, sample costs; saving isn't wired.
+// §2, P1–P16, P22–P24). Live rates and real AI costs; the server re-checks the guardrails on save.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Archive, Lock, Plus, Power, Save, Trash2 } from "lucide-react";
@@ -14,7 +14,8 @@ import { toast } from "@/components/admin/ui/toast";
 import { tableSelectCls } from "@/components/admin/ui/data-table";
 import { Field, Toggle } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { CheckNotes, PackageStatusBadge, PriceTrio, ProfitTable, SampleNote, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
+import { CheckNotes, PackageStatusBadge, PriceTrio, ProfitTable, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
+import { savePackageAction, setPackagesStatusAction } from "@/actions/admin-packages";
 import { DIFFICULTIES, aiInterviewQuote, rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_LIMITS,
@@ -47,7 +48,7 @@ export function PackageEditor({
   settings,
 }: {
   mode: "new" | "copy" | "edit";
-  initial: InterviewPackage | null;
+  initial: (InterviewPackage & { locked: boolean }) | null;
   pricing: PricingByDifficulty;
   durations: number[];
   realCosts: Partial<Record<Difficulty, RealLevelCost>>;
@@ -55,8 +56,9 @@ export function PackageEditor({
 }) {
   const router = useRouter();
   const status: PackageStatus = mode === "edit" && initial ? initial.status : "draft";
-  // Active packages keep their contents and price (P24); duplicate to change them.
-  const locked = status !== "draft";
+  // Once on sale, a package keeps its contents and discount (P24); duplicate to change them.
+  const locked = mode === "edit" && !!initial?.locked;
+  const [pending, startTransition] = useTransition();
   const [name, setName] = useState(mode === "copy" && initial ? `${initial.name} (copy)` : (initial?.name ?? ""));
   const [description, setDescription] = useState(initial?.description ?? "");
   const [popular, setPopular] = useState(mode === "edit" ? (initial?.popular ?? false) : false);
@@ -87,34 +89,70 @@ export function PackageEditor({
         }
   }
 
-  function done(what: string) {
-    toast.info(what, "Sample screen: nothing is saved until the backend step.");
-    router.push(LIST);
+  function send(intent: "draft" | "active" | "keep", confirmLowMargin = false) {
+    const done = intent === "active" ? "Package is now active" : intent === "draft" ? "Draft saved" : "Changes saved";
+    startTransition(async () => {
+      try {
+        const r = await savePackageAction({
+          id: mode === "edit" ? initial?.id : undefined,
+          name: name.trim(),
+          description: description.trim(),
+          popular,
+          sortOrder: Number(sortOrder) || 0,
+          validityDays: validityNum,
+          discountPercent: discountNum,
+          items,
+          intent,
+          confirmLowMargin,
+        });
+        if (!r.ok) {
+          // The server found the margin under the minimum: ask, then send again.
+          if (r.needsConfirm)
+            return setConfirm({ title: "Make it active with a low margin?", description: r.error, label: "Make active anyway", run: () => send(intent, true) });
+          return void toast.error("Not saved", r.error);
+        }
+        toast.success(done);
+        router.push(LIST);
+        router.refresh();
+      } catch {
+        toast.error("Not saved", "Something went wrong. Try again.");
+      }
+    });
   }
-  function save(next: PackageStatus) {
+  function save(next: "draft" | "active" | "keep") {
     setTried(true);
     if (errors.length) return;
-    if (next === "active") {
-      if (checks.belowCost) {
-        toast.error("Can't make it active", "The price doesn't cover the AI cost and the gateway fee. Raise the price or lower the discount.");
-        return;
-      }
-      if (checks.lowMargin)
-        return setConfirm({
-          title: "Make it active with a low margin?",
-          description: `Margin is ${m.percent.toFixed(0)}%, under your ${settings.minMarginPercent}% minimum.`,
-          label: "Make active anyway",
-          run: () => done("Package is now active"),
-        });
-      return done("Package is now active");
+    if (next === "active" && checks.belowCost) {
+      toast.error("Can't make it active", "The price doesn't cover the AI cost and the gateway fee. Raise the price or lower the discount.");
+      return;
     }
-    done(next === "draft" ? "Draft saved" : "Changes saved");
+    if (next === "active" && checks.lowMargin)
+      return setConfirm({
+        title: "Make it active with a low margin?",
+        description: `Margin is ${m.percent.toFixed(0)}%, under your ${settings.minMarginPercent}% minimum.`,
+        label: "Make active anyway",
+        run: () => send("active", true),
+      });
+    send(next);
+  }
+  function archive() {
+    if (!initial) return;
+    startTransition(async () => {
+      try {
+        const r = await setPackagesStatusAction({ ids: [initial.id], status: "archived" });
+        if (!r.ok) return void toast.error("Not archived", r.error);
+        toast.success("Package archived");
+        router.push(LIST);
+        router.refresh();
+      } catch {
+        toast.error("Not archived", "Something went wrong. Try again.");
+      }
+    });
   }
 
   const title = mode === "edit" ? (initial?.name ?? "Package") : mode === "copy" ? "New AI interview package (copy)" : "New AI interview package";
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <SampleNote />
       <div className="flex flex-wrap items-center gap-2">
         <Link href={LIST} title="Back to AI interview packages" aria-label="Back to AI interview packages" className={cn(buttonVariants({ variant: "ghost" }), "h-11 sm:h-9")}>
           <ArrowLeft className="size-4" aria-hidden /> Back
@@ -261,28 +299,36 @@ export function PackageEditor({
           <div className="grid gap-2">
             {status === "draft" ? (
               <>
-                <Button className="h-11 sm:h-9" onClick={() => save("active")} disabled={checks.belowCost}>
+                <Button className="h-11 sm:h-9" onClick={() => save("active")} disabled={checks.belowCost || pending}>
                   <Power className="size-4" /> Save and make active
                 </Button>
-                <Button variant="outline" className="h-11 sm:h-9" onClick={() => save("draft")}>
+                <Button variant="outline" className="h-11 sm:h-9" onClick={() => save("draft")} disabled={pending}>
                   <Save className="size-4" /> Save as draft
                 </Button>
               </>
             ) : (
-              <Button className="h-11 sm:h-9" onClick={() => save(status)}>
-                <Save className="size-4" /> Save changes
-              </Button>
+              <>
+                <Button className="h-11 sm:h-9" onClick={() => save("keep")} disabled={pending}>
+                  <Save className="size-4" /> Save changes
+                </Button>
+                {status === "archived" && (
+                  <Button variant="outline" className="h-11 sm:h-9" onClick={() => save("active")} disabled={checks.belowCost || pending}>
+                    <Power className="size-4" /> Put back on sale
+                  </Button>
+                )}
+              </>
             )}
             {mode === "edit" && status !== "archived" && (
               <Button
                 variant="outline"
                 className="h-11 sm:h-9"
+                disabled={pending}
                 onClick={() =>
                   setConfirm({
                     title: `Archive "${initial?.name}"?`,
                     description: "It comes off sale. Credits people already bought stay valid until they expire.",
                     label: "Archive",
-                    run: () => done("Package archived"),
+                    run: archive,
                   })
                 }
               >

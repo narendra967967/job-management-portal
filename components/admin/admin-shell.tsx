@@ -107,8 +107,7 @@ const GROUPS: Group[] = [
     label: "Mock interviews",
     items: [
       { href: "/jmp-admin/mock-interviews/ai", label: "AI interview sessions", icon: Bot },
-      // Interview packages run on sample data until their backend step, so production shows "soon".
-      { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package, soon: process.env.NODE_ENV === "production" },
+      { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package },
       { href: "/jmp-admin/mock-interviews/settings", label: "Interview settings", icon: SlidersHorizontal },
       { label: "Expert interviewers", icon: UserRound, soon: true },
       { label: "Expert bookings", icon: CalendarCheck, soon: true },

@@ -3,12 +3,12 @@
 // Interview packages, admin side (docs/interview-packs/spec.md §2, P22–P29):
 // PackagesAdmin = Mock interviews → Packages (what's for sale);
 // PurchasesAdmin = Sales → Package purchases (sales, credits, giving credits).
-// Build step 1: sample data; nothing here saves yet.
+// Packages are live; purchases still show sample data until the sales step.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Copy, Download, Eye, Gift, Pencil, Plus, Power, Search, Star, User } from "lucide-react";
+import { Archive, Copy, Download, Eye, Gift, Pencil, Plus, Power, Search, Star, Trash2, User } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
@@ -54,6 +54,7 @@ import {
 } from "@/lib/mock-interviews/packages-model";
 import type { PackagePurchase } from "@/lib/mock-interviews/packages-sample";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
+import { deletePackageDraftAction, setPackagePopularAction, setPackagesStatusAction } from "@/actions/admin-packages";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -72,7 +73,7 @@ function downloadCsv(name: string, header: string[], lines: string[][]) {
   URL.revokeObjectURL(a.href);
 }
 
-const notSaved = () => toast.info("Sample screen", "Nothing is saved until the backend step.");
+type AdminPackage = InterviewPackage & { locked: boolean };
 
 /** Mock interviews → Packages. */
 export function PackagesAdmin({
@@ -81,16 +82,14 @@ export function PackagesAdmin({
   realCosts,
   settings,
 }: {
-  packages: InterviewPackage[];
+  packages: AdminPackage[];
   pricing: PricingByDifficulty;
   realCosts: Partial<Record<Difficulty, RealLevelCost>>;
   settings: PackageSettings;
 }) {
-  const [packages, setPackages] = useState(initial);
   return (
     <div className="space-y-4">
-      <SampleNote />
-      <PackagesTab packages={packages} setPackages={setPackages} pricing={pricing} realCosts={realCosts} settings={settings} />
+      <PackagesTab packages={initial} pricing={pricing} realCosts={realCosts} settings={settings} />
     </div>
   );
 }
@@ -109,18 +108,17 @@ export function PurchasesAdmin({ purchases, packages }: { purchases: PackagePurc
 
 function PackagesTab({
   packages,
-  setPackages,
   pricing,
   realCosts,
   settings,
 }: {
-  packages: InterviewPackage[];
-  setPackages: React.Dispatch<React.SetStateAction<InterviewPackage[]>>;
+  packages: AdminPackage[];
   pricing: PricingByDifficulty;
   realCosts: Partial<Record<Difficulty, RealLevelCost>>;
   settings: PackageSettings;
 }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const sp = useInitialQuery();
   const [query, setQuery] = useState(sp.get("q") ?? "");
   // "needs" = active packages whose numbers went wrong since they were saved (P14).
@@ -157,12 +155,31 @@ function PackagesTab({
   const paging = usePagination(filtered, `${query}|${status}`);
   const count = (s: PackageStatus) => String(packages.filter((p) => p.status === s).length);
 
-  const update = (ids: string[], patch: Partial<InterviewPackage>) => {
-    setPackages((cur) => cur.map((p) => (ids.includes(p.id) ? { ...p, ...patch } : p)));
-    notSaved();
-  };
+  // Runs a server action, then reloads the list from the database.
+  function run(what: string, failTitle: string, call: () => Promise<{ ok: true } | { ok: false; error: string; needsConfirm?: boolean }>, onConfirm?: () => void) {
+    startTransition(async () => {
+      try {
+        const r = await call();
+        if (!r.ok) {
+          if (r.needsConfirm && onConfirm) return setConfirm({ title: "Make it active with a low margin?", description: r.error, label: "Make active anyway", run: onConfirm });
+          return void toast.error(failTitle, r.error);
+        }
+        toast.success(what);
+        router.refresh();
+      } catch {
+        toast.error(failTitle, "Something went wrong. Try again.");
+      }
+    });
+  }
+  const setStatus2 = (ids: string[], status: "active" | "archived", confirmLowMargin = false) =>
+    run(
+      status === "active" ? "Package is now active" : ids.length === 1 ? "Package archived" : `${ids.length} packages archived`,
+      status === "active" ? "Not made active" : "Not archived",
+      () => setPackagesStatusAction({ ids, status, confirmLowMargin }),
+      status === "active" ? () => setStatus2(ids, "active", true) : undefined,
+    );
 
-  function activate(p: InterviewPackage) {
+  function activate(p: AdminPackage) {
     const n = numbers.get(p.id)!;
     if (n.checks.belowCost) {
       toast.error("Can't make it active", "Its price doesn't cover the AI cost and gateway fee. Edit the package first.");
@@ -173,9 +190,9 @@ function PackagesTab({
         title: `Make "${p.name}" active?`,
         description: `Its margin is ${n.m.percent.toFixed(0)}%, under your ${settings.minMarginPercent}% minimum.`,
         label: "Make active anyway",
-        run: () => update([p.id], { status: "active" }),
+        run: () => setStatus2([p.id], "active", true),
       });
-    update([p.id], { status: "active" });
+    setStatus2([p.id], "active");
   }
 
   function exportSelected() {
@@ -242,7 +259,7 @@ function PackagesTab({
       </div>
 
       <BulkBar selection={selection}>
-        <Button variant="outline" size="sm" onClick={exportSelected}>
+        <Button variant="outline" size="sm" onClick={exportSelected} disabled={pending}>
           <Download className="size-4" /> Export CSV
         </Button>
         <Button
@@ -254,7 +271,7 @@ function PackagesTab({
               description: "They come off sale. Credits people already bought stay valid until they expire.",
               label: "Archive",
               run: () => {
-                update([...selection.selected], { status: "archived", popular: false });
+                setStatus2([...selection.selected], "archived");
                 selection.clear();
               },
             })
@@ -336,7 +353,7 @@ function PackagesTab({
                       </DropdownMenuItem>
                     )}
                     {p.status !== "archived" && (
-                      <DropdownMenuItem onClick={() => update([p.id], { popular: !p.popular })}>
+                      <DropdownMenuItem onClick={() => run(p.popular ? "Popular removed" : "Marked Popular", "Not changed", () => setPackagePopularAction({ id: p.id, popular: !p.popular }))}>
                         <Star /> {p.popular ? "Remove Popular" : "Mark Popular"}
                       </DropdownMenuItem>
                     )}
@@ -347,11 +364,27 @@ function PackagesTab({
                             title: `Archive "${p.name}"?`,
                             description: "It comes off sale. Credits people already bought stay valid until they expire.",
                             label: "Archive",
-                            run: () => update([p.id], { status: "archived", popular: false }),
+                            run: () => setStatus2([p.id], "archived"),
                           })
                         }
                       >
                         <Archive /> Archive
+                      </DropdownMenuItem>
+                    )}
+                    {p.status === "draft" && !p.locked && (
+                      <DropdownMenuItem
+                        destructive
+                        onClick={() =>
+                          setConfirm({
+                            title: `Delete the draft "${p.name}"?`,
+                            description: "It was never on sale, so nothing else changes. This can't be undone.",
+                            label: "Delete draft",
+                            destructive: true,
+                            run: () => run("Draft deleted", "Not deleted", () => deletePackageDraftAction(p.id)),
+                          })
+                        }
+                      >
+                        <Trash2 /> Delete draft
                       </DropdownMenuItem>
                     )}
                   </RowActions>

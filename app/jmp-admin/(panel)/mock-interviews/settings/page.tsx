@@ -3,12 +3,13 @@ import { ModuleSettingsClient } from "@/components/admin/mock-interviews/module-
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { loadAiAreas } from "@/lib/admin/ai-keys-data";
 import { loadAiPrices } from "@/lib/admin/ai-prices-data";
+import { getPackageSettings } from "@/lib/mock-interviews/packages-data";
 
 // Admin → Mock interviews → Module settings (docs/interview-prep/spec.md §4).
 export const dynamic = "force-dynamic";
 
 export default async function MockInterviewSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   await requireAdmin();
-  const [settings, sp, areas, prices] = await Promise.all([getModuleSettings(), searchParams, loadAiAreas(), loadAiPrices()]);
-  return <ModuleSettingsClient initial={settings} section={sp.section} aiArea={areas.interviews} prices={prices} />;
+  const [settings, sp, areas, prices, packageSettings] = await Promise.all([getModuleSettings(), searchParams, loadAiAreas(), loadAiPrices(), getPackageSettings()]);
+  return <ModuleSettingsClient initial={settings} section={sp.section} aiArea={areas.interviews} prices={prices} packageSettings={packageSettings} />;
 }

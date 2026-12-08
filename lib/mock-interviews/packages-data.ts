@@ -1,0 +1,158 @@
+import "server-only";
+
+// AI interview packages, read on the server (docs/interview-packs/spec.md).
+// Package settings, real AI cost per level, the admin list and the buyer's
+// on-sale list. Writes live in actions/admin-packages.ts and the payment code.
+
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { interviewCredits, interviewPackageItems, interviewPackagePurchases, interviewPackages, mockInterviewConfig } from "@/db/schema";
+import { DIFFICULTIES, type Difficulty } from "./model";
+import {
+  PACKAGE_DEFAULTS,
+  sortItems,
+  type InterviewPackage,
+  type PackageItem,
+  type PackageSettings,
+  type PackageStatus,
+  type RealLevelCost,
+} from "./packages-model";
+
+const isDifficulty = (d: string): d is Difficulty => (DIFFICULTIES as readonly string[]).includes(d);
+
+/** Interview settings → Packages (P9–P12). Defaults until the settings row exists. */
+export async function getPackageSettings(): Promise<PackageSettings> {
+  const [r] = await db
+    .select({
+      fee: mockInterviewConfig.packageGatewayFeePercent,
+      min: mockInterviewConfig.packageMinMarginPercent,
+      est: mockInterviewConfig.packageCostEstimate,
+      sample: mockInterviewConfig.packageMinSample,
+    })
+    .from(mockInterviewConfig)
+    .where(eq(mockInterviewConfig.id, "app"));
+  if (!r) return PACKAGE_DEFAULTS;
+  return {
+    gatewayFeePercent: r.fee,
+    minMarginPercent: r.min,
+    costEstimatePaisePerMin: { ...PACKAGE_DEFAULTS.costEstimatePaisePerMin, ...r.est },
+    minSample: r.sample,
+  };
+}
+
+/**
+ * What the last 30 days of completed AI interviews cost, per level (P9). The
+ * rate is per minute actually used, so "worst case" (every interview runs its
+ * full length) is the rate × the full length. typicalShare = minutes used ÷
+ * minutes booked, for the "typical" case.
+ */
+export async function getRealLevelCosts(): Promise<Partial<Record<Difficulty, RealLevelCost>>> {
+  const rows = await db.execute<{ difficulty: string; n: number; ppm: number | null; share: number | null }>(sql`
+    select difficulty,
+           count(*)::int as n,
+           (sum(ai_cost_paise) / nullif(sum(active_seconds) / 60.0, 0))::float8 as ppm,
+           avg(least(1.0, active_seconds / (duration_min * 60.0)))::float8 as share
+      from ai_interviews
+     where status = 'completed'
+       and ended_at >= now() - interval '30 days'
+       and active_seconds >= 60
+       and duration_min > 0
+     group by difficulty`);
+  const out: Partial<Record<Difficulty, RealLevelCost>> = {};
+  for (const r of rows.rows) {
+    if (!isDifficulty(r.difficulty) || r.ppm === null) continue;
+    out[r.difficulty] = { paisePerMin: Math.round(r.ppm * 100) / 100, interviews: r.n, typicalShare: r.share ?? 1 };
+  }
+  return out;
+}
+
+type PackageRow = typeof interviewPackages.$inferSelect;
+
+async function itemsFor(ids: string[]): Promise<Map<string, PackageItem[]>> {
+  const map = new Map<string, PackageItem[]>();
+  if (!ids.length) return map;
+  const rows = await db.select().from(interviewPackageItems).where(inArray(interviewPackageItems.packageId, ids));
+  for (const r of rows) {
+    if (!isDifficulty(r.difficulty)) continue;
+    const list = map.get(r.packageId) ?? [];
+    list.push({ difficulty: r.difficulty, durationMin: r.durationMin, count: r.count });
+    map.set(r.packageId, list);
+  }
+  for (const [k, v] of map) map.set(k, sortItems(v));
+  return map;
+}
+
+function toPackage(r: PackageRow, items: PackageItem[], sales?: { sold: number; revenuePaise: number; creditsUnused: number }): InterviewPackage & { locked: boolean } {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    popular: r.popular,
+    sortOrder: r.sortOrder,
+    validityDays: r.validityDays,
+    discountPercent: r.discountPercent,
+    status: r.status as PackageStatus,
+    items,
+    createdAt: r.createdAt.toISOString(),
+    sold: sales?.sold ?? 0,
+    revenuePaise: sales?.revenuePaise ?? 0,
+    creditsUnused: sales?.creditsUnused ?? 0,
+    // Types and discount are fixed once it has been on sale (P24).
+    locked: r.firstActivatedAt !== null,
+  };
+}
+
+/** Admin list: every package with what it has sold. Revenue is before GST; admin-added purchases don't count as sales. */
+export async function listPackagesForAdmin(): Promise<(InterviewPackage & { locked: boolean })[]> {
+  const rows = await db.select().from(interviewPackages).orderBy(asc(interviewPackages.sortOrder), desc(interviewPackages.createdAt));
+  const ids = rows.map((r) => r.id);
+  const [items, sales, unused] = await Promise.all([
+    itemsFor(ids),
+    ids.length
+      ? db
+          .select({
+            id: interviewPackagePurchases.packageId,
+            sold: sql<number>`count(*)::int`,
+            revenue: sql<number>`coalesce(sum(${interviewPackagePurchases.pricePaise}), 0)::int`,
+          })
+          .from(interviewPackagePurchases)
+          .where(and(inArray(interviewPackagePurchases.packageId, ids), eq(interviewPackagePurchases.source, "paid")))
+          .groupBy(interviewPackagePurchases.packageId)
+      : [],
+    ids.length
+      ? db
+          .select({ id: interviewPackagePurchases.packageId, n: sql<number>`count(*)::int` })
+          .from(interviewCredits)
+          .innerJoin(interviewPackagePurchases, eq(interviewCredits.purchaseId, interviewPackagePurchases.id))
+          .where(and(inArray(interviewPackagePurchases.packageId, ids), sql`${interviewCredits.usedAt} is null and ${interviewCredits.expiresAt} > now()`))
+          .groupBy(interviewPackagePurchases.packageId)
+      : [],
+  ]);
+  const soldBy = new Map(sales.map((s) => [s.id, s]));
+  const unusedBy = new Map(unused.map((u) => [u.id, u.n]));
+  return rows.map((r) =>
+    toPackage(r, items.get(r.id) ?? [], {
+      sold: soldBy.get(r.id)?.sold ?? 0,
+      revenuePaise: soldBy.get(r.id)?.revenue ?? 0,
+      creditsUnused: unusedBy.get(r.id) ?? 0,
+    }),
+  );
+}
+
+export async function getPackageForAdmin(id: string): Promise<(InterviewPackage & { locked: boolean }) | null> {
+  const [r] = await db.select().from(interviewPackages).where(eq(interviewPackages.id, id));
+  if (!r) return null;
+  const items = await itemsFor([r.id]);
+  return toPackage(r, items.get(r.id) ?? []);
+}
+
+/** Packages on sale, in display order (P6, P15). `popularOnly` for the public page (P6a). */
+export async function listPackagesOnSale(opts: { popularOnly?: boolean } = {}): Promise<InterviewPackage[]> {
+  const rows = await db
+    .select()
+    .from(interviewPackages)
+    .where(and(eq(interviewPackages.status, "active"), opts.popularOnly ? eq(interviewPackages.popular, true) : undefined))
+    .orderBy(asc(interviewPackages.sortOrder), asc(interviewPackages.createdAt));
+  const items = await itemsFor(rows.map((r) => r.id));
+  return rows.map((r) => toPackage(r, items.get(r.id) ?? [])).filter((p) => p.items.length > 0);
+}

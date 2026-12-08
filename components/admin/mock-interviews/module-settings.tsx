@@ -24,10 +24,11 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { KIND_ICONS, KIND_ICON_KEYS, categoryIcon, kindIconKey, type KindIconKey } from "@/components/mock-interviews/category-icons";
 import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
+import { savePackageSettingsAction } from "@/actions/admin-packages";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
 import { InterviewModelPrices } from "@/components/admin/mock-interviews/interview-model-prices";
 import { InterviewPromptCompare } from "@/components/admin/mock-interviews/interview-prompt-compare";
-import { PACKAGE_DEFAULTS, type PackageSettings } from "@/lib/mock-interviews/packages-model";
+import type { PackageSettings } from "@/lib/mock-interviews/packages-model";
 import type { AiPricesData } from "@/lib/admin/ai-prices-data";
 import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
@@ -57,8 +58,8 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "ai", label: "AI service", icon: Bot },
   { id: "rules", label: "Interview rules", icon: ListChecks },
   { id: "pricing", label: "Pricing", icon: IndianRupee },
-  // Interview packages (docs/interview-packs/spec.md): sample until their backend step.
-  ...(process.env.NODE_ENV === "production" ? [] : [{ id: "packages" as const, label: "AI interview packages", icon: Package }]),
+  // AI interview packages (docs/interview-packs/spec.md §2).
+  { id: "packages", label: "AI interview packages", icon: Package },
   { id: "bookings", label: "Bookings", icon: CalendarClock },
   { id: "scoring", label: "Scoring", icon: Scale },
   { id: "prompts", label: "Prompts", icon: MessageSquareText },
@@ -73,11 +74,13 @@ export function ModuleSettingsClient({
   section,
   aiArea,
   prices,
+  packageSettings,
 }: {
   initial: ModuleSettings;
   section?: string;
   aiArea: AiAreaSettings;
   prices: AiPricesData;
+  packageSettings: PackageSettings;
 }) {
   const router = useRouter();
   const fromUrl = (section ?? null) as SectionId | null;
@@ -123,7 +126,7 @@ export function ModuleSettingsClient({
           )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "pricing" && <Pricing s={s} set={set} />}
-          {active === "packages" && <PackagesSettings />}
+          {active === "packages" && <PackagesSettings initial={packageSettings} />}
           {active === "bookings" && <Bookings s={s} set={set} />}
           {active === "scoring" && <Scoring s={s} set={set} />}
           {active === "prompts" && <Prompts s={s} set={set} />}
@@ -369,9 +372,24 @@ function IconPicker({
   );
 }
 
-/** Interview packages: the numbers behind the profit section and guardrails (spec P9–P12). Sample: not saved yet. */
-function PackagesSettings() {
-  const [v, setV] = useState<PackageSettings>(PACKAGE_DEFAULTS);
+/** AI interview packages: the numbers behind the profit section and guardrails (spec P9–P12). */
+function PackagesSettings({ initial }: { initial: PackageSettings }) {
+  const router = useRouter();
+  const [v, setV] = useState<PackageSettings>(initial);
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    try {
+      const r = await savePackageSettingsAction(v);
+      if (!r.ok) return void toast.error("Not saved", r.error);
+      toast.success("Package settings saved");
+      router.refresh();
+    } catch {
+      toast.error("Not saved", "Something went wrong. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const num = (x: string) => (x === "" ? NaN : Number(x));
   const errors = [
     !(v.gatewayFeePercent >= 0 && v.gatewayFeePercent <= 10) && "Gateway fee: 0% to 10%",
@@ -387,7 +405,6 @@ function PackagesSettings() {
           Used by the profit section and the guardrails when you build a package in Mock interviews → AI interview packages. Packages are for AI mock interviews only. They don&apos;t change any price.
         </InfoTip>
       </div>
-      <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample screen: these values aren&apos;t saved until the backend step.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Field label="Payment gateway fee" hint="Razorpay's 2% plus GST on it.">
           <div className="flex items-center gap-1.5">
@@ -434,7 +451,7 @@ function PackagesSettings() {
         </ul>
       )}
       <div className="mt-4">
-        <Button disabled={errors.length > 0} onClick={() => toast.info("Sample screen", "Package settings are saved in the backend step.")}>
+        <Button disabled={errors.length > 0 || saving} onClick={save}>
           Save changes
         </Button>
       </div>
