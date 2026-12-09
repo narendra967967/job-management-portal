@@ -59,7 +59,7 @@ export const MIN_CHARGE_PAISE = 100;
 /** Codes are case-insensitive: stored and compared in capitals. */
 export const normalizeCode = (s: string) => s.trim().toUpperCase();
 export const codeError = (s: string) =>
-  /^[A-Z0-9-]{3,30}$/.test(normalizeCode(s)) ? null : `Use ${COUPON_LIMITS.codeMin} to ${COUPON_LIMITS.codeMax} letters, digits or hyphens.`;
+  /^[A-Z0-9-]{3,30}$/.test(normalizeCode(s)) ? null : `Use ${COUPON_LIMITS.codeMin} to ${COUPON_LIMITS.codeMax} letters, digits or hyphens, with no spaces.`;
 
 /** A readable code admin can use as is, e.g. "JT-7QK4M2". */
 export function randomCode(prefix = "JT"): string {
@@ -114,24 +114,87 @@ export function describeCoupon(c: Omit<Coupon, "id" | "createdAt" | "uses" | "re
   return parts.join(", ") + ".";
 }
 
-/** Problems that stop a code being saved, in plain words. */
-export function couponErrors(c: Omit<Coupon, "id" | "createdAt" | "uses" | "revenuePaise" | "discountPaise" | "paused">): string[] {
-  const out: string[] = [];
-  const codeProblem = codeError(c.code);
-  if (codeProblem) out.push(`Code: ${codeProblem}`);
-  if (c.note.length > COUPON_LIMITS.noteMax) out.push(`Keep the note under ${COUPON_LIMITS.noteMax} characters.`);
-  if (c.kind === "percent" && !(Number.isInteger(c.value) && c.value >= 1 && c.value <= COUPON_LIMITS.percentMax)) out.push(`A percentage must be 1 to ${COUPON_LIMITS.percentMax}. For something free, use a free AI interview code.`);
-  if (c.kind === "amount" && !(Number.isInteger(c.value) && c.value >= 100)) out.push("A fixed amount must be at least ₹1.");
-  if (c.kind === "free_interview" && !c.freeInterview) out.push("Pick the level and length of the free interview.");
-  if (c.kind !== "free_interview" && c.targets.length === 0) out.push("Pick at least one thing the code works on.");
-  if (c.kind !== "free_interview" && c.targets.includes("plans") && (c.billing.length === 0 || c.paymentTypes.length === 0)) out.push("For plans, pick at least one billing period and one kind of payment.");
-  if (c.audience === "emails" && c.emails.length === 0) out.push("Add the emails of the people who can use it.");
-  if (c.audience === "emails" && c.emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) out.push("One of the emails doesn't look right.");
-  if (c.totalLimit !== null && !(Number.isInteger(c.totalLimit) && c.totalLimit >= 1)) out.push("Total uses must be 1 or more, or empty for no limit.");
-  if (c.perPersonLimit !== null && !(Number.isInteger(c.perPersonLimit) && c.perPersonLimit >= 1)) out.push("Uses per person must be 1 or more, or empty for no limit.");
-  if (c.startsAt && c.endsAt && c.startsAt >= c.endsAt) out.push("The end date must be after the start date.");
-  if (c.minOrderPaise !== null && !(c.minOrderPaise >= 100)) out.push("A minimum order must be at least ₹1, or empty.");
-  return [...new Set(out)];
+export type CouponField =
+  | "code"
+  | "note"
+  | "percent"
+  | "cap"
+  | "amount"
+  | "targets"
+  | "billing"
+  | "paymentTypes"
+  | "firstPaymentOnly"
+  | "emails"
+  | "totalLimit"
+  | "perPersonLimit"
+  | "minOrder"
+  | "starts"
+  | "ends";
+
+/** Largest money value a code field takes (₹1,00,000) and largest count. */
+export const COUPON_MAX = { paise: 10_000_000, count: 1_000_000 } as const;
+
+const okInt = (n: number | null) => n === null || (Number.isInteger(n) && n >= 1 && n <= COUPON_MAX.count);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Problems that stop a code being saved, per field, in plain words. The admin
+ * modal shows them under each field; the server runs the same check on save.
+ */
+export function couponErrors(
+  c: Omit<Coupon, "id" | "createdAt" | "uses" | "revenuePaise" | "discountPaise" | "paused">,
+  opts: { existingCodes?: string[]; usesSoFar?: number; isNew?: boolean; now?: number } = {},
+): Partial<Record<CouponField, string>> {
+  const e: Partial<Record<CouponField, string>> = {};
+  const now = opts.now ?? Date.now();
+  const free = c.kind === "free_interview";
+
+  if (!c.code) e.code = "Enter a code.";
+  else if (codeError(c.code)) e.code = codeError(c.code)!;
+  else if (opts.existingCodes?.some((x) => normalizeCode(x) === c.code)) e.code = "Another code already uses this name.";
+  if (c.note.length > COUPON_LIMITS.noteMax) e.note = `Keep it under ${COUPON_LIMITS.noteMax} characters.`;
+
+  if (c.kind === "percent") {
+    if (!Number.isInteger(c.value) || c.value < 1 || c.value > COUPON_LIMITS.percentMax)
+      e.percent = c.value > COUPON_LIMITS.percentMax
+        ? `Up to ${COUPON_LIMITS.percentMax}%. For something free, make a free AI interview code.`
+        : `Enter a whole number from 1 to ${COUPON_LIMITS.percentMax}.`;
+    if (c.capPaise !== null && (!(c.capPaise >= 100) || c.capPaise > COUPON_MAX.paise)) e.cap = "Use ₹1 to ₹1,00,000, or leave it empty.";
+  }
+  if (c.kind === "amount" && (!(c.value >= 100) || c.value > COUPON_MAX.paise)) e.amount = "Enter an amount from ₹1 to ₹1,00,000.";
+
+  if (!free) {
+    if (c.targets.length === 0) e.targets = "Pick at least one.";
+    if (c.targets.includes("plans")) {
+      if (c.billing.length === 0) e.billing = "Pick monthly, yearly or both.";
+      if (c.paymentTypes.length === 0) e.paymentTypes = "Pick at least one kind of payment.";
+      // A first plan payment is always a new plan (a Free user buying one counts as new).
+      else if (c.firstPaymentOnly && !c.paymentTypes.includes("new")) e.firstPaymentOnly = "A first payment is always a new plan. Tick New plan, or untick this.";
+    }
+  }
+
+  if (c.audience === "emails") {
+    const bad = c.emails.find((x) => !EMAIL.test(x));
+    if (c.emails.length === 0) e.emails = "Add at least one email.";
+    else if (bad) e.emails = `"${bad}" doesn't look like an email.`;
+    else if (c.emails.length > COUPON_LIMITS.emailsMax) e.emails = `Up to ${COUPON_LIMITS.emailsMax} emails per code.`;
+  }
+
+  const used = opts.usesSoFar ?? 0;
+  if (!okInt(c.totalLimit)) e.totalLimit = "Use a whole number, 1 or more, or leave it empty.";
+  else if (c.totalLimit !== null && c.totalLimit < used) e.totalLimit = `It's been used ${used} times, so this can't be lower than ${used}.`;
+  if (!okInt(c.perPersonLimit)) e.perPersonLimit = "Use a whole number, 1 or more, or leave it empty.";
+  else if (c.perPersonLimit !== null && c.totalLimit !== null && okInt(c.totalLimit) && c.perPersonLimit > c.totalLimit) e.perPersonLimit = "Can't be more than total uses.";
+
+  if (!free && c.minOrderPaise !== null) {
+    if (!(c.minOrderPaise >= 100) || c.minOrderPaise > COUPON_MAX.paise) e.minOrder = "Use ₹1 to ₹1,00,000, or leave it empty.";
+    else if (c.kind === "amount" && c.value >= 100 && c.minOrderPaise <= c.value)
+      e.minOrder = `Set it above the amount off (${rupeesOf(c.value)}), or an order at the minimum would cost nothing.`;
+  }
+
+  if (c.startsAt && c.endsAt && c.endsAt <= c.startsAt) e.ends = "Must be on or after the start date.";
+  else if (opts.isNew && c.endsAt && new Date(c.endsAt).getTime() <= now) e.ends = "This date has already passed.";
+  return e;
 }
 
 /** What the code is being tried on, at checkout. */
