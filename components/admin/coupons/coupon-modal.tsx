@@ -284,7 +284,10 @@ function ModalBody({
   const touch = (f: CouponField) => setTouched((cur) => (cur.has(f) ? cur : new Set(cur).add(f)));
   const c = couponOf(d);
   const used = (coupon?.uses ?? 0) > 0;
-  const errors = couponErrors(c, { existingCodes, usesSoFar: coupon?.uses ?? 0, isNew: !coupon });
+  const errors = couponErrors(c, { existingCodes, usesSoFar: coupon?.uses ?? 0, saved: coupon ? { startsAt: coupon.startsAt, endsAt: coupon.endsAt } : undefined });
+  // The date pickers start at today (a running code keeps its own earlier start).
+  const today = ymd(new Date());
+  const savedStart = coupon?.startsAt ? ymd(new Date(coupon.startsAt)) : null;
   // A field's problem shows once you've left it, or after Save; choice chips show at once.
   const err = (f: CouponField) => ((tried || touched.has(f)) && errors[f]) || undefined;
   const count = Object.keys(errors).length;
@@ -465,10 +468,10 @@ function ModalBody({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <FieldBox field="starts" error={err("starts")} onTouch={touch} label="Starts" hint="Empty starts right away.">
-              <Input {...inputProps("starts")} type="date" value={d.starts} onChange={(e) => set("starts", e.target.value)} />
+              <Input {...inputProps("starts")} type="date" min={savedStart && savedStart < today ? savedStart : today} value={d.starts} onChange={(e) => set("starts", e.target.value)} />
             </FieldBox>
             <FieldBox field="ends" error={err("ends")} onTouch={touch} label="Ends" hint="Ends at the end of this day. Empty never ends.">
-              <Input {...inputProps("ends")} type="date" min={d.starts || undefined} value={d.ends} onChange={(e) => set("ends", e.target.value)} />
+              <Input {...inputProps("ends")} type="date" min={d.starts && d.starts > today ? d.starts : today} value={d.ends} onChange={(e) => set("ends", e.target.value)} />
             </FieldBox>
           </div>
         </section>

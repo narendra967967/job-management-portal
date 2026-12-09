@@ -131,6 +131,12 @@ export type CouponField =
   | "starts"
   | "ends";
 
+/** yyyy-mm-dd in the viewer's time zone, for comparing whole days. */
+const localDay = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 /** Largest money value a code field takes (₹1,00,000) and largest count. */
 export const COUPON_MAX = { paise: 10_000_000, count: 1_000_000 } as const;
 
@@ -143,7 +149,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export function couponErrors(
   c: Omit<Coupon, "id" | "createdAt" | "uses" | "revenuePaise" | "discountPaise" | "paused">,
-  opts: { existingCodes?: string[]; usesSoFar?: number; isNew?: boolean; now?: number } = {},
+  /** saved: the code as stored before this edit (none for a new code). */
+  opts: { existingCodes?: string[]; usesSoFar?: number; saved?: { startsAt: string | null; endsAt: string | null }; now?: number } = {},
 ): Partial<Record<CouponField, string>> {
   const e: Partial<Record<CouponField, string>> = {};
   const now = opts.now ?? Date.now();
@@ -192,8 +199,13 @@ export function couponErrors(
       e.minOrder = `Set it above the amount off (${rupeesOf(c.value)}), or an order at the minimum would cost nothing.`;
   }
 
+  // Dates can't be set in the past. A running code keeps its own past start
+  // (and an ended code its end) as long as that date isn't changed.
+  const today = localDay(new Date(now).toISOString());
+  const changed = (iso: string, was: string | null | undefined) => !was || localDay(iso) !== localDay(was);
+  if (c.startsAt && localDay(c.startsAt) < today && changed(c.startsAt, opts.saved?.startsAt)) e.starts = "Pick today or a later date, or leave it empty to start right away.";
   if (c.startsAt && c.endsAt && c.endsAt <= c.startsAt) e.ends = "Must be on or after the start date.";
-  else if (opts.isNew && c.endsAt && new Date(c.endsAt).getTime() <= now) e.ends = "This date has already passed.";
+  else if (c.endsAt && localDay(c.endsAt) < today && changed(c.endsAt, opts.saved?.endsAt)) e.ends = "Pick today or a later date.";
   return e;
 }
 
