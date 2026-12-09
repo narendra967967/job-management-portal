@@ -24,7 +24,7 @@ When it's open, the AI mock interviews page starts with a **Get ready** checklis
 | Career profile | The profile is complete | Recommended. The interviewer reads target roles, skills, experience and seniority |
 | A real interview coming up | A lead is at the Interview stage | Optional. Offers "Prepare for it" for that lead |
 
-Once everything is ready and they have bookings, it folds into one line. Finished items show just their title; only the ones still to do explain why and how.
+Once everything is ready and they have bookings, it folds into one line. When everything is ready it also has a close (✕) button, so someone who hasn't booked yet can fold it too; that browser remembers, and the full list comes back if something stops being ready. Finished items show just their title; only the ones still to do explain why and how.
 
 Below the counts, **Interviews coming up** lists the user's Interview-stage leads with where each one's practice stands. The **How it works** steps at the bottom of the page show only until the user's first booking.
 

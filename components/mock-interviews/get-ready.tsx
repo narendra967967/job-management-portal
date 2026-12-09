@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Briefcase, ChevronDown, CircleDashed, FileText, Ticket, UserRound, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Briefcase, ChevronDown, CircleDashed, FileText, Ticket, UserRound, X, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { allowanceLeft, lowestRatePerMinute, rupees, type AllowanceState, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import type { Readiness } from "@/lib/mock-interviews/data";
@@ -23,6 +23,9 @@ interface Item {
   /** Needed to book at all (the others make the interview better). */
   required?: boolean;
 }
+
+/** This browser remembers that the user closed the all-set checklist. */
+const CLOSED_KEY = "jobtiva:get-ready-closed";
 
 export function GetReady({
   readiness: r,
@@ -94,13 +97,25 @@ export function GetReady({
   const counted = items.filter((i) => i.state !== "optional");
   const done = counted.filter((i) => i.state === "done").length;
   const allDone = done === counted.length;
-  // Folded once everything's ready and there are bookings; open otherwise.
+  // Folded once everything's ready and there are bookings, or when the user closed it
+  // (remembered in this browser); open while anything is still to do.
   const [open, setOpen] = useState(!(allDone && hasBookings));
-  if (allDone && hasBookings && !open) {
+  useEffect(() => {
+    if (allDone && localStorage.getItem(CLOSED_KEY) === "1") setOpen(false);
+  }, [allDone]);
+  const close = () => {
+    localStorage.setItem(CLOSED_KEY, "1");
+    setOpen(false);
+  };
+  const reopen = () => {
+    localStorage.removeItem(CLOSED_KEY);
+    setOpen(true);
+  };
+  if (allDone && !open) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={reopen}
         className="flex min-h-11 w-full items-center gap-2 rounded-2xl border bg-card px-4 text-left text-sm shadow-sm hover:bg-muted/40"
       >
         <BadgeCheck className="size-4 text-emerald-600" aria-hidden />
@@ -125,9 +140,15 @@ export function GetReady({
         <div className="h-2 w-28 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Ready">
           <div className={cn("h-full rounded-full transition-[width]", allDone ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} />
         </div>
-        {allDone && hasBookings && (
-          <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground sm:min-h-8">
-            Hide
+        {allDone && (
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            title="Close"
+            className="-my-1 -mr-2 inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
+          >
+            <X className="size-4" aria-hidden />
           </button>
         )}
       </div>
