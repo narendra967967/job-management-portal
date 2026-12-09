@@ -4,7 +4,7 @@
 // Zod-validated. Gateway secrets are encrypted at rest and write-only: the
 // screen only learns whether each one is set.
 
-import { and, desc, gte, inArray, lte, eq } from "drizzle-orm";
+import { and, desc, gte, inArray, lte, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -145,6 +145,19 @@ export async function listOrdersAction(raw: unknown): Promise<{ rows: AdminOrder
     .orderBy(desc(paymentOrders.createdAt))
     .limit(MAX_ROWS + 1);
   const ids = list.slice(0, MAX_ROWS).map((o) => o.id);
+  // Each user's first paid order ever (not just in this range), for first-time vs returning payers.
+  const userIds = [...new Set(list.slice(0, MAX_ROWS).flatMap((o) => (o.userId ? [o.userId] : [])))];
+  const firstPaid = new Map(
+    userIds.length
+      ? (
+          await db
+            .select({ userId: paymentOrders.userId, first: sql<Date>`min(${paymentOrders.paidAt})` })
+            .from(paymentOrders)
+            .where(and(inArray(paymentOrders.userId, userIds), eq(paymentOrders.status, "paid")))
+            .groupBy(paymentOrders.userId)
+        ).map((r) => [r.userId!, r.first ? new Date(r.first).toISOString() : null])
+      : [],
+  );
   const invoiceNumbers = new Map(
     ids.length
       ? (await db.select({ orderId: invoices.orderId, number: invoices.number }).from(invoices).where(inArray(invoices.orderId, ids))).map((r) => [r.orderId, r.number])
@@ -158,6 +171,7 @@ export async function listOrdersAction(raw: unknown): Promise<{ rows: AdminOrder
       paidAt: o.paidAt ? o.paidAt.toISOString() : null,
       user: o.userEmail ? { name: o.userName, email: o.userEmail } : null,
       userDeleted: !o.userId,
+      userFirstPaidAt: o.userId ? (firstPaid.get(o.userId) ?? null) : null,
       planName: o.planName,
       period: o.period,
       kind: o.kind,

@@ -43,6 +43,8 @@ Before the payment window opens, the user needs complete billing details; if the
 
 Admin **Orders & payments** lists every attempt: Paid, Pending (window opened, not paid), Failed (with the reason), and Cancelled (window closed). Paid orders show their invoice number. The details window has **Download invoice**, **Send invoice** and **Resend payment email** for paid orders, plus **Open in Razorpay** and **View user**. Users see their own attempts on their **Orders & payments** page in the sidebar. An order keeps the user's name and email even if the account is deleted later.
 
+Under the table are charts of exactly the orders the filters select, so narrowing the dates, status, plan, payment mode or gateway changes them too. They come in three groups, most used first. **Money**: revenue over time by what was sold (plans, AI mock interviews, AI interview packages), revenue by what was sold, revenue by plan (monthly vs yearly), new vs renewal vs upgrade, and GST collected. **Payment health**: payment outcomes, success rate, why payments fail, and how people pay. **Customers and timing**: paying customers (first-time vs returning, by their first payment ever), average order value, and when people pay by day and time. Money is before GST. Each chart shows values on hover or tap and has a Table view. With Payment mode on All, test payments are included; pick Live to leave them out. Days, weeks or months are picked from the length of the date range.
+
 If a user says they paid but their plan didn't change, find the order here first. A Paid order means the plan was applied. A Pending one with a payment in Razorpay usually means the webhook isn't set up or its secret doesn't match.
 
 ## Refunds

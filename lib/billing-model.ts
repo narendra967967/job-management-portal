@@ -285,6 +285,9 @@ export interface AdminOrderRow {
   user: { name: string; email: string } | null;
   /** The account was deleted since (name/email are the order's snapshot). */
   userDeleted?: boolean;
+  /** When this order's user first paid for anything (all time), for the first-time vs
+   *  returning payers chart. null for a deleted account or a user who never paid. */
+  userFirstPaidAt?: string | null;
   planName: string;
   /** null for an AI interview or AI interview package order. */
   period: BillingPeriod | null;

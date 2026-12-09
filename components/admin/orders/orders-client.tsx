@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/admin/ui/dropdown-menu";
 import { OrderDetailsDialog } from "@/components/admin/orders/order-details-dialog";
+import { OrdersCharts } from "@/components/admin/orders/orders-charts";
 import { FilterChip } from "@/components/admin/ui/data-table";
 import { invoiceHref, sendInvoice } from "@/components/admin/orders/invoice-links";
 import {
@@ -514,6 +515,9 @@ export function OrdersClient() {
           </div>
         </div>
       )}
+
+      {/* Charts of the same filtered orders (owner, December 9, 2026). */}
+      {loaded && <OrdersCharts rows={filtered} from={range.from} to={range.to} capped={capped} />}
 
       {/* Always mounted; open toggles (Base UI dialog pattern used across admin). */}
       <OrderDetailsDialog order={details} open={detailsOpen} onOpenChange={setDetailsOpen} />
