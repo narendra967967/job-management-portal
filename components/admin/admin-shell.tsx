@@ -80,12 +80,12 @@ const GROUPS: Group[] = [
   {
     // Selling and the money it brings in.
     label: "Sales",
+    // Most used first: daily money, then follow-up, then setup pages (owner, December 9, 2026).
     items: [
-      { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { href: "/jmp-admin/orders", label: "Orders & payments", icon: CreditCard },
       { href: "/jmp-admin/renewals", label: "Plan renewals", icon: CalendarClock },
-      // Interview package sales; sample data until the backend step, so "soon" in production.
       { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck },
+      { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { label: "Coupons & discounts", icon: Ticket, soon: true },
     ],
   },
