@@ -86,7 +86,7 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/renewals", label: "Plan renewals", icon: CalendarClock },
       { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck },
       { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
-      { label: "Coupons & discounts", icon: Ticket, soon: true },
+      { href: "/jmp-admin/coupons", label: "Coupons & discounts", icon: Ticket },
     ],
   },
   {
@@ -147,6 +147,7 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/mock-interviews/settings": "Interview settings",
   "/jmp-admin/mock-interviews/packages": "AI interview packages",
   "/jmp-admin/package-purchases": "AI interview package sales",
+  "/jmp-admin/coupons": "Coupons & discounts",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";
