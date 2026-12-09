@@ -21,7 +21,6 @@ import {
   Sparkles,
   Tag,
   CreditCard,
-  TrendingUp,
   Ticket,
   Megaphone,
   Gift,
@@ -87,7 +86,6 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/renewals", label: "Plan renewals", icon: CalendarClock },
       // Interview package sales; sample data until the backend step, so "soon" in production.
       { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck },
-      { label: "Revenue", icon: TrendingUp, soon: true },
       { label: "Coupons & discounts", icon: Ticket, soon: true },
     ],
   },
