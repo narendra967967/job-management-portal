@@ -48,6 +48,7 @@ import { openRazorpay } from "@/lib/razorpay-checkout";
 import { startPackageCheckoutAction } from "@/actions/packages";
 import { closeCheckoutAction, verifyCheckoutAction } from "@/actions/payments";
 import { BillingDetailsDialog } from "@/components/billing/billing-details-form";
+import { CodeBox, useCouponCode } from "@/components/coupons/code-box";
 import { getMyBillingAction, saveMyBillingAction } from "@/actions/billing-details";
 import { EMPTY_BILLING, type BillingDetails } from "@/lib/invoices/billing-details";
 import { cn } from "@/lib/utils";
@@ -396,9 +397,17 @@ function BuyDialog({
   const [askBilling, setAskBilling] = useState(false);
   const [billingInitial, setBillingInitial] = useState<BillingDetails>(EMPTY_BILLING);
   const items = pkg ? sortItems(pkg.items) : [];
+  // "Have a code?" (coupons spec C16): on top of the package discount (C5).
+  const coupon = useCouponCode(pkg ? { target: "packages", pricePaise: pkg.price } : null);
+  const payPaise = pkg ? (coupon.ok ? coupon.ok.finalPaise : pkg.price) : 0;
 
   async function pay() {
     if (!pkg) return;
+    // Build step 1: codes are sample only, so the server would charge the full price.
+    if (coupon.ok) {
+      toast.info("Discount codes start working soon", "Remove the code to pay the full price for now.");
+      return;
+    }
     setPaying(true);
     try {
       const r = await startPackageCheckoutAction(pkg.id);
@@ -489,16 +498,17 @@ function BuyDialog({
             <div className="flex items-baseline justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
               <span className="text-muted-foreground">You pay</span>
               <span className="flex items-baseline gap-2">
-                {pkg.actual > pkg.price && (
+                {(pkg.actual > pkg.price || coupon.ok) && (
                   <s className="text-xs text-muted-foreground tabular-nums">
-                    {rupees(pkg.actual)}
+                    {rupees(coupon.ok ? pkg.price : pkg.actual)}
                   </s>
                 )}
                 <span className="text-xl font-semibold tabular-nums">
-                  {rupees(pkg.price)}
+                  {rupees(payPaise)}
                 </span>
               </span>
             </div>
+            <CodeBox coupon={coupon} offLabel={coupon.ok ? `−${rupees(coupon.ok.discountPaise)}` : undefined} />
             {save > 0 && (
               <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                 <CheckCircle2 className="size-3.5" aria-hidden />
@@ -542,7 +552,7 @@ function BuyDialog({
               disabled={paying}
             >
               {paying && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
-              Pay {pkg ? rupees(pkg.price) : ""}
+              Pay {pkg ? rupees(payPaise) : ""}
             </button>
           </CtaGlow>
         </DialogFooter>

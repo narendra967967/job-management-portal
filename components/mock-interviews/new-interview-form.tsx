@@ -34,6 +34,7 @@ import { ChipInput } from "@/components/ui/chip-input";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SearchSelect } from "@/components/ui/search-select";
 import { toast } from "@/components/ui/toast";
+import { CodeBox, useCouponCode } from "@/components/coupons/code-box";
 import { useLeadDetail, useLeads, useResumes } from "@/lib/mock-store";
 import { bookAiInterviewAction, suggestTopicsAction, updateAiBookingAction } from "@/actions/mock-interviews";
 import { closeCheckoutAction, verifyCheckoutAction } from "@/actions/payments";
@@ -195,6 +196,11 @@ export function NewInterviewForm({
   const typeLeft = credit ? credits.filter((c) => c.difficulty === credit.difficulty && c.durationMin === credit.durationMin).reduce((n, c) => n + c.left, 0) : 0;
   // Prices only matter for a new booking that isn't included or covered by a credit.
   const showPrices = !included && !credit && !editing;
+  // "Have a code?" (coupons spec C16, C19): only used when the booking would be paid.
+  const coupon = useCouponCode(editing ? null : { target: "ai_interviews", pricePaise: price, difficulty, durationMin: duration });
+  const codeOk = showPrices ? coupon.ok : null;
+  const finalPrice = codeOk ? codeOk.finalPaise : price;
+  const codeNote = !showPrices && coupon.code ? `${included ? "Your plan covers" : "A credit covers"} this one, so ${coupon.code} stays unused.` : null;
 
   function validate(): Record<string, string> {
     const e: Record<string, string> = {};
@@ -258,6 +264,11 @@ export function NewInterviewForm({
     const first = Object.keys(e)[0];
     if (first) {
       scrollIntoMain(document.getElementById(`field-${first}`));
+      return;
+    }
+    // Build step 1: codes are sample only, so the server would charge the full price.
+    if (codeOk) {
+      toast.info("Discount codes start working soon", "Remove the code to book at the full price for now.");
       return;
     }
     // The server decides what covers it (plan, then a package credit, then paying, P17).
@@ -381,7 +392,7 @@ export function NewInterviewForm({
     job: !problems.resume && !problems.jd,
     topics: topicMode === "all" || topics.length > 0,
   };
-  const startLabel = editing ? "Save changes" : included ? "Book interview" : credit ? "Book with a credit" : `Pay ${rupees(price)} and book`;
+  const startLabel = editing ? "Save changes" : included ? "Book interview" : credit ? "Book with a credit" : codeOk?.free ? "Book free with a code" : `Pay ${rupees(finalPrice)} and book`;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pb-20 lg:pb-0">
@@ -833,10 +844,14 @@ export function NewInterviewForm({
                   ) : credit ? (
                     <span className="text-emerald-700">1 credit</span>
                   ) : (
+                    codeOk?.free ? (
+                      <span className="text-emerald-700">Free with a code</span>
+                    ) : (
                     <span className="inline-flex flex-wrap items-baseline justify-center gap-1.5">
-                      {quote.percent > 0 && <s className="text-xs font-normal text-muted-foreground">{rupees(quote.full)}</s>}
-                      {rupees(price)}
+                      {(quote.percent > 0 || codeOk) && <s className="text-xs font-normal text-muted-foreground">{rupees(codeOk ? price : quote.full)}</s>}
+                      {rupees(finalPrice)}
                     </span>
+                    )
                   )}
                 </dd>
               </div>
@@ -868,6 +883,10 @@ export function NewInterviewForm({
                   </>
                 )}
               </p>
+              )}
+
+              {!editing && (
+                <CodeBox coupon={coupon} offLabel={codeOk && !codeOk.free ? `−${rupees(codeOk.discountPaise)}` : undefined} note={codeNote} />
               )}
 
               <ul className="space-y-1.5" aria-label="What's ready">
@@ -914,7 +933,7 @@ export function NewInterviewForm({
                   </ul>
                 </div>
               )}
-              {!editing && !included && !credit && (
+              {!editing && !included && !credit && !codeOk?.free && (
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
                   A paid interview can&apos;t be refunded, even if you don&apos;t use it before it expires.{" "}
                   <a href="/refunds" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-foreground">
@@ -934,7 +953,7 @@ export function NewInterviewForm({
           <p className="text-[11px] text-muted-foreground">
             {readyCount} of {checklist.length} ready · ~{questions} questions
           </p>
-          <p className="truncate text-sm font-semibold">{editing ? "Already booked" : included ? "Included in your plan" : credit ? "Uses 1 credit" : rupees(price)}</p>
+          <p className="truncate text-sm font-semibold">{editing ? "Already booked" : included ? "Included in your plan" : credit ? "Uses 1 credit" : codeOk?.free ? "Free with a code" : rupees(finalPrice)}</p>
         </div>
         <CtaGlow pulse={!starting} className="flex-1 sm:flex-none sm:shrink-0">
           <button type="button" className={cn(ctaClass({ size: "md" }), "w-full sm:w-auto")} onClick={start} disabled={starting}>

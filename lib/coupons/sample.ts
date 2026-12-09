@@ -3,7 +3,7 @@
 // exists. Never shown in production. Generated from a fixed seed, so the
 // numbers stay the same between page loads.
 
-import type { Audience, Coupon, CouponKind, CouponTarget, RefusalReason } from "./model";
+import { checkCoupon, normalizeCode, type Audience, type Coupon, type CouponCheck, type CouponContext, type CouponKind, type CouponTarget, type RefusalReason } from "./model";
 
 export const SAMPLE_COUPONS_ON = process.env.NODE_ENV !== "production";
 
@@ -36,6 +36,7 @@ export const SAMPLE_COUPONS: Coupon[] = [
   { ...base, id: "c-first", code: "FIRSTJOB", note: "New users, first purchase", kind: "percent", value: 30, targets: ["plans", "packages"], audience: "new_users", firstPaymentOnly: true, createdAt: ago(28), uses: 23, revenuePaise: 612_000, discountPaise: 262_000 },
   { ...base, id: "c-pack", code: "PACK15", note: "Packages promo", kind: "percent", value: 15, targets: ["packages"], startsAt: ahead(3), endsAt: ahead(33), createdAt: ago(2), uses: 0, revenuePaise: 0, discountPaise: 0 },
   { ...base, id: "c-ticket", code: "JT-7QK4M2", note: "Ticket TKT-0012, report never arrived", kind: "free_interview", value: 0, targets: ["ai_interviews"], freeInterview: { difficulty: "Medium", durationMin: 30 }, audience: "emails", emails: ["ravi@example.com"], totalLimit: 1, createdAt: ago(9), uses: 1, revenuePaise: 0, discountPaise: 9_000 },
+  { ...base, id: "c-welcome", code: "WELCOMEFREE", note: "Try an interview free", kind: "free_interview", value: 0, targets: ["ai_interviews"], freeInterview: { difficulty: "Easy", durationMin: 15 }, totalLimit: 100, createdAt: ago(1), uses: 0, revenuePaise: 0, discountPaise: 0 },
   { ...base, id: "c-diwali", code: "DIWALI25", note: "Diwali sale", kind: "percent", value: 25, targets: ["plans", "ai_interviews", "packages"], startsAt: ago(60), endsAt: ago(35), createdAt: ago(62), uses: 88, revenuePaise: 2_802_000, discountPaise: 934_000 },
   { ...base, id: "c-paused", code: "COLLEGE10", note: "Campus partners", kind: "percent", value: 10, targets: ["ai_interviews", "packages"], paused: true, perPersonLimit: 3, createdAt: ago(20), uses: 7, revenuePaise: 63_000, discountPaise: 7_000 },
 ];
@@ -130,3 +131,10 @@ export const SAMPLE_ATTEMPTS: CouponAttempt[] = (() => {
   }));
   return [...accepted, ...refused].sort((a, b) => b.at.localeCompare(a.at));
 })();
+
+/** Build step 1: the checkout code boxes check typed codes against the sample codes. */
+const SAMPLE_BUYER = { email: "you@example.com", hasPaidBefore: false, usesOfThisCode: 0 };
+export function sampleCheck(code: string, ctx: Omit<CouponContext, "user" | "usesSoFar">): CouponCheck {
+  const c = SAMPLE_COUPONS.find((x) => x.code === normalizeCode(code)) ?? null;
+  return checkCoupon(c, { ...ctx, user: SAMPLE_BUYER, usesSoFar: c?.uses ?? 0 });
+}

@@ -29,6 +29,8 @@ import {
 } from "@/lib/billing-model";
 import { closeCheckoutAction, startCheckoutAction, verifyCheckoutAction } from "@/actions/payments";
 import { openRazorpay } from "@/lib/razorpay-checkout";
+import { CodeBox, useCouponCode } from "@/components/coupons/code-box";
+import { applyDiscount, shownPrice } from "@/lib/coupons/model";
 
 type Status = "idle" | "starting" | "external" | "verifying" | "paid" | "cancelled" | "failed" | "error";
 
@@ -85,12 +87,21 @@ export function CheckoutDialog({
     () => (open && plan ? quote({ plan, period, current, tax }) : null),
     [open, plan, period, current, tax],
   );
+  // "Have a code?" (coupons spec C16): the code comes off the shown price, GST on what's left (C8).
+  const coupon = useCouponCode(q && plan ? { target: "plans", pricePaise: shownPrice(q), planId: plan.id, billing: period, paymentType: q.kind } : null);
+  const t = q ? (coupon.ok ? applyDiscount(q, coupon.ok.discountPaise) : q) : null;
   if (!plan) return null;
 
   const title = q?.kind === "renew" ? `Renew ${plan.name}` : q?.kind === "upgrade" ? `Upgrade to ${plan.name}` : `Get ${plan.name}`;
 
   async function pay() {
     if (!plan) return;
+    // Build step 1: codes are sample only, so the server would charge the full price.
+    if (coupon.ok) {
+      setMessage("Discount codes start working soon. Remove the code to pay the full price for now.");
+      setStatus("error");
+      return;
+    }
     setStatus("starting");
     setMessage("");
     const start = await startCheckoutAction({ planId: plan.id, period });
@@ -216,24 +227,24 @@ export function CheckoutDialog({
                 </dl>
 
                 <dl className="space-y-1.5 px-1">
-                  {q.pricesIncludeTax || q.taxRate <= 0 ? (
-                    <Row label="Price">{formatPaise(q.total, q.currency)}</Row>
-                  ) : (
-                    <>
-                      <Row label="Price">{formatPaise(q.base, q.currency)}</Row>
-                      <Row label={`GST (${q.taxRate}%)`}>{formatPaise(q.tax, q.currency)}</Row>
-                    </>
+                  <Row label="Price">{formatPaise(shownPrice(q), q.currency)}</Row>
+                  {coupon.ok && (
+                    <Row label={`Discount (${coupon.code})`}>
+                      <span className="text-emerald-700">−{formatPaise(coupon.ok.discountPaise, q.currency)}</span>
+                    </Row>
                   )}
+                  {!q.pricesIncludeTax && q.taxRate > 0 && <Row label={`GST (${q.taxRate}%)`}>{formatPaise(t!.tax, q.currency)}</Row>}
                   <div className="flex items-baseline justify-between border-t pt-2 font-semibold">
                     <dt>Total</dt>
-                    <dd>{formatPaise(q.total, q.currency)}</dd>
+                    <dd>{formatPaise(t!.total, q.currency)}</dd>
                   </div>
                   {q.pricesIncludeTax && q.taxRate > 0 && (
                     <p className="text-right text-[11px] text-muted-foreground">
-                      Includes {formatPaise(q.tax, q.currency)} GST
+                      Includes {formatPaise(t!.tax, q.currency)} GST
                     </p>
                   )}
                 </dl>
+                {canPayOnline && <CodeBox coupon={coupon} offLabel={coupon.ok ? `−${formatPaise(coupon.ok.discountPaise, q.currency)}` : undefined} className="px-1" />}
 
                 {status === "cancelled" && (
                   <p role="status" className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -287,7 +298,7 @@ export function CheckoutDialog({
                       ) : (
                         <>
                           <Lock className="size-4" aria-hidden />
-                          {status === "idle" ? "Pay" : "Try again"} {formatPaise(q.total, q.currency)}
+                          {status === "idle" ? "Pay" : "Try again"} {formatPaise(t!.total, q.currency)}
                         </>
                       )}
                     </Button>

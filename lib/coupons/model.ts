@@ -13,6 +13,8 @@ export type CouponStatus = "active" | "scheduled" | "paused" | "ended" | "used_u
 
 export const KIND_LABELS: Record<CouponKind, string> = { percent: "Percentage off", amount: "Fixed amount off", free_interview: "Free AI interview" };
 export const TARGET_LABELS: Record<CouponTarget, string> = { plans: "Plans", ai_interviews: "AI mock interviews", packages: "AI interview packages" };
+/** The same, inside a sentence ("doesn't work on plans"). */
+const TARGET_IN_TEXT: Record<CouponTarget, string> = { plans: "plans", ai_interviews: "AI mock interviews", packages: "AI interview packages" };
 export const PAYMENT_TYPE_LABELS: Record<PlanPaymentType, string> = { new: "New plan", renew: "Renewal", upgrade: "Upgrade" };
 export const AUDIENCE_LABELS: Record<Audience, string> = { anyone: "Anyone with the code", emails: "Specific people", new_users: "New users only" };
 export const STATUS_LABELS: Record<CouponStatus, string> = { active: "Active", scheduled: "Scheduled", paused: "Paused", ended: "Ended", used_up: "Used up" };
@@ -208,11 +210,11 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
     if (x.target !== "ai_interviews") return no("wrong_target", "That code is for a free AI mock interview, not this.");
     const f = c.freeInterview;
     if (!f || f.difficulty !== x.difficulty || f.durationMin !== x.durationMin)
-      return no("wrong_interview", f ? `That code is for a ${f.difficulty} · ${f.durationMin} min interview. Pick that to use it.` : "That code can't be used here.");
+      return no("wrong_interview", f ? `That code is for ${f.difficulty} · ${f.durationMin} min interviews. Pick that to use it.` : "That code can't be used here.");
     return { ok: true, discountPaise: x.pricePaise, finalPaise: 0, free: true, label: valueLabel(c) };
   }
 
-  if (!c.targets.includes(x.target)) return no("wrong_target", `That code doesn't work on ${TARGET_LABELS[x.target].toLowerCase()}.`);
+  if (!c.targets.includes(x.target)) return no("wrong_target", `That code doesn't work on ${TARGET_IN_TEXT[x.target]}.`);
   if (x.target === "plans") {
     if (c.planIds.length && (!x.planId || !c.planIds.includes(x.planId))) return no("wrong_plan", "That code doesn't work on this plan.");
     if (x.billing && !c.billing.includes(x.billing)) return no("wrong_billing", `That code only works on ${c.billing.join(" or ")} billing.`);
@@ -229,3 +231,30 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
   if (final < MIN_CHARGE_PAISE) return no("below_charge", "That code can't be used on this order.");
   return { ok: true, discountPaise: off, finalPaise: final, free: false, label: valueLabel(c) };
 }
+
+/**
+ * A price after the code, with GST worked out on the discounted amount (C8).
+ * The code comes off the price as the buyer sees it: the GST-inclusive price
+ * when prices include GST, the price before GST when GST is added on top.
+ */
+export function applyDiscount(
+  q: { base: number; tax: number; total: number; taxRate: number; pricesIncludeTax: boolean },
+  offPaise: number,
+): { base: number; tax: number; total: number } {
+  if (q.taxRate <= 0) {
+    const total = Math.max(0, q.total - offPaise);
+    return { base: total, tax: 0, total };
+  }
+  if (q.pricesIncludeTax) {
+    const total = Math.max(0, q.total - offPaise);
+    const base = Math.round((total * 100) / (100 + q.taxRate));
+    return { base, tax: total - base, total };
+  }
+  const base = Math.max(0, q.base - offPaise);
+  const tax = Math.round((base * q.taxRate) / 100);
+  return { base, tax, total: base + tax };
+}
+
+/** The price shown before a code, which the code comes off (see applyDiscount). */
+export const shownPrice = (q: { base: number; total: number; taxRate: number; pricesIncludeTax: boolean }) =>
+  q.taxRate <= 0 || q.pricesIncludeTax ? q.total : q.base;

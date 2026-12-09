@@ -13,6 +13,7 @@ import {
   PlanChip,
 } from "@/components/app-shell/top-bar";
 import { AutoSync } from "@/components/app-shell/auto-sync";
+import { CouponLinkCatcher } from "@/components/coupons/code-box";
 import { NotesButton } from "@/components/notes/notes-button";
 import { NotesFloating } from "@/components/notes/notes-floating";
 import { Toaster } from "@/components/ui/toast";
@@ -97,6 +98,8 @@ export default async function DashboardLayout({
     <WorkspaceProvider initial={workspace}>
     <NotLimited>
       <AutoSync />
+      {/* A ?code= link fills in the code at checkout (coupons spec C17). */}
+      <CouponLinkCatcher />
     </NotLimited>
     <ContactSupportProvider>
     <AddLeadProvider>
