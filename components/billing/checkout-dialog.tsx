@@ -88,7 +88,7 @@ export function CheckoutDialog({
     [open, plan, period, current, tax],
   );
   // "Have a code?" (coupons spec C16): the code comes off the shown price, GST on what's left (C8).
-  const coupon = useCouponCode(q && plan ? { target: "plans", pricePaise: shownPrice(q), planId: plan.id, billing: period, paymentType: q.kind } : null);
+  const coupon = useCouponCode(open && plan ? { target: "plans", planId: plan.id, period } : null);
   const t = q ? (coupon.ok ? applyDiscount(q, coupon.ok.discountPaise) : q) : null;
   if (!plan) return null;
 
@@ -96,16 +96,16 @@ export function CheckoutDialog({
 
   async function pay() {
     if (!plan) return;
-    // Build step 1: codes are sample only, so the server would charge the full price.
-    if (coupon.ok) {
-      setMessage("Discount codes start working soon. Remove the code to pay the full price for now.");
-      setStatus("error");
-      return;
-    }
     setStatus("starting");
     setMessage("");
-    const start = await startCheckoutAction({ planId: plan.id, period });
+    const start = await startCheckoutAction({ planId: plan.id, period, couponCode: coupon.ok ? coupon.code! : undefined });
     if (!start.ok) {
+      // The code was refused at the last moment (e.g. its last use was just taken).
+      if (start.couponError) {
+        coupon.fail(start.error);
+        setStatus("idle");
+        return;
+      }
       // Billing details missing or incomplete: ask for them, then the user pays.
       if (start.needsBilling) {
         setStatus("idle");
@@ -163,6 +163,7 @@ export function CheckoutDialog({
     if (res.ok) {
       setPaidUntil(res.expiresAt);
       setStatus("paid");
+      coupon.remove();
     } else {
       setMessage(res.error);
       setStatus("error");

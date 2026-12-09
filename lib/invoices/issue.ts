@@ -91,6 +91,12 @@ export function buildInvoiceDoc(
     : o.termEndsAt
       ? `Start it by ${longDate(o.termEndsAt)}`
       : null;
+  // A discount code: the lines print the value before it, then a discount line (coupons spec C21).
+  const discount =
+    o.couponCode && o.taxableBeforeCouponPaise && o.taxableBeforeCouponPaise > o.baseAmount
+      ? { code: o.couponCode, amount: o.taxableBeforeCouponPaise - o.baseAmount }
+      : null;
+  const lineTotal = discount ? o.taxableBeforeCouponPaise! : o.baseAmount;
   const sellerName = snap?.companyName || ctx.appName;
   const declarations = defaultDeclarations(registered, sellerName);
   if (o.mode !== "live") declarations.unshift("Test payment: made in test mode, so no money was taken.");
@@ -142,7 +148,8 @@ export function buildInvoiceDoc(
       split: !registered ? null : igst > 0 ? "inter" : "intra",
       utgst: registered && igst === 0 && !!sellerState?.utgst,
     },
-    lines: pack ? packageLines(pack, o.baseAmount, o.termEndsAt, registered ? (snap?.sacCode ?? null) : null) : [{ description: lineDescription, detail: lineDetail, sac: registered ? (snap?.sacCode ?? null) : null, quantity: 1, taxable: o.baseAmount }],
+    lines: pack ? packageLines(pack, lineTotal, o.termEndsAt, registered ? (snap?.sacCode ?? null) : null) : [{ description: lineDescription, detail: lineDetail, sac: registered ? (snap?.sacCode ?? null) : null, quantity: 1, taxable: lineTotal }],
+    discount,
     totals: { taxable: o.baseAmount, cgst, sgst, igst, total: o.totalAmount },
     payment: {
       paidAt: paidAt.toISOString(),

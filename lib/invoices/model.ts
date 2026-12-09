@@ -3,7 +3,8 @@
 // the PDF is always drawn from this and nothing else. Amounts are in paise.
 
 /** Bump when the layout changes; each invoice keeps the version that drew it. */
-export const INVOICE_TEMPLATE_VERSION = 1;
+// 2: a discount code prints as a "Discount (CODE)" line (coupons spec C21).
+export const INVOICE_TEMPLATE_VERSION = 2;
 
 export interface StateRef {
   name: string;
@@ -68,6 +69,8 @@ export interface InvoiceDoc {
     utgst?: boolean;
   };
   lines: InvoiceLine[];
+  /** A discount code (template 2+): the lines are before it; totals.taxable is after it. */
+  discount?: { code: string; amount: number } | null;
   totals: { taxable: number; cgst: number; sgst: number; igst: number; total: number };
   payment: { paidAt: string; method: string | null; paymentId: string; orderNumber: string; gateway: string };
   /** Up to INVOICE_TERMS_MAX short terms printed under the invoice, as they were at payment. */

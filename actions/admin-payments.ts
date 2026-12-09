@@ -193,6 +193,7 @@ export async function listOrdersAction(raw: unknown): Promise<{ rows: AdminOrder
       gatewayOrderId: o.gatewayOrderId,
       gatewayPaymentId: o.gatewayPaymentId,
       failureReason: o.failureReason,
+      coupon: o.couponCode ? { code: o.couponCode, beforePaise: o.priceBeforeCouponPaise ?? 0, offPaise: o.couponDiscountPaise } : null,
     })),
   };
 }

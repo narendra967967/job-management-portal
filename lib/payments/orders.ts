@@ -42,6 +42,8 @@ import { isBillingComplete } from "@/lib/invoices/billing-details";
 import { splitTax } from "@/lib/invoices/tax";
 import { ensureInvoice } from "@/lib/invoices/issue";
 import { invoiceFile } from "@/lib/invoices/attachment";
+import { attachHold, holdCoupon, releaseForOrder, releaseHold, useForOrder, type Hold } from "@/lib/coupons/data";
+import { applyDiscount, shownPrice } from "@/lib/coupons/model";
 
 /** Said when checkout is started without complete billing details (invoices spec I4). */
 export const BILLING_NEEDED = "Add your billing details before you pay. They go on your invoice.";
@@ -114,10 +116,10 @@ export interface CheckoutStart {
 
 export type StartResult =
   | { ok: true; checkout: CheckoutStart }
-  | { ok: false; error: string; fallback?: boolean; /** Billing details are missing or incomplete. */ needsBilling?: boolean };
+  | { ok: false; error: string; fallback?: boolean; /** Billing details are missing or incomplete. */ needsBilling?: boolean; /** The discount code was refused (message says why). */ couponError?: boolean };
 
 /** Create our order + the gateway order for `planId`/`period`. */
-export async function startCheckout(userId: string, planId: string, period: BillingPeriod): Promise<StartResult> {
+export async function startCheckout(userId: string, planId: string, period: BillingPeriod, couponCode?: string): Promise<StartResult> {
   const [u] = await db.select().from(user).where(eq(user.id, userId));
   if (!u || u.status === "inactive") return { ok: false, error: "Your account can't make payments right now." };
 
@@ -147,8 +149,27 @@ export async function startCheckout(userId: string, planId: string, period: Bill
   const current = await currentPlanInfo(userId);
   const tax = taxOf(billing);
   const q = quote({ plan: toPublicPlan(pl), period, current, tax });
-  if (q.total < 100) return { ok: false, error: "That amount is too small to charge online." };
-  const split = splitTax(q.tax, { registered: billing.gstRegistered === true, sellerState: billing.businessState || null, buyerState: buyer.stateCode });
+  // A discount code comes off the price as shown, with GST worked out on what's
+  // left (coupons spec C8). One use is held for this checkout (C14).
+  let hold: Extract<Hold, { ok: true }> | null = null;
+  let amounts = { base: q.base, tax: q.tax, total: q.total };
+  if (couponCode) {
+    const h = await holdCoupon({
+      userId,
+      code: couponCode,
+      ctx: { target: "plans", pricePaise: shownPrice(q), planId: pl.id, billing: period, paymentType: q.kind },
+      totals: (off) => ({ before: q.total, after: applyDiscount(q, off).total }),
+      mode: gw.row.mode,
+    });
+    if (!h.ok) return { ok: false, couponError: true, error: h.error };
+    hold = h;
+    amounts = applyDiscount(q, h.discountPaise);
+  }
+  if (amounts.total < 100) {
+    if (hold) await releaseHold(hold.redemptionId);
+    return { ok: false, error: "That amount is too small to charge online." };
+  }
+  const split = splitTax(amounts.tax, { registered: billing.gstRegistered === true, sellerState: billing.businessState || null, buyerState: buyer.stateCode });
 
   const [order] = await db
     .insert(paymentOrders)
@@ -162,9 +183,12 @@ export async function startCheckout(userId: string, planId: string, period: Bill
       period,
       kind: q.kind,
       currency: q.currency,
-      baseAmount: q.base,
-      taxAmount: q.tax,
-      totalAmount: q.total,
+      baseAmount: amounts.base,
+      taxAmount: amounts.tax,
+      totalAmount: amounts.total,
+      ...(hold
+        ? { couponId: hold.couponId, couponCode: hold.code, priceBeforeCouponPaise: shownPrice(q), couponDiscountPaise: hold.discountPaise, taxableBeforeCouponPaise: q.base }
+        : {}),
       taxRate: q.taxRate,
       pricesIncludeTax: q.pricesIncludeTax,
       creditDays: q.creditDays,
@@ -179,12 +203,17 @@ export async function startCheckout(userId: string, planId: string, period: Bill
       igstAmount: split.igst,
       placeOfSupply: split.placeOfSupply,
     })
-    .returning();
+    .returning()
+    .catch(async (err) => {
+      if (hold) await releaseHold(hold.redemptionId);
+      throw err;
+    });
+  if (hold) await attachHold(hold.redemptionId, order.id);
   const receipt = receiptOf(order);
 
   try {
     const rz = await createOrder(gw.creds, {
-      amount: q.total,
+      amount: amounts.total,
       currency: q.currency,
       receipt: receipt.slice(0, 40),
       notes: { order_id: order.id, user_id: userId, plan: pl.name, period },
@@ -197,7 +226,7 @@ export async function startCheckout(userId: string, planId: string, period: Bill
         gateway: "razorpay",
         keyId: gw.creds.keyId,
         gatewayOrderId: rz.id,
-        amount: q.total,
+        amount: amounts.total,
         currency: q.currency,
         receipt,
         merchantName: await getAppName(),
@@ -213,6 +242,7 @@ export async function startCheckout(userId: string, planId: string, period: Bill
       .update(paymentOrders)
       .set({ status: "failed", failedAt: new Date(), failureReason: `Couldn't start the payment: ${msg}`.slice(0, 500) })
       .where(eq(paymentOrders.id, order.id));
+    await releaseForOrder(order.id);
     return { ok: false, error: "We couldn't start the payment. Please try again in a moment." };
   }
 }
@@ -319,6 +349,8 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
         failureReason: null,
       })
       .where(eq(paymentOrders.id, o.id));
+    // Its discount code use (if any) counts now (coupons spec C14).
+    if (o.couponId) await useForOrder(tx, o);
     return { expiresAt: termEnd, planName: o.planName, alreadyPaid: false };
   });
 
@@ -361,6 +393,8 @@ export async function markOrder(
         status === "failed" ? inArray(paymentOrders.status, ["created", "cancelled"]) : eq(paymentOrders.status, "created"),
       ),
     );
+  // A held discount code use goes back (it's taken again if this order is paid after all).
+  await releaseForOrder(orderId);
 }
 
 const dateOnly = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
@@ -386,6 +420,8 @@ export async function sendReceipt(orderId: string): Promise<void> {
     ["Date", dateOnly(o.paidAt ?? o.createdAt)],
     o.period ? ["Plan", `${o.planName}, billed ${PERIOD_LABELS[o.period].toLowerCase()}`] : ["Item", o.planName],
     ["Active until", o.termEndsAt ? dateOnly(o.termEndsAt) : ""],
+    // A discount code, as the buyer saw it at checkout (coupons spec C22).
+    ...(o.couponCode ? ([[`Discount (${o.couponCode})`, `−${money(o.couponDiscountPaise)}`]] as [string, string][]) : []),
     ...(o.taxAmount > 0
       ? ([
           ["Price", money(o.baseAmount)],

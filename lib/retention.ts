@@ -9,6 +9,7 @@ import {
   actionCodes,
   aiInterviewEvents,
   aiUsageLog,
+  couponAttempts,
   broadcastRecipients,
   gmailIngestErrors,
   gmailProcessedMessages,
@@ -101,6 +102,9 @@ export async function runRetention(): Promise<Record<RetentionKey, number>> {
     ),
     aiUsageLogDays: await removed(
       db.delete(aiUsageLog).where(lt(aiUsageLog.createdAt, cutoff(c.aiUsageLogDays))).returning({ id: aiUsageLog.id }),
+    ),
+    couponAttemptDays: await removed(
+      db.delete(couponAttempts).where(lt(couponAttempts.createdAt, cutoff(c.couponAttemptDays))).returning({ id: couponAttempts.id }),
     ),
     // Accounts, not logs: only abandoned self sign-ups (every rule in lib/abandoned-signups.ts).
     unconfirmedSignupDays: await deleteAbandonedSignups(c.unconfirmedSignupDays),

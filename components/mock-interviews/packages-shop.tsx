@@ -398,20 +398,20 @@ function BuyDialog({
   const [billingInitial, setBillingInitial] = useState<BillingDetails>(EMPTY_BILLING);
   const items = pkg ? sortItems(pkg.items) : [];
   // "Have a code?" (coupons spec C16): on top of the package discount (C5).
-  const coupon = useCouponCode(pkg ? { target: "packages", pricePaise: pkg.price } : null);
+  const coupon = useCouponCode(openPkg ? { target: "packages", packageId: openPkg.id } : null);
   const payPaise = pkg ? (coupon.ok ? coupon.ok.finalPaise : pkg.price) : 0;
 
   async function pay() {
     if (!pkg) return;
-    // Build step 1: codes are sample only, so the server would charge the full price.
-    if (coupon.ok) {
-      toast.info("Discount codes start working soon", "Remove the code to pay the full price for now.");
-      return;
-    }
     setPaying(true);
     try {
-      const r = await startPackageCheckoutAction(pkg.id);
+      const r = await startPackageCheckoutAction(pkg.id, coupon.ok ? coupon.code : undefined);
       if (!r.ok) {
+        // The code was refused at the last moment (e.g. its last use was just taken).
+        if (r.couponError) {
+          coupon.fail(r.error);
+          return;
+        }
         if (r.needsBilling) {
           setBillingInitial((await getMyBillingAction().catch(() => null)) ?? EMPTY_BILLING);
           setAskBilling(true);
@@ -446,6 +446,7 @@ function BuyDialog({
         toast.error("Payment not confirmed yet", res.error);
         return;
       }
+      coupon.remove();
       toast.success("Package bought", "Your credits are ready, and your invoice is on its way by email.");
       onClose();
       router.replace("/mock-interviews/packages");

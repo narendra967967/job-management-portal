@@ -255,7 +255,10 @@ function PaymentsCard() {
                   <p className="font-medium">{r.item}</p>
                   <p className="text-xs text-muted-foreground">{[r.detail, `Order ${r.orderNumber}`].filter(Boolean).join(" · ")}</p>
                 </td>
-                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">₹{formatPaise(r.amount)}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                  ₹{formatPaise(r.amount)}
+                  {r.coupon && <span className="block font-mono text-[11px] text-emerald-700">{r.coupon.code}</span>}
+                </td>
                 <td className="px-3 py-2">
                   <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", STATUS_TONE[r.status])}>
                     {PAYMENT_STATUS_LABELS[r.status]}
@@ -309,6 +312,7 @@ function PaymentDetailsDialog({ row, onClose }: { row: PaymentRow | null; onClos
         ["Date", mounted ? dateTime(row.at) : ""],
         ["Item", [row.item, row.detail].filter(Boolean).join(", ")],
         ["Amount", `₹${formatPaise(row.amount)}`],
+        ...(row.coupon ? ([[`Discount (${row.coupon.code})`, `−₹${formatPaise(row.coupon.offPaise)}`]] as [string, string][]) : []),
         ["Invoice number", row.invoiceNumber ?? "None (not paid)"],
         ["Order number", row.orderNumber],
         ["Method", row.method ?? "Not chosen"],

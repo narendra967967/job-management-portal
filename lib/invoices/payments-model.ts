@@ -21,6 +21,8 @@ export interface PaymentRow {
   paymentId: string | null;
   orderNumber: string;
   failureReason: string | null;
+  /** A discount code on the order, and what it took off as shown at checkout (coupons spec C22). */
+  coupon?: { code: string; offPaise: number } | null;
 }
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {

@@ -216,6 +216,18 @@ export function InvoicePdf({ doc }: { doc: InvoiceDoc }) {
             <Text>{amountInWords(doc.totals.total)}</Text>
           </View>
           <View style={s.totals}>
+            {doc.discount ? (
+              <>
+                <View style={s.totRow}>
+                  <Text style={s.small}>{tax ? "Value before discount" : "Amount"}</Text>
+                  <Text><Money paise={doc.totals.taxable + doc.discount.amount} /></Text>
+                </View>
+                <View style={s.totRow}>
+                  <Text style={s.small}>Discount ({doc.discount.code})</Text>
+                  <Text>-<Money paise={doc.discount.amount} /></Text>
+                </View>
+              </>
+            ) : null}
             {tax ? (
               <>
                 <View style={s.totRow}>

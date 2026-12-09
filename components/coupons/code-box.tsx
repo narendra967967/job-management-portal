@@ -2,23 +2,20 @@
 
 // "Have a code?" at checkout (docs/coupons/spec.md C16–C20): the plan checkout,
 // the AI interview booking form and the package buy dialog. The parent owns the
-// applied code and works out the price from the check result.
-//
-// Build step 1: codes are checked against the sample codes in the browser.
-// In production the box stays hidden until the server checks codes.
+// applied code; the server checks it and works out what it takes off
+// (checkCouponAction), and checkout charges exactly that.
 
-import { useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, Ticket, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, CircleAlert, Loader2, Ticket, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { COUPON_LIMITS, normalizeCode, type CouponCheck, type CouponContext } from "@/lib/coupons/model";
-import { SAMPLE_COUPONS_ON, sampleCheck } from "@/lib/coupons/sample";
+import { checkCouponAction } from "@/actions/coupons";
+import { COUPON_LIMITS, normalizeCode, type BillingPeriod, type CouponCheck } from "@/lib/coupons/model";
+import type { Difficulty } from "@/lib/mock-interviews/model";
 import { cn } from "@/lib/utils";
 
 /** A code from a link (?code=…), kept for the visit so checkout can fill it in (C17). */
 const LINK_KEY = "jobtiva:coupon-code";
-
-export const COUPONS_AT_CHECKOUT = SAMPLE_COUPONS_ON;
 
 /** Remember a ?code= from the address bar for this visit. Mounted once in the dashboard layout. */
 export function CouponLinkCatcher() {
@@ -29,22 +26,58 @@ export function CouponLinkCatcher() {
   return null;
 }
 
-export type CouponCtx = Omit<CouponContext, "user" | "usesSoFar"> | null;
+/** What's being bought (ids only; the server prices it). null = nothing to price right now. */
+export type CouponReq =
+  | { target: "plans"; planId: string; period: BillingPeriod }
+  | { target: "ai_interviews"; difficulty: Difficulty; durationMin: number }
+  | { target: "packages"; packageId: string }
+  | null;
 
-/** The applied code and what it does here. `ctx` null = nothing to price right now. */
-export function useCouponCode(ctx: CouponCtx) {
+/** The applied code and what it does here, checked on the server. */
+export function useCouponCode(req: CouponReq) {
   const [code, setCode] = useState<string | null>(null);
-  const result: CouponCheck | null = code && ctx ? sampleCheck(code, ctx) : null;
-  const ok = result?.ok ? result : null;
+  const [result, setResult] = useState<CouponCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Only a code the person just typed counts towards the guessing limit.
+  const explicit = useRef(false);
+  const key = req ? JSON.stringify(req) : "";
+
+  useEffect(() => {
+    if (!code || !req) {
+      setResult(null);
+      return;
+    }
+    let live = true;
+    setChecking(true);
+    checkCouponAction({ ...req, code, explicit: explicit.current })
+      .then((r) => live && setResult(r))
+      .catch(() => live && setResult({ ok: false, reason: "not_found", message: "We couldn't check that code. Try again." }))
+      .finally(() => live && setChecking(false));
+    explicit.current = false;
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, key]);
+
+  const ok = code && result?.ok ? result : null;
   return {
     code,
-    result,
+    result: code ? result : null,
     ok,
-    apply: (c: string) => setCode(normalizeCode(c)),
+    checking,
+    apply: (c: string, typed = true) => {
+      explicit.current = typed;
+      setResult(null);
+      setCode(normalizeCode(c));
+    },
     remove: () => {
       setCode(null);
+      setResult(null);
       sessionStorage.removeItem(LINK_KEY);
     },
+    /** Checkout refused the code after all (e.g. its last use was just taken). */
+    fail: (message: string) => setResult({ ok: false, reason: "used_up", message }),
   };
 }
 
@@ -63,20 +96,18 @@ export function CodeBox({
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  const { code, result, apply, remove } = coupon;
+  const { code, result, apply, remove, checking } = coupon;
 
-  // A code from a link fills itself in once (C17).
+  // A code from a link fills itself in once (C17); it isn't counted as a guess.
   useEffect(() => {
     const saved = sessionStorage.getItem(LINK_KEY);
     if (saved && !code) {
       setTyped(saved);
-      apply(saved);
+      apply(saved, false);
       setOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  if (!COUPONS_AT_CHECKOUT) return null;
 
   if (code && result?.ok && !note)
     return (
@@ -111,7 +142,7 @@ export function CodeBox({
       >
         <Input
           value={typed}
-          onChange={(e) => setTyped(e.target.value.toUpperCase())}
+          onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))}
           maxLength={COUPON_LIMITS.codeMax}
           placeholder="Code"
           aria-label="Discount code"
@@ -121,8 +152,8 @@ export function CodeBox({
           spellCheck={false}
           className="h-11 font-mono sm:h-9"
         />
-        <Button type="submit" variant="outline" className="h-11 shrink-0 sm:h-9" disabled={!typed.trim()}>
-          Apply
+        <Button type="submit" variant="outline" className="h-11 shrink-0 sm:h-9" disabled={!typed.trim() || checking}>
+          {checking ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-label="Checking" /> : "Apply"}
         </Button>
       </form>
       {note && code ? (

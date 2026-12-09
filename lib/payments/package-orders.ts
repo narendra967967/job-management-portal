@@ -28,6 +28,7 @@ import { getPackageForAdmin } from "@/lib/mock-interviews/packages-data";
 import { grantPackage } from "@/lib/mock-interviews/package-purchases";
 import { contentsLabel, packagePrices, type PackageSnapshot } from "@/lib/mock-interviews/packages-model";
 import { aiInterviewQuote } from "@/lib/mock-interviews/model";
+import { attachHold, holdCoupon, releaseForOrder, releaseHold, useForOrder, type Hold } from "@/lib/coupons/data";
 
 type Order = typeof paymentOrders.$inferSelect;
 const ORDERS_PER_HOUR = 10;
@@ -38,7 +39,8 @@ export const packageOrderLabel = (name: string) => `AI interview package: ${name
 export async function startPackageCheckout(
   userId: string,
   packageId: string,
-): Promise<{ ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; needsBilling?: boolean }> {
+  couponCode?: string,
+): Promise<{ ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; needsBilling?: boolean; couponError?: boolean }> {
   const [u] = await db.select().from(user).where(eq(user.id, userId));
   if (!u || u.status === "inactive") return { ok: false, error: "Your account can't make payments right now." };
 
@@ -72,8 +74,24 @@ export async function startPackageCheckout(
     validityDays: pk.validityDays,
   };
   // Every price shown is the final price, GST included (as for single interviews, D34).
-  const split = taxSplit(prices.package / 100, { ...taxOf(billing), pricesIncludeTax: true });
-  if (split.total < 100) return { ok: false, error: "That amount is too small to charge online." };
+  // A discount code comes off it, on top of the package discount (coupons spec C5, C8).
+  let hold: Extract<Hold, { ok: true }> | null = null;
+  if (couponCode) {
+    const h = await holdCoupon({
+      userId,
+      code: couponCode,
+      ctx: { target: "packages", pricePaise: prices.package },
+      totals: (off) => ({ before: prices.package, after: prices.package - off }),
+      mode: gw.row.mode,
+    });
+    if (!h.ok) return { ok: false, couponError: true, error: h.error };
+    hold = h;
+  }
+  const split = taxSplit((prices.package - (hold?.discountPaise ?? 0)) / 100, { ...taxOf(billing), pricesIncludeTax: true });
+  if (split.total < 100) {
+    if (hold) await releaseHold(hold.redemptionId);
+    return { ok: false, error: "That amount is too small to charge online." };
+  }
   const gst = splitTax(split.tax, { registered: billing.gstRegistered === true, sellerState: billing.businessState || null, buyerState: buyer.stateCode });
   const currency = "INR";
   const label = packageOrderLabel(pk.name);
@@ -103,8 +121,22 @@ export async function startPackageCheckout(
       sgstAmount: gst.sgst,
       igstAmount: gst.igst,
       placeOfSupply: gst.placeOfSupply,
+      ...(hold
+        ? {
+            couponId: hold.couponId,
+            couponCode: hold.code,
+            priceBeforeCouponPaise: prices.package,
+            couponDiscountPaise: hold.discountPaise,
+            taxableBeforeCouponPaise: taxSplit(prices.package / 100, { ...taxOf(billing), pricesIncludeTax: true }).base,
+          }
+        : {}),
     })
-    .returning();
+    .returning()
+    .catch(async (err) => {
+      if (hold) await releaseHold(hold.redemptionId);
+      throw err;
+    });
+  if (hold) await attachHold(hold.redemptionId, order.id);
 
   try {
     const rz = await createOrder(gw.creds, {
@@ -134,6 +166,7 @@ export async function startPackageCheckout(
       .update(paymentOrders)
       .set({ status: "failed", failedAt: new Date(), failureReason: `Couldn't start the payment: ${msg}`.slice(0, 500) })
       .where(eq(paymentOrders.id, order.id));
+    await releaseForOrder(order.id);
     return { ok: false, error: "We couldn't start the payment. Please try again in a moment." };
   }
 }
@@ -192,6 +225,7 @@ export async function confirmPackagePayment(order: Order, payment: RazorpayPayme
       .update(paymentOrders)
       .set({ status: "paid", paidAt: now, gatewayPaymentId: p.id, method: p.method, termStartsAt: now, termEndsAt: expiresAt, failureReason: null })
       .where(eq(paymentOrders.id, o.id));
+    if (o.couponId) await useForOrder(tx, o);
     return { expiresAt, label: o.planName, alreadyPaid: false };
   });
   if (!result) return { ok: false, error: "Order not found." };
@@ -219,6 +253,8 @@ export async function sendPackageReceipt(orderId: string): Promise<void> {
     ["Item", o.planName],
     ...(snap ? ([["Includes", contentsLabel(snap.items)]] as [string, string][]) : []),
     ...(validUntil ? ([["Use by", validUntil]] as [string, string][]) : []),
+    // A discount code, as the buyer saw it at checkout (coupons spec C22).
+    ...(o.couponCode ? ([[`Discount (${o.couponCode})`, `−${money(o.couponDiscountPaise)}`]] as [string, string][]) : []),
     ...(o.taxAmount > 0
       ? ([
           ["Price", money(o.baseAmount)],

@@ -22,6 +22,7 @@ import {
   CalendarPlus,
   MailPlus,
   ShieldCheck,
+  Gift,
 } from "lucide-react";
 import { USER_ROLES, USER_ROLE_VALUES, roleDef } from "@/lib/admin/user-roles";
 import { Button } from "@/components/admin/ui/button";
@@ -523,6 +524,8 @@ export function UsersClient({
                       {!u.lastLoginAt && (
                         <DropdownMenuItem onClick={() => void doResendWelcome(u)}><MailPlus /> Send set-password email</DropdownMenuItem>
                       )}
+                      {/* A free AI interview code for just this person (coupons spec C28). */}
+                      <DropdownMenuItem onClick={() => router.push(`/jmp-admin/coupons?free_for=${encodeURIComponent(u.email)}`)}><Gift /> Free interview code</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => { setResetTarget(u); setResetPw(""); }}><KeyRound /> Reset password</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setFwdResetTarget(u)}><Forward /> Reset forwarding address</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => toggleStatus(u)}>

@@ -16,6 +16,7 @@ import { cleanOther, otherError } from "@/lib/other-answers-model";
 import { aiPaymentAvailable, startAiInterviewCheckout, type AiCheckoutStart } from "@/lib/payments/ai-interview-orders";
 import { BILLING_NEEDED } from "@/lib/payments/orders";
 import { getUserBilling } from "@/lib/invoices/billing-profile";
+import { claimFreeInterviewCode, recordFreeInterviewUse } from "@/lib/coupons/data";
 import { isBillingComplete } from "@/lib/invoices/billing-details";
 
 export type BookingResult =
@@ -43,6 +44,8 @@ const setupSchema = z.object({
   jdMode: z.enum(["lead", "paste", "general"]),
   jdLeadId: z.string().uuid().nullable(),
   jdText: z.string().max(LIMITS.paste, "The job description is too long.").optional().default(""),
+  // A discount code (coupons spec C16, C19): only used when the booking would be paid.
+  couponCode: z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/, "That code doesn't look right.").optional(),
 });
 export type Setup = z.infer<typeof setupSchema>;
 
@@ -191,7 +194,7 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
     if (!planRow) return { ok: false, error: "Your session ended. Sign in again." } as Result;
     const u = { ...planRow, included: includedInterviews(planRow, planRow.planPeriod) };
 
-    let coverage: "plan" | "free" | "pack" | null = null;
+    let coverage: "plan" | "free" | "pack" | "coupon" | null = null;
     let creditId: string | null = null;
     let allowancePeriodEnds: Date | null = null;
     if (u.included) {
@@ -234,6 +237,18 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
         creditId = c.id;
       }
     }
+    // Then a free AI interview code for this level and length (coupons spec C19:
+    // only when nothing above covers it). Any other code goes on to checkout.
+    let freeCode: Extract<Awaited<ReturnType<typeof claimFreeInterviewCode>>, { free: true }> | null = null;
+    const listPrice = aiInterviewQuote(v.durationMin, settings.pricing[v.difficulty]).final;
+    if (!coverage && v.couponCode) {
+      const c = await claimFreeInterviewCode(tx, { userId, code: v.couponCode, difficulty: v.difficulty, durationMin: v.durationMin, pricePaise: listPrice });
+      if (!c.ok) return { ok: false, error: c.error, field: "coupon" } as Result;
+      if (c.free) {
+        coverage = "coupon";
+        freeCode = c;
+      }
+    }
     // Outside the allowance and credits: priced per minute at the level's rate, less its
     // discount (D5). The booking waits as pending_payment until it's paid.
     const quote = coverage ? null : aiInterviewQuote(v.durationMin, settings.pricing[v.difficulty]);
@@ -272,14 +287,17 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
         .returning({ id: interviewCredits.id });
       if (!claimed.length) throw new Error("credit was taken by another booking");
     }
+    if (freeCode) {
+      await recordFreeInterviewUse(tx, { ...freeCode, userId, interviewId: row.id, pricePaise: listPrice });
+    }
     return { ok: true, id: row.id, pay: !!quote } as const;
   });
   if (!booked.ok) return booked;
   if ("pay" in booked && booked.pay) {
-    const start = await startAiInterviewCheckout(userId, booked.id);
+    const start = await startAiInterviewCheckout(userId, booked.id, v.couponCode);
     if (!start.ok) {
       await db.delete(aiInterviews).where(and(eq(aiInterviews.id, booked.id), eq(aiInterviews.status, "pending_payment")));
-      return { ok: false, error: start.error, needsBilling: start.needsBilling };
+      return { ok: false, error: start.error, needsBilling: start.needsBilling, ...(start.couponError ? { field: "coupon" } : {}) };
     }
     return { ok: true, id: booked.id, checkout: start.checkout };
   }

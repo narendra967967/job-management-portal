@@ -10,14 +10,19 @@ import { getCurrentUserId } from "@/lib/current-user";
 import { startPackageCheckout } from "@/lib/payments/package-orders";
 import type { AiCheckoutStart } from "@/lib/payments/ai-interview-orders";
 
-export type PackageCheckoutResult = { ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; needsBilling?: boolean };
+export type PackageCheckoutResult = { ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; needsBilling?: boolean; couponError?: boolean };
 
-export async function startPackageCheckoutAction(packageId: unknown): Promise<PackageCheckoutResult> {
+const codeSchema = z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/).optional();
+
+export async function startPackageCheckoutAction(packageId: unknown, couponCode?: unknown): Promise<PackageCheckoutResult> {
   const userId = await getCurrentUserId();
   const p = z.string().uuid().safeParse(packageId);
   if (!p.success) return { ok: false, error: "That AI interview package isn't on sale right now." };
+  // A discount code (coupons spec C16); checked and priced on the server.
+  const c = codeSchema.safeParse(couponCode ?? undefined);
+  if (!c.success) return { ok: false, couponError: true, error: "That code doesn't look right." };
   try {
-    return await startPackageCheckout(userId, p.data);
+    return await startPackageCheckout(userId, p.data, c.data);
   } catch (err) {
     console.error("[packages] start checkout:", err instanceof Error ? err.message : err);
     return { ok: false, error: "We couldn't start the payment. Please try again in a moment." };

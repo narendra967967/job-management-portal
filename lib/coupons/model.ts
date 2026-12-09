@@ -220,7 +220,8 @@ export interface CouponContext {
   /** AI interview booking: the chosen level and length (free interview codes). */
   difficulty?: Difficulty;
   durationMin?: number;
-  user: { email: string; hasPaidBefore: boolean; usesOfThisCode: number };
+  /** hasPaidBefore: any payment ever (new users only); hasPaidPlanBefore: a plan payment (first plan payment only). */
+  user: { email: string; hasPaidBefore: boolean; hasPaidPlanBefore: boolean; usesOfThisCode: number };
   /** Uses so far, counting held ones (C14). */
   usesSoFar: number;
   now?: number;
@@ -294,7 +295,7 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
     if (c.planIds.length && (!x.planId || !c.planIds.includes(x.planId))) return no("wrong_plan", "That code doesn't work on this plan.");
     if (x.billing && !c.billing.includes(x.billing)) return no("wrong_billing", `That code only works on ${c.billing.join(" or ")} billing.`);
     if (x.paymentType && !c.paymentTypes.includes(x.paymentType)) return no("wrong_payment", `That code doesn't work on a ${PAYMENT_TYPE_LABELS[x.paymentType].toLowerCase()}.`);
-    if (c.firstPaymentOnly && x.user.hasPaidBefore) return no("first_payment_only", "That code only works on a first plan payment.");
+    if (c.firstPaymentOnly && x.user.hasPaidPlanBefore) return no("first_payment_only", "That code only works on a first plan payment.");
   }
   if (c.minOrderPaise && x.pricePaise < c.minOrderPaise) return no("below_minimum", `That code needs an order of ${rupeesOf(c.minOrderPaise)} or more.`);
 
@@ -333,3 +334,31 @@ export function applyDiscount(
 /** The price shown before a code, which the code comes off (see applyDiscount). */
 export const shownPrice = (q: { base: number; total: number; taxRate: number; pricesIncludeTax: boolean }) =>
   q.taxRate <= 0 || q.pricesIncludeTax ? q.total : q.base;
+
+/** One use of a code, as admin Analytics lists it (C33). */
+export interface CouponUse {
+  id: string;
+  at: string;
+  couponId: string;
+  code: string;
+  kind: CouponKind;
+  target: CouponTarget;
+  audience: Audience;
+  user: { name: string; email: string };
+  /** Price before the code, what it took off, and what was paid (GST included). */
+  pricePaise: number;
+  discountPaise: number;
+  paidPaise: number;
+  status: "used" | "held" | "released";
+  mode: "live" | "test";
+  invoiceNo: string | null;
+  /** Their first payment ever was this one. */
+  firstTime: boolean;
+}
+
+export interface CouponAttempt {
+  at: string;
+  code: string;
+  accepted: boolean;
+  reason: RefusalReason | null;
+}

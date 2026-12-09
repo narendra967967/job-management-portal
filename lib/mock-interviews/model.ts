@@ -347,12 +347,15 @@ export type BookingStatus = "ready" | "in_progress" | "interrupted" | "completed
 
 export type BookingPayment =
   // paise; orderId: the paid order, for its invoice (Orders & payments)
-  | { kind: "paid"; full: number; final: number; percent: number; orderId?: string }
+  // couponCode: a discount code on the order; final is then what was paid after it.
+  | { kind: "paid"; full: number; final: number; percent: number; orderId?: string; couponCode?: string }
   | { kind: "plan"; planName: string }
   | { kind: "free" }
   | { kind: "credit" }
   // Booked with an AI interview package credit (docs/interview-packs P19).
-  | { kind: "pack"; packageName: string };
+  | { kind: "pack"; packageName: string }
+  // Booked free with a discount code (docs/coupons/spec.md C23).
+  | { kind: "coupon"; code: string };
 
 export interface BookingRow {
   id: string;

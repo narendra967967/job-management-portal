@@ -74,6 +74,7 @@ export async function listMyPaymentsAction(): Promise<PaymentRow[]> {
       paymentId: o.gatewayPaymentId,
       orderNumber: String(o.number),
       failureReason: o.status === "failed" ? o.failureReason : null,
+      coupon: o.couponCode ? { code: o.couponCode, offPaise: o.couponDiscountPaise } : null,
     };
   });
 }

@@ -1,0 +1,367 @@
+import "server-only";
+
+// Discount codes on the server (docs/coupons/spec.md): reading codes, holding a
+// use while someone is in checkout (C14), turning it into a use when the
+// payment lands or releasing it when it doesn't, free AI interview codes (C4,
+// C19), the typed-code log and guessing limit (C20, C35), and admin's lists.
+// The rules themselves are lib/coupons/model.ts checkCoupon, shared with the UI.
+
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, user } from "@/db/schema";
+import {
+  COUPON_LIMITS,
+  checkCoupon,
+  normalizeCode,
+  type Audience,
+  type BillingPeriod,
+  type Coupon,
+  type CouponAttempt,
+  type CouponCheck,
+  type CouponContext,
+  type CouponKind,
+  type CouponTarget,
+  type CouponUse,
+  type PlanPaymentType,
+  type RefusalReason,
+} from "@/lib/coupons/model";
+import type { Difficulty } from "@/lib/mock-interviews/model";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Exec = typeof db | Tx;
+type Row = typeof coupons.$inferSelect;
+
+/** How long a use is held while the buyer is in checkout (C14). */
+export const HOLD_MINUTES = 30;
+
+/** A use counts against the limits when it's used, or held and the hold hasn't run out. */
+const countsSql = sql`(${couponRedemptions.status} = 'used' or (${couponRedemptions.status} = 'held' and ${couponRedemptions.heldUntil} > now()))`;
+
+export function toCoupon(r: Row, stats?: { uses: number; revenuePaise: number; discountPaise: number }): Coupon {
+  return {
+    id: r.id,
+    code: r.code,
+    note: r.note,
+    kind: r.kind as CouponKind,
+    value: r.value,
+    capPaise: r.capPaise,
+    targets: r.targets as CouponTarget[],
+    planIds: r.planIds,
+    billing: r.billing as BillingPeriod[],
+    paymentTypes: r.paymentTypes as PlanPaymentType[],
+    firstPaymentOnly: r.firstPaymentOnly,
+    freeInterview: r.kind === "free_interview" && r.freeDifficulty && r.freeDurationMin ? { difficulty: r.freeDifficulty as Difficulty, durationMin: r.freeDurationMin } : null,
+    audience: r.audience as Audience,
+    emails: r.emails,
+    totalLimit: r.totalLimit,
+    perPersonLimit: r.perPersonLimit,
+    startsAt: r.startsAt?.toISOString() ?? null,
+    endsAt: r.endsAt?.toISOString() ?? null,
+    minOrderPaise: r.minOrderPaise,
+    paused: r.paused,
+    createdAt: r.createdAt.toISOString(),
+    uses: stats?.uses ?? 0,
+    revenuePaise: stats?.revenuePaise ?? 0,
+    discountPaise: stats?.discountPaise ?? 0,
+  };
+}
+
+/** What checkCoupon needs to know about the buyer and the code's use so far. */
+async function facts(x: Exec, userId: string, couponId: string | null) {
+  const [u] = await x.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId));
+  const [paid] = await x
+    .select({
+      any: sql<number>`count(*)::int`,
+      plan: sql<number>`count(*) filter (where ${paymentOrders.kind}::text in ('new', 'renew', 'upgrade'))::int`,
+    })
+    .from(paymentOrders)
+    .where(and(eq(paymentOrders.userId, userId), eq(paymentOrders.status, "paid")));
+  let total = 0;
+  let mine = 0;
+  if (couponId) {
+    const [n] = await x
+      .select({
+        total: sql<number>`count(*)::int`,
+        mine: sql<number>`count(*) filter (where ${couponRedemptions.userId} = ${userId})::int`,
+      })
+      .from(couponRedemptions)
+      .where(and(eq(couponRedemptions.couponId, couponId), countsSql));
+    total = n.total;
+    mine = n.mine;
+  }
+  return {
+    name: u?.name ?? "",
+    user: { email: u?.email ?? "", hasPaidBefore: paid.any > 0, hasPaidPlanBefore: paid.plan > 0, usesOfThisCode: mine },
+    usesSoFar: total,
+  };
+}
+
+export type CheckCtx = Omit<CouponContext, "user" | "usesSoFar">;
+
+/** Check a code for this buyer and purchase, without holding anything. */
+export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx): Promise<CouponCheck> {
+  const [row] = await db.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
+  const f = await facts(db, userId, row?.id ?? null);
+  return checkCoupon(row ? toCoupon(row) : null, { ...ctx, user: f.user, usesSoFar: f.usesSoFar });
+}
+
+/* ---------------- typed codes: log + guessing limit (C20, C35) ---------------- */
+
+export const TOO_MANY = "Too many codes that don't exist in the last hour. Try again later.";
+
+export async function tooManyWrongCodes(userId: string): Promise<boolean> {
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(couponAttempts)
+    .where(
+      and(
+        eq(couponAttempts.userId, userId),
+        eq(couponAttempts.accepted, false),
+        eq(couponAttempts.reason, "not_found"),
+        gte(couponAttempts.createdAt, new Date(Date.now() - 3_600_000)),
+      ),
+    );
+  return n >= COUPON_LIMITS.wrongTriesPerHour;
+}
+
+export async function logAttempt(userId: string, code: string, target: CouponTarget, result: CouponCheck): Promise<void> {
+  await db.insert(couponAttempts).values({
+    userId,
+    code: normalizeCode(code).slice(0, 40),
+    target,
+    accepted: result.ok,
+    reason: result.ok ? null : result.reason,
+  });
+}
+
+/* ---------------- holds at checkout (C14) ---------------- */
+
+export type Hold = { ok: true; redemptionId: string; couponId: string; code: string; discountPaise: number } | { ok: false; error: string };
+
+/**
+ * Check the code and hold one use of it for this checkout. The code's row is
+ * locked while counting, so the last use of a limited code can't be held twice.
+ * `totals` turns the discount (as shown) into the GST-inclusive totals before
+ * and after, which the use records.
+ */
+export async function holdCoupon(a: {
+  userId: string;
+  code: string;
+  ctx: CheckCtx;
+  totals: (discountPaise: number) => { before: number; after: number };
+  mode: "test" | "live";
+}): Promise<Hold> {
+  // The guessing limit applies here too, so checkout can't be used to try codes (C20).
+  if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
+  const held: Hold = await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
+    const f = await facts(tx, a.userId, row?.id ?? null);
+    const r = checkCoupon(row ? toCoupon(row) : null, { ...a.ctx, user: f.user, usesSoFar: f.usesSoFar });
+    if (!r.ok) return { ok: false, error: r.message } as const;
+    if (r.free || !row) return { ok: false, error: "That code is for a free AI mock interview. Use it when you book one." } as const;
+    const t = a.totals(r.discountPaise);
+    const [use] = await tx
+      .insert(couponRedemptions)
+      .values({
+        couponId: row.id,
+        code: row.code,
+        userId: a.userId,
+        userName: f.name,
+        userEmail: f.user.email,
+        target: a.ctx.target,
+        pricePaise: t.before,
+        discountPaise: t.before - t.after,
+        status: "held",
+        heldUntil: new Date(Date.now() + HOLD_MINUTES * 60_000),
+        mode: a.mode,
+      })
+      .returning({ id: couponRedemptions.id });
+    return { ok: true, redemptionId: use.id, couponId: row.id, code: row.code, discountPaise: r.discountPaise } as const;
+  });
+  if (!held.ok) await logWrongCode(a.userId, a.code, a.ctx.target);
+  return held;
+}
+
+/** Log a code that doesn't exist (only those count towards the guessing limit). */
+async function logWrongCode(userId: string, code: string, target: CouponTarget): Promise<void> {
+  const [row] = await db.select({ id: coupons.id }).from(coupons).where(eq(coupons.code, normalizeCode(code)));
+  if (!row) await db.insert(couponAttempts).values({ userId, code: normalizeCode(code).slice(0, 40), target, accepted: false, reason: "not_found" });
+}
+
+/** Link a held use to the order it's for. */
+export async function attachHold(redemptionId: string, orderId: string): Promise<void> {
+  await db.update(couponRedemptions).set({ paymentOrderId: orderId }).where(eq(couponRedemptions.id, redemptionId));
+}
+
+/** Let go of a held use (checkout didn't start, or the order failed or was closed). */
+export async function releaseHold(redemptionId: string): Promise<void> {
+  await db
+    .update(couponRedemptions)
+    .set({ status: "released", releasedAt: new Date() })
+    .where(and(eq(couponRedemptions.id, redemptionId), eq(couponRedemptions.status, "held")));
+}
+
+export async function releaseForOrder(orderId: string): Promise<void> {
+  await db
+    .update(couponRedemptions)
+    .set({ status: "released", releasedAt: new Date() })
+    .where(and(eq(couponRedemptions.paymentOrderId, orderId), eq(couponRedemptions.status, "held")));
+}
+
+/**
+ * The order is paid: its held (or already released) use becomes a use. Runs
+ * inside the payment's own transaction, so the two can't disagree.
+ */
+export async function useForOrder(tx: Tx, order: { id: string; userId: string | null; totalAmount: number }): Promise<void> {
+  const [{ before }] = order.userId
+    ? await tx
+        .select({ before: sql<number>`count(*)::int` })
+        .from(paymentOrders)
+        .where(and(eq(paymentOrders.userId, order.userId), eq(paymentOrders.status, "paid"), sql`${paymentOrders.id} <> ${order.id}`))
+    : [{ before: 1 }];
+  await tx
+    .update(couponRedemptions)
+    .set({ status: "used", usedAt: new Date(), paidPaise: order.totalAmount, firstTime: before === 0, heldUntil: null })
+    .where(and(eq(couponRedemptions.paymentOrderId, order.id), inArray(couponRedemptions.status, ["held", "released"])));
+}
+
+/* ---------------- free AI interview codes (C4, C19, C23) ---------------- */
+
+/**
+ * Inside the booking's transaction: check a code typed on the booking form for
+ * this level and length. A free AI interview code is returned to record once
+ * the booking is made; any other code that applies goes on to checkout.
+ */
+export async function claimFreeInterviewCode(
+  tx: Tx,
+  a: { userId: string; code: string; difficulty: Difficulty; durationMin: number; pricePaise: number },
+): Promise<{ ok: true; free: true; couponId: string; code: string; name: string; email: string } | { ok: true; free: false } | { ok: false; error: string }> {
+  if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
+  const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
+  if (!row) await logWrongCode(a.userId, a.code, "ai_interviews");
+  const f = await facts(tx, a.userId, row?.id ?? null);
+  const r = checkCoupon(row ? toCoupon(row) : null, {
+    target: "ai_interviews",
+    pricePaise: a.pricePaise,
+    difficulty: a.difficulty,
+    durationMin: a.durationMin,
+    user: f.user,
+    usesSoFar: f.usesSoFar,
+  });
+  if (!r.ok) return { ok: false, error: r.message };
+  // A percentage or amount code: it comes off the price at checkout instead.
+  if (!r.free || !row) return { ok: true, free: false };
+  return { ok: true, free: true, couponId: row.id, code: row.code, name: f.name, email: f.user.email };
+}
+
+export async function recordFreeInterviewUse(
+  tx: Tx,
+  a: { couponId: string; code: string; userId: string; name: string; email: string; interviewId: string; pricePaise: number },
+): Promise<void> {
+  await tx.insert(couponRedemptions).values({
+    couponId: a.couponId,
+    code: a.code,
+    userId: a.userId,
+    userName: a.name,
+    userEmail: a.email,
+    target: "ai_interviews",
+    aiInterviewId: a.interviewId,
+    pricePaise: a.pricePaise,
+    discountPaise: a.pricePaise,
+    paidPaise: 0,
+    status: "used",
+    usedAt: new Date(),
+    mode: "live",
+  });
+}
+
+/* ---------------- admin ---------------- */
+
+/** Every code with what it has brought in (used uses only). */
+export async function listCouponsForAdmin(): Promise<Coupon[]> {
+  const [rows, stats] = await Promise.all([
+    db.select().from(coupons).orderBy(desc(coupons.createdAt)),
+    db
+      .select({
+        couponId: couponRedemptions.couponId,
+        uses: sql<number>`count(*)::int`,
+        revenue: sql<number>`coalesce(sum(${couponRedemptions.paidPaise}), 0)::int`,
+        discount: sql<number>`coalesce(sum(${couponRedemptions.discountPaise}), 0)::int`,
+      })
+      .from(couponRedemptions)
+      .where(eq(couponRedemptions.status, "used"))
+      .groupBy(couponRedemptions.couponId),
+  ]);
+  const by = new Map(stats.map((s) => [s.couponId, s]));
+  return rows.map((r) => {
+    const s = by.get(r.id);
+    return toCoupon(r, { uses: s?.uses ?? 0, revenuePaise: s?.revenue ?? 0, discountPaise: s?.discount ?? 0 });
+  });
+}
+
+/** Uses of codes (any status) made in a date range, newest first, for Analytics. */
+export async function listCouponUses(from: Date, to: Date, cap = 5000): Promise<{ rows: CouponUse[]; capped: boolean }> {
+  const rows = await db
+    .select({
+      r: couponRedemptions,
+      kind: coupons.kind,
+      audience: coupons.audience,
+      invoiceNo: invoices.number,
+    })
+    .from(couponRedemptions)
+    .innerJoin(coupons, eq(coupons.id, couponRedemptions.couponId))
+    .leftJoin(invoices, eq(invoices.orderId, couponRedemptions.paymentOrderId))
+    .where(and(gte(couponRedemptions.createdAt, from), lte(couponRedemptions.createdAt, to)))
+    .orderBy(desc(couponRedemptions.createdAt))
+    .limit(cap + 1);
+  const now = Date.now();
+  return {
+    capped: rows.length > cap,
+    rows: rows.slice(0, cap).map(({ r, kind, audience, invoiceNo }) => ({
+      id: r.id,
+      at: (r.usedAt ?? r.createdAt).toISOString(),
+      couponId: r.couponId,
+      code: r.code,
+      kind: kind as CouponKind,
+      target: r.target as CouponTarget,
+      audience: audience as Audience,
+      user: { name: r.userName, email: r.userEmail },
+      pricePaise: r.pricePaise,
+      discountPaise: r.discountPaise,
+      paidPaise: r.paidPaise,
+      // A hold that ran out without a payment reads as released.
+      status: r.status === "held" && r.heldUntil && r.heldUntil.getTime() <= now ? "released" : (r.status as CouponUse["status"]),
+      mode: r.mode as CouponUse["mode"],
+      invoiceNo: invoiceNo ?? null,
+      firstTime: r.firstTime,
+    })),
+  };
+}
+
+export async function listCouponAttempts(from: Date, to: Date, cap = 20000): Promise<CouponAttempt[]> {
+  const rows = await db
+    .select({ at: couponAttempts.createdAt, code: couponAttempts.code, accepted: couponAttempts.accepted, reason: couponAttempts.reason })
+    .from(couponAttempts)
+    .where(and(gte(couponAttempts.createdAt, from), lte(couponAttempts.createdAt, to)))
+    .orderBy(desc(couponAttempts.createdAt))
+    .limit(cap);
+  return rows.map((r) => ({ at: r.at.toISOString(), code: r.code, accepted: r.accepted, reason: (r.reason as RefusalReason | null) ?? null }));
+}
+
+/** Uses that count right now (used + live holds), for the edit rules. */
+export async function usesCounted(x: Exec, couponId: string): Promise<number> {
+  const [{ n }] = await x
+    .select({ n: sql<number>`count(*)::int` })
+    .from(couponRedemptions)
+    .where(and(eq(couponRedemptions.couponId, couponId), countsSql));
+  return n;
+}
+
+/** Used, or held in a checkout right now: what the code does is then locked. */
+export async function everUsed(x: Exec, couponId: string): Promise<boolean> {
+  const [{ n }] = await x
+    .select({ n: sql<number>`count(*)::int` })
+    .from(couponRedemptions)
+    .where(and(eq(couponRedemptions.couponId, couponId), inArray(couponRedemptions.status, ["held", "used"])));
+  return n > 0;
+}

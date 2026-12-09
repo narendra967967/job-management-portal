@@ -16,6 +16,8 @@ import { confirmPayment, markOrder, startCheckout, type ConfirmResult, type Star
 const startSchema = z.object({
   planId: z.string().uuid(),
   period: z.enum(["monthly", "yearly"]),
+  // A discount code (coupons spec C16); checked and priced on the server.
+  couponCode: z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/).optional(),
 });
 
 export async function startCheckoutAction(raw: unknown): Promise<StartResult> {
@@ -23,7 +25,7 @@ export async function startCheckoutAction(raw: unknown): Promise<StartResult> {
   if (!u) return { ok: false, error: "Please sign in again." };
   const parsed = startSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Pick a plan and billing period." };
-  return startCheckout(u.id, parsed.data.planId, parsed.data.period);
+  return startCheckout(u.id, parsed.data.planId, parsed.data.period, parsed.data.couponCode);
 }
 
 const idPattern = /^[A-Za-z0-9_]{6,64}$/;

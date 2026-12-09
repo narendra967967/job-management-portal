@@ -6,7 +6,7 @@
 // are couponErrors in lib/coupons/model.ts, which the server will run too.
 
 import { useState } from "react";
-import { CircleAlert, Shuffle } from "lucide-react";
+import { CircleAlert, Loader2, Shuffle } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { Input } from "@/components/admin/ui/input";
@@ -65,7 +65,7 @@ const digits = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slic
 /** Rupees: digits and up to 2 decimals. */
 const money = (v: string) => (v.replace(/[^\d.]/g, "").match(/^\d{0,6}(\.\d{0,2})?/)?.[0] ?? "");
 
-function draftOf(c: Coupon | null, preset?: "free_for_one"): Draft {
+function draftOf(c: Coupon | null, preset?: "free_for_one", presetEmail?: string): Draft {
   if (!c)
     return {
       code: preset ? randomCode() : "",
@@ -82,7 +82,7 @@ function draftOf(c: Coupon | null, preset?: "free_for_one"): Draft {
       difficulty: "Medium",
       durationMin: 30,
       audience: preset ? "emails" : "anyone",
-      emails: "",
+      emails: presetEmail ?? "",
       totalLimit: preset ? "1" : "",
       perPersonLimit: "1",
       minOrder: "",
@@ -136,6 +136,9 @@ function couponOf(d: Draft) {
     minOrderPaise: free ? null : toPaise(d.minOrder),
   };
 }
+
+/** What the modal sends to saveCouponAction. */
+export type CouponDraft = ReturnType<typeof couponOf> & { id: string | null };
 
 /** Top to bottom, for jumping to the first problem on Save. */
 const FIELD_ORDER: CouponField[] = ["code", "note", "percent", "cap", "amount", "targets", "billing", "paymentTypes", "firstPaymentOnly", "emails", "totalLimit", "perPersonLimit", "minOrder", "starts", "ends"];
@@ -236,6 +239,7 @@ export function CouponModal({
   open,
   coupon,
   preset,
+  presetEmail,
   plans,
   planNames,
   existingCodes,
@@ -245,16 +249,18 @@ export function CouponModal({
   open: boolean;
   coupon: Coupon | null;
   preset?: "free_for_one";
+  presetEmail?: string;
   plans: { id: string; name: string }[];
   planNames: Record<string, string>;
   existingCodes: string[];
   onClose: () => void;
-  onSave: (c: Coupon) => void;
+  /** Saves on the server; returns the problem to show, or null when saved. */
+  onSave: (c: CouponDraft) => Promise<string | null>;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl">
-        {open && <ModalBody key={coupon?.id ?? preset ?? "new"} coupon={coupon} preset={preset} plans={plans} planNames={planNames} existingCodes={existingCodes} onClose={onClose} onSave={onSave} />}
+        {open && <ModalBody key={coupon?.id ?? preset ?? "new"} coupon={coupon} preset={preset} presetEmail={presetEmail} plans={plans} planNames={planNames} existingCodes={existingCodes} onClose={onClose} onSave={onSave} />}
       </DialogContent>
     </Dialog>
   );
@@ -263,6 +269,7 @@ export function CouponModal({
 function ModalBody({
   coupon,
   preset,
+  presetEmail,
   plans,
   planNames,
   existingCodes,
@@ -271,14 +278,18 @@ function ModalBody({
 }: {
   coupon: Coupon | null;
   preset?: "free_for_one";
+  presetEmail?: string;
   plans: { id: string; name: string }[];
   planNames: Record<string, string>;
   existingCodes: string[];
   onClose: () => void;
-  onSave: (c: Coupon) => void;
+  /** Saves on the server; returns the problem to show, or null when saved. */
+  onSave: (c: CouponDraft) => Promise<string | null>;
 }) {
-  const [d, setD] = useState<Draft>(() => draftOf(coupon, preset));
+  const [d, setD] = useState<Draft>(() => draftOf(coupon, preset, presetEmail));
   const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [serverError, setServerError] = useState("");
   const [touched, setTouched] = useState<Set<CouponField>>(() => new Set());
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((cur) => ({ ...cur, [k]: v }));
   const touch = (f: CouponField) => setTouched((cur) => (cur.has(f) ? cur : new Set(cur).add(f)));
@@ -294,8 +305,9 @@ function ModalBody({
   const free = d.kind === "free_interview";
   const plansOn = !free && d.targets.includes("plans");
 
-  const save = () => {
+  const save = async () => {
     setTried(true);
+    setServerError("");
     const first = FIELD_ORDER.find((f) => errors[f]);
     if (first) {
       const el = document.querySelector<HTMLElement>(`[data-field="${first}"]`);
@@ -303,15 +315,10 @@ function ModalBody({
       el?.querySelector<HTMLElement>("input, textarea, button")?.focus({ preventScroll: true });
       return;
     }
-    onSave({
-      ...c,
-      id: coupon?.id ?? `c-${Date.now()}`,
-      paused: coupon?.paused ?? false,
-      createdAt: coupon?.createdAt ?? new Date().toISOString(),
-      uses: coupon?.uses ?? 0,
-      revenuePaise: coupon?.revenuePaise ?? 0,
-      discountPaise: coupon?.discountPaise ?? 0,
-    });
+    setSaving(true);
+    const problem = await onSave({ ...c, id: coupon?.id ?? null }).catch(() => "Couldn't save the code. Check your connection and try again.");
+    setSaving(false);
+    if (problem) setServerError(problem);
   };
 
   const inputProps = (field: CouponField) => ({ id: `cf-${field}`, "aria-invalid": err(field) ? true : undefined, "aria-describedby": `cf-${field}-msg` });
@@ -482,15 +489,22 @@ function ModalBody({
       </div>
 
       <DialogFooter className="items-center">
-        {tried && count > 0 && (
+        {tried && count > 0 ? (
           <p role="alert" className="mr-auto text-xs text-destructive">
             Fix {count === 1 ? "the field" : `the ${count} fields`} marked in red.
           </p>
+        ) : (
+          serverError && (
+            <p role="alert" className="mr-auto text-xs text-destructive">
+              {serverError}
+            </p>
+          )
         )}
         <Button variant="outline" className="h-11 sm:h-9" onClick={onClose}>
           Cancel
         </Button>
-        <Button className="h-11 sm:h-9" onClick={save}>
+        <Button className="h-11 sm:h-9" onClick={() => void save()} disabled={saving}>
+          {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
           {coupon ? "Save changes" : "Create code"}
         </Button>
       </DialogFooter>

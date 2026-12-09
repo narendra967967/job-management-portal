@@ -197,7 +197,7 @@ export function NewInterviewForm({
   // Prices only matter for a new booking that isn't included or covered by a credit.
   const showPrices = !included && !credit && !editing;
   // "Have a code?" (coupons spec C16, C19): only used when the booking would be paid.
-  const coupon = useCouponCode(editing ? null : { target: "ai_interviews", pricePaise: price, difficulty, durationMin: duration });
+  const coupon = useCouponCode(editing ? null : { target: "ai_interviews", difficulty, durationMin: duration });
   const codeOk = showPrices ? coupon.ok : null;
   const finalPrice = codeOk ? codeOk.finalPaise : price;
   const codeNote = !showPrices && coupon.code ? `${included ? "Your plan covers" : "A credit covers"} this one, so ${coupon.code} stays unused.` : null;
@@ -266,11 +266,6 @@ export function NewInterviewForm({
       scrollIntoMain(document.getElementById(`field-${first}`));
       return;
     }
-    // Build step 1: codes are sample only, so the server would charge the full price.
-    if (codeOk) {
-      toast.info("Discount codes start working soon", "Remove the code to book at the full price for now.");
-      return;
-    }
     // The server decides what covers it (plan, then a package credit, then paying, P17).
     void submit();
   }
@@ -298,6 +293,8 @@ export function NewInterviewForm({
         jdMode,
         jdLeadId: jdMode === "lead" ? jdLeadId || null : null,
         jdText: jdMode === "paste" ? jdText : "",
+        // Only a code that applies, and only when the booking would be paid (C19).
+        ...(!editing && codeOk && coupon.code ? { couponCode: coupon.code } : {}),
       }),
     );
     if (resumeMode === "upload" && file) form.set("file", file);
@@ -310,7 +307,10 @@ export function NewInterviewForm({
           setStarting(false);
           return;
         }
-        if (r.field) {
+        if (r.field === "coupon") {
+          coupon.fail(r.error);
+          toast.error("Code not applied", r.error);
+        } else if (r.field) {
           setErrors({ [r.field]: r.error });
           scrollIntoMain(document.getElementById(`field-${r.field}`));
         } else toast.error(editing ? "Not saved" : "Not booked", r.error);

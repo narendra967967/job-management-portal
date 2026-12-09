@@ -952,6 +952,15 @@ export const paymentOrders = pgTable(
     // if admin edits or archives the package before the payment lands (P23).
     interviewPackageId: uuid("interview_package_id").references((): AnyPgColumn => interviewPackages.id, { onDelete: "set null" }),
     packageSnapshot: jsonb("package_snapshot").$type<PackageSnapshot>(),
+    // A discount code on this order (docs/coupons/spec.md C21). The amounts above
+    // are after it. price_before / discount are as the buyer saw them at checkout
+    // (GST-inclusive when prices include GST, else before GST); taxable_before is
+    // the price before GST and before the code, for the invoice's discount line.
+    couponId: uuid("coupon_id").references((): AnyPgColumn => coupons.id, { onDelete: "restrict" }),
+    couponCode: text("coupon_code"),
+    priceBeforeCouponPaise: integer("price_before_coupon_paise"),
+    couponDiscountPaise: integer("coupon_discount_paise").notNull().default(0),
+    taxableBeforeCouponPaise: integer("taxable_before_coupon_paise"),
     // How the user paid, from the gateway (upi, card, netbanking, wallet…).
     method: text("method"),
     // Seller + tax details at payment time (lib/billing-model BillingSnapshot),
@@ -991,6 +1000,11 @@ export const paymentOrders = pgTable(
     // Razorpay's minimum charge is 100 paise (₹1.00).
     check("payment_orders_min_total_ck", sql`${t.totalAmount} >= 100`),
     check("payment_orders_credit_days_ck", sql`${t.creditDays} >= 0`),
+    // A code always records what it took off and the price before it.
+    check(
+      "payment_orders_coupon_ck",
+      sql`${t.couponDiscountPaise} >= 0 and ((${t.couponId} is null and ${t.couponCode} is null and ${t.couponDiscountPaise} = 0) or (${t.couponId} is not null and ${t.couponCode} is not null and ${t.priceBeforeCouponPaise} is not null and ${t.couponDiscountPaise} > 0 and ${t.taxableBeforeCouponPaise} > ${t.baseAmount}))`,
+    ),
     // A plan order has a period; an AI interview order has none and no plan.
     check(
       "payment_orders_kind_period_ck",
@@ -1296,6 +1310,8 @@ export const retentionConfig = pgTable("retention_config", {
   // Abandoned self sign-ups (never confirmed, never signed in) are deleted after
   // this many days; 0 turns it off. lib/abandoned-signups.ts.
   unconfirmedSignupDays: integer("unconfirmed_signup_days").notNull().default(30),
+  // Discount codes typed at checkout (coupons spec C35); the uses themselves are kept.
+  couponAttemptDays: integer("coupon_attempt_days").notNull().default(90),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
@@ -2184,7 +2200,9 @@ export const aiInterviews = pgTable(
     uniqueIndex("ai_interviews_credited_from_uq").on(t.creditedFromId),
     check("ai_interviews_difficulty_ck", sql`${t.difficulty} in ('Easy', 'Medium', 'Hard')`),
     check("ai_interviews_duration_ck", sql`${t.durationMin} between 5 and 60`),
-    check("ai_interviews_coverage_ck", sql`${t.coverage} in ('plan', 'free', 'paid', 'credit', 'pack')`),
+    check("ai_interviews_coverage_ck", sql`${t.coverage} in ('plan', 'free', 'paid', 'credit', 'pack', 'coupon')`),
+    // Free with a discount code (coupons spec C23): no money moved.
+    check("ai_interviews_coupon_ck", sql`${t.coverage} <> 'coupon' or ${t.pricePaise} = 0`),
     check("ai_interviews_resume_source_ck", sql`${t.resumeSource} in ('saved', 'upload', 'paste')`),
     check("ai_interviews_jd_source_ck", sql`${t.jobDescriptionSource} in ('lead', 'paste', 'none')`),
     check(
@@ -2450,4 +2468,128 @@ export const interviewEvaluations = pgTable(
         and ${t.submittedAt} is not null)`,
     ),
   ],
+);
+
+/**
+ * Discount codes (docs/coupons/spec.md). Codes are stored in capitals. A code
+ * that has been used is never deleted (it's on orders and invoices), only
+ * paused or ended; the rules for using one are lib/coupons/model.ts checkCoupon.
+ */
+export const coupons = pgTable(
+  "coupons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(),
+    note: text("note").notNull().default(""),
+    // percent | amount | free_interview
+    kind: text("kind").notNull(),
+    // percent: 1–99; amount: paise; free_interview: 0.
+    value: integer("value").notNull().default(0),
+    capPaise: integer("cap_paise"),
+    // plans | ai_interviews | packages
+    targets: text("targets").array().notNull(),
+    // Plans only: which plans (empty = any paid plan), billing and payments (C9, C10).
+    planIds: text("plan_ids").array().notNull().default(sql`'{}'::text[]`),
+    billing: text("billing").array().notNull(),
+    paymentTypes: text("payment_types").array().notNull(),
+    firstPaymentOnly: boolean("first_payment_only").notNull().default(false),
+    // free_interview only: the level and length it books (C4).
+    freeDifficulty: text("free_difficulty"),
+    freeDurationMin: integer("free_duration_min"),
+    // anyone | emails | new_users (never paid for anything)
+    audience: text("audience").notNull().default("anyone"),
+    emails: text("emails").array().notNull().default(sql`'{}'::text[]`),
+    totalLimit: integer("total_limit"),
+    perPersonLimit: integer("per_person_limit"),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    minOrderPaise: integer("min_order_paise"),
+    paused: boolean("paused").notNull().default(false),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("coupons_code_uq").on(t.code),
+    index("coupons_created_idx").on(t.createdAt.desc()),
+    check("coupons_code_ck", sql`${t.code} ~ '^[A-Z0-9-]{3,30}$' and length(${t.note}) <= 200`),
+    check("coupons_kind_ck", sql`${t.kind} in ('percent', 'amount', 'free_interview') and ${t.audience} in ('anyone', 'emails', 'new_users')`),
+    check(
+      "coupons_value_ck",
+      sql`(${t.kind} = 'percent' and ${t.value} between 1 and 99) or (${t.kind} = 'amount' and ${t.value} between 100 and 10000000) or (${t.kind} = 'free_interview' and ${t.value} = 0 and ${t.freeDifficulty} in ('Easy', 'Medium', 'Hard') and ${t.freeDurationMin} between 5 and 60)`,
+    ),
+    check(
+      "coupons_limits_ck",
+      sql`(${t.totalLimit} is null or ${t.totalLimit} >= 1) and (${t.perPersonLimit} is null or ${t.perPersonLimit} >= 1) and (${t.capPaise} is null or ${t.capPaise} between 100 and 10000000) and (${t.minOrderPaise} is null or ${t.minOrderPaise} between 100 and 10000000) and (${t.startsAt} is null or ${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}) and coalesce(array_length(${t.emails}, 1), 0) <= 500`,
+    ),
+  ],
+);
+
+/**
+ * One use of a discount code (C14, C24). "held" while the buyer is in checkout
+ * (counts against the limits until held_until), "used" once the payment lands
+ * or the free interview is booked, "released" when the payment fails or is
+ * closed. Money records: the database refuses to delete them.
+ */
+export const couponRedemptions = pgTable(
+  "coupon_redemptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => coupons.id, { onDelete: "restrict" }),
+    code: text("code").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    userName: text("user_name").notNull().default(""),
+    userEmail: text("user_email").notNull().default(""),
+    // plans | ai_interviews | packages
+    target: text("target").notNull(),
+    paymentOrderId: uuid("payment_order_id").references(() => paymentOrders.id, { onDelete: "restrict" }),
+    aiInterviewId: uuid("ai_interview_id").references(() => aiInterviews.id, { onDelete: "set null" }),
+    // Paise, GST included: the total before the code, the difference it made, and what was paid.
+    pricePaise: integer("price_paise").notNull(),
+    discountPaise: integer("discount_paise").notNull(),
+    paidPaise: integer("paid_paise").notNull().default(0),
+    // held | used | released
+    status: text("status").notNull(),
+    heldUntil: timestamp("held_until", { withTimezone: true }),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    // This was the person's first payment ever (analytics: first-time vs returning).
+    firstTime: boolean("first_time").notNull().default(false),
+    // test | live, from the payment (a free interview is live).
+    mode: text("mode").notNull().default("live"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("coupon_redemptions_coupon_idx").on(t.couponId, t.status),
+    index("coupon_redemptions_user_idx").on(t.userId, t.couponId),
+    index("coupon_redemptions_created_idx").on(t.createdAt.desc()),
+    uniqueIndex("coupon_redemptions_order_uq").on(t.paymentOrderId),
+    uniqueIndex("coupon_redemptions_interview_uq").on(t.aiInterviewId),
+    check("coupon_redemptions_status_ck", sql`${t.status} in ('held', 'used', 'released') and ${t.target} in ('plans', 'ai_interviews', 'packages') and ${t.mode} in ('test', 'live')`),
+    check("coupon_redemptions_money_ck", sql`${t.pricePaise} >= 0 and ${t.discountPaise} > 0 and ${t.discountPaise} <= ${t.pricePaise} and ${t.paidPaise} >= 0`),
+    check("coupon_redemptions_used_ck", sql`${t.status} <> 'used' or ${t.usedAt} is not null`),
+  ],
+);
+
+/** Every code typed at checkout (C20, C35): the guessing limit and the
+ *  "codes tried" chart. A log, kept for Settings → Data retention days. */
+export const couponAttempts = pgTable(
+  "coupon_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    target: text("target").notNull(),
+    accepted: boolean("accepted").notNull(),
+    // lib/coupons/model RefusalReason when refused.
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("coupon_attempts_user_idx").on(t.userId, t.createdAt.desc()), index("coupon_attempts_created_idx").on(t.createdAt.desc())],
 );

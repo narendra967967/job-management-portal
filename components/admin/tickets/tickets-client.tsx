@@ -20,6 +20,7 @@ import {
   Check,
   CheckCheck,
   UserX,
+  Gift,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/admin/ui/card";
 import { Button } from "@/components/admin/ui/button";
@@ -552,6 +553,12 @@ export function TicketsClient({ initial, priorityUserIds = [] }: { initial: Tick
                     </div>
                     <Badge variant={STATUS_BADGE[active.status]}>{TICKET_STATUS_LABELS[active.status]}</Badge>
                   </div>
+                  {active.email && (
+                    // Make it up to them: a free AI interview code for just this person (coupons spec C28).
+                    <Button variant="outline" size="sm" className="mt-2.5 h-11 sm:h-8" onClick={() => router.push(`/jmp-admin/coupons?free_for=${encodeURIComponent(active.email)}`)}>
+                      <Gift className="size-3.5" aria-hidden /> Free interview code
+                    </Button>
+                  )}
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span className="rounded-full border bg-background px-2 py-0.5 font-medium text-foreground">{catLabel(active.category)}</span>
                     <span className="rounded-full border bg-background px-2 py-0.5">{active.source}</span>

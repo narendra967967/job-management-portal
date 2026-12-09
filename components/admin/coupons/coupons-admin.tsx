@@ -2,9 +2,9 @@
 
 // Admin → Sales → Coupons & discounts (docs/coupons/spec.md C25–C36): the Codes
 // tab (every code, the code modal) and the Analytics tab (every use: filters,
-// stat boxes, a table and charts). Build step 1: sample data; nothing is saved.
+// stat boxes, a table and charts). Changes go through actions/admin-coupons.ts.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, Eye, Gift, Pause, Pencil, Play, Plus, Search, Square } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
@@ -45,13 +45,13 @@ import {
   type CouponStatus,
   type CouponTarget,
 } from "@/lib/coupons/model";
-import type { CouponAttempt, CouponUse } from "@/lib/coupons/sample";
+import type { CouponAttempt, CouponUse } from "@/lib/coupons/model";
+import { couponAnalyticsAction, endCouponNowAction, listCouponsAction, saveCouponAction, setCouponsPausedAction } from "@/actions/admin-coupons";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
 type Tab = "codes" | "analytics";
-const notSaved = () => toast.info("Sample screen", "Nothing is saved until the backend step.");
 
 const STATUS_BADGE: Record<CouponStatus, "success" | "warning" | "neutral" | "danger"> = {
   active: "success",
@@ -76,16 +76,15 @@ function downloadCsv(name: string, header: string[], lines: string[][]) {
 
 export function CouponsAdmin({
   coupons: initial,
-  uses,
-  attempts,
   plans,
   appUrl,
+  freeFor,
 }: {
   coupons: Coupon[];
-  uses: CouponUse[];
-  attempts: CouponAttempt[];
   plans: { id: string; name: string }[];
   appUrl: string;
+  /** From a ticket or a user's record: open "Free interview for one person" for this email (C28). */
+  freeFor: string | null;
 }) {
   const sp = useInitialQuery();
   const [tab, setTab] = useState<Tab>(() => pick(sp.get("tab"), ["codes", "analytics"] as const, "codes"));
@@ -93,7 +92,6 @@ export function CouponsAdmin({
   const [coupons, setCoupons] = useState(initial);
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample codes and uses. Saving comes in the backend step.</p>
       <div role="tablist" aria-label="Coupons & discounts" className="inline-flex rounded-xl bg-muted/70 p-1">
         {(
           [
@@ -119,13 +117,14 @@ export function CouponsAdmin({
           setCoupons={setCoupons}
           plans={plans}
           appUrl={appUrl}
+          freeFor={freeFor}
           onSeeUses={(code) => {
             setCodeFilter(code);
             setTab("analytics");
           }}
         />
       ) : (
-        <AnalyticsTab coupons={coupons} uses={uses} attempts={attempts} code={codeFilter} setCode={setCodeFilter} />
+        <AnalyticsTab coupons={coupons} code={codeFilter} setCode={setCodeFilter} />
       )}
     </div>
   );
@@ -138,12 +137,14 @@ function CodesTab({
   setCoupons,
   plans,
   appUrl,
+  freeFor,
   onSeeUses,
 }: {
   coupons: Coupon[];
   setCoupons: React.Dispatch<React.SetStateAction<Coupon[]>>;
   plans: { id: string; name: string }[];
   appUrl: string;
+  freeFor: string | null;
   onSeeUses: (code: string) => void;
 }) {
   const mounted = useMounted();
@@ -152,7 +153,9 @@ function CodesTab({
   const [status, setStatus] = useState<"all" | CouponStatus>(() => pick(sp.get("status"), ["all", ...COUPON_STATUSES], "all"));
   const [kind, setKind] = useState<"all" | CouponKind>("all");
   const [target, setTarget] = useState<"all" | CouponTarget>("all");
-  const [editing, setEditing] = useState<{ coupon: Coupon | null; preset?: "free_for_one" } | null>(null);
+  const [editing, setEditing] = useState<{ coupon: Coupon | null; preset?: "free_for_one"; email?: string } | null>(() =>
+    freeFor ? { coupon: null, preset: "free_for_one", email: freeFor } : null,
+  );
   const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; run: () => void } | null>(null);
   useQuerySync({ q: query.trim(), status }, { status: "all" });
 
@@ -174,12 +177,23 @@ function CodesTab({
   const n = (s: CouponStatus) => String(coupons.filter((c) => statusOfC(c) === s).length);
   const planNames = Object.fromEntries(plans.map((p) => [p.id, p.name]));
 
-  const update = (ids: string[], patch: Partial<Coupon>) => {
-    setCoupons((cur) => cur.map((c) => (ids.includes(c.id) ? { ...c, ...patch } : c)));
-    notSaved();
+  const refresh = async () => setCoupons(await listCouponsAction());
+  const pause = async (ids: string[], paused: boolean) => {
+    const r = await setCouponsPausedAction(ids, paused);
+    if (r.ok) toast.success(paused ? (ids.length === 1 ? "Code paused" : `${ids.length} codes paused`) : "Code resumed");
+    else toast.error("Not changed", r.error);
+    await refresh();
   };
-  const copyLink = (code: string) => {
-    void navigator.clipboard?.writeText(`${appUrl}/settings?tab=plan&code=${encodeURIComponent(code)}`);
+  const endNow = async (id: string) => {
+    const r = await endCouponNowAction(id);
+    if (r.ok) toast.success("Code ended", "Its uses so far stay on record.");
+    else toast.error("Not ended", r.error);
+    await refresh();
+  };
+  // The link opens the page where the code is used; the app keeps the code for the visit (C17).
+  const copyLink = (c: Coupon) => {
+    const path = c.targets.includes("plans") ? "/settings?tab=plan" : c.targets.includes("packages") && c.kind !== "free_interview" ? "/mock-interviews/packages?" : "/mock-interviews/ai/new?";
+    void navigator.clipboard?.writeText(`${appUrl}${path}${path.endsWith("?") ? "" : "&"}code=${encodeURIComponent(c.code)}`);
     toast.success("Link copied", "It opens Jobtiva with the code filled in at checkout.");
   };
 
@@ -256,7 +270,7 @@ function CodesTab({
           variant="outline"
           size="sm"
           onClick={() => {
-            update([...selection.selected], { paused: true });
+            void pause([...selection.selected], true);
             selection.clear();
           }}
         >
@@ -324,11 +338,11 @@ function CodesTab({
                     <DropdownMenuItem onClick={() => onSeeUses(c.code)}>
                       <Eye /> See uses
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => copyLink(c.code)}>
+                    <DropdownMenuItem onClick={() => copyLink(c)}>
                       <Copy /> Copy checkout link
                     </DropdownMenuItem>
                     {st !== "ended" && (
-                      <DropdownMenuItem onClick={() => update([c.id], { paused: !c.paused })}>
+                      <DropdownMenuItem onClick={() => void pause([c.id], !c.paused)}>
                         {c.paused ? <Play /> : <Pause />} {c.paused ? "Resume" : "Pause"}
                       </DropdownMenuItem>
                     )}
@@ -340,7 +354,7 @@ function CodesTab({
                             title: `End ${c.code} now?`,
                             description: "Nobody can use it after this. Uses so far stay on record.",
                             label: "End now",
-                            run: () => update([c.id], { endsAt: new Date().toISOString() }),
+                            run: () => void endNow(c.id),
                           })
                         }
                       >
@@ -367,14 +381,18 @@ function CodesTab({
         open={editing !== null}
         coupon={editing?.coupon ?? null}
         preset={editing?.preset}
+        presetEmail={editing?.email}
         plans={plans}
         planNames={planNames}
         existingCodes={coupons.filter((c) => c.id !== editing?.coupon?.id).map((c) => c.code)}
         onClose={() => setEditing(null)}
-        onSave={(saved) => {
-          setCoupons((cur) => (editing?.coupon ? cur.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...cur]));
+        onSave={async (draft) => {
+          const r = await saveCouponAction(draft);
+          if (!r.ok) return r.error;
+          setCoupons((cur) => (cur.some((c) => c.id === r.coupon.id) ? cur.map((c) => (c.id === r.coupon.id ? r.coupon : c)) : [r.coupon, ...cur]));
           setEditing(null);
-          notSaved();
+          toast.success(draft.id ? "Code saved" : "Code created", r.coupon.code);
+          return null;
         }}
       />
       <ConfirmDialog
@@ -394,19 +412,7 @@ function CodesTab({
 
 const OTHER = "#9ca3af";
 
-function AnalyticsTab({
-  coupons,
-  uses,
-  attempts,
-  code,
-  setCode,
-}: {
-  coupons: Coupon[];
-  uses: CouponUse[];
-  attempts: CouponAttempt[];
-  code: string;
-  setCode: (c: string) => void;
-}) {
+function AnalyticsTab({ coupons, code, setCode }: { coupons: Coupon[]; code: string; setCode: (c: string) => void }) {
   const mounted = useMounted();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | CouponKind>("all");
@@ -420,6 +426,20 @@ function AnalyticsTab({
   const rangeError = dateRangeError(fromInput, toInput);
   const range = rangeError ? lastDays(7) : { from: fromInput, to: toInput };
   useQuerySync({ code: code === "all" ? "" : code }, {});
+
+  // Load the range from the server: the viewer's local day bounds, as instants.
+  const [data, setData] = useState<{ uses: CouponUse[]; attempts: CouponAttempt[]; capped: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const from = new Date(`${range.from}T00:00:00`);
+    const to = new Date(`${range.to}T23:59:59.999`);
+    couponAnalyticsAction({ from: from.toISOString(), to: to.toISOString() }).then((r) => live && setData(r ?? { uses: [], attempts: [], capped: false }));
+    return () => {
+      live = false;
+    };
+  }, [range.from, range.to]);
+  const uses = useMemo(() => data?.uses ?? [], [data]);
+  const attempts = data?.attempts ?? [];
 
   const inRange = (iso: string) => {
     const d = ymd(new Date(iso));
@@ -578,7 +598,7 @@ function AnalyticsTab({
           {filtered.length === 0 && (
             <tr>
               <td colSpan={9} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                No code uses match these filters.
+                {data ? "No code uses match these filters." : "Loading…"}
               </td>
             </tr>
           )}

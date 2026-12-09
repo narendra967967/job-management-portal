@@ -14,6 +14,7 @@ export type RetentionKey =
   | "sentEmailLogDays"
   | "aiInterviewEventDays"
   | "aiUsageLogDays"
+  | "couponAttemptDays"
   | "unconfirmedSignupDays";
 
 export type RetentionConfig = Record<RetentionKey, number>;
@@ -113,6 +114,14 @@ export const RETENTION_TYPES: RetentionType[] = [
     min: 35,
     max: 730,
     default: 180,
+  },
+  {
+    key: "couponAttemptDays",
+    label: "Discount codes typed",
+    hint: "Every code typed at checkout, accepted or not, for the Coupons & discounts charts · at least 2 days, since the guessing limit counts the last hour · the uses of codes are payment records and stay",
+    min: 2,
+    max: 730,
+    default: 90,
   },
   {
     key: "unconfirmedSignupDays",

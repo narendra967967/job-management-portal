@@ -18,7 +18,7 @@ export interface AdminSession {
   tokensOut: number;
   /** What the AI calls cost Jobtiva, in paise (fractions allowed). */
   costPaise: number;
-  payment: { kind: "paid"; paise: number } | { kind: "plan" } | { kind: "free" } | { kind: "credit" } | { kind: "pack" };
+  payment: { kind: "paid"; paise: number } | { kind: "plan" } | { kind: "free" } | { kind: "credit" } | { kind: "pack" } | { kind: "coupon" };
   /** This interview was given back: the reason on the replacement booking. */
   credited?: { note: string };
   /** Disconnected and waiting to be resumed (shown as In progress). */

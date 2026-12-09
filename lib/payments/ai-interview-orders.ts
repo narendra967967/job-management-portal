@@ -21,6 +21,8 @@ import { getUserBilling } from "@/lib/invoices/billing-profile";
 import { isBillingComplete } from "@/lib/invoices/billing-details";
 import { splitTax } from "@/lib/invoices/tax";
 import { invoiceFile } from "@/lib/invoices/attachment";
+import { attachHold, holdCoupon, releaseForOrder, releaseHold, useForOrder, type Hold } from "@/lib/coupons/data";
+import type { Difficulty } from "@/lib/mock-interviews/model";
 
 type Order = typeof paymentOrders.$inferSelect;
 const ORDERS_PER_HOUR = 10;
@@ -49,7 +51,10 @@ export async function aiPaymentAvailable(): Promise<boolean> {
 export async function startAiInterviewCheckout(
   userId: string,
   interviewId: string,
-): Promise<{ ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; /** Billing details are missing or incomplete. */ needsBilling?: boolean }> {
+  couponCode?: string,
+): Promise<
+  { ok: true; checkout: AiCheckoutStart } | { ok: false; error: string; /** Billing details are missing or incomplete. */ needsBilling?: boolean; couponError?: boolean }
+> {
   const [u] = await db.select().from(user).where(eq(user.id, userId));
   if (!u || u.status === "inactive") return { ok: false, error: "Your account can't make payments right now." };
   const [i] = await db
@@ -71,9 +76,26 @@ export async function startAiInterviewCheckout(
   const buyer = await getUserBilling(userId);
   if (!isBillingComplete(buyer)) return { ok: false, needsBilling: true, error: BILLING_NEEDED };
 
-  // Every price shown is the final price, GST included (D34).
-  const split = taxSplit(i.pricePaise / 100, { ...taxOf(billing), pricesIncludeTax: true });
-  if (split.total < 100) return { ok: false, error: "That amount is too small to charge online." };
+  // Every price shown is the final price, GST included (D34). A discount code
+  // comes off that price, on top of the level's discount (coupons spec C5, C8).
+  let hold: Extract<Hold, { ok: true }> | null = null;
+  if (couponCode) {
+    const h = await holdCoupon({
+      userId,
+      code: couponCode,
+      ctx: { target: "ai_interviews", pricePaise: i.pricePaise, difficulty: i.difficulty as Difficulty, durationMin: i.durationMin },
+      totals: (off) => ({ before: i.pricePaise, after: i.pricePaise - off }),
+      mode: gw.row.mode,
+    });
+    if (!h.ok) return { ok: false, couponError: true, error: h.error };
+    hold = h;
+  }
+  const payPaise = i.pricePaise - (hold?.discountPaise ?? 0);
+  const split = taxSplit(payPaise / 100, { ...taxOf(billing), pricesIncludeTax: true });
+  if (split.total < 100) {
+    if (hold) await releaseHold(hold.redemptionId);
+    return { ok: false, error: "That amount is too small to charge online." };
+  }
   const gst = splitTax(split.tax, { registered: billing.gstRegistered === true, sellerState: billing.businessState || null, buyerState: buyer.stateCode });
   const currency = "INR";
   const label = interviewLabel(i);
@@ -102,8 +124,22 @@ export async function startAiInterviewCheckout(
       sgstAmount: gst.sgst,
       igstAmount: gst.igst,
       placeOfSupply: gst.placeOfSupply,
+      ...(hold
+        ? {
+            couponId: hold.couponId,
+            couponCode: hold.code,
+            priceBeforeCouponPaise: i.pricePaise,
+            couponDiscountPaise: hold.discountPaise,
+            taxableBeforeCouponPaise: taxSplit(i.pricePaise / 100, { ...taxOf(billing), pricesIncludeTax: true }).base,
+          }
+        : {}),
     })
-    .returning();
+    .returning()
+    .catch(async (err) => {
+      if (hold) await releaseHold(hold.redemptionId);
+      throw err;
+    });
+  if (hold) await attachHold(hold.redemptionId, order.id);
 
   try {
     const rz = await createOrder(gw.creds, {
@@ -133,6 +169,7 @@ export async function startAiInterviewCheckout(
       .update(paymentOrders)
       .set({ status: "failed", failedAt: new Date(), failureReason: `Couldn't start the payment: ${msg}`.slice(0, 500) })
       .where(eq(paymentOrders.id, order.id));
+    await releaseForOrder(order.id);
     return { ok: false, error: "We couldn't start the payment. Please try again in a moment." };
   }
 }
@@ -178,6 +215,7 @@ export async function confirmAiInterviewPayment(order: Order, payment: RazorpayP
       .update(paymentOrders)
       .set({ status: "paid", paidAt: now, gatewayPaymentId: p.id, method: p.method, termStartsAt: now, termEndsAt: validUntil, failureReason: null })
       .where(eq(paymentOrders.id, o.id));
+    if (o.couponId) await useForOrder(tx, o);
     return { validUntil, label: o.planName, alreadyPaid: false };
   });
   if (!result) return { ok: false, error: "Order not found." };
@@ -204,6 +242,8 @@ export async function sendAiInterviewReceipt(orderId: string): Promise<void> {
     ["Date", dateOnly(o.paidAt ?? o.createdAt)],
     ["Item", o.planName],
     ...(validUntil ? ([["Start it by", validUntil]] as [string, string][]) : []),
+    // A discount code, as the buyer saw it at checkout (coupons spec C22).
+    ...(o.couponCode ? ([[`Discount (${o.couponCode})`, `−${money(o.couponDiscountPaise)}`]] as [string, string][]) : []),
     ...(o.taxAmount > 0
       ? ([
           ["Price", money(o.baseAmount)],

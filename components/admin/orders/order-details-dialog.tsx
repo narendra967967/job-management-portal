@@ -164,6 +164,14 @@ export function OrderDetailsDialog({
                 </Section>
 
                 <Section icon={CreditCard} title="Payment">
+                  {o.coupon && (
+                    <>
+                      <Row label="Price before the code">{formatPaise(o.coupon.beforePaise, o.currency)}</Row>
+                      <Row label={`Discount (${o.coupon.code})`}>
+                        <span className="text-emerald-700">−{formatPaise(o.coupon.offPaise, o.currency)}</span>
+                      </Row>
+                    </>
+                  )}
                   <Row label="Price">{formatPaise(o.base, o.currency)}</Row>
                   <Row label={o.tax > 0 ? `GST (${o.taxRate}%)` : "GST"}>
                     {o.tax > 0 ? formatPaise(o.tax, o.currency) : "Not charged (not GST registered)"}

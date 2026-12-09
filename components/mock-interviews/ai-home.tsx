@@ -76,7 +76,7 @@ const LEVEL = LEVEL_TAG;
 
 type View = "todo" | "all" | "expiring" | "month" | BookingStatus;
 // "pack" = booked with an AI interview package credit (docs/interview-packs P19).
-type PayFilter = "all" | "paid" | "plan" | "free" | "credit" | "pack";
+type PayFilter = "all" | "paid" | "plan" | "free" | "credit" | "pack" | "coupon";
 
 const VIEW_LABEL: Record<View, string> = {
   todo: "To do",
@@ -298,6 +298,7 @@ export function AiHome({
             <option value="free">Free interview</option>
             <option value="credit">Given back</option>
             {credits && <option value="pack">Package credit</option>}
+            {bookings.some((b) => b.payment.kind === "coupon") && <option value="coupon">Free with a code</option>}
           </select>
           <select aria-label="Difficulty" className={cn(tableSelectCls, "h-11 sm:h-9")} value={level} onChange={(e) => setLevel(e.target.value as "all" | Difficulty)}>
             <option value="all">Any difficulty</option>
@@ -657,10 +658,13 @@ function PaidChip({ b }: { b: BookingRow }) {
   if (p.kind === "credit") return <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800">Given back</span>;
   if (p.kind === "pack")
     return <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Package credit · {p.packageName}</span>;
+  if (p.kind === "coupon")
+    return <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Free with a code{p.code ? ` · ${p.code}` : ""}</span>;
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold">
       {rupees(p.final)}
       {p.percent > 0 && <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] font-semibold text-emerald-800">{p.percent}% off</span>}
+      {p.couponCode && <span className="rounded-full bg-emerald-100 px-1.5 font-mono text-[10px] font-semibold text-emerald-800">{p.couponCode}</span>}
     </span>
   );
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiInterviewMessages, aiInterviews, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
+import { aiInterviewMessages, aiInterviews, couponRedemptions, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
 import { careerCompletionFor } from "@/lib/career-data";
 import { aiPaymentAvailable } from "@/lib/payments/ai-interview-orders";
 import { AWAY_SHOWN_SEC, awayLeftSeconds, settleInterview, type Phase } from "./engine";
@@ -119,7 +119,14 @@ function shownAway(i: InterviewRow, now: number): boolean {
   return i.status === "in_progress" && !!i.lastActiveAt && now - i.lastActiveAt.getTime() > AWAY_SHOWN_SEC * 1000;
 }
 
-function toBooking(i: InterviewRow, reportId: string | undefined, now: number, orderId?: string, packageName?: string): BookingRow {
+function toBooking(
+  i: InterviewRow,
+  reportId: string | undefined,
+  now: number,
+  order?: { id: string; total: number; couponCode: string | null },
+  packageName?: string,
+  freeCode?: string,
+): BookingRow {
   const away = shownAway(i, now);
   const status = away ? "interrupted" : bookingStatus(i, now);
   const awayLeft = awayLeftSeconds(away ? { ...i, status: "interrupted", interruptedAt: i.lastActiveAt } : i, now);
@@ -135,14 +142,24 @@ function toBooking(i: InterviewRow, reportId: string | undefined, now: number, o
     validUntil: i.validUntil.toISOString(),
     payment:
       i.coverage === "paid"
-        ? { kind: "paid", full: i.priceFullPaise, final: i.pricePaise, percent: i.discountPercent, ...(orderId ? { orderId } : {}) }
+        ? {
+            kind: "paid",
+            full: i.priceFullPaise,
+            // With a discount code, what was really paid is the order's total.
+            final: order?.couponCode ? order.total : i.pricePaise,
+            percent: i.discountPercent,
+            ...(order ? { orderId: order.id } : {}),
+            ...(order?.couponCode ? { couponCode: order.couponCode } : {}),
+          }
         : i.coverage === "plan"
           ? { kind: "plan", planName: i.planName ?? "" }
           : i.coverage === "credit"
             ? { kind: "credit" }
             : i.coverage === "pack"
               ? { kind: "pack", packageName: packageName ?? "AI interview package" }
-              : { kind: "free" },
+              : i.coverage === "coupon"
+                ? { kind: "coupon", code: freeCode ?? "" }
+                : { kind: "free" },
     status,
     ...(status === "interrupted" ? { resumeSecondsLeft: awayLeft, resumeBy: new Date(now + awayLeft * 1000).toISOString() } : {}),
     // Also while in progress, so the prep page shows what's really left, not the full allowance.
@@ -174,11 +191,20 @@ export async function listBookings(userId: string): Promise<BookingRow[]> {
   const paidIds = list.filter((i) => i.coverage === "paid").map((i) => i.id);
   const orders = paidIds.length
     ? await db
-        .select({ interviewId: paymentOrders.aiInterviewId, id: paymentOrders.id })
+        .select({ interviewId: paymentOrders.aiInterviewId, id: paymentOrders.id, total: paymentOrders.totalAmount, couponCode: paymentOrders.couponCode })
         .from(paymentOrders)
         .where(and(inArray(paymentOrders.aiInterviewId, paidIds), eq(paymentOrders.userId, userId), eq(paymentOrders.status, "paid")))
     : [];
-  const orderOf = new Map(orders.map((o) => [o.interviewId!, o.id]));
+  const orderOf = new Map(orders.map((o) => [o.interviewId!, o]));
+  // Bookings made free with a discount code: which code.
+  const codeIds = list.filter((i) => i.coverage === "coupon").map((i) => i.id);
+  const codes = codeIds.length
+    ? await db
+        .select({ interviewId: couponRedemptions.aiInterviewId, code: couponRedemptions.code })
+        .from(couponRedemptions)
+        .where(inArray(couponRedemptions.aiInterviewId, codeIds))
+    : [];
+  const codeOf = new Map(codes.map((c) => [c.interviewId!, c.code]));
   // Each package booking's package name, from the purchase its credit came from.
   const creditIds = list.flatMap((i) => (i.coverage === "pack" && i.creditId ? [i.creditId] : []));
   const packs = creditIds.length
@@ -190,7 +216,7 @@ export async function listBookings(userId: string): Promise<BookingRow[]> {
     : [];
   const packOf = new Map(packs.map((r) => [r.creditId, r.name]));
   const now = Date.now();
-  return list.map((i) => toBooking(i, reports.has(i.id) ? i.id : undefined, now, orderOf.get(i.id), i.creditId ? packOf.get(i.creditId) : undefined));
+  return list.map((i) => toBooking(i, reports.has(i.id) ? i.id : undefined, now, orderOf.get(i.id), i.creditId ? packOf.get(i.creditId) : undefined, codeOf.get(i.id)));
 }
 
 async function ownInterview(userId: string, id: string): Promise<InterviewRow | undefined> {

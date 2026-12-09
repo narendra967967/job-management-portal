@@ -1,22 +1,23 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/current-user";
 import { loadPlans } from "@/lib/admin/plans-data";
 import { siteUrl } from "@/lib/site-url";
 import { CouponsAdmin } from "@/components/admin/coupons/coupons-admin";
-import { SAMPLE_ATTEMPTS, SAMPLE_COUPONS, SAMPLE_COUPONS_ON, SAMPLE_USES } from "@/lib/coupons/sample";
+import { listCouponsForAdmin } from "@/lib/coupons/data";
 
-// Sales → Coupons & discounts (docs/coupons/spec.md C25–C36). Build step 1:
-// sample codes and uses, never in production until the backend step.
+// Sales → Coupons & discounts (docs/coupons/spec.md C25–C36): every code, the
+// code modal, and Analytics (loaded by date range from the client).
 export const dynamic = "force-dynamic";
 
-export default async function AdminCouponsPage() {
+export default async function AdminCouponsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
-  if (!SAMPLE_COUPONS_ON) notFound();
-  const plans = (await loadPlans()).filter((p) => !p.isFree).map((p) => ({ id: p.id, name: p.name }));
+  const sp = await searchParams;
+  // ?free_for=email from a ticket or a user's record opens "Free interview for one person" (C28).
+  const freeFor = typeof sp.free_for === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sp.free_for) && sp.free_for.length <= 254 ? sp.free_for.toLowerCase() : null;
+  const [coupons, plans] = await Promise.all([listCouponsForAdmin(), loadPlans()]);
   return (
     <Suspense>
-      <CouponsAdmin coupons={SAMPLE_COUPONS} uses={SAMPLE_USES} attempts={SAMPLE_ATTEMPTS} plans={plans} appUrl={siteUrl()} />
+      <CouponsAdmin coupons={coupons} plans={plans.filter((p) => !p.isFree).map((p) => ({ id: p.id, name: p.name }))} appUrl={siteUrl()} freeFor={freeFor} />
     </Suspense>
   );
 }
