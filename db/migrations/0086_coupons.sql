@@ -61,7 +61,7 @@ CREATE TABLE "coupons" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "coupons_code_ck" CHECK ("coupons"."code" ~ '^[A-Z0-9-]{3,30}$' and length("coupons"."note") <= 200),
 	CONSTRAINT "coupons_kind_ck" CHECK ("coupons"."kind" in ('percent', 'amount', 'free_interview') and "coupons"."audience" in ('anyone', 'emails', 'new_users')),
-	CONSTRAINT "coupons_value_ck" CHECK (("coupons"."kind" = 'percent' and "coupons"."value" between 1 and 99) or ("coupons"."kind" = 'amount' and "coupons"."value" between 100 and 10000000) or ("coupons"."kind" = 'free_interview' and "coupons"."value" = 0 and "coupons"."free_difficulty" in ('Easy', 'Medium', 'Hard') and "coupons"."free_duration_min" between 5 and 60)),
+	CONSTRAINT "coupons_value_ck" CHECK (("coupons"."kind" = 'percent' and "coupons"."value" between 1 and 99) or ("coupons"."kind" = 'amount' and "coupons"."value" between 100 and 10000000) or ("coupons"."kind" = 'free_interview' and "coupons"."value" = 0 and "coupons"."free_difficulty" is not null and "coupons"."free_duration_min" is not null and "coupons"."free_difficulty" in ('Easy', 'Medium', 'Hard') and "coupons"."free_duration_min" between 5 and 60)),
 	CONSTRAINT "coupons_limits_ck" CHECK (("coupons"."total_limit" is null or "coupons"."total_limit" >= 1) and ("coupons"."per_person_limit" is null or "coupons"."per_person_limit" >= 1) and ("coupons"."cap_paise" is null or "coupons"."cap_paise" between 100 and 10000000) and ("coupons"."min_order_paise" is null or "coupons"."min_order_paise" between 100 and 10000000) and ("coupons"."starts_at" is null or "coupons"."ends_at" is null or "coupons"."ends_at" > "coupons"."starts_at") and coalesce(array_length("coupons"."emails", 1), 0) <= 500)
 );
 --> statement-breakpoint

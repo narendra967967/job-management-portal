@@ -3400,7 +3400,7 @@
         },
         "coupons_value_ck": {
           "name": "coupons_value_ck",
-          "value": "(\"coupons\".\"kind\" = 'percent' and \"coupons\".\"value\" between 1 and 99) or (\"coupons\".\"kind\" = 'amount' and \"coupons\".\"value\" between 100 and 10000000) or (\"coupons\".\"kind\" = 'free_interview' and \"coupons\".\"value\" = 0 and \"coupons\".\"free_difficulty\" in ('Easy', 'Medium', 'Hard') and \"coupons\".\"free_duration_min\" between 5 and 60)"
+          "value": "(\"coupons\".\"kind\" = 'percent' and \"coupons\".\"value\" between 1 and 99) or (\"coupons\".\"kind\" = 'amount' and \"coupons\".\"value\" between 100 and 10000000) or (\"coupons\".\"kind\" = 'free_interview' and \"coupons\".\"value\" = 0 and \"coupons\".\"free_difficulty\" is not null and \"coupons\".\"free_duration_min\" is not null and \"coupons\".\"free_difficulty\" in ('Easy', 'Medium', 'Hard') and \"coupons\".\"free_duration_min\" between 5 and 60)"
         },
         "coupons_limits_ck": {
           "name": "coupons_limits_ck",

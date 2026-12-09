@@ -2520,7 +2520,7 @@ export const coupons = pgTable(
     check("coupons_kind_ck", sql`${t.kind} in ('percent', 'amount', 'free_interview') and ${t.audience} in ('anyone', 'emails', 'new_users')`),
     check(
       "coupons_value_ck",
-      sql`(${t.kind} = 'percent' and ${t.value} between 1 and 99) or (${t.kind} = 'amount' and ${t.value} between 100 and 10000000) or (${t.kind} = 'free_interview' and ${t.value} = 0 and ${t.freeDifficulty} in ('Easy', 'Medium', 'Hard') and ${t.freeDurationMin} between 5 and 60)`,
+      sql`(${t.kind} = 'percent' and ${t.value} between 1 and 99) or (${t.kind} = 'amount' and ${t.value} between 100 and 10000000) or (${t.kind} = 'free_interview' and ${t.value} = 0 and ${t.freeDifficulty} is not null and ${t.freeDurationMin} is not null and ${t.freeDifficulty} in ('Easy', 'Medium', 'Hard') and ${t.freeDurationMin} between 5 and 60)`,
     ),
     check(
       "coupons_limits_ck",
