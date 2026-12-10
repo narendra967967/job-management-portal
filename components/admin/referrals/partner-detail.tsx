@@ -11,12 +11,12 @@ import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { toast } from "@/components/admin/ui/toast";
-import { StatBox, TableBox } from "@/components/admin/ui/data-table";
+import { DateRangeFields, StatBox, dateRangeError, lastDays, tableSelectCls, ymd } from "@/components/admin/ui/data-table";
 import { money } from "@/components/admin/ui/chart-blocks";
-import { AdminSalesTable, CodesTable, PartnerModal, PayoutDialog, ReverseDialog } from "@/components/admin/referrals/referral-bits";
+import { AdminSalesTable, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog } from "@/components/admin/referrals/referral-bits";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
-import { PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, type ReferralCode, type Sale } from "@/lib/referrals/model";
+import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, type CommissionStatus, type ReferralCode, type Sale } from "@/lib/referrals/model";
 import { useMounted } from "@/lib/use-mounted";
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
@@ -50,6 +50,17 @@ export function PartnerDetail({
   const [reversing, setReversing] = useState<Sale | null>(null);
   const [ending, setEnding] = useState<ReferralCode | null>(null);
   const [reissue, setReissue] = useState(false);
+  // Sales: last 7 days by default, both dates required; the wallet boxes filter by status (data table rule).
+  const [saleStatus, setSaleStatus] = useState<"all" | CommissionStatus>("all");
+  const [fromInput, setFromInput] = useState(lastDays(7).from);
+  const [toInput, setToInput] = useState(lastDays(7).to);
+  const rangeError = dateRangeError(fromInput, toInput);
+  const range = rangeError ? lastDays(7) : { from: fromInput, to: toInput };
+  const shownSales = mine.sales.filter((x) => {
+    const d = ymd(new Date(x.at));
+    return d >= range.from && d <= range.to && (saleStatus === "all" || x.status === saleStatus);
+  });
+  const boxFilter = (st: "all" | CommissionStatus) => setSaleStatus(saleStatus === st ? "all" : st);
   const linkExpired = !!p.linkExpiresAt && mounted && new Date(p.linkExpiresAt).getTime() <= Date.now();
 
   const copyLink = () => {
@@ -82,12 +93,12 @@ export function PartnerDetail({
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatBox label="Sales" value={String(b.sales)} active={false} onClick={() => {}} />
-        <StatBox label="Brought in" value={money(b.revenuePaise)} active={false} onClick={() => {}} />
-        <StatBox label="Earned" value={money(b.earnedPaise)} active={false} onClick={() => {}} />
-        <StatBox label="Pending" value={money(b.pendingPaise)} active={false} onClick={() => {}} />
-        <StatBox label="Available" value={money(b.availablePaise)} active={false} onClick={() => {}} />
-        <StatBox label="Paid" value={money(b.paidPaise)} active={false} onClick={() => {}} />
+        <StatBox label="Sales" value={String(b.sales)} active={false} onClick={() => setSaleStatus("all")} />
+        <StatBox label="Brought in" value={money(b.revenuePaise)} active={false} onClick={() => setSaleStatus("all")} />
+        <StatBox label="Earned" value={money(b.earnedPaise)} active={saleStatus === "all"} onClick={() => setSaleStatus("all")} />
+        <StatBox label="Pending" value={money(b.pendingPaise)} active={saleStatus === "pending"} onClick={() => boxFilter("pending")} />
+        <StatBox label="Available" value={money(b.availablePaise)} active={saleStatus === "available"} onClick={() => boxFilter("available")} />
+        <StatBox label="Paid" value={money(b.paidPaise)} active={saleStatus === "paid"} onClick={() => boxFilter("paid")} />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -167,47 +178,29 @@ export function PartnerDetail({
             <Plus className="size-4" /> New code
           </Button>
         </div>
-        <CodesTable codes={mine.codes} partners={partners} sales={mine.sales} showPartner={false} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onEnd={setEnding} />
+        <CodesTable codes={mine.codes} partners={partners} sales={mine.sales} showPartner={false} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onPauseMany={store.pauseCodes} onEnd={setEnding} resetKey={partnerId} fileName={`referral-codes-${p.name}.csv`} />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Sales</h2>
-        <AdminSalesTable sales={mine.sales} partners={partners} showPartner={false} onReverse={setReversing} resetKey={partnerId} />
+        <div className="flex flex-wrap items-end gap-2">
+          <select aria-label="Commission status" className={tableSelectCls} value={saleStatus} onChange={(e) => setSaleStatus(e.target.value as typeof saleStatus)}>
+            <option value="all">Any status</option>
+            {(Object.keys(COMMISSION_STATUS_LABELS) as CommissionStatus[]).map((st) => (
+              <option key={st} value={st}>
+                {COMMISSION_STATUS_LABELS[st]}
+              </option>
+            ))}
+          </select>
+          <DateRangeFields from={fromInput} to={toInput} onFrom={setFromInput} onTo={setToInput} error={rangeError} />
+        </div>
+        {rangeError && <p className="-mt-1 text-xs text-destructive">{rangeError}</p>}
+        <AdminSalesTable sales={shownSales} partners={partners} showPartner={false} onReverse={setReversing} resetKey={`${saleStatus}|${range.from}|${range.to}`} fileName={`referral-sales-${p.name}-${range.from}-to-${range.to}.csv`} />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Payouts</h2>
-        <TableBox minWidth={620}>
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2.5 font-medium">Paid on</th>
-              <th className="px-4 py-2.5 text-right font-medium">Amount</th>
-              <th className="px-4 py-2.5 font-medium">Method</th>
-              <th className="px-4 py-2.5 font-medium">Reference</th>
-              <th className="px-4 py-2.5 font-medium">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...mine.payouts]
-              .sort((a, b2) => b2.paidOn.localeCompare(a.paidOn))
-              .map((x) => (
-                <tr key={x.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2.5 whitespace-nowrap">{mounted ? longDate(x.paidOn) : ""}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{money(x.amountPaise)}</td>
-                  <td className="px-4 py-2.5">{PAYOUT_METHOD_LABELS[x.method]}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs">{x.reference}</td>
-                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{x.note}</td>
-                </tr>
-              ))}
-            {mine.payouts.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  No payouts yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </TableBox>
+        <PayoutsTable payouts={mine.payouts} partners={partners} showPartner={false} resetKey={partnerId} fileName={`referral-payouts-${p.name}.csv`} />
       </section>
 
       <PartnerModal

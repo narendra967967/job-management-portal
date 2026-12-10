@@ -13,13 +13,15 @@ import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { toast } from "@/components/admin/ui/toast";
-import { DateRangeFields, RowActions, StatBox, TableBox, TablePagination, dateRangeError, lastDays, tableSelectCls, usePagination, ymd } from "@/components/admin/ui/data-table";
+import { BulkBar, DateRangeFields, RowActions, RowCheckbox, SelectAllCheckbox, StatBox, TableBox, TablePagination, dateRangeError, lastDays, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
 import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, count, money, type Series } from "@/components/admin/ui/chart-blocks";
-import { AdminSalesTable, CodesTable, PartnerModal, PayoutDialog, ReverseDialog } from "@/components/admin/referrals/referral-bits";
+import { AdminSalesTable, CODE_STATE_LABELS, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog, codeState, type CodeState } from "@/components/admin/referrals/referral-bits";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
-import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
+import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type PayoutMethod, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
 import { useMounted } from "@/lib/use-mounted";
+import { cn } from "@/lib/utils";
+import { csvRupees, downloadCsv } from "@/lib/csv";
 
 export type ReferralView = "partners" | "codes" | "payouts" | "analytics";
 const STATUS_BADGE: Record<PartnerStatus, "success" | "neutral" | "warning"> = { active: "success", paused: "warning", ended: "neutral" };
@@ -79,11 +81,12 @@ export function ReferralsAdmin({
           appUrl={appUrl}
           onEdit={(p) => setEditPartner({ partner: p })}
           onStatus={(p, s) => store.setPartnerStatus(p.id, s)}
+          onPauseMany={store.pausePartners}
           onPayout={(p) => setPayoutFor({ partnerId: p.id })}
         />
       )}
-      {tab === "codes" && <CodesTable codes={codes} partners={partners} sales={sales} showPartner onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onEnd={setEnding} />}
-      {tab === "payouts" && <PayoutsTab payouts={payouts} partners={partners} />}
+      {tab === "codes" && <CodesView codes={codes} partners={partners} sales={sales} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onPauseMany={store.pauseCodes} onEnd={setEnding} />}
+      {tab === "payouts" && <PayoutsView payouts={payouts} partners={partners} />}
       {tab === "analytics" && <AnalyticsTab partners={partners} codes={codes} sales={sales} onReverse={setReversing} />}
 
       <PartnerModal
@@ -155,6 +158,7 @@ function PartnersTab({
   appUrl,
   onEdit,
   onStatus,
+  onPauseMany,
   onPayout,
 }: {
   partners: Partner[];
@@ -163,25 +167,51 @@ function PartnersTab({
   appUrl: string;
   onEdit: (p: Partner) => void;
   onStatus: (p: Partner, s: PartnerStatus) => void;
+  onPauseMany: (ids: string[]) => void;
   onPayout: (p: Partner) => void;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | PartnerStatus>("all");
-  const filtered = partners.filter(
-    (p) => (status === "all" || p.status === status) && (!query.trim() || [p.name, p.email, p.note].some((v) => v.toLowerCase().includes(query.trim().toLowerCase()))),
-  );
-  const paging = usePagination(filtered, `${query}|${status}`);
+  const [owed, setOwed] = useState<"all" | "available" | "pending">("all");
+  const filtered = partners.filter((p) => {
+    const b = balanceOf(p.id);
+    return (
+      (status === "all" || p.status === status) &&
+      (owed === "all" || (owed === "available" ? b.availablePaise > 0 : b.pendingPaise > 0)) &&
+      (!query.trim() || [p.name, p.email, p.note].some((v) => v.toLowerCase().includes(query.trim().toLowerCase())))
+    );
+  });
+  const paging = usePagination(filtered, `${query}|${status}|${owed}`);
+  const selection = useRowSelection(filtered.map((p) => p.id));
   const n = (s: PartnerStatus) => String(partners.filter((p) => p.status === s).length);
   const copyLink = () => {
     // Real links carry a long random token (F21); the sample one opens a sample dashboard.
     void navigator.clipboard?.writeText(`${appUrl}/influencer/r/sample-ananya`);
     toast.success("Private link copied", "Sample link. Real links come with the backend step.");
   };
+  const exportSelected = () =>
+    downloadCsv(
+      "referral-partners.csv",
+      ["Name", "Email", "Mobile", "Status", "Hold days", "Codes", "Sales", "Brought in (INR)", "Earned (INR)", "Pending (INR)", "Available (INR)", "Paid (INR)"],
+      filtered
+        .filter((p) => selection.isSelected(p.id))
+        .map((p) => {
+          const b = balanceOf(p.id);
+          return [p.name, p.email, p.phone, PARTNER_STATUS_LABELS[p.status], p.holdDays, codes.filter((c) => c.partnerId === p.id).length, b.sales, csvRupees(b.revenuePaise), csvRupees(b.earnedPaise), csvRupees(b.pendingPaise), csvRupees(b.availablePaise), csvRupees(b.paidPaise)];
+        }),
+    );
   return (
     <div className="space-y-4">
-      <div className="relative w-full sm:max-w-xs">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email or note" aria-label="Search partners" className="h-9 pl-8" />
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email or note" aria-label="Search partners" className="h-9 pl-8" />
+        </div>
+        <select aria-label="Money owed" className={tableSelectCls} value={owed} onChange={(e) => setOwed(e.target.value as typeof owed)}>
+          <option value="all">Any balance</option>
+          <option value="available">Has money available</option>
+          <option value="pending">Has money pending</option>
+        </select>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatBox label="All partners" value={String(partners.length)} active={status === "all"} onClick={() => setStatus("all")} />
@@ -189,9 +219,27 @@ function PartnersTab({
           <StatBox key={s} label={PARTNER_STATUS_LABELS[s]} value={n(s)} active={status === s} onClick={() => setStatus(status === s ? "all" : s)} />
         ))}
       </div>
-      <TableBox minWidth={1120}>
+      <BulkBar selection={selection}>
+        <Button variant="outline" size="sm" onClick={exportSelected}>
+          <Download className="size-4" /> Export CSV
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onPauseMany([...selection.selected]);
+            selection.clear();
+          }}
+        >
+          <Pause className="size-4" /> Pause
+        </Button>
+      </BulkBar>
+      <TableBox minWidth={1160}>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="w-10 px-3 py-2.5">
+              <SelectAllCheckbox selection={selection} />
+            </th>
             <th className="px-4 py-2.5 font-medium">Partner</th>
             <th className="px-4 py-2.5 text-right font-medium">Codes</th>
             <th className="px-4 py-2.5 text-right font-medium">Sales</th>
@@ -208,7 +256,10 @@ function PartnersTab({
           {paging.paged.map((p) => {
             const b = balanceOf(p.id);
             return (
-              <tr key={p.id} className="border-b border-border align-top last:border-0 hover:bg-muted/40">
+              <tr key={p.id} className={cn("border-b border-border align-top last:border-0 hover:bg-muted/40", selection.isSelected(p.id) && "bg-primary/5")}>
+                <td className="px-3 py-3">
+                  <RowCheckbox selection={selection} id={p.id} label={p.name} />
+                </td>
                 <td className="max-w-[16rem] px-4 py-2.5">
                   <Link href={`/jmp-admin/referrals/partners/${p.id}`} className="font-medium hover:underline">
                     {p.name}
@@ -260,7 +311,7 @@ function PartnersTab({
           })}
           {filtered.length === 0 && (
             <tr>
-              <td colSpan={10} className="px-4 py-10 text-center text-sm text-muted-foreground">
+              <td colSpan={11} className="px-4 py-10 text-center text-sm text-muted-foreground">
                 No partners match these filters.
               </td>
             </tr>
@@ -272,26 +323,45 @@ function PartnersTab({
   );
 }
 
-/* ---------------- Payouts ---------------- */
+/* ---------------- Codes ---------------- */
 
-function PayoutsTab({ payouts, partners }: { payouts: ReferralData["payouts"]; partners: Partner[] }) {
+function CodesView({
+  codes,
+  partners,
+  sales,
+  onEdit,
+  onPause,
+  onPauseMany,
+  onEnd,
+}: {
+  codes: ReferralCode[];
+  partners: Partner[];
+  sales: Sale[];
+  onEdit: (c: ReferralCode) => void;
+  onPause: (c: ReferralCode) => void;
+  onPauseMany: (ids: string[]) => void;
+  onEnd: (c: ReferralCode) => void;
+}) {
   const mounted = useMounted();
+  const [query, setQuery] = useState("");
   const [partner, setPartner] = useState("all");
-  const filtered = payouts.filter((p) => partner === "all" || p.partnerId === partner).sort((a, b) => b.paidOn.localeCompare(a.paidOn));
-  const paging = usePagination(filtered, partner);
-  const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "";
-  const exportCsv = () => {
-    const rows = [["Paid on", "Partner", "Amount (INR)", "Method", "Reference", "Note"], ...filtered.map((p) => [p.paidOn.slice(0, 10), nameOf(p.partnerId), String(p.amountPaise / 100), PAYOUT_METHOD_LABELS[p.method], p.reference, p.note])];
-    const csv = rows.map((r) => r.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v.replace(/^[=+\-@]/, "'$&"))).join(",")).join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = "referral-payouts.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const [target, setTarget] = useState<"all" | Target>("all");
+  const [state, setState] = useState<"all" | CodeState>("all");
+  const stateOf = (c: ReferralCode) => (mounted ? codeState(c) : "active");
+  const filtered = codes.filter(
+    (c) =>
+      (partner === "all" || c.partnerId === partner) &&
+      (target === "all" || c.terms[target].on) &&
+      (state === "all" || stateOf(c) === state) &&
+      (!query.trim() || [c.code, c.note, partners.find((p) => p.id === c.partnerId)?.name ?? ""].some((v) => v.toLowerCase().includes(query.trim().toLowerCase()))),
+  );
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Code, note or partner" aria-label="Search codes" className="h-9 pl-8" />
+        </div>
         <select aria-label="Partner" className={tableSelectCls} value={partner} onChange={(e) => setPartner(e.target.value)}>
           <option value="all">All partners</option>
           {partners.map((p) => (
@@ -300,46 +370,81 @@ function PayoutsTab({ payouts, partners }: { payouts: ReferralData["payouts"]; p
             </option>
           ))}
         </select>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={filtered.length === 0}>
-          <Download className="size-4" /> Export CSV
-        </Button>
-      </div>
-      <TableBox minWidth={760}>
-        <thead>
-          <tr className="border-b border-border text-left text-xs text-muted-foreground">
-            <th className="px-4 py-2.5 font-medium">Paid on</th>
-            <th className="px-4 py-2.5 font-medium">Partner</th>
-            <th className="px-4 py-2.5 text-right font-medium">Amount</th>
-            <th className="px-4 py-2.5 font-medium">Method</th>
-            <th className="px-4 py-2.5 font-medium">Reference</th>
-            <th className="px-4 py-2.5 font-medium">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {paging.paged.map((p) => (
-            <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/40">
-              <td className="px-4 py-2.5 whitespace-nowrap">{mounted ? new Date(p.paidOn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}</td>
-              <td className="px-4 py-2.5">
-                <Link href={`/jmp-admin/referrals/partners/${p.partnerId}`} className="hover:underline">
-                  {nameOf(p.partnerId)}
-                </Link>
-              </td>
-              <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{money(p.amountPaise)}</td>
-              <td className="px-4 py-2.5">{PAYOUT_METHOD_LABELS[p.method]}</td>
-              <td className="px-4 py-2.5 font-mono text-xs">{p.reference}</td>
-              <td className="px-4 py-2.5 text-xs text-muted-foreground">{p.note}</td>
-            </tr>
+        <select aria-label="Works on" className={tableSelectCls} value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
+          <option value="all">Works on anything</option>
+          {TARGETS.map((t) => (
+            <option key={t} value={t}>
+              {TARGET_LABELS[t]}
+            </option>
           ))}
-          {filtered.length === 0 && (
-            <tr>
-              <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                No payouts yet.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </TableBox>
-      <TablePagination paging={paging} />
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <StatBox label="All codes" value={String(codes.length)} active={state === "all"} onClick={() => setState("all")} />
+        {(Object.keys(CODE_STATE_LABELS) as CodeState[]).map((s) => (
+          <StatBox key={s} label={CODE_STATE_LABELS[s]} value={String(codes.filter((c) => stateOf(c) === s).length)} active={state === s} onClick={() => setState(state === s ? "all" : s)} />
+        ))}
+      </div>
+      <CodesTable codes={filtered} partners={partners} sales={sales} showPartner onEdit={onEdit} onPause={onPause} onPauseMany={onPauseMany} onEnd={onEnd} resetKey={`${query}|${partner}|${target}|${state}`} fileName="referral-codes.csv" />
+    </div>
+  );
+}
+
+/* ---------------- Payouts ---------------- */
+
+function PayoutsView({ payouts, partners }: { payouts: ReferralData["payouts"]; partners: Partner[] }) {
+  const [query, setQuery] = useState("");
+  const [partner, setPartner] = useState("all");
+  const [method, setMethod] = useState<"all" | PayoutMethod>("all");
+  // A log of money paid out: last 7 days by default, both dates required (data table rule).
+  const [fromInput, setFromInput] = useState(lastDays(7).from);
+  const [toInput, setToInput] = useState(lastDays(7).to);
+  const rangeError = dateRangeError(fromInput, toInput);
+  const range = rangeError ? lastDays(7) : { from: fromInput, to: toInput };
+  const inRange = payouts.filter((p) => {
+    const d = ymd(new Date(p.paidOn));
+    return d >= range.from && d <= range.to;
+  });
+  const filtered = inRange.filter(
+    (p) =>
+      (partner === "all" || p.partnerId === partner) &&
+      (method === "all" || p.method === method) &&
+      (!query.trim() || [p.reference, p.note, partners.find((x) => x.id === p.partnerId)?.name ?? ""].some((v) => v.toLowerCase().includes(query.trim().toLowerCase()))),
+  );
+  const total = filtered.reduce((n, p) => n + p.amountPaise, 0);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Reference, note or partner" aria-label="Search payouts" className="h-9 pl-8" />
+        </div>
+        <select aria-label="Partner" className={tableSelectCls} value={partner} onChange={(e) => setPartner(e.target.value)}>
+          <option value="all">All partners</option>
+          {partners.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Method" className={tableSelectCls} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+          <option value="all">Any method</option>
+          {(Object.keys(PAYOUT_METHOD_LABELS) as PayoutMethod[]).map((m) => (
+            <option key={m} value={m}>
+              {PAYOUT_METHOD_LABELS[m]}
+            </option>
+          ))}
+        </select>
+        <DateRangeFields from={fromInput} to={toInput} onFrom={setFromInput} onTo={setToInput} error={rangeError} />
+      </div>
+      {rangeError && <p className="-mt-2 text-xs text-destructive">{rangeError}</p>}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatBox label="Payouts" value={count(filtered.length)} active={method === "all"} onClick={() => setMethod("all")} />
+        <StatBox label="Paid out" value={money(total)} active={false} onClick={() => setMethod("all")} />
+        <StatBox label="By bank transfer" value={count(inRange.filter((p) => p.method === "bank").length)} active={method === "bank"} onClick={() => setMethod(method === "bank" ? "all" : "bank")} />
+        <StatBox label="By UPI" value={count(inRange.filter((p) => p.method === "upi").length)} active={method === "upi"} onClick={() => setMethod(method === "upi" ? "all" : "upi")} />
+      </div>
+      <PayoutsTable payouts={filtered} partners={partners} showPartner resetKey={`${query}|${partner}|${method}|${range.from}|${range.to}`} fileName={`referral-payouts-${range.from}-to-${range.to}.csv`} />
     </div>
   );
 }
@@ -425,7 +530,7 @@ function AnalyticsTab({ partners, codes, sales, onReverse }: { partners: Partner
         <StatBox label="Commission" value={money(sum(live, "commissionPaise"))} active={false} onClick={() => setStatus("all")} />
         <StatBox label="Reversed" value={count(filtered.length - live.length)} active={status === "reversed"} onClick={() => setStatus(status === "reversed" ? "all" : "reversed")} />
       </div>
-      <AdminSalesTable sales={filtered} partners={partners} showPartner onReverse={onReverse} resetKey={`${query}|${partner}|${code}|${target}|${status}|${range.from}|${range.to}`} />
+      <AdminSalesTable sales={filtered} partners={partners} showPartner onReverse={onReverse} resetKey={`${query}|${partner}|${code}|${target}|${status}|${range.from}|${range.to}`} fileName={`referral-sales-${range.from}-to-${range.to}.csv`} />
       <ReferralCharts sales={live} partners={partners} from={range.from} to={range.to} />
     </div>
   );

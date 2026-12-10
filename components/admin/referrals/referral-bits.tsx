@@ -6,13 +6,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CircleAlert, Loader2, Pause, Pencil, Play, Square, Undo2 } from "lucide-react";
+import { CircleAlert, Copy, Download, Eye, Loader2, Pause, Pencil, Play, Square, Undo2 } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
-import { RowActions, TableBox, TablePagination, tableSelectCls, usePagination, ymd } from "@/components/admin/ui/data-table";
+import { BulkBar, RowActions, RowCheckbox, SelectAllCheckbox, TableBox, TablePagination, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
+import { toast } from "@/components/admin/ui/toast";
+import { csvRupees, downloadCsv } from "@/lib/csv";
 import { FieldBox, digits, money as moneyInput, toPaise } from "@/components/admin/coupons/coupon-modal";
 import { money } from "@/components/admin/ui/chart-blocks";
 import {
@@ -26,6 +28,7 @@ import {
   type CommissionStatus,
   type Partner,
   type PartnerField,
+  type Payout,
   type PayoutMethod,
   type ReferralCode,
   type Sale,
@@ -392,17 +395,48 @@ export function ReverseDialog({ sale, onClose, onSave }: { sale: Sale | null; on
   );
 }
 
-/* ---------------- tables ---------------- */
+/* ---------------- tables (data table rule: select, bulk bar, ⋯ on every row, pagination) ---------------- */
 
-export function AdminSalesTable({ sales, partners, showPartner, onReverse, resetKey }: { sales: Sale[]; partners: Pick<Partner, "id" | "name">[]; showPartner: boolean; onReverse: (s: Sale) => void; resetKey: string }) {
+export function AdminSalesTable({
+  sales,
+  partners,
+  showPartner,
+  onReverse,
+  resetKey,
+  fileName,
+}: {
+  sales: Sale[];
+  partners: Pick<Partner, "id" | "name">[];
+  showPartner: boolean;
+  onReverse: (s: Sale) => void;
+  resetKey: string;
+  fileName: string;
+}) {
   const mounted = useMounted();
   const paging = usePagination(sales, resetKey);
+  const selection = useRowSelection(sales.map((s) => s.id));
   const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "";
+  const exportSelected = () =>
+    downloadCsv(
+      fileName,
+      ["Date", "Partner", "Buyer", "Buyer email", "Bought", "What", "Code", "Price (INR)", "Discount (INR)", "Paid (INR)", "Before GST (INR)", "Commission %", "Commission (INR)", "Status", "Reversed because"],
+      sales
+        .filter((s) => selection.isSelected(s.id))
+        .map((s) => [s.at, nameOf(s.partnerId), s.buyerFull?.name ?? s.buyer, s.buyerFull?.email ?? "", s.item, TARGET_LABELS[s.target], s.code, csvRupees(s.priceBeforePaise), csvRupees(s.discountPaise), csvRupees(s.paidPaise), csvRupees(s.taxablePaise), s.commissionPercent, csvRupees(s.commissionPaise), COMMISSION_STATUS_LABELS[s.status], s.reversedReason ?? ""]),
+    );
   return (
-    <>
-      <TableBox minWidth={showPartner ? 1180 : 1040}>
+    <div className="space-y-3">
+      <BulkBar selection={selection}>
+        <Button variant="outline" size="sm" onClick={exportSelected}>
+          <Download className="size-4" /> Export CSV
+        </Button>
+      </BulkBar>
+      <TableBox minWidth={showPartner ? 1220 : 1080}>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="w-10 px-3 py-2.5">
+              <SelectAllCheckbox selection={selection} />
+            </th>
             <th className="px-4 py-2.5 font-medium">When</th>
             {showPartner && <th className="px-4 py-2.5 font-medium">Partner</th>}
             <th className="px-4 py-2.5 font-medium">Buyer</th>
@@ -417,7 +451,10 @@ export function AdminSalesTable({ sales, partners, showPartner, onReverse, reset
         </thead>
         <tbody>
           {paging.paged.map((s) => (
-            <tr key={s.id} className="border-b border-border align-top last:border-0 hover:bg-muted/40">
+            <tr key={s.id} className={cn("border-b border-border align-top last:border-0 hover:bg-muted/40", selection.isSelected(s.id) && "bg-primary/5")}>
+              <td className="px-3 py-3">
+                <RowCheckbox selection={selection} id={s.id} label={`${s.code}, ${s.item}`} />
+              </td>
               <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(s.at) : ""}</td>
               {showPartner && (
                 <td className="px-4 py-2.5">
@@ -450,19 +487,34 @@ export function AdminSalesTable({ sales, partners, showPartner, onReverse, reset
                 {s.status === "reversed" && s.reversedReason && <span className="block max-w-[12rem] text-xs whitespace-normal text-muted-foreground">{s.reversedReason}</span>}
               </td>
               <td className="px-4 py-2 text-right">
-                {(s.status === "pending" || s.status === "available") && (
-                  <RowActions label={`${s.code}, ${s.item}`}>
+                <RowActions label={`${s.code}, ${s.item}`}>
+                  {showPartner && (
+                    <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/partners/${s.partnerId}`} />}>
+                      <Eye /> Open partner
+                    </DropdownMenuItem>
+                  )}
+                  {s.buyerFull && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(s.buyerFull!.email);
+                        toast.success("Buyer's email copied");
+                      }}
+                    >
+                      <Copy /> Copy buyer email
+                    </DropdownMenuItem>
+                  )}
+                  {(s.status === "pending" || s.status === "available") && (
                     <DropdownMenuItem destructive onClick={() => onReverse(s)}>
                       <Undo2 /> Reverse commission
                     </DropdownMenuItem>
-                  </RowActions>
-                )}
+                  )}
+                </RowActions>
               </td>
             </tr>
           ))}
           {sales.length === 0 && (
             <tr>
-              <td colSpan={showPartner ? 10 : 9} className="px-4 py-10 text-center text-sm text-muted-foreground">
+              <td colSpan={showPartner ? 11 : 10} className="px-4 py-10 text-center text-sm text-muted-foreground">
                 No sales match these filters.
               </td>
             </tr>
@@ -470,8 +522,19 @@ export function AdminSalesTable({ sales, partners, showPartner, onReverse, reset
         </tbody>
       </TableBox>
       <TablePagination paging={paging} />
-    </>
+    </div>
   );
+}
+
+export type CodeState = "active" | "scheduled" | "paused" | "ended";
+export const CODE_STATE_LABELS: Record<CodeState, string> = { active: "Active", scheduled: "Scheduled", paused: "Paused", ended: "Ended" };
+const CODE_STATE_BADGE: Record<CodeState, "success" | "warning" | "neutral"> = { active: "success", scheduled: "warning", paused: "neutral", ended: "neutral" };
+
+export function codeState(c: ReferralCode, now = Date.now()): CodeState {
+  if (c.endsAt && new Date(c.endsAt).getTime() <= now) return "ended";
+  if (c.paused) return "paused";
+  if (c.startsAt && new Date(c.startsAt).getTime() > now) return "scheduled";
+  return "active";
 }
 
 export function CodesTable({
@@ -481,7 +544,10 @@ export function CodesTable({
   showPartner,
   onEdit,
   onPause,
+  onPauseMany,
   onEnd,
+  resetKey,
+  fileName,
 }: {
   codes: ReferralCode[];
   partners: Pick<Partner, "id" | "name">[];
@@ -489,22 +555,50 @@ export function CodesTable({
   showPartner: boolean;
   onEdit: (c: ReferralCode) => void;
   onPause: (c: ReferralCode) => void;
+  onPauseMany: (ids: string[]) => void;
   onEnd: (c: ReferralCode) => void;
+  resetKey: string;
+  fileName: string;
 }) {
   const mounted = useMounted();
-  const paging = usePagination(codes, String(codes.length));
+  const paging = usePagination(codes, resetKey);
+  const selection = useRowSelection(codes.map((c) => c.id));
   const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "";
-  const status = (c: ReferralCode) => {
-    if (c.endsAt && mounted && new Date(c.endsAt).getTime() <= Date.now()) return ["Ended", "neutral"] as const;
-    if (c.paused) return ["Paused", "neutral"] as const;
-    if (c.startsAt && mounted && new Date(c.startsAt).getTime() > Date.now()) return ["Scheduled", "warning"] as const;
-    return ["Active", "success"] as const;
-  };
+  const stateOf = (c: ReferralCode) => (mounted ? codeState(c) : "active");
+  const used = (c: ReferralCode) => sales.filter((s) => s.codeId === c.id && s.status !== "reversed").length;
   return (
-    <>
-      <TableBox minWidth={showPartner ? 1080 : 940}>
+    <div className="space-y-3">
+      <BulkBar selection={selection}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            downloadCsv(
+              fileName,
+              ["Code", "Partner", ...TARGETS.map((t) => TARGET_LABELS[t]), "Sales", "Limit", "Status", "Ends", "Note"],
+              codes.filter((c) => selection.isSelected(c.id)).map((c) => [c.code, nameOf(c.partnerId), ...TARGETS.map((t) => termsLabel(c.terms[t])), used(c), c.totalLimit ?? "", CODE_STATE_LABELS[stateOf(c)], c.endsAt ?? "", c.note]),
+            )
+          }
+        >
+          <Download className="size-4" /> Export CSV
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onPauseMany([...selection.selected]);
+            selection.clear();
+          }}
+        >
+          <Pause className="size-4" /> Pause
+        </Button>
+      </BulkBar>
+      <TableBox minWidth={showPartner ? 1120 : 980}>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="w-10 px-3 py-2.5">
+              <SelectAllCheckbox selection={selection} />
+            </th>
             <th className="px-4 py-2.5 font-medium">Code</th>
             {showPartner && <th className="px-4 py-2.5 font-medium">Partner</th>}
             {TARGETS.map((t) => (
@@ -519,10 +613,12 @@ export function CodesTable({
         </thead>
         <tbody>
           {paging.paged.map((c) => {
-            const [label, tone] = status(c);
-            const n = sales.filter((s) => s.codeId === c.id && s.status !== "reversed").length;
+            const st = stateOf(c);
             return (
-              <tr key={c.id} className="border-b border-border align-top last:border-0 hover:bg-muted/40">
+              <tr key={c.id} className={cn("border-b border-border align-top last:border-0 hover:bg-muted/40", selection.isSelected(c.id) && "bg-primary/5")}>
+                <td className="px-3 py-3">
+                  <RowCheckbox selection={selection} id={c.id} label={c.code} />
+                </td>
                 <td className="px-4 py-2.5">
                   <button type="button" onClick={() => onEdit(c)} className="font-mono text-sm font-semibold hover:underline">
                     {c.code}
@@ -542,24 +638,29 @@ export function CodesTable({
                   </td>
                 ))}
                 <td className="px-4 py-2.5 text-right tabular-nums">
-                  {n}
+                  {used(c)}
                   {c.totalLimit !== null && <span className="text-muted-foreground"> / {c.totalLimit}</span>}
                 </td>
                 <td className="px-4 py-2.5 whitespace-nowrap">
-                  <Badge variant={tone}>{label}</Badge>
-                  {c.endsAt && mounted && label !== "Ended" && <span className="block text-xs text-muted-foreground">Ends {longDate(c.endsAt)}</span>}
+                  <Badge variant={CODE_STATE_BADGE[st]}>{CODE_STATE_LABELS[st]}</Badge>
+                  {c.endsAt && mounted && st !== "ended" && <span className="block text-xs text-muted-foreground">Ends {longDate(c.endsAt)}</span>}
                 </td>
                 <td className="px-4 py-2 text-right">
                   <RowActions label={c.code}>
                     <DropdownMenuItem onClick={() => onEdit(c)}>
                       <Pencil /> Edit
                     </DropdownMenuItem>
-                    {label !== "Ended" && (
+                    {showPartner && (
+                      <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/partners/${c.partnerId}`} />}>
+                        <Eye /> Open partner
+                      </DropdownMenuItem>
+                    )}
+                    {st !== "ended" && (
                       <DropdownMenuItem onClick={() => onPause(c)}>
                         {c.paused ? <Play /> : <Pause />} {c.paused ? "Resume" : "Pause"}
                       </DropdownMenuItem>
                     )}
-                    {label !== "Ended" && (
+                    {st !== "ended" && (
                       <DropdownMenuItem destructive onClick={() => onEnd(c)}>
                         <Square /> End now
                       </DropdownMenuItem>
@@ -571,14 +672,103 @@ export function CodesTable({
           })}
           {codes.length === 0 && (
             <tr>
-              <td colSpan={showPartner ? 8 : 7} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                No referral codes yet.
+              <td colSpan={showPartner ? 9 : 8} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                No codes match these filters.
               </td>
             </tr>
           )}
         </tbody>
       </TableBox>
       <TablePagination paging={paging} />
-    </>
+    </div>
+  );
+}
+
+export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileName }: { payouts: Payout[]; partners: Pick<Partner, "id" | "name">[]; showPartner: boolean; resetKey: string; fileName: string }) {
+  const mounted = useMounted();
+  const sorted = [...payouts].sort((a, b) => b.paidOn.localeCompare(a.paidOn));
+  const paging = usePagination(sorted, resetKey);
+  const selection = useRowSelection(sorted.map((p) => p.id));
+  const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "";
+  return (
+    <div className="space-y-3">
+      <BulkBar selection={selection}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            downloadCsv(
+              fileName,
+              ["Paid on", "Partner", "Amount (INR)", "Method", "Reference", "Note"],
+              sorted.filter((p) => selection.isSelected(p.id)).map((p) => [p.paidOn.slice(0, 10), nameOf(p.partnerId), csvRupees(p.amountPaise), PAYOUT_METHOD_LABELS[p.method], p.reference, p.note]),
+            )
+          }
+        >
+          <Download className="size-4" /> Export CSV
+        </Button>
+      </BulkBar>
+      <TableBox minWidth={showPartner ? 860 : 740}>
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="w-10 px-3 py-2.5">
+              <SelectAllCheckbox selection={selection} />
+            </th>
+            <th className="px-4 py-2.5 font-medium">Paid on</th>
+            {showPartner && <th className="px-4 py-2.5 font-medium">Partner</th>}
+            <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+            <th className="px-4 py-2.5 font-medium">Method</th>
+            <th className="px-4 py-2.5 font-medium">Reference</th>
+            <th className="px-4 py-2.5 font-medium">Note</th>
+            <th className="px-4 py-2.5 text-right font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paging.paged.map((p) => (
+            <tr key={p.id} className={cn("border-b border-border last:border-0 hover:bg-muted/40", selection.isSelected(p.id) && "bg-primary/5")}>
+              <td className="px-3 py-3">
+                <RowCheckbox selection={selection} id={p.id} label={`${money(p.amountPaise)} on ${p.paidOn.slice(0, 10)}`} />
+              </td>
+              <td className="px-4 py-2.5 whitespace-nowrap">{mounted ? longDate(p.paidOn) : ""}</td>
+              {showPartner && (
+                <td className="px-4 py-2.5">
+                  <Link href={`/jmp-admin/referrals/partners/${p.partnerId}`} className="hover:underline">
+                    {nameOf(p.partnerId)}
+                  </Link>
+                </td>
+              )}
+              <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{money(p.amountPaise)}</td>
+              <td className="px-4 py-2.5">{PAYOUT_METHOD_LABELS[p.method]}</td>
+              <td className="px-4 py-2.5 font-mono text-xs">{p.reference}</td>
+              <td className="px-4 py-2.5 text-xs text-muted-foreground">{p.note}</td>
+              <td className="px-4 py-2 text-right">
+                <RowActions label={`Payout of ${money(p.amountPaise)}`}>
+                  {showPartner && (
+                    <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/partners/${p.partnerId}`} />}>
+                      <Eye /> Open partner
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(p.reference);
+                      toast.success("Reference copied", p.reference);
+                    }}
+                  >
+                    <Copy /> Copy reference
+                  </DropdownMenuItem>
+                </RowActions>
+              </td>
+            </tr>
+          ))}
+          {sorted.length === 0 && (
+            <tr>
+              <td colSpan={showPartner ? 8 : 7} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                No payouts match these filters.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </TableBox>
+      <TablePagination paging={paging} />
+    </div>
   );
 }

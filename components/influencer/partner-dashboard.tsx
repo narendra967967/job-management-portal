@@ -6,11 +6,15 @@
 // never with contact details (F24, F25).
 
 import { useMemo, useState } from "react";
-import { Copy, Search } from "lucide-react";
+import { Copy, Download, Eye, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import {
+  BulkBar,
   DateRangeFields,
+  RowActions,
+  RowCheckbox,
+  SelectAllCheckbox,
   StatBox,
   TableBox,
   TablePagination,
@@ -18,8 +22,12 @@ import {
   lastDays,
   tableSelectCls,
   usePagination,
+  useRowSelection,
   ymd,
 } from "@/components/ui/data-table";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { csvRupees, downloadCsv } from "@/lib/csv";
 import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, money, type Series } from "@/components/admin/ui/chart-blocks";
 import {
   COMMISSION_STATUS_LABELS,
@@ -99,6 +107,21 @@ export function PartnerDashboard({
   }, [inRange, query, code, target, status]);
   const paging = usePagination(filtered, `${query}|${code}|${target}|${status}|${range.from}|${range.to}`);
   const payPaging = usePagination(payouts, "payouts");
+  const saleSel = useRowSelection(filtered.map((s) => s.id));
+  const paySel = useRowSelection(payouts.map((p) => p.id));
+  const [details, setDetails] = useState<Sale | null>(null);
+  const exportSales = () =>
+    downloadCsv(
+      `my-sales-${range.from}-to-${range.to}.csv`,
+      ["Date", "Buyer", "Bought", "What", "Code", "Price (INR)", "Their discount (INR)", "Paid before GST (INR)", "Commission %", "Commission (INR)", "Status"],
+      filtered.filter((s) => saleSel.isSelected(s.id)).map((s) => [s.at, s.buyer, s.item, TARGET_LABELS[s.target], s.code, csvRupees(s.priceBeforePaise), csvRupees(s.discountPaise), csvRupees(s.taxablePaise), s.commissionPercent, csvRupees(s.commissionPaise), COMMISSION_STATUS_LABELS[s.status]]),
+    );
+  const exportPayouts = () =>
+    downloadCsv(
+      "my-payouts.csv",
+      ["Paid on", "Amount (INR)", "Method", "Reference"],
+      payouts.filter((p) => paySel.isSelected(p.id)).map((p) => [p.paidOn.slice(0, 10), csvRupees(p.amountPaise), PAYOUT_METHOD_LABELS[p.method], p.reference]),
+    );
 
   const copyLink = (c: ReferralCode) => {
     void navigator.clipboard?.writeText(`${appUrl}/?code=${encodeURIComponent(c.code)}`);
@@ -198,9 +221,17 @@ export function PartnerDashboard({
           <DateRangeFields from={fromInput} to={toInput} onFrom={setFromInput} onTo={setToInput} error={rangeError} />
         </div>
         {rangeError && <p className="-mt-1 text-xs text-destructive">{rangeError}</p>}
-        <TableBox minWidth={900}>
+        <BulkBar selection={saleSel}>
+          <button type="button" onClick={exportSales} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-8">
+            <Download className="size-4" aria-hidden /> Export CSV
+          </button>
+        </BulkBar>
+        <TableBox minWidth={980}>
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="w-10 px-3 py-2.5">
+                <SelectAllCheckbox selection={saleSel} />
+              </th>
               <th className="px-3 py-2.5 font-medium">Date</th>
               <th className="px-3 py-2.5 font-medium">Buyer</th>
               <th className="px-3 py-2.5 font-medium">Bought</th>
@@ -210,11 +241,15 @@ export function PartnerDashboard({
               <th className="px-3 py-2.5 text-right font-medium">Paid before GST</th>
               <th className="px-3 py-2.5 text-right font-medium">Commission</th>
               <th className="px-3 py-2.5 font-medium">Status</th>
+              <th className="px-3 py-2.5 text-right font-medium">Action</th>
             </tr>
           </thead>
           <tbody>
             {paging.paged.map((s) => (
-              <tr key={s.id} className="border-b align-top last:border-0">
+              <tr key={s.id} className={cn("border-b align-top last:border-0", saleSel.isSelected(s.id) && "bg-primary/5")}>
+                <td className="px-3 py-2.5">
+                  <RowCheckbox selection={saleSel} id={s.id} label={`${s.buyer}, ${s.item}`} />
+                </td>
                 <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(s.at) : ""}</td>
                 <td className="px-3 py-2.5">{s.buyer}</td>
                 <td className="px-3 py-2.5">
@@ -234,11 +269,18 @@ export function PartnerDashboard({
                   {s.status === "pending" && mounted && <span className="block text-[11px] text-muted-foreground">from {longDate(s.availableOn)}</span>}
                   {s.status === "reversed" && s.reversedReason && <span className="block max-w-[12rem] text-[11px] whitespace-normal text-muted-foreground">{s.reversedReason}</span>}
                 </td>
+                <td className="px-3 py-2 text-right">
+                  <RowActions label={`${s.buyer}, ${s.item}`}>
+                    <DropdownMenuItem onClick={() => setDetails(s)}>
+                      <Eye /> Details
+                    </DropdownMenuItem>
+                  </RowActions>
+                </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                <td colSpan={11} className="px-3 py-10 text-center text-sm text-muted-foreground">
                   No sales in these dates.
                 </td>
               </tr>
@@ -252,35 +294,92 @@ export function PartnerDashboard({
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Payouts</h2>
-        <TableBox minWidth={560}>
+        <BulkBar selection={paySel}>
+          <button type="button" onClick={exportPayouts} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-8">
+            <Download className="size-4" aria-hidden /> Export CSV
+          </button>
+        </BulkBar>
+        <TableBox minWidth={640}>
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="w-10 px-3 py-2.5">
+                <SelectAllCheckbox selection={paySel} />
+              </th>
               <th className="px-3 py-2.5 font-medium">Paid on</th>
               <th className="px-3 py-2.5 text-right font-medium">Amount</th>
               <th className="px-3 py-2.5 font-medium">Method</th>
               <th className="px-3 py-2.5 font-medium">Reference</th>
+              <th className="px-3 py-2.5 text-right font-medium">Action</th>
             </tr>
           </thead>
           <tbody>
             {payPaging.paged.map((p) => (
-              <tr key={p.id} className="border-b last:border-0">
+              <tr key={p.id} className={cn("border-b last:border-0", paySel.isSelected(p.id) && "bg-primary/5")}>
+                <td className="px-3 py-2.5">
+                  <RowCheckbox selection={paySel} id={p.id} label={`payout of ${money(p.amountPaise)}`} />
+                </td>
                 <td className="px-3 py-2.5 whitespace-nowrap">{mounted ? longDate(p.paidOn) : ""}</td>
                 <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{money(p.amountPaise)}</td>
                 <td className="px-3 py-2.5">{PAYOUT_METHOD_LABELS[p.method]}</td>
                 <td className="px-3 py-2.5 font-mono text-xs">{p.reference}</td>
+                <td className="px-3 py-2 text-right">
+                  <RowActions label={`payout of ${money(p.amountPaise)}`}>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(p.reference);
+                        toast.success("Reference copied", p.reference);
+                      }}
+                    >
+                      <Copy /> Copy reference
+                    </DropdownMenuItem>
+                  </RowActions>
+                </td>
               </tr>
             ))}
             {payouts.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                <td colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">
                   No payouts yet.
                 </td>
               </tr>
             )}
           </tbody>
         </TableBox>
-        {payouts.length > 10 && <TablePagination paging={payPaging} />}
+        <TablePagination paging={payPaging} />
       </section>
+
+      <Dialog open={details !== null} onOpenChange={(o) => !o && setDetails(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Sale details</DialogTitle>
+          </DialogHeader>
+          {details && (
+            <dl className="space-y-1.5 text-sm">
+              {(
+                [
+                  ["Date", mounted ? formatDateTime(details.at) : ""],
+                  ["Buyer", details.buyer],
+                  ["Bought", `${details.item} (${TARGET_LABELS[details.target]})`],
+                  ["Code", details.code],
+                  ["Price", money(details.priceBeforePaise)],
+                  ["Their discount", `−${money(details.discountPaise)}`],
+                  ["They paid (with GST)", money(details.paidPaise)],
+                  ["Paid before GST", money(details.taxablePaise)],
+                  ["Your commission", `${money(details.commissionPaise)} (${details.commissionPercent}%)`],
+                  ["Status", COMMISSION_STATUS_LABELS[details.status]],
+                  ...(details.status === "pending" && mounted ? [["Available from", longDate(details.availableOn)]] : []),
+                  ...(details.status === "reversed" && details.reversedReason ? [["Reversed because", details.reversedReason]] : []),
+                ] as [string, string][]
+              ).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="text-right">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

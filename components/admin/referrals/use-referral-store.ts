@@ -77,6 +77,18 @@ export function useReferralStore(initial: ReferralData, couponCodes: string[]) {
       sample();
     },
 
+    pauseCodes(ids: string[]) {
+      setData((cur) => ({ ...cur, codes: cur.codes.map((x) => (ids.includes(x.id) ? { ...x, paused: true } : x)) }));
+      toast.success(ids.length === 1 ? "Code paused" : `${ids.length} codes paused`);
+      sample();
+    },
+
+    pausePartners(ids: string[]) {
+      setData((cur) => ({ ...cur, partners: cur.partners.map((p) => (ids.includes(p.id) && p.status === "active" ? { ...p, status: "paused" as const } : p)) }));
+      toast.success(ids.length === 1 ? "Partner paused" : `${ids.length} partners paused`);
+      sample();
+    },
+
     endCode(c: ReferralCode) {
       const now = new Date().toISOString();
       setData((cur) => ({ ...cur, codes: cur.codes.map((x) => (x.id === c.id ? { ...x, endsAt: now, startsAt: x.startsAt && x.startsAt > now ? null : x.startsAt } : x)) }));
