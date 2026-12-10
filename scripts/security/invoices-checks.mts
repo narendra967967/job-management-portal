@@ -30,9 +30,9 @@ const read = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 
 const { splitTax } = await import("../../lib/invoices/tax.ts");
 const { billingErrors, isBillingComplete } = await import("../../lib/invoices/billing-details.ts");
-const { formatInvoiceNumber, financialYear, invoicePrefixError, amountInWords, INVOICE_PREFIX_MAX } = await import("../../lib/invoices/model.ts");
+const { formatInvoiceNumber, financialYear, invoicePrefixError, amountInWords, INVOICE_PREFIX_MAX, DEFAULT_INVOICE_TERMS, DEFAULT_AI_INTERVIEW_TERMS, DEFAULT_PACKAGE_TERMS, INVOICE_TERMS_MAX, INVOICE_TERM_MAX_CHARS } = await import("../../lib/invoices/model.ts");
 const { safeNextPath } = await import("../../lib/safe-next.ts");
-const { ensureInvoice, TEST_INVOICE_PREFIX } = await import("../../lib/invoices/issue.ts");
+const { ensureInvoice, buildInvoiceDoc, TEST_INVOICE_PREFIX } = await import("../../lib/invoices/issue.ts");
 
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows as T[];
@@ -92,6 +92,25 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
   check("L3", "a 6-character prefix is refused", !!invoicePrefixError("ABCDEF") && !invoicePrefixError("JT/"));
   check("L3", "financial year turns on April 1 in India time", financialYear("2027-03-31T18:00:00Z") === "26-27" && financialYear("2027-03-31T19:00:00Z") === "27-28");
   check("L3", "amount in words, Indian style", amountInWords(123456789) === "Rupees Twelve Lakh Thirty-Four Thousand Five Hundred Sixty-Seven and Eighty-Nine Paise Only");
+
+  // Each kind of sale prints its own terms; a package isn't one interview.
+  const t0 = new Date("2026-12-10T06:00:00Z");
+  const fake = (kind: string, extra: Record<string, unknown> = {}) =>
+    ({
+      kind, mode: "test", planName: "Test", period: null, number: 1, gateway: "razorpay", method: "upi", gatewayPaymentId: "pay_x",
+      userEmail: "buyer@example.com", userName: "Buyer", billingSnapshot: null, buyerSnapshot: null, paidAt: t0, createdAt: t0,
+      termStartsAt: null, termEndsAt: t0, taxAmount: 0, taxRate: 0, cgstAmount: 0, sgstAmount: 0, igstAmount: 0, placeOfSupply: null,
+      baseAmount: 49900, totalAmount: 49900, couponCode: null, taxableBeforeCouponPaise: null, packageSnapshot: null, ...extra,
+    }) as unknown as Parameters<typeof buildInvoiceDoc>[0];
+  const pkg = fake("ai_interview_package", { packageSnapshot: { name: "Starter pack", items: [{ difficulty: "medium", durationMin: 30, count: 3 }], itemListPaise: [19900] } });
+  const ctx = (terms: Parameters<typeof buildInvoiceDoc>[1]["terms"]) => ({ number: "TEST/1", appName: "Jobtiva", supportEmail: "s@example.com", website: "https://example.com", logo: null, terms, currentBusinessState: "06" });
+  const sameList = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+  check("L5", "a package invoice prints the package terms by default", sameList(buildInvoiceDoc(pkg, ctx(null)).terms, DEFAULT_PACKAGE_TERMS));
+  check("L5", "a package invoice prints admin's package terms when saved", sameList(buildInvoiceDoc(pkg, ctx({ plan: ["p"], ai_interview: ["i"], package: ["k"] })).terms, ["k"]));
+  check("L5", "a package invoice falls back to the default when only plan + interview terms are saved", sameList(buildInvoiceDoc(pkg, ctx({ plan: ["p"], ai_interview: ["i"] })).terms, DEFAULT_PACKAGE_TERMS));
+  check("L5", "a single interview still prints the interview terms", sameList(buildInvoiceDoc(fake("ai_interview"), ctx(null)).terms, DEFAULT_AI_INTERVIEW_TERMS) && sameList(buildInvoiceDoc(fake("ai_interview"), ctx({ plan: ["p"], ai_interview: ["i"], package: ["k"] })).terms, ["i"]));
+  check("L5", "a plan still prints the plan terms", sameList(buildInvoiceDoc(fake("plan"), ctx(null)).terms, DEFAULT_INVOICE_TERMS) && sameList(buildInvoiceDoc(fake("plan"), ctx({ plan: ["p"], ai_interview: ["i"], package: ["k"] })).terms, ["p"]));
+  check("L5", "default package terms fit the editor's limits", DEFAULT_PACKAGE_TERMS.length <= INVOICE_TERMS_MAX && DEFAULT_PACKAGE_TERMS.every((t) => t.length <= INVOICE_TERM_MAX_CHARS));
 
   check("L4", "sign-in returns only to a page on this site", safeNextPath("/api/invoices/x") === "/api/invoices/x" && [ "//evil.com", "/\\evil.com", "https://evil.com", "/login?x=1", "/jmp-admin/x"].every((v) => safeNextPath(v) === null));
 }

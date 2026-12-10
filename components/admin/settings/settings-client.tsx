@@ -65,7 +65,7 @@ import { Badge } from "@/components/admin/ui/badge";
 import { billingMissing, isValidGstin, isValidPan, isValidSac } from "@/lib/billing-model";
 import { InvoiceTermsEditor } from "@/components/admin/settings/invoice-terms-editor";
 import { INDIA_STATES } from "@/lib/india-states";
-import { DEFAULT_AI_INTERVIEW_TERMS, DEFAULT_INVOICE_TERMS, INVOICE_PREFIX_MAX, financialYear, formatInvoiceNumber, invoicePrefixError } from "@/lib/invoices/model";
+import { DEFAULT_AI_INTERVIEW_TERMS, DEFAULT_INVOICE_TERMS, DEFAULT_PACKAGE_TERMS, INVOICE_PREFIX_MAX, financialYear, formatInvoiceNumber, invoicePrefixError } from "@/lib/invoices/model";
 
 interface SettingsSection {
   id: string;
@@ -542,6 +542,8 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
   // What's saved, so each list knows whether it has changes to update.
   const [savedPlanTerms, setSavedPlanTerms] = useState(planTerms);
   const [savedInterviewTerms, setSavedInterviewTerms] = useState(interviewTerms);
+  const [packageTerms, setPackageTerms] = useState<string[]>(initial.invoiceTerms?.package ?? DEFAULT_PACKAGE_TERMS);
+  const [savedPackageTerms, setSavedPackageTerms] = useState(packageTerms);
   const prefixError = invoicePrefixError(invoicePrefix);
 
   const sv = useSaver();
@@ -557,7 +559,7 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
     pricesIncludeTax,
     invoicePrefix,
     businessState,
-    invoiceTerms: { plan: planTerms, ai_interview: interviewTerms },
+    invoiceTerms: { plan: planTerms, ai_interview: interviewTerms, package: packageTerms },
   };
   const missing = billingMissing(profile);
   const ready = missing.length === 0;
@@ -752,6 +754,18 @@ function BillingCard({ initial }: { initial: AdminSettings["billing"] }) {
                 return res;
               }}
               emptyNote="Interview invoices print no terms."
+            />
+            <InvoiceTermsEditor
+              label="AI interview packages"
+              terms={packageTerms}
+              saved={savedPackageTerms}
+              onChange={setPackageTerms}
+              onUpdate={async (terms) => {
+                const res = await updateInvoiceTermsAction({ kind: "package", terms });
+                if (res.ok) setSavedPackageTerms(terms);
+                return res;
+              }}
+              emptyNote="Package invoices print no terms."
             />
           </div>
         </div>

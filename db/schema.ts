@@ -840,9 +840,10 @@ export const billingConfig = pgTable("billing_config", {
   invoicePrefix: text("invoice_prefix").notNull().default("JOB-"),
   // Invoices (docs/invoices/spec.md): the GST state code of the business
   // (decides CGST + SGST or IGST), and the terms printed under each kind of
-  // sale's invoices. Null terms = lib/invoices/model DEFAULT_INVOICE_TERMS.
+  // sale's invoices (plan, ai_interview, package). Missing set = its default in
+  // lib/invoices/model; package was added later, so it may be absent.
   businessState: text("business_state"),
-  invoiceTerms: jsonb("invoice_terms").$type<{ plan: string[]; ai_interview: string[] }>(),
+  invoiceTerms: jsonb("invoice_terms").$type<{ plan: string[]; ai_interview: string[]; package?: string[] }>(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()

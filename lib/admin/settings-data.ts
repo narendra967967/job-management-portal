@@ -73,7 +73,7 @@ export interface AdminSettings {
     companyAddress: string;
     invoicePrefix: string;
     businessState: string;
-    invoiceTerms: { plan: string[]; ai_interview: string[] } | null;
+    invoiceTerms: { plan: string[]; ai_interview: string[]; package?: string[] } | null;
   };
   /** Tries per AI button (Settings → AI → Button limits). */
   aiActionLimits: ActionLimits;

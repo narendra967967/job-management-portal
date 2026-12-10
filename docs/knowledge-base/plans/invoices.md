@@ -1,11 +1,11 @@
 ---
 title: How invoices work (numbers, billing details, downloading and sending)
 category: Plans and billing
-summary: Every paid plan or AI mock interview gets one invoice, issued when the payment is confirmed and never changed. Users and admins download them from Orders & payments. Billing details are required before any payment.
-keywords: invoice, tax invoice, bill, invoice number, receipt, download invoice, send invoice, email invoice, billing details, address, GSTIN, PAN, invoice terms, financial year, TEST invoice, missing invoice, wrong address on invoice
+summary: Every paid plan, AI mock interview or AI interview package gets one invoice, issued when the payment is confirmed and never changed. Users and admins download them from Orders & payments. Billing details are required before any payment.
+keywords: invoice, tax invoice, bill, invoice number, receipt, download invoice, send invoice, email invoice, billing details, address, GSTIN, PAN, invoice terms, package invoice, interview package terms, package credits, financial year, TEST invoice, missing invoice, wrong address on invoice
 ---
 
-Each paid order gets exactly one invoice, for plans and AI mock interviews alike. It's issued as soon as the payment is confirmed, and its number replaced the old receipt number everywhere: in the payment email, in Orders & payments, and on the PDF. Failed, pending and canceled attempts have no invoice.
+Each paid order gets exactly one invoice, whether it's a plan, an AI mock interview or an AI interview package. It's issued as soon as the payment is confirmed, and its number replaced the old receipt number everywhere: in the payment email, in Orders & payments, and on the PDF. Failed, pending and canceled attempts have no invoice.
 
 ## An invoice never changes
 
@@ -35,7 +35,13 @@ PDFs are drawn fresh each time someone downloads or sends one, from the stored i
 
 ## Terms printed on the invoice
 
-Up to 7 short points go under each invoice, set in **Settings → Billing → Invoice terms**, with one set for plans and one for AI mock interviews (up to 300 characters each). Each list shows how many points are used, with an ⓘ note. **Add a point** adds one, the bin removes one, and **Save terms** saves that list only. The business and tax details above have their own button, **Save business details**, which doesn't touch the terms, so a half-written point never blocks them. With six or more points the terms usually move to the invoice's second page. Plans start with five points taken from the Terms and the Refund & cancellation policy. AI mock interviews start with five points: what was bought, the date it must be started by, no refund once paid (even unused) except for payment errors, a fresh interview at no charge if one stops because of a problem on our side, and how to get help. They match the AI mock interviews section of the Refund & cancellation policy, so if you change one, change the other. Each invoice keeps the terms it was issued with, so interview invoices issued before November 22, 2026 have none.
+Up to 7 short points go under each invoice, set in **Settings → Billing → Invoice terms**. There are three sets, because each kind of sale has its own rules: **Plans**, **AI mock interviews** and **AI interview packages**. Each point can be up to 300 characters. Each list shows how many points are used, with an ⓘ note. **Add a point** adds one, the bin removes one, and **Save terms** saves that list only. The business and tax details above have their own button, **Save business details**, which doesn't touch the terms, so a half-written point never blocks them. With six or more points the terms usually move to the invoice's second page.
+
+Plans start with five points taken from the Terms and the Refund & cancellation policy. A single AI mock interview starts with five points: what was bought, the date it must be started by, no refund once paid (even unused) except for payment errors, a fresh interview at no charge if one stops because of a problem on our side, and how to get help.
+
+Packages get their own five points, because a package is several credits, not one interview. They say that each credit covers one interview of exactly its level and length (a Medium 30 min credit can't pay for an Easy or a 15 min one), and that credits must be used by the "use by" date on the invoice's first line. They also say that interviews included in the customer's plan are used before package credits. The refund point is no refund once bought, unused credits included, apart from payment errors. The last two are a fresh interview at no charge if one stops because of a problem on our side, and how to get help.
+
+These points repeat what the customer already saw on the package card, at checkout and in the Refund & cancellation policy. If you change the rules in one place, change the matching terms here too. Each invoice keeps the terms it was issued with. So interview invoices issued before November 22, 2026 have none, and package invoices issued before December 10, 2026 show the single interview terms. That's expected, and they can't be corrected.
 
 ## No signature
 

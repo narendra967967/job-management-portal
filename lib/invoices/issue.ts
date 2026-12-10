@@ -21,6 +21,7 @@ import { logoForInvoice } from "@/lib/invoices/logo";
 import {
   DEFAULT_AI_INTERVIEW_TERMS,
   DEFAULT_INVOICE_TERMS,
+  DEFAULT_PACKAGE_TERMS,
   INVOICE_PREFIX_MAX,
   INVOICE_TEMPLATE_VERSION,
   defaultDeclarations,
@@ -58,7 +59,7 @@ export function buildInvoiceDoc(
     supportEmail: string;
     website: string;
     logo: string | null;
-    terms: { plan: string[]; ai_interview: string[] } | null;
+    terms: { plan: string[]; ai_interview: string[]; package?: string[] } | null;
     currentBusinessState: string | null;
   },
 ): InvoiceDoc {
@@ -158,7 +159,12 @@ export function buildInvoiceDoc(
       orderNumber: String(o.number),
       gateway: GATEWAY_LABELS[o.gateway as keyof typeof GATEWAY_LABELS] ?? o.gateway,
     },
-    terms: isPlan ? (ctx.terms?.plan ?? DEFAULT_INVOICE_TERMS) : (ctx.terms?.ai_interview ?? DEFAULT_AI_INTERVIEW_TERMS),
+    // Each kind of sale prints its own set; a package isn't one interview.
+    terms: pack
+      ? (ctx.terms?.package ?? DEFAULT_PACKAGE_TERMS)
+      : isPlan
+        ? (ctx.terms?.plan ?? DEFAULT_INVOICE_TERMS)
+        : (ctx.terms?.ai_interview ?? DEFAULT_AI_INTERVIEW_TERMS),
     links: { terms: `${ctx.website}/terms`, privacy: `${ctx.website}/privacy`, refunds: `${ctx.website}/refunds` },
     declarations,
   };

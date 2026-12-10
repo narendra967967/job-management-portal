@@ -142,6 +142,21 @@ export const DEFAULT_AI_INTERVIEW_TERMS: string[] = [
   "Payments are handled by Razorpay, so we never see your card, UPI or bank details. For anything about this payment, use Help & support in the app or email us, and quote the invoice number.",
 ];
 
+/**
+ * The terms printed under AI interview package invoices until admin edits them.
+ * Taken from docs/interview-packs/spec.md: exact-match credits (P3), no refunds
+ * for unused credits (P4), validity per package (P5), plan allowance used before
+ * credits (P17) and the give-back rule (P20). Keep in step with /refunds, the
+ * package card and the checkout copy.
+ */
+export const DEFAULT_PACKAGE_TERMS: string[] = [
+  "This payment buys the package named above, with one credit for each interview listed. A credit covers one AI mock interview of exactly its level and length, so a Medium 30 min credit can't be used for an Easy or a 15 min interview.",
+  "Use your credits by the date shown above. Any credit still unused after that date expires. When you book, interviews included in your plan are used first, then package credits.",
+  "A package can't be refunded once bought, and that includes credits you don't use before they expire. If a payment goes wrong, such as a double charge or an amount different from the one shown, we refund the extra in full once we've checked our records.",
+  "If an interview stops because of a problem on our side, contact us and we'll set up the same interview again at no charge.",
+  "Payments are handled by Razorpay, so we never see your card, UPI or bank details. For anything about this payment, use Help & support in the app or email us, and quote the invoice number.",
+];
+
 /** What's printed under the totals, decided at payment. Wording to be confirmed by the CA. */
 export function defaultDeclarations(registered: boolean, sellerName: string): string[] {
   return registered

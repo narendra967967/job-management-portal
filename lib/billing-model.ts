@@ -47,7 +47,7 @@ export interface BillingProfile {
   /** GST state code of the business (lib/india-states), e.g. "06". */
   businessState: string;
   /** Terms printed under each kind of sale's invoices; null = the defaults. */
-  invoiceTerms: { plan: string[]; ai_interview: string[] } | null;
+  invoiceTerms: { plan: string[]; ai_interview: string[]; package?: string[] } | null;
 }
 
 const GSTIN_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";

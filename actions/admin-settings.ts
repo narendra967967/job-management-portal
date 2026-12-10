@@ -30,6 +30,7 @@ import {
 import {
   DEFAULT_AI_INTERVIEW_TERMS,
   DEFAULT_INVOICE_TERMS,
+  DEFAULT_PACKAGE_TERMS,
   INVOICE_TERMS_MAX,
   INVOICE_TERM_MAX_CHARS,
   invoicePrefixError,
@@ -348,12 +349,13 @@ export async function updateBillingAction(input: unknown): Promise<Result> {
  *  written: updateBillingAction saves the business and tax details. */
 export async function updateInvoiceTermsAction(input: unknown): Promise<Result> {
   await requireAdmin();
-  const p = z.object({ kind: z.enum(["plan", "ai_interview"]), terms: zTerms }).safeParse(input);
+  const p = z.object({ kind: z.enum(["plan", "ai_interview", "package"]), terms: zTerms }).safeParse(input);
   if (!p.success) return fail(p.error);
   const [row] = await db.select({ terms: billingConfig.invoiceTerms }).from(billingConfig).where(eq(billingConfig.id, "app"));
   const invoiceTerms = {
     plan: row?.terms?.plan ?? DEFAULT_INVOICE_TERMS,
     ai_interview: row?.terms?.ai_interview ?? DEFAULT_AI_INTERVIEW_TERMS,
+    package: row?.terms?.package ?? DEFAULT_PACKAGE_TERMS,
     [p.data.kind]: p.data.terms,
   };
   await db.insert(billingConfig).values({ id: "app", invoiceTerms }).onConflictDoUpdate({ target: billingConfig.id, set: { invoiceTerms } });
