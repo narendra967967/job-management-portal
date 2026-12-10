@@ -2636,7 +2636,7 @@ export const referralPartners = pgTable(
     // active | paused | ended
     status: text("status").notNull().default("active"),
     // Days a commission stays pending (F13), from Settings → Referrals when added.
-    holdDays: integer("hold_days").notNull(),
+    holdDays: integer("hold_days").notNull().default(7),
     // The private dashboard link (F21): only a hash of its token is kept.
     linkTokenHash: text("link_token_hash"),
     linkActive: boolean("link_active").notNull().default(true),

@@ -9762,7 +9762,8 @@
           "name": "hold_days",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": 7
         },
         "link_token_hash": {
           "name": "link_token_hash",

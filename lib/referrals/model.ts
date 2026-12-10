@@ -249,3 +249,16 @@ export function referralCodeErrors(
   else if (c.endsAt && day(c.endsAt) < today && changed(c.endsAt, opts.saved?.endsAt)) e.ends = "Pick today or a later date.";
   return e;
 }
+
+/** What a partner sees of their sales: no buyer contact details (F24). */
+export const forPartner = (sales: Sale[]): Sale[] =>
+  sales.map((s) => {
+    const { buyerFull, ...rest } = s;
+    void buyerFull;
+    return rest;
+  });
+
+export interface ReferralConfig {
+  defaultHoldDays: number;
+  linkLifetimeDays: number;
+}

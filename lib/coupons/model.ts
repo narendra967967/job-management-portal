@@ -4,14 +4,24 @@
 
 import type { Difficulty } from "@/lib/mock-interviews/model";
 
-export type CouponKind = "percent" | "amount" | "free_interview";
+/** "referral": a partner's referral code (docs/referrals/spec.md), priced per target from referralTerms. */
+export type CouponKind = "percent" | "amount" | "free_interview" | "referral";
 export type CouponTarget = "plans" | "ai_interviews" | "packages";
 export type PlanPaymentType = "new" | "renew" | "upgrade";
 export type BillingPeriod = "monthly" | "yearly";
 export type Audience = "anyone" | "emails" | "new_users";
 export type CouponStatus = "active" | "scheduled" | "paused" | "ended" | "used_up";
 
-export const KIND_LABELS: Record<CouponKind, string> = { percent: "Percentage off", amount: "Fixed amount off", free_interview: "Free AI interview" };
+export const KIND_LABELS: Record<CouponKind, string> = { percent: "Percentage off", amount: "Fixed amount off", free_interview: "Free AI interview", referral: "Referral code" };
+
+/** One target's terms on a referral code (docs/referrals/spec.md F4, F5); lib/referrals/model.ts TargetTerms has the same shape. */
+export interface ReferralTerms {
+  on: boolean;
+  discountKind: "percent" | "amount";
+  discountValue: number;
+  capPaise: number | null;
+  commissionPercent: number;
+}
 export const TARGET_LABELS: Record<CouponTarget, string> = { plans: "Plans", ai_interviews: "AI mock interviews", packages: "AI interview packages" };
 /** The same, inside a sentence ("doesn't work on plans"). */
 const TARGET_IN_TEXT: Record<CouponTarget, string> = { plans: "plans", ai_interviews: "AI mock interviews", packages: "AI interview packages" };
@@ -45,6 +55,8 @@ export interface Coupon {
   endsAt: string | null;
   minOrderPaise: number | null;
   paused: boolean;
+  /** Referral codes only: each target's discount and commission. */
+  referralTerms?: Record<CouponTarget, ReferralTerms> | null;
   createdAt: string;
   /** Admin list: uses so far, what people paid with it and what it took off. */
   uses: number;
@@ -299,13 +311,20 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
   }
   if (c.minOrderPaise && x.pricePaise < c.minOrderPaise) return no("below_minimum", `That code needs an order of ${rupeesOf(c.minOrderPaise)} or more.`);
 
-  let off = c.kind === "percent" ? Math.round((x.pricePaise * c.value) / 100) : c.value;
-  if (c.kind === "percent" && c.capPaise) off = Math.min(off, c.capPaise);
+  // A referral code has its own discount for each target (referrals spec F4, F5).
+  const t = c.kind === "referral" ? c.referralTerms?.[x.target] : null;
+  if (c.kind === "referral" && !t?.on) return no("wrong_target", `That code doesn't work on ${TARGET_IN_TEXT[x.target]}.`);
+  const kind = t ? t.discountKind : c.kind;
+  const value = t ? t.discountValue : c.value;
+  const cap = t ? t.capPaise : c.capPaise;
+  let off = kind === "percent" ? Math.round((x.pricePaise * value) / 100) : value;
+  if (kind === "percent" && cap) off = Math.min(off, cap);
   off = Math.min(off, x.pricePaise);
   const final = x.pricePaise - off;
   // A paid order must still be at least ₹1 (C7).
   if (final < MIN_CHARGE_PAISE) return no("below_charge", "That code can't be used on this order.");
-  return { ok: true, discountPaise: off, finalPaise: final, free: false, label: valueLabel(c) };
+  const label = t ? valueLabel({ kind: t.discountKind, value: t.discountValue, capPaise: t.capPaise, freeInterview: null }) : valueLabel(c);
+  return { ok: true, discountPaise: off, finalPaise: final, free: false, label };
 }
 
 /**

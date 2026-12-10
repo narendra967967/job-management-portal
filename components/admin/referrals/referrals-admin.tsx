@@ -12,7 +12,6 @@ import { Button } from "@/components/admin/ui/button";
 import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
-import { toast } from "@/components/admin/ui/toast";
 import { BulkBar, DateRangeFields, RowActions, RowCheckbox, SelectAllCheckbox, StatBox, TableBox, TablePagination, dateRangeError, lastDays, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
 import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, count, money, type Series } from "@/components/admin/ui/chart-blocks";
 import { AdminSalesTable, CODE_STATE_LABELS, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog, codeState, type CodeState } from "@/components/admin/referrals/referral-bits";
@@ -52,7 +51,6 @@ export function ReferralsAdmin({
 
   return (
     <div className="space-y-4">
-      <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample partners and sales. Saving comes in the backend step.</p>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap gap-2">
           {tab === "partners" && (
@@ -184,11 +182,7 @@ function PartnersTab({
   const paging = usePagination(filtered, `${query}|${status}|${owed}`);
   const selection = useRowSelection(filtered.map((p) => p.id));
   const n = (s: PartnerStatus) => String(partners.filter((p) => p.status === s).length);
-  const copyLink = () => {
-    // Real links carry a long random token (F21); the sample one opens a sample dashboard.
-    void navigator.clipboard?.writeText(`${appUrl}/influencer/r/sample-ananya`);
-    toast.success("Private link copied", "Sample link. Real links come with the backend step.");
-  };
+  void appUrl;
   const exportSelected = () =>
     downloadCsv(
       "referral-partners.csv",
@@ -289,11 +283,10 @@ function PartnersTab({
                         <Wallet /> Record payout
                       </DropdownMenuItem>
                     )}
-                    {p.linkActive && (
-                      <DropdownMenuItem onClick={copyLink}>
-                        <Copy /> Copy private link
-                      </DropdownMenuItem>
-                    )}
+                    {/* A private link is shown once when made, on the partner's page (F21). */}
+                    <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/partners/${p.id}`} />}>
+                      <Copy /> Private link…
+                    </DropdownMenuItem>
                     {p.status === "active" && (
                       <DropdownMenuItem onClick={() => onStatus(p, "paused")}>
                         <Pause /> Pause

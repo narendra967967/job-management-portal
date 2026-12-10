@@ -40,7 +40,7 @@ export default async function PrivacyPage() {
   ]);
   const contact = supportEmail || "our support address";
   return (
-    <LegalLayout title="Privacy policy" updated="November 27, 2026">
+    <LegalLayout title="Privacy policy" updated="December 10, 2026">
       <p>
         This Privacy Policy explains what information {appName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects
         when you use our job search tracker (the &ldquo;Service&rdquo;), how we use it and how we keep it
@@ -324,6 +324,11 @@ export default async function PrivacyPage() {
         <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener noreferrer">its privacy policy</a>) and our
         hosting and email providers, and only as far as needed to deliver the Service or comply with the
         law.
+      </p>
+      <p>
+        Some discount codes are referral codes that belong to people who recommend {appName}. If you pay with one,
+        the person who owns it sees your first name and the first letter of your last name, what you bought and when,
+        and what you paid. They never see your email address, phone number or anything else about your account.
       </p>
 
       <h2>Your choices and rights</h2>

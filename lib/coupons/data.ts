@@ -8,7 +8,7 @@ import "server-only";
 
 import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, user } from "@/db/schema";
+import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, referralCommissions, referralPartners, user } from "@/db/schema";
 import {
   COUPON_LIMITS,
   checkCoupon,
@@ -36,6 +36,18 @@ export const HOLD_MINUTES = 30;
 
 /** Referral codes share the coupons table (docs/referrals/spec.md F7) but have their own screens and rules. */
 const NOT_REFERRAL = ne(coupons.kind, "referral");
+
+/**
+ * A referral code also needs its partner to be active, and a partner can't use
+ * their own code (matched on the signed-in account's email; referrals spec F8).
+ */
+async function referralBlock(x: Exec, row: Row, buyerEmail: string): Promise<CouponCheck | null> {
+  if (row.kind !== "referral" || !row.partnerId) return null;
+  const [p] = await x.select({ status: referralPartners.status, email: referralPartners.email }).from(referralPartners).where(eq(referralPartners.id, row.partnerId));
+  if (!p || p.status !== "active") return { ok: false, reason: "paused", message: "That code isn't available right now." };
+  if (p.email.toLowerCase() === buyerEmail.trim().toLowerCase()) return { ok: false, reason: "not_for_you", message: "That's your own referral code, so it can't be used on your account." };
+  return null;
+}
 
 /** A use counts against the limits when it's used, or held and the hold hasn't run out. */
 const countsSql = sql`(${couponRedemptions.status} = 'used' or (${couponRedemptions.status} = 'held' and ${couponRedemptions.heldUntil} > now()))`;
@@ -66,6 +78,7 @@ export function toCoupon(r: Row, stats?: { uses: number; revenuePaise: number; d
     uses: stats?.uses ?? 0,
     revenuePaise: stats?.revenuePaise ?? 0,
     discountPaise: stats?.discountPaise ?? 0,
+    referralTerms: r.referralTerms ?? null,
   };
 }
 
@@ -103,8 +116,10 @@ export type CheckCtx = Omit<CouponContext, "user" | "usesSoFar">;
 
 /** Check a code for this buyer and purchase, without holding anything. */
 export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx): Promise<CouponCheck> {
-  const [row] = await db.select().from(coupons).where(and(eq(coupons.code, normalizeCode(code)), NOT_REFERRAL));
+  const [row] = await db.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
   const f = await facts(db, userId, row?.id ?? null);
+  const blocked = row ? await referralBlock(db, row, f.user.email) : null;
+  if (blocked) return blocked;
   return checkCoupon(row ? toCoupon(row) : null, { ...ctx, user: f.user, usesSoFar: f.usesSoFar });
 }
 
@@ -157,8 +172,10 @@ export async function holdCoupon(a: {
   // The guessing limit applies here too, so checkout can't be used to try codes (C20).
   if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
   const held: Hold = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(coupons).where(and(eq(coupons.code, normalizeCode(a.code)), NOT_REFERRAL)).for("update");
+    const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
     const f = await facts(tx, a.userId, row?.id ?? null);
+    const blocked = row ? await referralBlock(tx, row, f.user.email) : null;
+    if (blocked && !blocked.ok) return { ok: false, error: blocked.message } as const;
     const r = checkCoupon(row ? toCoupon(row) : null, { ...a.ctx, user: f.user, usesSoFar: f.usesSoFar });
     if (!r.ok) return { ok: false, error: r.message } as const;
     if (r.free || !row) return { ok: false, error: "That code is for a free AI mock interview. Use it when you book one." } as const;
@@ -215,7 +232,10 @@ export async function releaseForOrder(orderId: string): Promise<void> {
  * The order is paid: its held (or already released) use becomes a use. Runs
  * inside the payment's own transaction, so the two can't disagree.
  */
-export async function useForOrder(tx: Tx, order: { id: string; userId: string | null; totalAmount: number }): Promise<void> {
+export async function useForOrder(
+  tx: Tx,
+  order: { id: string; userId: string | null; totalAmount: number; baseAmount: number; couponId: string | null; mode: "test" | "live" },
+): Promise<void> {
   const [{ before }] = order.userId
     ? await tx
         .select({ before: sql<number>`count(*)::int` })
@@ -226,6 +246,39 @@ export async function useForOrder(tx: Tx, order: { id: string; userId: string | 
     .update(couponRedemptions)
     .set({ status: "used", usedAt: new Date(), paidPaise: order.totalAmount, firstTime: before === 0, heldUntil: null })
     .where(and(eq(couponRedemptions.paymentOrderId, order.id), inArray(couponRedemptions.status, ["held", "released"])));
+  await commissionForOrder(tx, order);
+}
+
+/**
+ * A paid order with a referral code earns its partner commission (referrals
+ * spec F10–F15): the code's percent for that target, of what was paid before
+ * GST, rounded down; pending for the partner's hold. Test payments earn
+ * nothing. Once per order (unique index), so a repeated confirm can't double it.
+ */
+async function commissionForOrder(tx: Tx, order: { id: string; baseAmount: number; couponId: string | null; mode: "test" | "live" }): Promise<void> {
+  if (!order.couponId || order.mode !== "live") return;
+  const [c] = await tx.select({ kind: coupons.kind, partnerId: coupons.partnerId, terms: coupons.referralTerms }).from(coupons).where(eq(coupons.id, order.couponId));
+  if (!c || c.kind !== "referral" || !c.partnerId || !c.terms) return;
+  const [use] = await tx.select({ id: couponRedemptions.id, target: couponRedemptions.target }).from(couponRedemptions).where(eq(couponRedemptions.paymentOrderId, order.id));
+  if (!use) return;
+  const t = c.terms[use.target as CouponTarget];
+  const [p] = await tx.select({ holdDays: referralPartners.holdDays }).from(referralPartners).where(eq(referralPartners.id, c.partnerId));
+  if (!t || !p) return;
+  const tenths = Math.round(t.commissionPercent * 10);
+  await tx
+    .insert(referralCommissions)
+    .values({
+      partnerId: c.partnerId,
+      couponId: order.couponId,
+      redemptionId: use.id,
+      paymentOrderId: order.id,
+      target: use.target,
+      basePaise: order.baseAmount,
+      percentTenths: tenths,
+      commissionPaise: Math.floor((order.baseAmount * tenths) / 1000),
+      availableFrom: new Date(Date.now() + p.holdDays * 86_400_000),
+    })
+    .onConflictDoNothing();
 }
 
 /* ---------------- free AI interview codes (C4, C19, C23) ---------------- */
@@ -240,7 +293,7 @@ export async function claimFreeInterviewCode(
   a: { userId: string; code: string; difficulty: Difficulty; durationMin: number; pricePaise: number },
 ): Promise<{ ok: true; free: true; couponId: string; code: string; name: string; email: string } | { ok: true; free: false } | { ok: false; error: string }> {
   if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
-  const [row] = await tx.select().from(coupons).where(and(eq(coupons.code, normalizeCode(a.code)), NOT_REFERRAL)).for("update");
+  const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
   if (!row) await logWrongCode(a.userId, a.code, "ai_interviews");
   const f = await facts(tx, a.userId, row?.id ?? null);
   const r = checkCoupon(row ? toCoupon(row) : null, {

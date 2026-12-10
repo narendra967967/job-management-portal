@@ -1,8 +1,7 @@
 "use client";
 
 // Partner sign-in at /influencer (docs/referrals/spec.md F22): its own session,
-// separate from the job-seeker and admin sign-ins. Build step 1: the form only;
-// it opens the sample dashboard. The real sign-in comes in the wiring step.
+// separate from the job-seeker and admin sign-ins (lib/auth-partner.ts).
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { partnerSignInEmail } from "@/lib/auth-partner-client";
 
 export function PartnerSignIn() {
   const router = useRouter();
@@ -18,13 +18,19 @@ export function PartnerSignIn() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Enter the email we invited you with.");
     if (!password) return setError("Enter your password.");
     setError("");
     setBusy(true);
-    router.push("/influencer/dashboard");
+    const { error: err } = await partnerSignInEmail(email.trim().toLowerCase(), password);
+    if (err) {
+      setBusy(false);
+      return setError(err.status === 429 ? "Too many tries. Wait a minute, then try again." : "That email and password don't match.");
+    }
+    router.replace("/influencer/dashboard");
+    router.refresh();
   };
 
   return (
@@ -46,9 +52,7 @@ export function PartnerSignIn() {
         {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
         Sign in
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        Forgot your password, or never set one? Ask the person who invited you to send a new sign-in email.
-      </p>
+      <p className="text-center text-xs text-muted-foreground">Forgot your password, or never set one? Ask us to send you a new sign-in email.</p>
     </form>
   );
 }

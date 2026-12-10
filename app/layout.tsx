@@ -3,6 +3,7 @@ import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getAppName, getBranding, getTagline } from "@/lib/branding";
 import { isIndexable, siteUrl } from "@/lib/site-url";
+import { CouponLinkCatcher } from "@/components/coupons/code-box";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -50,6 +51,8 @@ export default function RootLayout({
         className={`${geistMono.variable} antialiased`}
         suppressHydrationWarning
       >
+        {/* A ?code= link (coupons C17, referral links F26) is remembered from any page for this visit. */}
+        <CouponLinkCatcher />
         {children}
       </body>
     </html>

@@ -76,7 +76,7 @@ CREATE TABLE "referral_partners" (
 	"links" text[] DEFAULT '{}'::text[] NOT NULL,
 	"note" text DEFAULT '' NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
-	"hold_days" integer NOT NULL,
+	"hold_days" integer DEFAULT 7 NOT NULL,
 	"link_token_hash" text,
 	"link_active" boolean DEFAULT true NOT NULL,
 	"link_expires_at" timestamp with time zone,

@@ -10,7 +10,7 @@
 
 import { z } from "zod";
 
-export type EmailTemplateGroup = "Sign-in" | "Confirmation codes" | "Account" | "Plans and payments" | "Mock interviews" | "Leads" | "Support" | "System";
+export type EmailTemplateGroup = "Sign-in" | "Confirmation codes" | "Account" | "Plans and payments" | "Mock interviews" | "Leads" | "Referrals" | "Support" | "System";
 
 export const EMAIL_TEMPLATE_GROUPS: EmailTemplateGroup[] = [
   "Sign-in",
@@ -19,6 +19,7 @@ export const EMAIL_TEMPLATE_GROUPS: EmailTemplateGroup[] = [
   "Plans and payments",
   "Mock interviews",
   "Leads",
+  "Referrals",
   "Support",
   "System",
 ];
@@ -71,7 +72,10 @@ export type EmailTemplateKey =
   | "ticket_resolved"
   | "reactivation_request"
   | "ai_backup_used"
-  | "ai_keys_failing";
+  | "ai_keys_failing"
+  | "partner_invite"
+  | "partner_payout"
+  | "partner_statement";
 
 export interface EmailTemplateDef {
   key: EmailTemplateKey;
@@ -597,6 +601,78 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         "<p>This keeps your workspace tidy, and there's nothing you need to do.</p>",
       buttonLabel: null,
       footerNote: "",
+    },
+  },
+
+  /* ---------------- Referrals (docs/referrals/spec.md F19, F22, F26) ---------------- */
+  {
+    key: "partner_invite",
+    group: "Referrals",
+    name: "Partner: set your password",
+    trigger: "An admin sends a referral partner their sign-in email",
+    recipient: "user",
+    placeholders: [APP, NAME, EMAIL],
+    defaults: {
+      subject: "Your {{app_name}} partner dashboard: set your password",
+      heading: "Set up your partner sign-in",
+      bodyHtml: p(
+        "Hi {{user_name}}, here's your sign-in for the {{app_name}} partner dashboard, where you can see your codes, every sale made with them, your commission and your payouts.",
+        "Your login ID is {{user_email}}. Set a password below, then sign in at any time.",
+        "This link works for 24 hours. If it runs out, ask us for a new one.",
+      ),
+      buttonLabel: "Set your password",
+      footerNote: "Weren't expecting this? Don't use the link, and let us know.",
+    },
+  },
+  {
+    key: "partner_payout",
+    group: "Referrals",
+    name: "Partner: payout sent",
+    trigger: "An admin records a payout to a referral partner",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "amount", label: "The amount paid", sample: "₹4,500" },
+      { key: "paid_on", label: "The day it was paid", sample: "December 10, 2026" },
+      { key: "method", label: "How it was paid, e.g. \"UPI\"", sample: "UPI" },
+      { key: "reference", label: "The bank or UPI reference", sample: "UTR 4021 7781 1123" },
+    ],
+    defaults: {
+      subject: "We've paid you {{amount}}",
+      heading: "Your commission is on its way",
+      bodyHtml: p(
+        "Hi {{user_name}}, we paid you {{amount}} by {{method}} on {{paid_on}}. The reference is {{reference}}, in case your bank asks.",
+        "It can take a day or two to show up in your account. The payout and the sales it covers are on your partner dashboard.",
+      ),
+      buttonLabel: "Open your dashboard",
+      footerNote: "Tax deducted at source, if any, is handled separately.",
+    },
+  },
+  {
+    key: "partner_statement",
+    group: "Referrals",
+    name: "Partner: monthly statement",
+    trigger: "Early each month, to partners who earned commission the month before",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "month", label: "The month, e.g. \"November 2026\"", sample: "November 2026" },
+      { key: "sales", label: "Sales made with their codes that month", sample: "14" },
+      { key: "earned", label: "Commission earned that month", sample: "₹3,280" },
+      { key: "available", label: "What they can be paid now", sample: "₹2,150" },
+      { key: "pending", label: "Commission still in its hold", sample: "₹1,130" },
+    ],
+    defaults: {
+      subject: "Your {{month}} statement: {{earned}} earned",
+      heading: "Your {{month}} at a glance",
+      bodyHtml: p(
+        "Hi {{user_name}}, your codes made {{sales}} sales in {{month}}, which earned you {{earned}} in commission.",
+        "Right now {{available}} is ready to be paid out, and {{pending}} is still in its hold period.",
+      ),
+      buttonLabel: "See every sale",
+      footerNote: "You get this email only in months your codes earn something.",
     },
   },
 

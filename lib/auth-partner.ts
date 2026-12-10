@@ -1,0 +1,83 @@
+// Separate Better Auth instance for referral PARTNERS (docs/referrals/spec.md
+// F22): sign-in at /influencer, its own API path (/api/partner-auth), cookie
+// prefix and TABLES (referral_partners + partner_session/account/verification).
+// Nothing here can sign in a job seeker or an admin, and a partner can't sign
+// in to the job-seeker app or the admin panel: those use the "user" table.
+//
+// No self sign-up: admin adds partners and sends them a set-password email.
+//
+// No "server-only" import: the Better Auth CLI loads the auth config files.
+
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { partnerAccount, partnerSession, partnerVerification, referralPartners } from "@/db/schema";
+import { sendTemplateEmail } from "@/lib/email-templates";
+import { greetingName } from "@/lib/email-templates-model";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { getSessionLengthSeconds } from "@/lib/session-length";
+
+const SESSION_SECONDS = await getSessionLengthSeconds();
+
+export const authPartner = betterAuth({
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  basePath: "/api/partner-auth",
+  advanced: {
+    cookiePrefix: "jmp-partner",
+    // Rate-limit by Nginx's X-Real-IP only (see lib/auth.ts).
+    ipAddress: { ipAddressHeaders: ["x-real-ip"] },
+  },
+  // Production only: 5 sign-in attempts per minute per IP (see lib/auth.ts).
+  rateLimit: {
+    customRules: { "/sign-in/email": { window: 60, max: 5 } },
+  },
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { user: referralPartners, session: partnerSession, account: partnerAccount, verification: partnerVerification },
+  }),
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    minPasswordLength: 8,
+    // The invite link lasts a day (a busy partner may open it later).
+    resetPasswordTokenExpiresIn: 24 * 60 * 60,
+    // Admin's "Send sign-in invite" (and "Send a new sign-in email"): the link to
+    // /influencer/set-password. Wording: admin Email templates ("Partner: set your password").
+    sendResetPassword: async ({ user: who, url }) => {
+      await sendTemplateEmail("partner_invite", {
+        to: who.email,
+        values: { user_name: greetingName(who.name), user_email: who.email },
+        buttonUrl: url,
+      });
+      if (process.env.NODE_ENV !== "production" && /\.(test|localhost|example|invalid)$/i.test(who.email)) {
+        console.info(`[partner-invite] dev only: set-password link for ${who.email}: ${url}`);
+      }
+    },
+    // Setting a password through the emailed link proves they own the address.
+    onPasswordReset: async ({ user: who }) => {
+      if (!who.emailVerified) await db.update(referralPartners).set({ emailVerified: true }).where(eq(referralPartners.id, who.id));
+    },
+    password: {
+      hash: hashPassword,
+      verify: ({ hash, password }) => verifyPassword(hash, password),
+    },
+  },
+  session: {
+    expiresIn: SESSION_SECONDS,
+    updateAge: SESSION_SECONDS,
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (s) => {
+          await db.update(referralPartners).set({ lastSignInAt: new Date() }).where(eq(referralPartners.id, s.userId));
+        },
+      },
+    },
+  },
+  // Must be the last plugin so Server Actions can set auth cookies.
+  plugins: [nextCookies()],
+});
