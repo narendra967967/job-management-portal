@@ -30,6 +30,7 @@ import {
   MessageSquareQuote,
   ChevronDown,
   ChartColumn,
+  Library,
   LogOut,
   Bot,
   SlidersHorizontal,
@@ -65,6 +66,17 @@ interface Group {
 
 const SETTINGS_HREF = "/jmp-admin/settings";
 
+// Content admins maintain and the app reuses: guides and email wording. In the
+// bottom section, above Settings (owner, December 10, 2026).
+const MASTERS: Item = {
+  label: "Masters",
+  icon: Library,
+  children: [
+    { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
+    { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
+  ],
+};
+
 interface Admin {
   name: string;
   email: string;
@@ -72,7 +84,7 @@ interface Admin {
 
 // Dashboard stands on its own at the top; everything else sits in a group.
 // Group order (owner, December 10, 2026): Mock interviews, Customers, Sales,
-// Engagement, Masters, then Monitoring.
+// Engagement, then Monitoring; Masters sits in the bottom section above Settings.
 // Labels are sentence case, like the user-side menu.
 const DASHBOARD: Item = { href: "/jmp-admin/dashboard", label: "Dashboard", icon: LayoutDashboard };
 
@@ -126,14 +138,6 @@ const GROUPS: Group[] = [
           { href: "/jmp-admin/referrals/analytics", label: "Analytics", icon: ChartColumn },
         ],
       },
-    ],
-  },
-  {
-    // Content admins maintain and the app reuses: guides and email wording (owner, December 10, 2026).
-    label: "Masters",
-    items: [
-      { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
-      { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
     ],
   },
   {
@@ -309,6 +313,7 @@ function UserFooter({ pathname, admin, onLogout }: { pathname: string; admin: Ad
         <BookOpen className="size-4 shrink-0" aria-hidden />
         Knowledge base
       </Link>
+      <ItemRow item={MASTERS} pathname={pathname} />
       <Link
         href={SETTINGS_HREF}
         onClick={() => freshNavigation(SETTINGS_HREF)}
@@ -378,6 +383,7 @@ export function AdminShell({
     // Fold-out pages are named with their parent in the one-row phone bar ("Referrals: Codes").
     ...GROUPS.flatMap((g) => g.items.flatMap((it) => (it.children ? it.children.map((c) => ({ ...c, label: `${it.label}: ${c.label}` })) : [it]))).filter((i) => i.href && !i.soon),
     { href: KB_HREF, label: "Knowledge base", icon: BookOpen },
+    ...MASTERS.children!,
     { href: SETTINGS_HREF, label: "Settings", icon: Settings },
   ];
 
