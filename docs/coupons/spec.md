@@ -1,6 +1,6 @@
 # Coupons and discounts: spec
 
-Status: **built, December 10, 2026.** Steps 1–4 done: screens, data (migration 0086), server wiring, checks (scripts/security/coupons-checks.mts, in the release check), the knowledge base article and the Account guide section.
+Status: **built, December 10, 2026.** Steps 1–4 done: screens, data (migration 0086), server wiring, checks (scripts/security/coupons-checks.mts, in the release check), the knowledge base article and the Account guide section. Decisions marked *owner*
 were made by the owner on December 9, 2026 (or November 29 for the free-interview idea); the rest are
 recommendations in this spec. Section 5 lists what's still open. The rules in `CLAUDE.md` win over this.
 
