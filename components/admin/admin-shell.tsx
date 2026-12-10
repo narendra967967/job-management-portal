@@ -29,6 +29,7 @@ import {
   LifeBuoy,
   MessageSquareQuote,
   ChevronDown,
+  ChartColumn,
   LogOut,
   Bot,
   SlidersHorizontal,
@@ -51,7 +52,12 @@ interface Item {
   label: string;
   icon: LucideIcon;
   soon?: boolean;
+  /** A third level: the item folds out to these pages (e.g. Referrals). */
+  children?: Item[];
 }
+
+/** An item and its fold-out pages, flattened (for "is this page in the group" and the phone bar). */
+const withChildren = (items: Item[]): Item[] => items.flatMap((it) => (it.children ? it.children : [it]));
 interface Group {
   label: string;
   items: Item[];
@@ -96,7 +102,17 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
       { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
       { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
-      { href: "/jmp-admin/referrals", label: "Referrals", icon: Gift },
+      {
+        label: "Referrals",
+        icon: Gift,
+        // Each part of referrals is its own page (owner, December 10, 2026).
+        children: [
+          { href: "/jmp-admin/referrals/partners", label: "Partners", icon: Users },
+          { href: "/jmp-admin/referrals/codes", label: "Codes", icon: Ticket },
+          { href: "/jmp-admin/referrals/payouts", label: "Payouts", icon: Wallet },
+          { href: "/jmp-admin/referrals/analytics", label: "Analytics", icon: ChartColumn },
+        ],
+      },
     ],
   },
   {
@@ -148,7 +164,10 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/mock-interviews/packages": "AI interview packages",
   "/jmp-admin/package-purchases": "AI interview package sales",
   "/jmp-admin/coupons": "Coupons & discounts",
-  "/jmp-admin/referrals": "Referrals",
+  "/jmp-admin/referrals/partners": "Referral partners",
+  "/jmp-admin/referrals/codes": "Referral codes",
+  "/jmp-admin/referrals/payouts": "Referral payouts",
+  "/jmp-admin/referrals/analytics": "Referral analytics",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";
@@ -171,8 +190,43 @@ function Brand() {
   );
 }
 
+/** An item that folds out to its own pages (third level). Open while one of them is showing, or when tapped. */
+function FoldRow({ item, pathname }: { item: Item; pathname: string }) {
+  const Icon = item.icon;
+  const inside = (item.children ?? []).some((c) => isActive(pathname, c.href));
+  const [open, setOpen] = useState(inside);
+  useEffect(() => {
+    if (inside) setOpen(true);
+  }, [inside]);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+          inside ? "text-white" : "text-slate-300 hover:bg-slate-800/60 hover:text-white",
+        )}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        {item.label}
+        <ChevronDown className={cn("ml-auto size-3.5 transition-transform", !open && "-rotate-90")} aria-hidden />
+      </button>
+      {open && (
+        <div className="mt-0.5 ml-5 space-y-0.5 border-l border-slate-800 pl-2">
+          {item.children!.map((c) => (
+            <ItemRow key={c.label} item={c} pathname={pathname} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ItemRow({ item, pathname }: { item: Item; pathname: string }) {
   const Icon = item.icon;
+  if (item.children) return <FoldRow item={item} pathname={pathname} />;
   if (item.soon || !item.href) {
     return (
       <span className="flex cursor-default items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-500">
@@ -294,7 +348,7 @@ export function AdminShell({
       ? "Edit guide"
       : pathname.startsWith(KB_HREF)
         ? "Knowledge base"
-        : pathname.startsWith("/jmp-admin/referrals/")
+        : pathname.startsWith("/jmp-admin/referrals/partners/")
           ? "Referral partner"
           : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
           ? "AI interview package"
@@ -306,14 +360,15 @@ export function AdminShell({
 
   // Accordion: one group open at a time. The group holding the active page opens
   // on load and whenever navigation moves into it; opening another closes the rest.
-  const activeGroup = GROUPS.find((g) => g.items.some((it) => isActive(pathname, it.href)))?.label ?? null;
+  const activeGroup = GROUPS.find((g) => withChildren(g.items).some((it) => isActive(pathname, it.href)))?.label ?? null;
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
   useEffect(() => {
     setOpenGroup(activeGroup);
   }, [activeGroup]);
   const mobileLinks: Item[] = [
     DASHBOARD,
-    ...GROUPS.flatMap((g) => g.items).filter((i) => i.href && !i.soon),
+    // Fold-out pages are named with their parent in the one-row phone bar ("Referrals: Codes").
+    ...GROUPS.flatMap((g) => g.items.flatMap((it) => (it.children ? it.children.map((c) => ({ ...c, label: `${it.label}: ${c.label}` })) : [it]))).filter((i) => i.href && !i.soon),
     { href: KB_HREF, label: "Knowledge base", icon: BookOpen },
     { href: SETTINGS_HREF, label: "Settings", icon: Settings },
   ];

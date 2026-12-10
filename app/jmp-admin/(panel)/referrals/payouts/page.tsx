@@ -1,0 +1,10 @@
+import { ReferralsAdmin } from "@/components/admin/referrals/referrals-admin";
+import { loadReferralAdmin } from "@/lib/referrals/admin-page";
+
+// Engagement → Referrals → Payouts (docs/referrals/spec.md F27).
+export const dynamic = "force-dynamic";
+
+export default async function AdminReferralsPayoutsPage() {
+  const d = await loadReferralAdmin();
+  return <ReferralsAdmin view="payouts" initial={d.initial} plans={d.plans} couponCodes={d.couponCodes} defaultHoldDays={d.defaultHoldDays} appUrl={d.appUrl} />;
+}

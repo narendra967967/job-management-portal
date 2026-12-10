@@ -1,7 +1,8 @@
 "use client";
 
-// Admin → Sales → Referrals (docs/referrals/spec.md F27–F31): Partners, Codes,
-// Payouts and Analytics. Build step 1: sample data, changes kept in the browser.
+// Admin → Engagement → Referrals (docs/referrals/spec.md F27–F31): Partners,
+// Codes, Payouts and Analytics, each its own page under the Referrals menu.
+// Build step 1: sample data, changes kept in the browser.
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -18,26 +19,20 @@ import { AdminSalesTable, CodesTable, PartnerModal, PayoutDialog, ReverseDialog 
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
 import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
-import { pick, useInitialQuery } from "@/lib/admin/url-filters";
 import { useMounted } from "@/lib/use-mounted";
-import { cn } from "@/lib/utils";
 
-type Tab = "partners" | "codes" | "payouts" | "analytics";
-const TABS: [Tab, string][] = [
-  ["partners", "Partners"],
-  ["codes", "Codes"],
-  ["payouts", "Payouts"],
-  ["analytics", "Analytics"],
-];
+export type ReferralView = "partners" | "codes" | "payouts" | "analytics";
 const STATUS_BADGE: Record<PartnerStatus, "success" | "neutral" | "warning"> = { active: "success", paused: "warning", ended: "neutral" };
 
 export function ReferralsAdmin({
+  view: tab,
   initial,
   plans,
   couponCodes,
   defaultHoldDays,
   appUrl,
 }: {
+  view: ReferralView;
   initial: ReferralData;
   plans: { id: string; name: string }[];
   /** Coupon names, so a referral code can't take one (F7). */
@@ -45,8 +40,6 @@ export function ReferralsAdmin({
   defaultHoldDays: number;
   appUrl: string;
 }) {
-  const sp = useInitialQuery();
-  const [tab, setTab] = useState<Tab>(() => pick(sp.get("tab"), ["partners", "codes", "payouts", "analytics"] as const, "partners"));
   const store = useReferralStore(initial, couponCodes);
   const { partners, codes, sales, payouts } = store.data;
   const [editPartner, setEditPartner] = useState<{ partner: Partner | null } | null>(null);
@@ -58,21 +51,7 @@ export function ReferralsAdmin({
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample partners and sales. Saving comes in the backend step.</p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Referrals" className="inline-flex flex-wrap rounded-xl bg-muted/70 p-1">
-          {TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={cn("min-h-11 rounded-lg px-4 text-sm font-medium sm:min-h-9", tab === id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap gap-2">
           {tab === "partners" && (
             <Button className="h-11 sm:h-9" onClick={() => setEditPartner({ partner: null })}>
@@ -231,7 +210,7 @@ function PartnersTab({
             return (
               <tr key={p.id} className="border-b border-border align-top last:border-0 hover:bg-muted/40">
                 <td className="max-w-[16rem] px-4 py-2.5">
-                  <Link href={`/jmp-admin/referrals/${p.id}`} className="font-medium hover:underline">
+                  <Link href={`/jmp-admin/referrals/partners/${p.id}`} className="font-medium hover:underline">
                     {p.name}
                   </Link>
                   <span className="block truncate text-xs text-muted-foreground">{p.email}</span>
@@ -248,7 +227,7 @@ function PartnersTab({
                 </td>
                 <td className="px-4 py-2 text-right">
                   <RowActions label={p.name}>
-                    <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/${p.id}`} />}>
+                    <DropdownMenuItem render={<Link href={`/jmp-admin/referrals/partners/${p.id}`} />}>
                       <Eye /> Open
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onEdit(p)}>
@@ -341,7 +320,7 @@ function PayoutsTab({ payouts, partners }: { payouts: ReferralData["payouts"]; p
             <tr key={p.id} className="border-b border-border last:border-0 hover:bg-muted/40">
               <td className="px-4 py-2.5 whitespace-nowrap">{mounted ? new Date(p.paidOn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""}</td>
               <td className="px-4 py-2.5">
-                <Link href={`/jmp-admin/referrals/${p.partnerId}`} className="hover:underline">
+                <Link href={`/jmp-admin/referrals/partners/${p.partnerId}`} className="hover:underline">
                   {nameOf(p.partnerId)}
                 </Link>
               </td>

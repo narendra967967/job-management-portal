@@ -1,6 +1,6 @@
 "use client";
 
-// Admin → Referrals → one partner (docs/referrals/spec.md F28): profile, wallet,
+// Admin → Referrals → Partners → one partner (docs/referrals/spec.md F28): profile, wallet,
 // the private link (copy, reissue, turn off), the sign-in invite, their codes,
 // sales and payouts. Build step 1: sample data, changes kept in the browser.
 
@@ -59,7 +59,7 @@ export function PartnerDetail({
 
   return (
     <div className="space-y-6">
-      <Link href="/jmp-admin/referrals" aria-label="Back to Referrals" title="Back to Referrals" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground sm:min-h-0">
+      <Link href="/jmp-admin/referrals/partners" aria-label="Back to partners" title="Back to partners" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground sm:min-h-0">
         <ArrowLeft className="size-4" aria-hidden /> Back
       </Link>
       <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">Sample partner. Saving comes in the backend step.</p>

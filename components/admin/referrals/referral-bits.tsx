@@ -421,7 +421,7 @@ export function AdminSalesTable({ sales, partners, showPartner, onReverse, reset
               <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(s.at) : ""}</td>
               {showPartner && (
                 <td className="px-4 py-2.5">
-                  <Link href={`/jmp-admin/referrals/${s.partnerId}`} className="hover:underline">
+                  <Link href={`/jmp-admin/referrals/partners/${s.partnerId}`} className="hover:underline">
                     {nameOf(s.partnerId)}
                   </Link>
                 </td>
@@ -531,7 +531,7 @@ export function CodesTable({
                 </td>
                 {showPartner && (
                   <td className="px-4 py-2.5">
-                    <Link href={`/jmp-admin/referrals/${c.partnerId}`} className="hover:underline">
+                    <Link href={`/jmp-admin/referrals/partners/${c.partnerId}`} className="hover:underline">
                       {nameOf(c.partnerId)}
                     </Link>
                   </td>
