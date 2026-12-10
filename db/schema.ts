@@ -36,6 +36,7 @@ import {
 
 import { user } from "./auth-schema";
 import type { SalaryInsight } from "../lib/types";
+import type { Target as ReferralTarget, TargetTerms as ReferralTargetTerms } from "../lib/referrals/model";
 import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
 import type { AiKeyTestResult } from "../lib/central-ai-model";
 import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
@@ -2506,6 +2507,11 @@ export const coupons = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }),
     minOrderPaise: integer("min_order_paise"),
     paused: boolean("paused").notNull().default(false),
+    // A referral code (kind "referral", docs/referrals/spec.md F3–F7): the partner
+    // who owns it, and each target's own discount and commission. Coupons and
+    // referral codes share this table, so their names never clash.
+    partnerId: text("partner_id").references((): AnyPgColumn => referralPartners.id, { onDelete: "restrict" }),
+    referralTerms: jsonb("referral_terms").$type<Record<ReferralTarget, ReferralTargetTerms>>(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2516,12 +2522,18 @@ export const coupons = pgTable(
   },
   (t) => [
     uniqueIndex("coupons_code_uq").on(t.code),
+    index("coupons_partner_idx").on(t.partnerId),
     index("coupons_created_idx").on(t.createdAt.desc()),
     check("coupons_code_ck", sql`${t.code} ~ '^[A-Z0-9-]{3,30}$' and length(${t.note}) <= 200`),
-    check("coupons_kind_ck", sql`${t.kind} in ('percent', 'amount', 'free_interview') and ${t.audience} in ('anyone', 'emails', 'new_users')`),
+    check("coupons_kind_ck", sql`${t.kind} in ('percent', 'amount', 'free_interview', 'referral') and ${t.audience} in ('anyone', 'emails', 'new_users')`),
+    // A referral code always has its partner and terms; a coupon never does.
+    check(
+      "coupons_referral_ck",
+      sql`(${t.kind} = 'referral' and ${t.partnerId} is not null and ${t.referralTerms} is not null and ${t.audience} <> 'emails') or (${t.kind} <> 'referral' and ${t.partnerId} is null and ${t.referralTerms} is null)`,
+    ),
     check(
       "coupons_value_ck",
-      sql`(${t.kind} = 'percent' and ${t.value} between 1 and 99) or (${t.kind} = 'amount' and ${t.value} between 100 and 10000000) or (${t.kind} = 'free_interview' and ${t.value} = 0 and ${t.freeDifficulty} is not null and ${t.freeDurationMin} is not null and ${t.freeDifficulty} in ('Easy', 'Medium', 'Hard') and ${t.freeDurationMin} between 5 and 60)`,
+      sql`(${t.kind} = 'percent' and ${t.value} between 1 and 99) or (${t.kind} = 'amount' and ${t.value} between 100 and 10000000) or (${t.kind} = 'referral' and ${t.value} = 0) or (${t.kind} = 'free_interview' and ${t.value} = 0 and ${t.freeDifficulty} is not null and ${t.freeDurationMin} is not null and ${t.freeDifficulty} in ('Easy', 'Medium', 'Hard') and ${t.freeDurationMin} between 5 and 60)`,
     ),
     check(
       "coupons_limits_ck",
@@ -2593,4 +2605,213 @@ export const couponAttempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("coupon_attempts_user_idx").on(t.userId, t.createdAt.desc()), index("coupon_attempts_created_idx").on(t.createdAt.desc())],
+);
+
+/* ---------------- referrals (docs/referrals/spec.md) ---------------- */
+
+/**
+ * A referral partner (influencer). Also the user table of the partners' own
+ * Better Auth instance (/influencer, /api/partner-auth): the first seven
+ * columns are what Better Auth needs, the rest is the profile. Kept apart from
+ * the job-seeker and admin "user" table, so a partner can sign in only at
+ * /influencer and the same email can also be a job seeker's (F22).
+ */
+export const referralPartners = pgTable(
+  "referral_partners",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    phone: text("phone").notNull().default(""),
+    // Where they promote (https:// links).
+    links: text("links").array().notNull().default(sql`'{}'::text[]`),
+    note: text("note").notNull().default(""),
+    // active | paused | ended
+    status: text("status").notNull().default("active"),
+    // Days a commission stays pending (F13), from Settings → Referrals when added.
+    holdDays: integer("hold_days").notNull(),
+    // The private dashboard link (F21): only a hash of its token is kept.
+    linkTokenHash: text("link_token_hash"),
+    linkActive: boolean("link_active").notNull().default(true),
+    linkExpiresAt: timestamp("link_expires_at", { withTimezone: true }),
+    lastLinkVisitAt: timestamp("last_link_visit_at", { withTimezone: true }),
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+    // The last month a statement email went out (YYYY-MM), so it goes once (F26).
+    statementSentFor: text("statement_sent_for"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("referral_partners_email_uq").on(t.email),
+    uniqueIndex("referral_partners_link_uq").on(t.linkTokenHash),
+    check("referral_partners_email_ck", sql`${t.email} = lower(${t.email}) and length(${t.email}) between 3 and 254`),
+    check(
+      "referral_partners_fields_ck",
+      sql`${t.status} in ('active', 'paused', 'ended') and ${t.holdDays} between 0 and 90 and length(${t.name}) between 2 and 80 and length(${t.note}) <= 300 and coalesce(array_length(${t.links}, 1), 0) <= 5`,
+    ),
+  ],
+);
+
+// The partners' Better Auth session / account / verification tables (same
+// shape as the main ones in auth-schema.ts, but for referral_partners).
+export const partnerSession = pgTable(
+  "partner_session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .$onUpdate(() => new Date())
+      .notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => referralPartners.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("partner_session_user_idx").on(t.userId)],
+);
+
+export const partnerAccount = pgTable(
+  "partner_account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => referralPartners.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [index("partner_account_user_idx").on(t.userId)],
+);
+
+export const partnerVerification = pgTable(
+  "partner_verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [index("partner_verification_identifier_idx").on(t.identifier)],
+);
+
+/**
+ * Commission on one sale made with a referral code (F10–F15), made in the
+ * payment's own transaction. Pending until available_from, then available;
+ * "paid" is worked out from payouts (oldest first). Money records: never
+ * deleted; a reversal is recorded on the row.
+ */
+export const referralCommissions = pgTable(
+  "referral_commissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => referralPartners.id, { onDelete: "restrict" }),
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => coupons.id, { onDelete: "restrict" }),
+    redemptionId: uuid("redemption_id")
+      .notNull()
+      .references(() => couponRedemptions.id, { onDelete: "restrict" }),
+    paymentOrderId: uuid("payment_order_id")
+      .notNull()
+      .references(() => paymentOrders.id, { onDelete: "restrict" }),
+    // plans | ai_interviews | packages
+    target: text("target").notNull(),
+    // What the buyer paid after the discount, before GST (the order's taxable value).
+    basePaise: integer("base_paise").notNull(),
+    // The percent × 10 (12.5% = 125), as set on the code at the time.
+    percentTenths: integer("percent_tenths").notNull(),
+    commissionPaise: integer("commission_paise").notNull(),
+    availableFrom: timestamp("available_from", { withTimezone: true }).notNull(),
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reversedBy: text("reversed_by").references(() => user.id, { onDelete: "set null" }),
+    reversedReason: text("reversed_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("referral_commissions_redemption_uq").on(t.redemptionId),
+    uniqueIndex("referral_commissions_order_uq").on(t.paymentOrderId),
+    index("referral_commissions_partner_idx").on(t.partnerId, t.createdAt.desc()),
+    index("referral_commissions_created_idx").on(t.createdAt.desc()),
+    check("referral_commissions_target_ck", sql`${t.target} in ('plans', 'ai_interviews', 'packages')`),
+    check(
+      "referral_commissions_money_ck",
+      sql`${t.basePaise} >= 0 and ${t.percentTenths} between 0 and 500 and ${t.commissionPaise} >= 0 and ${t.commissionPaise} <= ${t.basePaise}`,
+    ),
+    check(
+      "referral_commissions_reversal_ck",
+      sql`(${t.reversedAt} is null and ${t.reversedReason} is null) or (${t.reversedAt} is not null and length(${t.reversedReason}) between 10 and 300)`,
+    ),
+  ],
+);
+
+/** A payout made outside the app and recorded by admin (F18). Never deleted. */
+export const referralPayouts = pgTable(
+  "referral_payouts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerId: text("partner_id")
+      .notNull()
+      .references(() => referralPartners.id, { onDelete: "restrict" }),
+    amountPaise: integer("amount_paise").notNull(),
+    paidOn: timestamp("paid_on", { withTimezone: true }).notNull(),
+    // bank | upi | other
+    method: text("method").notNull(),
+    reference: text("reference").notNull(),
+    note: text("note").notNull().default(""),
+    recordedBy: text("recorded_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("referral_payouts_partner_idx").on(t.partnerId, t.paidOn.desc()),
+    index("referral_payouts_paid_idx").on(t.paidOn.desc()),
+    check(
+      "referral_payouts_ck",
+      sql`${t.amountPaise} > 0 and ${t.method} in ('bank', 'upi', 'other') and length(${t.reference}) between 4 and 60 and length(${t.note}) <= 300`,
+    ),
+  ],
+);
+
+/** Settings → Referrals (F30): one row. */
+export const referralConfig = pgTable(
+  "referral_config",
+  {
+    id: text("id").primaryKey().default("app"),
+    defaultHoldDays: integer("default_hold_days").notNull().default(7),
+    linkLifetimeDays: integer("link_lifetime_days").notNull().default(180),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [check("referral_config_ck", sql`${t.defaultHoldDays} between 0 and 90 and ${t.linkLifetimeDays} between 7 and 730`)],
 );

@@ -6,7 +6,7 @@ import "server-only";
 // C19), the typed-code log and guessing limit (C20, C35), and admin's lists.
 // The rules themselves are lib/coupons/model.ts checkCoupon, shared with the UI.
 
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, user } from "@/db/schema";
 import {
@@ -33,6 +33,9 @@ type Row = typeof coupons.$inferSelect;
 
 /** How long a use is held while the buyer is in checkout (C14). */
 export const HOLD_MINUTES = 30;
+
+/** Referral codes share the coupons table (docs/referrals/spec.md F7) but have their own screens and rules. */
+const NOT_REFERRAL = ne(coupons.kind, "referral");
 
 /** A use counts against the limits when it's used, or held and the hold hasn't run out. */
 const countsSql = sql`(${couponRedemptions.status} = 'used' or (${couponRedemptions.status} = 'held' and ${couponRedemptions.heldUntil} > now()))`;
@@ -100,7 +103,7 @@ export type CheckCtx = Omit<CouponContext, "user" | "usesSoFar">;
 
 /** Check a code for this buyer and purchase, without holding anything. */
 export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx): Promise<CouponCheck> {
-  const [row] = await db.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
+  const [row] = await db.select().from(coupons).where(and(eq(coupons.code, normalizeCode(code)), NOT_REFERRAL));
   const f = await facts(db, userId, row?.id ?? null);
   return checkCoupon(row ? toCoupon(row) : null, { ...ctx, user: f.user, usesSoFar: f.usesSoFar });
 }
@@ -154,7 +157,7 @@ export async function holdCoupon(a: {
   // The guessing limit applies here too, so checkout can't be used to try codes (C20).
   if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
   const held: Hold = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
+    const [row] = await tx.select().from(coupons).where(and(eq(coupons.code, normalizeCode(a.code)), NOT_REFERRAL)).for("update");
     const f = await facts(tx, a.userId, row?.id ?? null);
     const r = checkCoupon(row ? toCoupon(row) : null, { ...a.ctx, user: f.user, usesSoFar: f.usesSoFar });
     if (!r.ok) return { ok: false, error: r.message } as const;
@@ -237,7 +240,7 @@ export async function claimFreeInterviewCode(
   a: { userId: string; code: string; difficulty: Difficulty; durationMin: number; pricePaise: number },
 ): Promise<{ ok: true; free: true; couponId: string; code: string; name: string; email: string } | { ok: true; free: false } | { ok: false; error: string }> {
   if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
-  const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
+  const [row] = await tx.select().from(coupons).where(and(eq(coupons.code, normalizeCode(a.code)), NOT_REFERRAL)).for("update");
   if (!row) await logWrongCode(a.userId, a.code, "ai_interviews");
   const f = await facts(tx, a.userId, row?.id ?? null);
   const r = checkCoupon(row ? toCoupon(row) : null, {
@@ -280,7 +283,7 @@ export async function recordFreeInterviewUse(
 /** Every code with what it has brought in (used uses only). */
 export async function listCouponsForAdmin(): Promise<Coupon[]> {
   const [rows, stats] = await Promise.all([
-    db.select().from(coupons).orderBy(desc(coupons.createdAt)),
+    db.select().from(coupons).where(NOT_REFERRAL).orderBy(desc(coupons.createdAt)),
     db
       .select({
         couponId: couponRedemptions.couponId,
@@ -311,7 +314,7 @@ export async function listCouponUses(from: Date, to: Date, cap = 5000): Promise<
     .from(couponRedemptions)
     .innerJoin(coupons, eq(coupons.id, couponRedemptions.couponId))
     .leftJoin(invoices, eq(invoices.orderId, couponRedemptions.paymentOrderId))
-    .where(and(gte(couponRedemptions.createdAt, from), lte(couponRedemptions.createdAt, to)))
+    .where(and(gte(couponRedemptions.createdAt, from), lte(couponRedemptions.createdAt, to), NOT_REFERRAL))
     .orderBy(desc(couponRedemptions.createdAt))
     .limit(cap + 1);
   const now = Date.now();

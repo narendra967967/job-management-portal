@@ -5,7 +5,7 @@
 // field rules as the modal (couponErrors). What a code takes off is locked once
 // it has been used or is held in a checkout (it's on orders and invoices).
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { coupons } from "@/db/schema";
@@ -62,7 +62,7 @@ export async function saveCouponAction(raw: unknown): Promise<SaveCouponResult> 
   try {
     return await db.transaction(async (tx) => {
       const [saved] = v.id ? await tx.select().from(coupons).where(eq(coupons.id, v.id)).for("update") : [];
-      if (v.id && !saved) return { ok: false, error: "That code no longer exists. Reload the page." } as const;
+      if ((v.id && !saved) || saved?.kind === "referral") return { ok: false, error: "That code no longer exists. Reload the page." } as const;
       const others = await tx
         .select({ code: coupons.code })
         .from(coupons)
@@ -135,7 +135,7 @@ export async function setCouponsPausedAction(raw: unknown, paused: unknown): Pro
   const p = ids.safeParse(raw);
   const b = z.boolean().safeParse(paused);
   if (!p.success || !b.success) return { ok: false, error: "Nothing to change." };
-  await db.update(coupons).set({ paused: b.data }).where(inArray(coupons.id, p.data));
+  await db.update(coupons).set({ paused: b.data }).where(and(inArray(coupons.id, p.data), ne(coupons.kind, "referral")));
   return { ok: true };
 }
 
@@ -149,7 +149,7 @@ export async function endCouponNowAction(raw: unknown): Promise<{ ok: boolean; e
   await db
     .update(coupons)
     .set({ endsAt: now, startsAt: sql`case when ${coupons.startsAt} > ${now} then null else ${coupons.startsAt} end` })
-    .where(and(eq(coupons.id, p.data), sql`(${coupons.endsAt} is null or ${coupons.endsAt} > ${now})`));
+    .where(and(eq(coupons.id, p.data), ne(coupons.kind, "referral"), sql`(${coupons.endsAt} is null or ${coupons.endsAt} > ${now})`));
   return { ok: true };
 }
 
