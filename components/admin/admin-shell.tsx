@@ -71,10 +71,25 @@ interface Admin {
 }
 
 // Dashboard stands on its own at the top; everything else sits in a group.
+// Group order (owner, December 10, 2026): Mock interviews, Customers, Sales,
+// Engagement, Masters, then Monitoring.
 // Labels are sentence case, like the user-side menu.
 const DASHBOARD: Item = { href: "/jmp-admin/dashboard", label: "Dashboard", icon: LayoutDashboard };
 
 const GROUPS: Group[] = [
+  {
+    // The Interview Preparation module (docs/interview-prep). R1.3: the AI pages
+    // run on sample data, so production shows them as "soon" until R1.4.
+    label: "Mock interviews",
+    items: [
+      { href: "/jmp-admin/mock-interviews/ai", label: "AI interview sessions", icon: Bot },
+      { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package },
+      { href: "/jmp-admin/mock-interviews/settings", label: "Interview settings", icon: SlidersHorizontal },
+      { label: "Expert interviewers", icon: UserRound, soon: true },
+      { label: "Expert bookings", icon: CalendarCheck, soon: true },
+      { label: "Expert payouts", icon: Wallet, soon: true },
+    ],
+  },
   {
     label: "Customers",
     items: [
@@ -119,19 +134,6 @@ const GROUPS: Group[] = [
     items: [
       { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
       { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
-    ],
-  },
-  {
-    // The Interview Preparation module (docs/interview-prep). R1.3: the AI pages
-    // run on sample data, so production shows them as "soon" until R1.4.
-    label: "Mock interviews",
-    items: [
-      { href: "/jmp-admin/mock-interviews/ai", label: "AI interview sessions", icon: Bot },
-      { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package },
-      { href: "/jmp-admin/mock-interviews/settings", label: "Interview settings", icon: SlidersHorizontal },
-      { label: "Expert interviewers", icon: UserRound, soon: true },
-      { label: "Expert bookings", icon: CalendarCheck, soon: true },
-      { label: "Expert payouts", icon: Wallet, soon: true },
     ],
   },
   {
