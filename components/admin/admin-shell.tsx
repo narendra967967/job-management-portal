@@ -96,12 +96,10 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    // Everything sent or shown to users.
+    // Reaching people: notices to users, and partners who promote us (owner, December 10, 2026).
     label: "Engagement",
     items: [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
-      { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
-      { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
       {
         label: "Referrals",
         icon: Gift,
@@ -113,6 +111,14 @@ const GROUPS: Group[] = [
           { href: "/jmp-admin/referrals/analytics", label: "Analytics", icon: ChartColumn },
         ],
       },
+    ],
+  },
+  {
+    // Content admins maintain and the app reuses: guides and email wording (owner, December 10, 2026).
+    label: "Masters",
+    items: [
+      { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
+      { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
     ],
   },
   {
