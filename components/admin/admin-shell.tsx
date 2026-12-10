@@ -22,7 +22,6 @@ import {
   Tag,
   CreditCard,
   Ticket,
-  Handshake,
   Megaphone,
   Gift,
   ScrollText,
@@ -88,7 +87,6 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck },
       { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { href: "/jmp-admin/coupons", label: "Coupons & discounts", icon: Ticket },
-      { href: "/jmp-admin/referrals", label: "Referrals", icon: Handshake },
     ],
   },
   {
@@ -98,7 +96,7 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
       { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
       { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
-      { label: "Referrals", icon: Gift, soon: true },
+      { href: "/jmp-admin/referrals", label: "Referrals", icon: Gift },
     ],
   },
   {
