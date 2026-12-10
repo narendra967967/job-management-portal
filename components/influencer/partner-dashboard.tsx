@@ -31,6 +31,7 @@ import { csvRupees, downloadCsv } from "@/lib/csv";
 import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, money, type Series } from "@/components/admin/ui/chart-blocks";
 import {
   COMMISSION_STATUS_LABELS,
+  earns,
   PAYOUT_METHOD_LABELS,
   TARGETS,
   TARGET_LABELS,
@@ -52,6 +53,7 @@ const STATUS_TONE: Record<CommissionStatus, string> = {
   available: "bg-primary/10 text-primary",
   paid: "bg-emerald-50 text-emerald-800",
   reversed: "bg-muted text-muted-foreground line-through",
+  test: "bg-muted text-muted-foreground",
 };
 const TARGET_COLOR: Record<Target, string> = { plans: BLUE, packages: ORANGE, ai_interviews: AQUA };
 
@@ -151,7 +153,7 @@ export function PartnerDashboard({
         <h2 className="text-base font-semibold">Your codes</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {codes.map((c) => {
-            const used = sales.filter((s) => s.codeId === c.id && s.status !== "reversed").length;
+            const used = sales.filter((s) => s.codeId === c.id && earns(s)).length;
             const ended = (c.endsAt && mounted && new Date(c.endsAt).getTime() <= now) || c.paused;
             return (
               <div key={c.id} className="rounded-2xl border bg-card p-4">
@@ -290,7 +292,7 @@ export function PartnerDashboard({
         <TablePagination paging={paging} />
       </section>
 
-      <PartnerCharts sales={filtered.filter((s) => s.status !== "reversed")} from={range.from} to={range.to} showCodes={codes.length > 1} />
+      <PartnerCharts sales={filtered.filter(earns)} from={range.from} to={range.to} showCodes={codes.length > 1} />
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Payouts</h2>

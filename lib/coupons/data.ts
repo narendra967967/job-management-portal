@@ -252,11 +252,11 @@ export async function useForOrder(
 /**
  * A paid order with a referral code earns its partner commission (referrals
  * spec F10–F15): the code's percent for that target, of what was paid before
- * GST, rounded down; pending for the partner's hold. Test payments earn
- * nothing. Once per order (unique index), so a repeated confirm can't double it.
+ * GST, rounded down; pending for the partner's hold. A test-mode payment is
+ * recorded too, so it shows on both sides, but it never counts as money (F15). Once per order (unique index), so a repeated confirm can't double it.
  */
 async function commissionForOrder(tx: Tx, order: { id: string; baseAmount: number; couponId: string | null; mode: "test" | "live" }): Promise<void> {
-  if (!order.couponId || order.mode !== "live") return;
+  if (!order.couponId) return;
   const [c] = await tx.select({ kind: coupons.kind, partnerId: coupons.partnerId, terms: coupons.referralTerms }).from(coupons).where(eq(coupons.id, order.couponId));
   if (!c || c.kind !== "referral" || !c.partnerId || !c.terms) return;
   const [use] = await tx.select({ id: couponRedemptions.id, target: couponRedemptions.target }).from(couponRedemptions).where(eq(couponRedemptions.paymentOrderId, order.id));

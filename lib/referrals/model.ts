@@ -6,13 +6,14 @@ import { codeError, normalizeCode, type BillingPeriod, type CouponTarget, type P
 
 export type PartnerStatus = "active" | "paused" | "ended";
 export type Target = CouponTarget;
-export type CommissionStatus = "pending" | "available" | "paid" | "reversed";
+/** "test": paid in the payment gateway's test mode. Shown, but never money owed (F15). */
+export type CommissionStatus = "pending" | "available" | "paid" | "reversed" | "test";
 export type PayoutMethod = "bank" | "upi" | "other";
 
 export const TARGETS: Target[] = ["plans", "packages", "ai_interviews"];
 export const TARGET_LABELS: Record<Target, string> = { plans: "Plans", packages: "AI interview packages", ai_interviews: "Single AI interviews" };
 export const PARTNER_STATUS_LABELS: Record<PartnerStatus, string> = { active: "Active", paused: "Paused", ended: "Ended" };
-export const COMMISSION_STATUS_LABELS: Record<CommissionStatus, string> = { pending: "Pending", available: "Available", paid: "Paid", reversed: "Reversed" };
+export const COMMISSION_STATUS_LABELS: Record<CommissionStatus, string> = { pending: "Pending", available: "Available", paid: "Paid", reversed: "Reversed", test: "Test payment" };
 export const PAYOUT_METHOD_LABELS: Record<PayoutMethod, string> = { bank: "Bank transfer", upi: "UPI", other: "Other" };
 
 export const REFERRAL_LIMITS = {
@@ -148,7 +149,7 @@ export function allocatePayouts(sales: Sale[], payouts: Payout[], now = Date.now
   const byAge = [...sales].sort((a, b) => a.at.localeCompare(b.at));
   const status = new Map<string, CommissionStatus>();
   for (const s of byAge) {
-    if (s.status === "reversed") status.set(s.id, "reversed");
+    if (s.status === "reversed" || s.status === "test") status.set(s.id, s.status);
     else if (new Date(s.availableOn).getTime() > now) status.set(s.id, "pending");
     else if (left >= s.commissionPaise) {
       left -= s.commissionPaise;
@@ -158,8 +159,11 @@ export function allocatePayouts(sales: Sale[], payouts: Payout[], now = Date.now
   return sales.map((s) => ({ ...s, status: status.get(s.id) ?? s.status }));
 }
 
+/** A sale that counts as money: not reversed, not a test payment. */
+export const earns = (s: Pick<Sale, "status">) => s.status !== "reversed" && s.status !== "test";
+
 export function balances(sales: Sale[], payouts: Payout[], now = Date.now()): Balances {
-  const live = sales.filter((s) => s.status !== "reversed");
+  const live = sales.filter(earns);
   const earned = live.reduce((n, s) => n + s.commissionPaise, 0);
   const pending = live.filter((s) => new Date(s.availableOn).getTime() > now).reduce((n, s) => n + s.commissionPaise, 0);
   const paid = payouts.reduce((n, p) => n + p.amountPaise, 0);

@@ -8,7 +8,7 @@ import "server-only";
 
 import { and, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { referralCommissions, referralPartners, referralPayouts } from "@/db/schema";
+import { paymentOrders, referralCommissions, referralPartners, referralPayouts } from "@/db/schema";
 import { formatPaise } from "@/lib/billing-model";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
@@ -35,7 +35,8 @@ export async function sendMonthlyStatements(now = new Date()): Promise<{ stateme
       earned: sql<number>`sum(${referralCommissions.commissionPaise})::int`,
     })
     .from(referralCommissions)
-    .where(and(isNull(referralCommissions.reversedAt), gte(referralCommissions.createdAt, month.start), lt(referralCommissions.createdAt, month.end)))
+    .innerJoin(paymentOrders, eq(paymentOrders.id, referralCommissions.paymentOrderId))
+    .where(and(eq(paymentOrders.mode, "live"), isNull(referralCommissions.reversedAt), gte(referralCommissions.createdAt, month.start), lt(referralCommissions.createdAt, month.end)))
     .groupBy(referralCommissions.partnerId);
   let sent = 0;
   for (const e of earners) {
@@ -53,7 +54,8 @@ export async function sendMonthlyStatements(now = new Date()): Promise<{ stateme
         pending: sql<number>`coalesce(sum(${referralCommissions.commissionPaise}) filter (where ${referralCommissions.reversedAt} is null and ${referralCommissions.availableFrom} > now()), 0)::int`,
       })
       .from(referralCommissions)
-      .where(eq(referralCommissions.partnerId, e.partnerId));
+      .innerJoin(paymentOrders, eq(paymentOrders.id, referralCommissions.paymentOrderId))
+      .where(and(eq(paymentOrders.mode, "live"), eq(referralCommissions.partnerId, e.partnerId)));
     const [paid] = await db
       .select({ paid: sql<number>`coalesce(sum(${referralPayouts.amountPaise}), 0)::int` })
       .from(referralPayouts)

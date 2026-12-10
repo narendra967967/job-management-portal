@@ -19,6 +19,7 @@ import { FieldBox, digits, money as moneyInput, toPaise } from "@/components/adm
 import { money } from "@/components/admin/ui/chart-blocks";
 import {
   COMMISSION_STATUS_LABELS,
+  earns,
   PAYOUT_METHOD_LABELS,
   REFERRAL_LIMITS,
   TARGETS,
@@ -38,7 +39,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-export const COMMISSION_BADGE: Record<CommissionStatus, "warning" | "neutral" | "success" | "danger"> = { pending: "warning", available: "neutral", paid: "success", reversed: "danger" };
+export const COMMISSION_BADGE: Record<CommissionStatus, "warning" | "neutral" | "success" | "danger"> = { pending: "warning", available: "neutral", paid: "success", reversed: "danger", test: "neutral" };
 
 /* ---------------- partner modal ---------------- */
 
@@ -565,7 +566,7 @@ export function CodesTable({
   const selection = useRowSelection(codes.map((c) => c.id));
   const nameOf = (id: string) => partners.find((p) => p.id === id)?.name ?? "";
   const stateOf = (c: ReferralCode) => (mounted ? codeState(c) : "active");
-  const used = (c: ReferralCode) => sales.filter((s) => s.codeId === c.id && s.status !== "reversed").length;
+  const used = (c: ReferralCode) => sales.filter((s) => s.codeId === c.id && earns(s)).length;
   return (
     <div className="space-y-3">
       <BulkBar selection={selection}>

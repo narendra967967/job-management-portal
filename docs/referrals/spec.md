@@ -38,7 +38,7 @@ code with an owner and a commission, so this spec only describes what's differen
 | F12 | Commission is created when the payment is confirmed, in the payment's own transaction, so a sale and its commission can never disagree. |
 | F13 | *owner* Commission starts **Pending** and becomes **Available** after a hold period, which leaves time to catch a disputed or reversed payment. The hold is **set per partner** (on the partner's profile), starting from the default in Settings → Referrals (7 days). A partner's hold applies to commission earned after it's changed. |
 | F14 | Admin can **reverse** a commission (a chargeback, a fraudulent order) with a reason of at least 10 characters while it's pending or available; a reversal is a record, nothing is deleted. |
-| F15 | A test-mode payment never creates commission. |
+| F15 | A test-mode payment never earns money. It is still recorded and shows to admin and the partner as a "Test payment" sale, but it stays out of every total, chart, payout and statement. |
 
 ### Wallet and payouts
 

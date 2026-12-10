@@ -11,7 +11,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { coupons, couponRedemptions, referralCommissions, referralConfig, referralPartners, referralPayouts } from "@/db/schema";
+import { coupons, couponRedemptions, referralCommissions, referralConfig, referralPartners, referralPayouts, paymentOrders } from "@/db/schema";
 import { requireAdmin } from "@/lib/current-user";
 import { authPartner } from "@/lib/auth-partner";
 import { sendTemplateEmail } from "@/lib/email-templates";
@@ -246,7 +246,7 @@ export async function endReferralCodeAction(rawId: unknown): Promise<Result> {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** Earned, pending and paid for a partner, worked out in SQL (F17). */
+/** Earned, pending and paid for a partner, worked out in SQL (F17). Test-mode payments never count (F15). */
 async function balance(tx: Tx, partnerId: string) {
   const [c] = await tx
     .select({
@@ -254,7 +254,8 @@ async function balance(tx: Tx, partnerId: string) {
       pending: sql<number>`coalesce(sum(${referralCommissions.commissionPaise}) filter (where ${referralCommissions.reversedAt} is null and ${referralCommissions.availableFrom} > now()), 0)::int`,
     })
     .from(referralCommissions)
-    .where(eq(referralCommissions.partnerId, partnerId));
+    .innerJoin(paymentOrders, eq(paymentOrders.id, referralCommissions.paymentOrderId))
+    .where(and(eq(referralCommissions.partnerId, partnerId), eq(paymentOrders.mode, "live")));
   const [p] = await tx
     .select({ paid: sql<number>`coalesce(sum(${referralPayouts.amountPaise}), 0)::int` })
     .from(referralPayouts)

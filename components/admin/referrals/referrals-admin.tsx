@@ -17,7 +17,7 @@ import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, count
 import { AdminSalesTable, CODE_STATE_LABELS, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog, codeState, type CodeState } from "@/components/admin/referrals/referral-bits";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
-import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type PayoutMethod, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
+import { earns, COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type PayoutMethod, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 import { csvRupees, downloadCsv } from "@/lib/csv";
@@ -469,7 +469,7 @@ function AnalyticsTab({ partners, codes, sales, onReverse }: { partners: Partner
       );
     });
   }, [sales, query, partner, code, target, status, range.from, range.to]);
-  const live = filtered.filter((s) => s.status !== "reversed");
+  const live = filtered.filter(earns);
   const sum = (xs: Sale[], k: "paidPaise" | "discountPaise" | "commissionPaise") => xs.reduce((n, s) => n + s[k], 0);
 
   return (
@@ -521,7 +521,7 @@ function AnalyticsTab({ partners, codes, sales, onReverse }: { partners: Partner
         <StatBox label="Brought in" value={money(sum(live, "paidPaise"))} active={false} onClick={() => setStatus("all")} />
         <StatBox label="Discount given" value={money(sum(live, "discountPaise"))} active={false} onClick={() => setStatus("all")} />
         <StatBox label="Commission" value={money(sum(live, "commissionPaise"))} active={false} onClick={() => setStatus("all")} />
-        <StatBox label="Reversed" value={count(filtered.length - live.length)} active={status === "reversed"} onClick={() => setStatus(status === "reversed" ? "all" : "reversed")} />
+        <StatBox label="Reversed" value={count(filtered.filter((s) => s.status === "reversed").length)} active={status === "reversed"} onClick={() => setStatus(status === "reversed" ? "all" : "reversed")} />
       </div>
       <AdminSalesTable sales={filtered} partners={partners} showPartner onReverse={onReverse} resetKey={`${query}|${partner}|${code}|${target}|${status}|${range.from}|${range.to}`} fileName={`referral-sales-${range.from}-to-${range.to}.csv`} />
       <ReferralCharts sales={live} partners={partners} from={range.from} to={range.to} />

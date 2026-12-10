@@ -119,7 +119,7 @@ async function salesFor(partnerIds: string[] | null): Promise<{ sales: Sale[]; p
     taxablePaise: c.basePaise,
     commissionPercent: c.percentTenths / 10,
     commissionPaise: c.commissionPaise,
-    status: c.reversedAt ? "reversed" : "available",
+    status: c.reversedAt ? "reversed" : o.mode === "live" ? "available" : "test",
     availableOn: c.availableFrom.toISOString(),
     reversedReason: c.reversedReason,
   }));
