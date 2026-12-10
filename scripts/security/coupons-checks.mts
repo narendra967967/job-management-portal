@@ -181,8 +181,13 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
 const testEmail = process.env.LOCAL_TEST_EMAIL ?? "";
 const [tu] = testEmail ? await q<{ id: string; name: string; email: string }>(`select id, name, email from "user" where lower(email) = lower($1)`, [testEmail]) : [];
 const [otherUser] = tu ? await q<{ id: string; email: string }>(`select id, email from "user" where id <> $1 order by created_at limit 1`, [tu.id]) : [];
+// The flows pay test orders and send receipts: only ever on a reserved test
+// address, which the app never really emails in development (lib/email.ts).
+const reservedTestAddress = /.(test|localhost|example|invalid)$/i.test(testEmail.trim());
 if (!tu) {
   console.log("SKIP  F-U  no local test user (LOCAL_TEST_EMAIL)");
+} else if (!reservedTestAddress) {
+  console.log("SKIP  F-U  LOCAL_TEST_EMAIL is a real address; these flows would email it. Point it at a .test account (e.g. ui-test@jobtiva.test).");
 } else {
   const { startPackageCheckout, confirmPackagePayment } = await import("../../lib/payments/package-orders.ts");
   const { startCheckout, markOrder } = await import("../../lib/payments/orders.ts");
@@ -237,7 +242,7 @@ if (!tu) {
       const lines = (doc?.lines ?? []).reduce((n: number, l: { taxable: number }) => n + l.taxable, 0);
       check("I1", "the invoice prints the lines before the code and a discount line", doc?.templateVersion === 2 && doc.discount?.code === "CHK-PACK20" && lines === o.taxable_before_coupon_paise && doc.discount.amount === lines - doc.totals.taxable);
       check("I1", "its taxable value and total are after the code", doc?.totals.taxable === o.base_amount && doc.totals.total === o.total_amount);
-      check("I2", "the receipt goes out through its template", skippedMail.some((s) => s.startsWith("Payment received: Coupon checks pack")));
+      check("I2", "the receipt goes out through its template", skippedMail.some((s) => s.startsWith("Payment received: Coupon checks pack")), skippedMail.join(" / ") || "no email logged");
 
       // H: holds and limits on a one-use code.
       const a = await startPackageCheckout(tu.id, pkgId, "CHK-ONE");
@@ -336,6 +341,12 @@ if (!tu) {
       await c.query(`delete from interview_package_purchases where id = any($1::uuid[])`, [purchases]);
       await c.query(`delete from invoices where order_id = any($1::uuid[])`, [orders]);
       await c.query(`delete from payment_orders where id = any($1::uuid[])`, [orders]);
+      // Give back any credit a test booking used: with replica mode the foreign key's
+      // ON DELETE SET NULL doesn't run, so it has to be done here.
+      await c.query(
+        `update interview_credits set used_at = null, used_by_interview_id = null where used_by_interview_id in (select id from ai_interviews where user_id = $1 and created_at >= $2)`,
+        [tu.id, started],
+      );
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
       await c.query(`delete from coupons where code = any($1::text[])`, [codes]);
       if (pkgId) await c.query(`delete from interview_packages where id = $1`, [pkgId]);
