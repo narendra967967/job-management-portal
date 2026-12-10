@@ -22,6 +22,7 @@ import {
   Tag,
   CreditCard,
   Ticket,
+  Handshake,
   Megaphone,
   Gift,
   ScrollText,
@@ -87,6 +88,7 @@ const GROUPS: Group[] = [
       { href: "/jmp-admin/package-purchases", label: "AI interview package sales", icon: PackageCheck },
       { href: "/jmp-admin/plans", label: "Plans & pricing", icon: Tag },
       { href: "/jmp-admin/coupons", label: "Coupons & discounts", icon: Ticket },
+      { href: "/jmp-admin/referrals", label: "Referrals", icon: Handshake },
     ],
   },
   {
@@ -148,6 +150,7 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/mock-interviews/packages": "AI interview packages",
   "/jmp-admin/package-purchases": "AI interview package sales",
   "/jmp-admin/coupons": "Coupons & discounts",
+  "/jmp-admin/referrals": "Referrals",
 };
 
 const KB_HREF = "/jmp-admin/knowledge-base";
@@ -293,7 +296,9 @@ export function AdminShell({
       ? "Edit guide"
       : pathname.startsWith(KB_HREF)
         ? "Knowledge base"
-        : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
+        : pathname.startsWith("/jmp-admin/referrals/")
+          ? "Referral partner"
+          : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
           ? "AI interview package"
         : pathname.startsWith("/jmp-admin/broadcasts/")
           ? "Broadcast"

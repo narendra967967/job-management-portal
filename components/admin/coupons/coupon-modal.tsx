@@ -57,13 +57,13 @@ type Draft = {
   ends: string;
 };
 
-const rupeeText = (paise: number | null) => (paise === null ? "" : String(paise / 100));
-const toPaise = (s: string) => (s.trim() === "" ? null : Math.round(Number(s) * 100));
-const toInt = (s: string) => (s.trim() === "" ? null : Number(s));
+export const rupeeText = (paise: number | null) => (paise === null ? "" : String(paise / 100));
+export const toPaise = (s: string) => (s.trim() === "" ? null : Math.round(Number(s) * 100));
+export const toInt = (s: string) => (s.trim() === "" ? null : Number(s));
 /** Whole numbers only, as typed (no "e", "-" or "."). */
-const digits = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
+export const digits = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
 /** Rupees: digits and up to 2 decimals. */
-const money = (v: string) => (v.replace(/[^\d.]/g, "").match(/^\d{0,6}(\.\d{0,2})?/)?.[0] ?? "");
+export const money = (v: string) => (v.replace(/[^\d.]/g, "").match(/^\d{0,6}(\.\d{0,2})?/)?.[0] ?? "");
 
 function draftOf(c: Coupon | null, preset?: "free_for_one", presetEmail?: string): Draft {
   if (!c)
@@ -143,7 +143,7 @@ export type CouponDraft = ReturnType<typeof couponOf> & { id: string | null };
 /** Top to bottom, for jumping to the first problem on Save. */
 const FIELD_ORDER: CouponField[] = ["code", "note", "percent", "cap", "amount", "targets", "billing", "paymentTypes", "firstPaymentOnly", "emails", "totalLimit", "perPersonLimit", "minOrder", "starts", "ends"];
 
-function Chips<T extends string | number>({
+export function Chips<T extends string | number>({
   options,
   value,
   onToggle,
@@ -183,8 +183,8 @@ function Chips<T extends string | number>({
   );
 }
 
-/** A labeled field: the hint underneath, or the problem in its place. */
-function FieldBox({
+/** A labeled field: the hint underneath, or the problem in its place. Also used by the referral code modal. */
+export function FieldBox<F extends string>({
   field,
   label,
   hint,
@@ -193,11 +193,11 @@ function FieldBox({
   className,
   children,
 }: {
-  field: CouponField;
+  field: F;
   label: string;
   hint?: string;
   error?: string;
-  onTouch: (f: CouponField) => void;
+  onTouch: (f: F) => void;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -224,7 +224,7 @@ function FieldBox({
 }
 
 /** Problem under a group of choice chips (shown straight away). */
-function GroupError({ field, message }: { field: CouponField; message?: string }) {
+export function GroupError({ field, message }: { field: string; message?: string }) {
   return message ? (
     <p data-field={field} role="alert" className="flex items-start gap-1 text-[11px] text-destructive">
       <CircleAlert className="mt-px size-3 shrink-0" aria-hidden />
@@ -233,7 +233,7 @@ function GroupError({ field, message }: { field: CouponField; message?: string }
   ) : null;
 }
 
-const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
+export const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
 export function CouponModal({
   open,
