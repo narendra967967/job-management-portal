@@ -37,6 +37,7 @@ const APP_CHECKS = [
   "invoices-checks",
   "mock-interviews-checks",
   "interview-packs-checks",
+  "coupons-checks",
 ];
 const SEPARATE = ["forwarding-checks", "payments-checks"];
 
