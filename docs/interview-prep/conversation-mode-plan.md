@@ -38,7 +38,8 @@ This is small and useful without the rest, so it can go out on its own.
 
 ### Before the interview (the prep page, where the clock hasn't started)
 
-A choice above **Start interview**:
+A choice above **Start interview**, with Talk picked unless they chose Type last time (owner, December 12,
+2026):
 
 ```
  How do you want to answer?

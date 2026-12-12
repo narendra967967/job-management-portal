@@ -39,7 +39,7 @@ import {
   DictationButton,
   useDictation,
 } from "@/components/mock-interviews/dictation";
-import { ANSWER_MODE_KEY } from "@/components/mock-interviews/talk/answer-mode";
+import { ANSWER_MODE_KEY, savedAnswerMode } from "@/components/mock-interviews/talk/answer-mode";
 import { TalkDock } from "@/components/mock-interviews/talk/talk-dock";
 import { useTalk } from "@/components/mock-interviews/talk/use-talk";
 import { talkSupported } from "@/components/mock-interviews/talk/voice";
@@ -112,9 +112,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
   useEffect(() => {
     if (!talkOn || !talkSupported()) return;
     setCanTalk(true);
-    try {
-      setTalking(localStorage.getItem(ANSWER_MODE_KEY) === "talk");
-    } catch {}
+    setTalking(savedAnswerMode() === "talk");
   }, [talkOn]);
 
   // The clock only runs while connected (owner, November 17, 2026). Offline,

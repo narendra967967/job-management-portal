@@ -12,6 +12,16 @@ import { talkSupported, useInterviewerVoice } from "@/components/mock-interviews
 /** Where the choice is kept. */
 export const ANSWER_MODE_KEY = "jobtiva:answer-mode";
 
+/** What they picked last time. Talk until they've picked Type (owner, December 12, 2026), where the browser can do it. */
+export function savedAnswerMode(): AnswerMode {
+  if (!talkSupported()) return "type";
+  try {
+    return localStorage.getItem(ANSWER_MODE_KEY) === "type" ? "type" : "talk";
+  } catch {
+    return "talk";
+  }
+}
+
 const SAMPLE = "Hello, I'm your interviewer. If you can hear me clearly, you're ready to start.";
 /** Enough for a sentence. */
 const TEST_MS = 10_000;
@@ -31,11 +41,8 @@ export function AnswerModeSection() {
   const words = useRef("");
 
   useEffect(() => {
-    const ok = talkSupported();
-    setSupported(ok);
-    try {
-      if (ok && localStorage.getItem(ANSWER_MODE_KEY) === "talk") setMode("talk");
-    } catch {}
+    setSupported(talkSupported());
+    setMode(savedAnswerMode());
   }, []);
 
   const dictation = useDictation({
