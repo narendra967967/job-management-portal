@@ -653,6 +653,8 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
               maxLength={MAX_ANSWER}
               autoSend={talk.autoSend}
               onAutoSend={talk.setAutoSend}
+              pace={talk.voice.pace}
+              onPace={talk.voice.setPace}
               onMic={talk.view.kind === "listening" || talk.view.kind === "sending" ? talk.stop : talk.resume}
               onSend={() => void talk.send()}
             />

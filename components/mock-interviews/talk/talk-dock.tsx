@@ -7,6 +7,8 @@ import { useId } from "react";
 import { Mic, MicOff, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { PacePicker } from "@/components/mock-interviews/talk/pace-picker";
+import type { PaceId } from "@/lib/mock-interviews/voices";
 import type { TalkView } from "@/components/mock-interviews/talk/talk-stage";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +20,8 @@ export function TalkDock({
   maxLength,
   autoSend,
   onAutoSend,
+  pace,
+  onPace,
   onMic,
   onSend,
 }: {
@@ -29,6 +33,8 @@ export function TalkDock({
   maxLength: number;
   autoSend: boolean;
   onAutoSend: (on: boolean) => void;
+  pace: PaceId;
+  onPace: (id: string) => void;
   /** Turn the mic on or off. */
   onMic: () => void;
   onSend: () => void;
@@ -61,6 +67,7 @@ export function TalkDock({
           <input id={id} type="checkbox" checked={autoSend} onChange={(e) => onAutoSend(e.target.checked)} className="size-4 cursor-pointer accent-primary" />
           Send when I pause
         </label>
+        <PacePicker pace={pace} onPace={onPace} className="border-transparent bg-transparent px-1 text-xs text-muted-foreground sm:h-9" />
         {n > 0 && (
           <span className="text-xs text-muted-foreground tabular-nums">
             {n} {n === 1 ? "word" : "words"}

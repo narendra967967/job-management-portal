@@ -34,6 +34,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { startInterviewAction } from "@/actions/mock-interviews";
 import { SoundCheck } from "@/components/mock-interviews/talk/sound-check";
+import { savedVoice, talkSupported } from "@/components/mock-interviews/talk/voice";
 import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
@@ -271,7 +272,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
                 : `${booking.durationMin} min · up to ${questions} questions`}
             </p>
             <div className="mt-3">
-              <StartButton resuming={resuming} href={sessionHref} />
+              <StartButton resuming={resuming} href={sessionHref} spoken={talkOn} />
             </div>
             <Link href="/mock-interviews/ai" className={cn(buttonVariants({ variant: "ghost" }), "mt-1 w-full text-muted-foreground")}>
               Not now
@@ -332,7 +333,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
         <p className="hidden min-w-0 flex-1 text-xs text-muted-foreground sm:block">
           {resuming ? resumeLine : `${booking.durationMin} min · up to ${questions} questions`}
         </p>
-        <StartButton resuming={resuming} href={sessionHref} compact />
+        <StartButton resuming={resuming} href={sessionHref} spoken={talkOn} compact />
       </div>
     </div>
   );
@@ -343,7 +344,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
  * which takes a few seconds), then opens the interview screen. Resuming goes
  * straight in.
  */
-function StartButton({ resuming, href, compact }: { resuming: boolean; href: string; compact?: boolean }) {
+function StartButton({ resuming, href, spoken, compact }: { resuming: boolean; href: string; spoken: boolean; compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const id = href.split("/").pop() ?? "";
@@ -351,7 +352,7 @@ function StartButton({ resuming, href, compact }: { resuming: boolean; href: str
     if (busy) return;
     setBusy(true);
     try {
-      const r = await startInterviewAction(id);
+      const r = await startInterviewAction(id, spoken && talkSupported() ? savedVoice() : undefined);
       if (!r.ok) {
         toast.error(resuming ? "Couldn't resume" : "Couldn't start", r.error);
         setBusy(false);

@@ -25,7 +25,7 @@ const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").tr
 
 const PROBLEM: Record<string, PauseReason> = { "not-allowed": "blocked", "audio-capture": "no-mic", network: "network", "service-not-allowed": "network", start: "manual" };
 
-type Phase = { kind: "idle" } | { kind: "tap" } | { kind: "speaking" } | { kind: "listening" } | { kind: "paused"; reason: PauseReason };
+type Phase = { kind: "idle" } | /* The voice is being made. */ { kind: "preparing" } | { kind: "tap" } | { kind: "speaking" } | { kind: "listening" } | { kind: "paused"; reason: PauseReason };
 
 export interface TalkMessage {
   id: string;
@@ -56,7 +56,10 @@ export function useTalk({
   onSend: () => Promise<boolean>;
 }) {
   const voice = useInterviewerVoice();
-  const { speak, cancel } = voice;
+  const { speak, cancel, load } = voice;
+  useEffect(() => {
+    if (on) load();
+  }, [on, load]);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [left, setLeft] = useState<number | null>(null);
   const [quiet, setQuiet] = useState(false);
@@ -142,7 +145,8 @@ export function useTalk({
     if (!q) return;
     stopMic.current();
     setLeft(null);
-    setPhase({ kind: "speaking" });
+    setPhase({ kind: "preparing" });
+    const heard = () => setPhase((p) => (p.kind === "preparing" ? { kind: "speaking" } : p));
     speak(q.text, (how) => {
       if (how === "needs-tap" && !tapped.current) {
         tapped.current = true;
@@ -152,7 +156,7 @@ export function useTalk({
       if (q.closing || now.current.ended) return setPhase({ kind: "idle" });
       if (typing.current) return setPhase({ kind: "paused", reason: "edit" });
       listen();
-    });
+    }, heard);
   }, [speak, listen]);
 
   // A new message from the interviewer: say it.
@@ -190,7 +194,7 @@ export function useTalk({
     const hidden = () => {
       if (document.visibilityState !== "hidden" || !now.current.on || now.current.ended) return;
       setPhase((p) => {
-        if (p.kind !== "speaking" && p.kind !== "listening") return p;
+        if (p.kind !== "speaking" && p.kind !== "preparing" && p.kind !== "listening") return p;
         cancel();
         stopMic.current();
         setLeft(null);
@@ -263,7 +267,7 @@ export function useTalk({
     return () => clearInterval(t);
   }, [phase.kind, willSend, held, submit]);
 
-  const view: TalkView = thinking
+  const view: TalkView = thinking || phase.kind === "preparing"
     ? { kind: "thinking" }
     : phase.kind === "idle"
       ? { kind: ended ? "done" : "thinking" }
@@ -298,7 +302,7 @@ export function useTalk({
         // Let the question finish; the mic just won't open after it.
         typing.current = true;
         setPhase((p) => {
-          if (p.kind === "speaking" || p.kind === "tap" || (p.kind === "paused" && p.reason === "edit")) return p;
+          if (p.kind === "speaking" || p.kind === "preparing" || p.kind === "tap" || (p.kind === "paused" && p.reason === "edit")) return p;
           stopMic.current();
           setLeft(null);
           return { kind: "paused", reason: "edit" };

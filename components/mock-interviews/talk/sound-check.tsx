@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Headphones, Loader2, Mic, Play, Square, Volume2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/components/mock-interviews/dictation";
+import { PacePicker } from "@/components/mock-interviews/talk/pace-picker";
 import { talkSupported, useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ const MIC_PROBLEM: Partial<Record<MicCheck, string>> = {
   silent: "We didn't hear anything. Check that the right microphone is picked in your computer's sound settings.",
 };
 
-const SAMPLE = "Hello, I'm your interviewer. If you can hear me clearly, you're ready to start.";
+const SAMPLE = "It's nice to meet you. If you can hear me clearly, we're ready to start. Shall we?";
 /** Enough for a sentence. */
 const TEST_MS = 10_000;
 /** Stop this long after their last word. */
@@ -39,6 +40,11 @@ export function SoundCheck() {
   const words = useRef("");
 
   useEffect(() => setSupported(talkSupported()), []);
+  // Load the voice now, so it's ready when the interview starts.
+  const { load } = voice;
+  useEffect(() => {
+    if (supported) load();
+  }, [supported, load]);
 
   const dictation = useDictation({
     text: heard,
@@ -78,7 +84,8 @@ export function SoundCheck() {
     stop();
     if (mic === "on") setMic("off");
     setPlaying(true);
-    voice.speak(SAMPLE, (how) => {
+    const name = voice.voices.find((v) => v.id === voice.voice)?.name;
+    voice.speak(`${name ? `Hi, I'm ${name}. ` : ""}${SAMPLE}`, (how) => {
       setPlaying(false);
       if (how === "ended") setPlayed(true);
     });
@@ -108,9 +115,15 @@ export function SoundCheck() {
       <p className="mt-1 text-sm text-muted-foreground">The interviewer speaks and you answer out loud. Prefer to write? There&apos;s always a box to type in.</p>
       <ol className="mt-4 grid gap-4 sm:grid-cols-2">
         <Step done={played} icon={Volume2} title="Hear the interviewer">
-          <Button variant="outline" className="h-11 sm:h-9" onClick={play}>
-            {playing ? <Square className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            {playing ? "Stop" : played ? "Play again" : "Play a sample"}
+          <Button variant="outline" className="h-11 sm:h-9" onClick={play} disabled={voice.loading !== null}>
+            {voice.loading !== null ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : playing ? (
+              <Square className="size-4" aria-hidden />
+            ) : (
+              <Play className="size-4" aria-hidden />
+            )}
+            {voice.loading !== null ? <span className="tabular-nums">Getting the voice ready… {voice.loading}%</span> : playing ? "Stop" : played ? "Play again" : "Play a sample"}
           </Button>
           {voice.voices.length > 1 && (
             <select
@@ -125,11 +138,20 @@ export function SoundCheck() {
             >
               {voice.voices.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.label}
+                  {v.name} ({v.who})
                 </option>
               ))}
             </select>
           )}
+          <PacePicker
+            pace={voice.pace}
+            onPace={(id) => {
+              voice.cancel();
+              setPlaying(false);
+              voice.setPace(id);
+            }}
+            className="w-full"
+          />
         </Step>
         <Step done={mic === "ok"} icon={Mic} title="Say a sentence about yourself">
           <Button variant="outline" className={cn("h-11 sm:h-9", mic === "on" && "border-teal-300 text-teal-700")} onClick={testMic}>

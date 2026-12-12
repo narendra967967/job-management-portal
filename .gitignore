@@ -55,3 +55,6 @@ next-env.d.ts
 
 # R1.6 practice-run raw results (large; regenerate tables with scripts/mock-interviews/practice-report.mts)
 docs/interview-prep/r1.6/*.json
+
+# the interviewer voice: made by npm run voice (135 MB)
+/public/voice/

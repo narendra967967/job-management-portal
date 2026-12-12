@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { LINK_CODE_COOKIE } from "@/lib/coupons/link-code";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { interviewerVoice } from "@/lib/mock-interviews/voices";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/current-user";
@@ -99,10 +100,11 @@ async function interviewGate(id: unknown): Promise<{ userId: string; id: string 
 }
 
 /** Start a ready booking (the AI writes the question plan), or resume one (D13a, D13e). */
-export async function startInterviewAction(id: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startInterviewAction(id: unknown, voice?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const g = await interviewGate(id);
   if ("error" in g) return { ok: false, error: g.error };
-  const r = await startInterview(g.userId, g.id);
+  // Only the name of one of our voices goes into the greeting, never text from the browser.
+  const r = await startInterview(g.userId, g.id, typeof voice === "string" ? interviewerVoice(voice)?.name : undefined);
   revalidatePath("/mock-interviews", "layout");
   return r;
 }

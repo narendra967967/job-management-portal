@@ -1097,6 +1097,42 @@ async function main() {
       check("W6", "no topics → free choice, but only from the job description and the resume", /TOPICS: all/.test(none) && none.includes("always from the job description and the resume") && block.includes(NO_TOPICS));
     }
 
+    /* ---- S: the interviewer's voice (scripts/voice/README.md) ---- */
+    {
+      const P = await import("../../lib/mock-interviews/prompts.ts");
+      const S = await import("../../lib/mock-interviews/speech.ts");
+      const V = await import("../../lib/mock-interviews/voices.ts");
+      const said = [
+        ["Hmm, three teams.", "Three teams."],
+        ["Okay. Um, what next?", "Okay. What next?"],
+        ["So, uh, tell me more.", "So, tell me more."],
+        ["The umbrella team in Ohio.", "The umbrella team in Ohio."],
+      ];
+      check("S1", "filler sounds are taken out of what the interviewer says, real words never are", said.every(([a, b]) => P.withoutFillers(a) === b) && P.turnText({ reaction: "Hmm, a big team", message: "Um, what did you do?" }) === "A big team. What did you do?");
+
+      const sounds: [string, string][] = [["résumé", "ɹˈɛzəmˌA"], ["AWS", "ˌAdˌʌbᵊljuˈɛs"], ["QA", "kjˌuˈA"], ["APIs", "ˌApˌiˈIz"], ["₹12,50,000", "twˈɛlv lˈɑk fˈɪfti"], ["97%", "nˈInti sˈɛvən pəɹsˈɛnt"]];
+      const heard = await Promise.all(sounds.map(async ([t]) => (await S.soundsOf(t)).replace(/ɾ/g, "T")));
+      const off = sounds.flatMap(([t, want], n) => (heard[n].startsWith(want.replace(/ɾ/g, "T")) ? [] : [`${t}: ${heard[n]}`]));
+      check("S2", "interview words, abbreviations and Indian amounts are pronounced right", off.length === 0, off.join("; "));
+
+      const long = "Nine engineers is a big team. From that payments work, what interests you about moving to a bank's core platform role, and what would you want to learn first?";
+      const pieces = S.spokenPieces(long);
+      const speech = await S.toSpeech(long);
+      check("S3", "a question is spoken in short pieces, with every word in them", pieces.map((x) => x.text).join(" ") === long && pieces[0].text.length <= 55 && speech.length === pieces.length && speech.every((x) => x.tokens.length > 0 && x.tokens.length <= 500 && x.tokens.every((n) => Number.isInteger(n) && n > 0 && n < 178)));
+
+      const url = `${APP}/api/mock-interviews/speech`;
+      const send = (headers: Record<string, string>, body: unknown) => realFetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const out = await send({}, { text: "Hi" });
+      const foreign = await send({ cookie: userCookie, origin: "https://evil.example" }, { text: "Hi" });
+      const tooLong = await send({ cookie: userCookie }, { text: "a".repeat(2001) });
+      const fine = await send({ cookie: userCookie }, { text: "Good to meet you." });
+      check("S4", "the speech route refuses signed-out, other-site and oversized requests, and answers the candidate", out.status === 401 && foreign.status === 403 && tooLong.status === 400 && fine.status === 200, `${out.status} / ${foreign.status} / ${tooLong.status} / ${fine.status}`);
+
+      const shown = V.INTERVIEWER_VOICES.map((v) => v.name).join(" ");
+      const women = V.INTERVIEWER_VOICES.filter((v) => v.who === "woman").length;
+      check("S5", "there's a woman's and a man's voice, and no maker or model name is shown", women > 0 && women < V.INTERVIEWER_VOICES.length && !/microsoft|google|kokoro|goonj/i.test(shown), shown);
+    }
+
     /* ---- L: practice on the lead side (docs/lead-interview-link/roadmap.md) ---- */
     // Every dashboard page carries the user's leads, and G1 looks for MARK on the
     // Coming soon pages, so these leads carry LEAD_MARK instead (cleanup finds them by it).
@@ -1392,7 +1428,7 @@ async function main() {
     {
       const clientFiles = [...walk("components"), ...walk("app")].filter((f) => /\.(tsx?|jsx?)$/.test(f) && /^["']use client["']/m.test(readFileSync(f, "utf8")));
       // Type-only imports are erased before the browser bundle, so they're fine.
-      const SERVER = /^import (?!type\b)[^;]*from ["']@\/lib\/(ai|crypto|db|mock-interviews\/(config|engine|booking|prompts|data)|payments\/[\w-]+)["']/m;
+      const SERVER = /^import (?!type\b)[^;]*from ["']@\/lib\/(ai|crypto|db|mock-interviews\/(config|engine|booking|prompts|data|speech)|payments\/[\w-]+)["']/m;
       const offenders = clientFiles.filter((f) => SERVER.test(readFileSync(f, "utf8")));
       const guarded = ["lib/mock-interviews/booking.ts", "lib/mock-interviews/engine.ts", "lib/mock-interviews/data.ts", "lib/mock-interviews/prompts.ts", "lib/ai.ts"].filter(
         (f) => !/^import ["']server-only["']/m.test(readFileSync(f, "utf8")),

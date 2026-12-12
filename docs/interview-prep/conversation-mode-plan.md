@@ -80,8 +80,8 @@ quieter than in a typed interview: time, pace in two words, progress, topics, an
 └──────────────────────────────────┘
 ```
 
-- **The interviewer's movement follows the words, not the real loudness.** Browsers don't share the sound of
-  their built-in voices. A natural AI voice (phase 5) would give us the sound, and the true level with it.
+- **The interviewer's movement is the real loudness of the voice.** Only when the browser's own voice has to take
+  over does it follow the words instead, because browsers don't share that sound.
 - **The person's movement is their real volume** in Chrome and Edge, measured on their computer and thrown
   away. Safari follows the words as they arrive, because a second use of the mic there can cut off speech to
   text.
@@ -164,6 +164,7 @@ Each phase ends with a check by the owner.
 | 2. Talking and listening | L | Speaking by sentence, listening, pause and countdown, switching, errors | A full practice interview by voice |
 | 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done) | The look (approved) and a full interview |
 | 3a. The interviewer | M | A welcome, real reactions, questions from the job and the resume, time managed, a proper close ([how it runs](interviewer-plan.md)) (done) | A real interview |
+| 3c. The voice | M | Divya and Sameer, natural Indian voices made on the candidate's own computer, a choice of pace, no filler sounds ([how it works](../../scripts/voice/README.md)) (done) | The voices (chosen by ear) |
 | 3b. Spoken answers and the switch | M | Migration, the report rule (V12), admin switch and timings | A real interview and its report |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
@@ -186,4 +187,6 @@ interview checks still pass.
 | 4 | Offer spoken interviews on phones from the first release? | **Computers first**, phones once they pass on real devices. |
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
+| 8 | Which voice? | **Divya and Sameer**, free, at a pace the candidate can change. Voices only ever show a first name. **Their license history must be settled before release.** |
+| 9 | "Hmm" and "um" to sound human? | **No.** Tried, and they sound wrong from a made voice. |
 | 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |

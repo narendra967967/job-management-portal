@@ -1,15 +1,30 @@
 "use client";
 
-// The interviewer's voice in Conversation mode: the browser's own text to
-// speech (conversation-mode-plan.md phase 2). No key, no package, no cost.
+// The interviewer's voice in Conversation mode: a natural Indian voice made on
+// the person's own computer (natural-voice.ts). Where that can't run, the
+// browser's own text to speech takes over. No key and no cost either way.
 //
-// Voices that run on the person's device come first. Online ones send the
-// question to the browser's maker, and questions can mention a resume, so
-// they're used only when the device has none (rule V14).
+// Of the browser's voices, ones on the person's device come first. Online ones
+// send the question to the browser's maker, and questions can mention a resume,
+// so they're used only when the device has none (rule V14).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { INTERVIEWER_VOICES, interviewerVoice, paceOf, type PaceId } from "@/lib/mock-interviews/voices";
+import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceLevel, voiceProgress, voiceState, whenReady } from "./natural-voice";
 
 const VOICE_KEY = "jobtiva:talk-voice";
+const PACE_KEY = "jobtiva:talk-pace";
+/** In the room, how long a question waits for a voice still loading before the browser's one reads it. */
+const WAIT_MS = 12_000;
+
+/** The voice this person picked, or the first. */
+export function savedVoice(): string {
+  try {
+    return interviewerVoice(localStorage.getItem(VOICE_KEY))?.id ?? INTERVIEWER_VOICES[0].id;
+  } catch {
+    return INTERVIEWER_VOICES[0].id;
+  }
+}
 /**
  * Chrome cuts an utterance off at about 15 seconds, so speech goes out in short
  * pieces. Measured on Windows: 79 letters take about 7 seconds, so 140 is about 12.
@@ -55,6 +70,7 @@ function rank(v: SpeechSynthesisVoice): number {
   const mine = typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "";
   let n = 0;
   if (/natural|premium|enhanced|neural/i.test(v.name)) n += 4;
+  if (/^en[-_]in/i.test(v.lang)) n += 8;
   if (v.lang.toLowerCase().replace("_", "-") === mine) n += 2;
   if (v.default) n += 1;
   return n;
@@ -76,7 +92,23 @@ export type SpeakEnd =
 
 export function useInterviewerVoice() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voice, setVoiceState] = useState("");
+  const [chosen, setChosen] = useState(INTERVIEWER_VOICES[0].id);
+  const natural = useSyncExternalStore(onVoiceChange, voiceState, () => "idle" as const);
+  const progress = useSyncExternalStore(onVoiceChange, voiceProgress, () => 0);
+  const pick = useRef(chosen);
+  useEffect(() => {
+    pick.current = chosen;
+  }, [chosen]);
+  const [pace, setPaceState] = useState<PaceId>(paceOf(null).id);
+  const speed = useRef<number>(paceOf(null).speed);
+  useEffect(() => {
+    setChosen(savedVoice());
+    try {
+      const p = paceOf(localStorage.getItem(PACE_KEY));
+      setPaceState(p.id);
+      speed.current = p.speed;
+    } catch {}
+  }, []);
   // Each speak() has a number. Cancelling moves it on, so nothing an old one
   // still reports can move the interview along.
   const run = useRef(0);
@@ -92,22 +124,30 @@ export function useInterviewerVoice() {
     const load = () => setVoices(pickVoices(window.speechSynthesis.getVoices()));
     load();
     window.speechSynthesis.addEventListener?.("voiceschanged", load);
-    try {
-      setVoiceState(localStorage.getItem(VOICE_KEY) ?? "");
-    } catch {}
     return () => window.speechSynthesis.removeEventListener?.("voiceschanged", load);
   }, []);
 
-  const current = useMemo(() => voices.find((v) => v.voiceURI === voice) ?? voices[0] ?? null, [voices, voice]);
+  const current = voices[0] ?? null;
   const latest = useRef(current);
   useEffect(() => {
     latest.current = current;
   }, [current]);
 
-  const setVoice = useCallback((uri: string) => {
-    setVoiceState(uri);
+  const setVoice = useCallback((id: string) => {
+    setChosen(id);
+    pick.current = id;
     try {
-      localStorage.setItem(VOICE_KEY, uri);
+      localStorage.setItem(VOICE_KEY, id);
+    } catch {}
+  }, []);
+
+  /** From the next thing they say. */
+  const setPace = useCallback((id: string) => {
+    const p = paceOf(id);
+    setPaceState(p.id);
+    speed.current = p.speed;
+    try {
+      localStorage.setItem(PACE_KEY, p.id);
     } catch {}
   }, []);
 
@@ -116,10 +156,12 @@ export function useInterviewerVoice() {
     clearInterval(timer.current);
     held.current = [];
     word.current.on = false;
+    stopVoice();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
-  const speak = useCallback((text: string, onEnd: (how: SpeakEnd) => void) => {
+  /** The browser's own voice. */
+  const speakPlainly = useCallback((text: string, onEnd: (how: SpeakEnd) => void, onStart: () => void) => {
     const synth = window.speechSynthesis;
     const busy = synth.speaking || synth.pending;
     const id = ++run.current;
@@ -145,7 +187,9 @@ export function useInterviewerVoice() {
         const u = new SpeechSynthesisUtterance(piece);
         if (v) u.voice = v;
         u.lang = v?.lang ?? "en-US";
+        u.rate = speed.current;
         u.onstart = () => {
+          if (!started && run.current === id) onStart();
           started = true;
           if (run.current === id) word.current = { on: true, at: performance.now(), size: 0.6, timed: word.current.timed };
         };
@@ -181,16 +225,34 @@ export function useInterviewerVoice() {
     else go();
   }, []);
 
+  const speak = useCallback(
+    (text: string, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
+      const v = interviewerVoice(pick.current);
+      if (!v || voiceState() === "failed") return speakPlainly(text, onEnd, onStart);
+      loadVoice();
+      const id = ++run.current;
+      void whenReady(WAIT_MS).then(async (ready) => {
+        if (run.current !== id) return;
+        const how = ready ? await sayNaturally(text, v, speed.current, onStart) : "failed";
+        if (run.current !== id || how === "stopped") return;
+        if (how === "failed") return speakPlainly(text, onEnd, onStart);
+        run.current++;
+        onEnd(how);
+      });
+    },
+    [speakPlainly],
+  );
+
   useEffect(() => cancel, [cancel]);
 
   /**
-   * About how loud the voice is now, 0 to 1. Browsers don't share the sound
-   * itself, so this follows the words as they're said. Voices that don't report
+   * How loud the voice is now, 0 to 1. Real for the natural voice. Browsers don't
+   * share the sound of their own voices, so for those this follows the words as they're said. Voices that don't report
    * words get a rhythm like speech.
    */
   const level = useCallback(() => {
     const w = word.current;
-    if (!w.on) return 0;
+    if (!w.on) return voiceLevel();
     const t = performance.now();
     const ago = t - w.at;
     if (!w.timed) return 0.3 + 0.35 * Math.abs(Math.sin(t / 130) * Math.sin(t / 470)) + 0.12 * Math.abs(Math.sin(t / 61));
@@ -201,11 +263,16 @@ export function useInterviewerVoice() {
 
   return {
     level,
-    /** For a list to choose from. */
-    voices: useMemo(() => voices.map((v) => ({ id: v.voiceURI, label: v.name.replace(/^Microsoft (\w+).*$/, "$1 (Microsoft)") + (v.lang ? `, ${v.lang.replace("_", "-")}` : "") })), [voices]),
-    voice: current?.voiceURI ?? "",
+    /** To choose from. Empty when only the browser's own voice works: it picks the best one itself. */
+    voices: natural === "failed" ? [] : INTERVIEWER_VOICES,
+    voice: chosen,
     setVoice,
+    /** Start loading it, the first time about 118 MB. */
+    load: loadVoice,
+    loading: natural === "loading" ? progress : null,
     speak,
     cancel,
+    pace,
+    setPace,
   };
 }

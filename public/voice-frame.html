@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Interviewer's voice</title>
+    <!-- A hidden page that starts the voice worker. It's served with
+         Document-Isolation-Policy (next.config.ts), which lets the voice use
+         several processor cores here without changing any rule for the pages
+         people see, where payments and sign-in need other sites. -->
+    <script type="module" src="/voice-frame.mjs"></script>
+  </head>
+  <body></body>
+</html>

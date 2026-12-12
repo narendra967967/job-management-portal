@@ -322,10 +322,10 @@ async function closeAwayUsedUp(tx: Tx, i: Row, endedAt: Date): Promise<{ evaluat
 
 /* ---------------- start, resume ---------------- */
 
-async function writePlan(i: Row): Promise<{ plan: PlannedQuestion[]; opening: string }> {
+async function writePlan(i: Row, interviewer?: string): Promise<{ plan: PlannedQuestion[]; opening: string }> {
   const s = await getModuleSettings();
   const count = plannedQuestions(i.durationMin, i.settings.minutesPerQuestion);
-  const values = await promptValuesWithProfile(i, null);
+  const values = { ...(await promptValuesWithProfile(i, null)), interviewer };
   const system = planSystem(s.prompts.questionPlan, values, count, i.topics);
   const material = `${materialBlock(values)}${earlierBlock(await earlierQuestions(i))}`;
   let lastErr: unknown;
@@ -353,7 +353,7 @@ async function writePlan(i: Row): Promise<{ plan: PlannedQuestion[]; opening: st
  * an interrupted one inside its window, or rejoin one in progress. Returns an
  * error the candidate can read when it can't.
  */
-export async function startInterview(userId: string, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startInterview(userId: string, id: string, interviewer?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   await settleInterview(id);
   const now = new Date();
   const claimed = await db.transaction(async (tx) => {
@@ -406,7 +406,7 @@ export async function startInterview(userId: string, id: string): Promise<{ ok: 
   // Question 1 comes after they've said hello.
   let written: Awaited<ReturnType<typeof writePlan>>;
   try {
-    written = await writePlan(i);
+    written = await writePlan(i, interviewer);
   } catch (err) {
     // Nothing has happened yet, so the booking goes back to ready.
     await db.transaction(async (tx) => {
