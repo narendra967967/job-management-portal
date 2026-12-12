@@ -85,7 +85,8 @@ quieter than in a typed interview: time, pace in two words, progress, topics, an
 - **The person's movement is their real volume** in Chrome and Edge, measured on their computer and thrown
   away. Safari follows the words as they arrive, because a second use of the mic there can cut off speech to
   text.
-- **Light first.** The owner may prefer dark: both are built, and it's one word in `talk-stage.tsx` (`THEME`).
+- **Light**, approved by the owner on December 12, 2026: it goes with the rest of the site. Dark colors exist but
+  haven't been checked on screen (`THEME` in `talk-stage.tsx`).
 - People who ask their device for less motion get a still orb that only changes color.
 
 ---
@@ -161,7 +162,7 @@ Each phase ends with a check by the owner.
 | 0. Microphone fix | S | Section 1, with a check so it can't come back | The mic button still works |
 | 1. Screens | M | Prep page choice, sound and mic check, every room state, with sample data, at 375 and 768 px | The look and the wording |
 | 2. Talking and listening | L | Speaking by sentence, listening, pause and countdown, switching, errors | A full practice interview by voice |
-| 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done, light version) | Light or dark |
+| 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done) | The look (approved) and a full interview |
 | 3. Data and interviewer | M | Migration, shorter spoken questions, the report rule (V12), admin switch and timings | A real interview and its report |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
@@ -184,4 +185,4 @@ interview checks still pass.
 | 4 | Offer spoken interviews on phones from the first release? | **Computers first**, phones once they pass on real devices. |
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
-| 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light first, dark if it doesn't convince. |
+| 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |
