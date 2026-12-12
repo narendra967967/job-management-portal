@@ -63,12 +63,15 @@ export function PartnerDashboard({
   sales,
   payouts,
   appUrl,
+  program,
 }: {
   partner: Pick<Partner, "name" | "holdDays">;
   codes: ReferralCode[];
   sales: Sale[];
   payouts: Payout[];
   appUrl: string;
+  /** Settings → Referrals: codes paused for everyone, and the smallest payout. */
+  program: { on: boolean; minPayoutPaise: number };
 }) {
   const mounted = useMounted();
   const now = mounted ? Date.now() : 0;
@@ -147,7 +150,13 @@ export function PartnerDashboard({
       </section>
       <p className="-mt-3 text-xs text-muted-foreground">
         Commission is {partner.holdDays === 0 ? "available right away" : `pending for ${partner.holdDays} ${partner.holdDays === 1 ? "day" : "days"}, then available`}. It&apos;s a share of what the buyer paid after your discount, before GST.
+        {program.minPayoutPaise > 0 && ` We pay out once your available balance reaches ${money(program.minPayoutPaise)}.`}
       </p>
+      {!program.on && (
+        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Referral codes are paused for now, so new purchases with your codes won&apos;t earn commission. What you&apos;ve earned so far stays yours.
+        </p>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Your codes</h2>

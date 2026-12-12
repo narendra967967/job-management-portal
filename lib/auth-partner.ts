@@ -18,6 +18,7 @@ import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getSessionLengthSeconds } from "@/lib/session-length";
+import { getReferralConfig } from "@/lib/referrals/data";
 
 const SESSION_SECONDS = await getSessionLengthSeconds();
 
@@ -42,11 +43,17 @@ export const authPartner = betterAuth({
     enabled: true,
     disableSignUp: true,
     minPasswordLength: 8,
-    // The invite link lasts a day (a busy partner may open it later).
-    resetPasswordTokenExpiresIn: 24 * 60 * 60,
+    // The longest an invite can last; Settings → Referrals shortens it per email (R8, below).
+    resetPasswordTokenExpiresIn: 168 * 60 * 60,
     // Admin's "Send sign-in invite" (and "Send a new sign-in email"): the link to
     // /influencer/set-password. Wording: admin Email templates ("Partner: set your password").
-    sendResetPassword: async ({ user: who, url }) => {
+    sendResetPassword: async ({ user: who, url, token }) => {
+      // The link works for as long as Settings → Referrals says (R8). The token row exists by now.
+      const { inviteHours } = await getReferralConfig();
+      await db
+        .update(partnerVerification)
+        .set({ expiresAt: new Date(Date.now() + inviteHours * 3_600_000) })
+        .where(eq(partnerVerification.identifier, `reset-password:${token}`));
       await sendTemplateEmail("partner_invite", {
         to: who.email,
         values: { user_name: greetingName(who.name), user_email: who.email },

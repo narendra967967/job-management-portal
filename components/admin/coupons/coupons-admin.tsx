@@ -39,6 +39,9 @@ import {
   TARGET_LABELS,
   statusOf,
   valueLabel,
+  codesOffBanner,
+  couponSettingsNote,
+  type CodeLimits,
   type Audience,
   type Coupon,
   type CouponKind,
@@ -79,12 +82,15 @@ export function CouponsAdmin({
   plans,
   appUrl,
   freeFor,
+  limits,
 }: {
   coupons: Coupon[];
   plans: { id: string; name: string }[];
   appUrl: string;
   /** From a ticket or a user's record: open "Free interview for one person" for this email (C28). */
   freeFor: string | null;
+  /** Settings' master values, for the notes on codes they switch off or cut down. */
+  limits: CodeLimits;
 }) {
   const sp = useInitialQuery();
   const [tab, setTab] = useState<Tab>(() => pick(sp.get("tab"), ["codes", "analytics"] as const, "codes"));
@@ -118,6 +124,7 @@ export function CouponsAdmin({
           plans={plans}
           appUrl={appUrl}
           freeFor={freeFor}
+          limits={limits}
           onSeeUses={(code) => {
             setCodeFilter(code);
             setTab("analytics");
@@ -138,6 +145,7 @@ function CodesTab({
   plans,
   appUrl,
   freeFor,
+  limits,
   onSeeUses,
 }: {
   coupons: Coupon[];
@@ -145,8 +153,10 @@ function CodesTab({
   plans: { id: string; name: string }[];
   appUrl: string;
   freeFor: string | null;
+  limits: CodeLimits;
   onSeeUses: (code: string) => void;
 }) {
+  const offBanner = codesOffBanner(limits, "coupons");
   const mounted = useMounted();
   const sp = useInitialQuery();
   const [query, setQuery] = useState(sp.get("q") ?? "");
@@ -199,6 +209,11 @@ function CodesTab({
 
   return (
     <div className="space-y-4">
+      {offBanner && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {offBanner}
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <div className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -308,7 +323,10 @@ function CodesTab({
                   </button>
                   {c.note && <span className="block truncate text-xs text-muted-foreground">{c.note}</span>}
                 </td>
-                <td className="px-4 py-2.5">{valueLabel(c)}</td>
+                <td className="px-4 py-2.5">
+                  {valueLabel(c)}
+                  {couponSettingsNote(c, limits) && <span className="block text-xs text-amber-700">{couponSettingsNote(c, limits)}</span>}
+                </td>
                 <td className="px-4 py-2.5 text-xs">{c.kind === "free_interview" ? TARGET_LABELS.ai_interviews : c.targets.map((t) => TARGET_LABELS[t]).join(", ")}</td>
                 <td className="px-4 py-2.5 text-xs">
                   {AUDIENCE_LABELS[c.audience]}

@@ -8,10 +8,12 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { coupons } from "@/db/schema";
+import { couponConfig, coupons } from "@/db/schema";
+import { revalidatePath } from "next/cache";
+import { getCouponConfig } from "@/lib/coupons/config";
 import { requireAdmin } from "@/lib/current-user";
 import { everUsed, listCouponAttempts, listCouponUses, listCouponsForAdmin, toCoupon, usesCounted } from "@/lib/coupons/data";
-import { COUPON_LIMITS, couponErrors, normalizeCode, type Coupon, type CouponAttempt, type CouponUse } from "@/lib/coupons/model";
+import { COUPON_CONFIG_RANGES, COUPON_LIMITS, couponErrors, normalizeCode, type Coupon, type CouponAttempt, type CouponConfig, type CouponUse } from "@/lib/coupons/model";
 import { AI_DURATIONS, DIFFICULTIES } from "@/lib/mock-interviews/model";
 
 const iso = z.string().datetime({ offset: true }).nullable();
@@ -171,4 +173,35 @@ export async function couponAnalyticsAction(raw: unknown): Promise<{ uses: Coupo
   if (from > to) return null;
   const [{ rows, capped }, attempts] = await Promise.all([listCouponUses(from, to), listCouponAttempts(from, to)]);
   return { uses: rows, attempts, capped };
+}
+
+/* ---------------- Settings → Coupons & discounts (master values) ---------------- */
+
+export async function getCouponConfigAction(): Promise<CouponConfig> {
+  await requireAdmin();
+  return getCouponConfig();
+}
+
+const R = COUPON_CONFIG_RANGES;
+const configSchema = z.object({
+  couponsEnabled: z.boolean(),
+  targets: z.array(z.enum(["plans", "ai_interviews", "packages"])).max(3),
+  freeInterviewEnabled: z.boolean(),
+  maxPercent: z.number().int().min(R.maxPercent[0]).max(R.maxPercent[1]),
+  maxOffPaise: z.number().int().min(R.maxOffPaise[0]).max(R.maxOffPaise[1]).nullable(),
+  linksEnabled: z.boolean(),
+  linkDays: z.number().int().min(R.linkDays[0]).max(R.linkDays[1]),
+  holdMinutes: z.number().int().min(R.holdMinutes[0]).max(R.holdMinutes[1]),
+  wrongTriesPerHour: z.number().int().min(R.wrongTriesPerHour[0]).max(R.wrongTriesPerHour[1]),
+});
+
+export async function saveCouponConfigAction(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const adminId = await requireAdmin();
+  const p = configSchema.safeParse(raw);
+  if (!p.success) return { ok: false, error: "Check the values marked in red." };
+  const row = { ...p.data, targets: [...new Set(p.data.targets)], updatedBy: adminId };
+  await db.insert(couponConfig).values({ id: "app", ...row }).onConflictDoUpdate({ target: couponConfig.id, set: row });
+  // Checkout, the code box and the admin code lists all read these.
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

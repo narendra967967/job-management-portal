@@ -3,7 +3,10 @@ import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getAppName, getBranding, getTagline } from "@/lib/branding";
 import { isIndexable, siteUrl } from "@/lib/site-url";
+import { Suspense } from "react";
 import { CouponLinkCatcher } from "@/components/coupons/code-box";
+import { getCouponConfig } from "@/lib/coupons/config";
+import { DEFAULT_COUPON_CONFIG } from "@/lib/coupons/model";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -34,6 +37,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** ?code= links follow Settings → Coupons & discounts (on/off, days remembered). */
+async function LinkCodeCatcher() {
+  const c = await getCouponConfig().catch(() => DEFAULT_COUPON_CONFIG);
+  return <CouponLinkCatcher enabled={c.linksEnabled} days={c.linkDays} />;
+}
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -51,8 +60,10 @@ export default function RootLayout({
         className={`${geistMono.variable} antialiased`}
         suppressHydrationWarning
       >
-        {/* A ?code= link (coupons C17, referral links F26) is remembered from any page for this visit. */}
-        <CouponLinkCatcher />
+        {/* A ?code= link (coupons C17, referral links F26) is remembered from any page (C6, C9). */}
+        <Suspense fallback={null}>
+          <LinkCodeCatcher />
+        </Suspense>
         {children}
       </body>
     </html>

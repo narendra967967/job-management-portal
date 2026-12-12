@@ -38,6 +38,9 @@ import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 import { tourDue } from "@/lib/tour";
 import { NotLimited } from "@/components/billing/not-limited";
 import { LimitedModeProvider } from "@/lib/access-mode";
+import { CodeTargetsProvider } from "@/components/coupons/code-box";
+import { getCodeLimits } from "@/lib/coupons/config";
+import { OPEN_LIMITS, codesWorkOn } from "@/lib/coupons/model";
 import { FreshPage } from "@/lib/nav-reset";
 import { LeadAreaOnly } from "@/components/app-shell/use-nav-area";
 import { HideDuringInterview } from "@/components/mock-interviews/hide-during-interview";
@@ -89,10 +92,14 @@ export default async function DashboardLayout({
     tourDue(u.id),
     activePromos(),
   ]);
+  // Where any code can work, per Settings' master switches: the "Have a code?" box shows only there.
+  const codeLimits = await getCodeLimits().catch(() => OPEN_LIMITS);
+  const codeTargets = (["plans", "ai_interviews", "packages"] as const).filter((t) => codesWorkOn(codeLimits, t));
   return (
     // App shell: full-height flex. On mobile the header + bottom nav are
     // fixed-height flex children and only <main> scrolls, so the bottom nav is
     // always pinned to the visible bottom (no reliance on position:fixed).
+    <CodeTargetsProvider targets={codeTargets}>
     <LimitedModeProvider limited={limited}>
     <WorkspaceProvider initial={workspace}>
     <NotLimited>
@@ -192,5 +199,6 @@ export default async function DashboardLayout({
     </ContactSupportProvider>
     </WorkspaceProvider>
     </LimitedModeProvider>
+    </CodeTargetsProvider>
   );
 }

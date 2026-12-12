@@ -27,7 +27,7 @@ export function PartnerSignIn() {
     const { error: err } = await partnerSignInEmail(email.trim().toLowerCase(), password);
     if (err) {
       setBusy(false);
-      return setError(err.status === 429 ? "Too many tries. Wait a minute, then try again." : "That email and password don't match.");
+      return setError(err.status === 429 ? "Too many tries. Wait a minute, then try again." : err.status === 403 ? "Partner sign-in is closed for now." : "That email and password don't match.");
     }
     router.replace("/influencer/dashboard");
     router.refresh();

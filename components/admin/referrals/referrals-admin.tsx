@@ -4,6 +4,7 @@
 // Codes, Payouts and Analytics, each its own page under the Referrals menu.
 // Build step 1: sample data, changes kept in the browser.
 
+import { codesOffBanner, type AdminCodeLimits } from "@/lib/coupons/model";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Copy, Download, Eye, Pause, Pencil, Play, Plus, Search, Wallet } from "lucide-react";
@@ -49,8 +50,14 @@ export function ReferralsAdmin({
   const [reversing, setReversing] = useState<Sale | null>(null);
   const [ending, setEnding] = useState<ReferralCode | null>(null);
 
+  const offBanner = codesOffBanner(store.data.limits, "referrals");
   return (
     <div className="space-y-4">
+      {offBanner && (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {offBanner}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap gap-2">
           {tab === "partners" && (
@@ -83,7 +90,7 @@ export function ReferralsAdmin({
           onPayout={(p) => setPayoutFor({ partnerId: p.id })}
         />
       )}
-      {tab === "codes" && <CodesView codes={codes} partners={partners} sales={sales} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onPauseMany={store.pauseCodes} onEnd={setEnding} />}
+      {tab === "codes" && <CodesView codes={codes} partners={partners} sales={sales} limits={store.data.limits} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onPauseMany={store.pauseCodes} onEnd={setEnding} />}
       {tab === "payouts" && <PayoutsView payouts={payouts} partners={partners} />}
       {tab === "analytics" && <AnalyticsTab partners={partners} codes={codes} sales={sales} onReverse={setReversing} />}
 
@@ -326,10 +333,12 @@ function CodesView({
   onPause,
   onPauseMany,
   onEnd,
+  limits,
 }: {
   codes: ReferralCode[];
   partners: Partner[];
   sales: Sale[];
+  limits: AdminCodeLimits;
   onEdit: (c: ReferralCode) => void;
   onPause: (c: ReferralCode) => void;
   onPauseMany: (ids: string[]) => void;
@@ -378,7 +387,7 @@ function CodesView({
           <StatBox key={s} label={CODE_STATE_LABELS[s]} value={String(codes.filter((c) => stateOf(c) === s).length)} active={state === s} onClick={() => setState(state === s ? "all" : s)} />
         ))}
       </div>
-      <CodesTable codes={filtered} partners={partners} sales={sales} showPartner onEdit={onEdit} onPause={onPause} onPauseMany={onPauseMany} onEnd={onEnd} resetKey={`${query}|${partner}|${target}|${state}`} fileName="referral-codes.csv" />
+      <CodesTable codes={filtered} partners={partners} sales={sales} showPartner onEdit={onEdit} onPause={onPause} onPauseMany={onPauseMany} onEnd={onEnd} resetKey={`${query}|${partner}|${target}|${state}`} fileName="referral-codes.csv" limits={limits} />
     </div>
   );
 }

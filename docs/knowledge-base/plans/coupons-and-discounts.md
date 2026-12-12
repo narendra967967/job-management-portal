@@ -2,7 +2,7 @@
 title: Coupons & discounts (discount codes)
 category: Plans and billing
 summary: Admins make discount codes in Sales → Coupons & discounts. A code takes a percentage or a fixed amount off a plan, an AI mock interview or an AI interview package, or gives one free AI interview. People type it in "Have a code?" at checkout; the server checks it and charges the lower price, with GST worked out on what's left.
-keywords: coupon, promo code, voucher, discount code, referral, free interview code, offer, LAUNCH20, code not working, invalid code
+keywords: coupon, promo code, voucher, discount code, referral, free interview code, offer, LAUNCH20, code not working, invalid code, turned off in settings, coupon settings, code link
 status: published
 ---
 
@@ -45,7 +45,8 @@ buy dialog. The server works out the price itself and checks the code against it
 the new price or a plain reason it was refused (ended, used up, already used by you, not for
 this plan, below the minimum order, and so on).
 
-When someone presses Pay, one use is **held for 30 minutes** while they're in Razorpay. That's
+When someone presses Pay, one use is **held** while they're in Razorpay, for 30 minutes unless
+Settings says otherwise. That's
 what stops the last use of a limited code being sold twice. A failed or closed payment gives
 the use back. A successful payment counts it. If two people race for the last use, only one
 gets it; the other sees "That code has been used up."
@@ -54,15 +55,50 @@ A free AI interview code is only taken when the booking would otherwise be paid.
 or a package credit already covers that interview, the form says the code stays unused, and
 they keep it for later.
 
-People who type codes that don't exist get stopped after 10 in an hour. Codes that exist but
-don't apply don't count towards that.
+People who type codes that don't exist get stopped after 10 in an hour (also a setting). Codes
+that exist but don't apply don't count towards that, and neither does a code filled in from a
+link.
 
 ## Links that carry a code
 
 **Copy checkout link** in a code's row menu gives a link like
-`/settings?tab=plan&code=LAUNCH20`. Anyone who opens it while signed in has the code filled in
-at checkout for that visit. Codes are never shown on the public pages, and the public prices
-never change.
+`/settings?tab=plan&code=LAUNCH20`. A `?code=` on any page of the site works the same way, so a
+link to the homepage does too.
+
+The browser keeps the code in a small cookie for 7 days, or the number of days set in Settings.
+That covers someone who clicks a link, signs up, and opens the verification email in a new tab:
+the code is still there when they reach checkout. It's only on that browser, though. Opening the
+link on a laptop and paying on a phone means typing the code. Once a payment (or a free
+interview booking) uses the code, the saved copy is cleared, and removing the code from the box
+clears it too. A newer link replaces an older one.
+
+Codes are never shown on the public pages, and the public prices never change.
+
+## Turning codes off or limiting them
+
+**Settings → Coupons & discounts** holds the switches that sit above every code. They work on
+codes that already exist too, at the moment someone applies one, so nobody has to pause codes
+one by one.
+
+| Setting | What it does |
+|---|---|
+| Coupon codes | Off refuses every coupon code at checkout. Referral codes have their own switch in Settings → Referrals. |
+| Coupon codes work on | Untick plans, single AI interviews or packages to refuse coupon codes there. |
+| Free AI interview codes | Off refuses every free interview code. |
+| Largest discount, % of the price | No code takes off more than this share. A code set higher is cut down to it. |
+| Largest discount per order, ₹ | A rupee ceiling on any one order. Empty means no limit. |
+| Codes in links | Off stops links filling in a code and forgets saved ones. Typing still works. |
+| Remember a link's code for, days | 1 to 30. |
+| Hold a code while paying, minutes | 10 to 120. |
+| Wrong codes allowed per hour | 3 to 50, per person. |
+
+The two "Largest discount" limits cover referral codes as well, since both kinds go through the
+same box. When a limit cuts a code down, the buyer sees the smaller amount, like "₹150 off",
+instead of the code's own wording, and the invoice shows what was actually taken off.
+
+When no kind of code can work in a place, the "Have a code?" box isn't shown there at all.
+The Codes list says when coupon codes are off, or off somewhere, and a code that a limit cuts
+down has a note under its value.
 
 ## Making a free interview for one person
 
@@ -104,7 +140,9 @@ Discount codes typed** (90 by default, at least 2). The uses themselves are kept
 
 ## When someone says their code doesn't work
 
-Ask for the exact code and what they were buying. The box tells them the reason, and the
+Ask for the exact code and what they were buying. The box tells them the reason. If it says
+codes aren't available right now, or don't work on what they're buying, that's Settings →
+Coupons & discounts (or Settings → Referrals for a referral code), not the code. Otherwise the
 common ones are a code made for something else (a plans-only code on a package), first plan
 payment only after an earlier plan payment, or a per-person limit they've already used. If they
 hit the guessing limit, they can try again after an hour.

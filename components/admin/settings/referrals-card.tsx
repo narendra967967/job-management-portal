@@ -1,8 +1,9 @@
 "use client";
 
-// Settings → Referrals (docs/referrals/spec.md F30): the influencer master
-// settings. The default hold for new partners (each partner can have their own,
-// on their profile) and how long a private link works.
+// Settings → Referrals: the influencer master settings (docs/referrals/spec.md
+// F30) and the master values over every referral code and partner
+// (docs/settings-coupons-referrals.md, R1–R10). Each partner's own hold stays
+// on their profile.
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -10,58 +11,130 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/admin/ui/
 import { Button } from "@/components/admin/ui/button";
 import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
-import { Field } from "@/components/admin/settings/form-bits";
-import { REFERRAL_LIMITS } from "@/lib/referrals/model";
+import { Field, SubHead, Toggle } from "@/components/admin/settings/form-bits";
+import { CODE_TARGETS, NumberField } from "@/components/admin/settings/coupons-card";
+import { REFERRAL_CONFIG_RANGES as R, REFERRAL_LIMITS as L, type ReferralConfig, type Target } from "@/lib/referrals/model";
 import { getReferralConfigAction, saveReferralConfigAction } from "@/actions/admin-referrals";
 
-const digits = (v: string) => v.replace(/\D/g, "").slice(0, 3);
+interface Draft {
+  programEnabled: boolean;
+  targets: Target[];
+  maxCommission: string;
+  minPayoutRupees: string;
+  defaultHoldDays: string;
+  signInEnabled: boolean;
+  linksEnabled: boolean;
+  linkLifetimeDays: string;
+  inviteHours: string;
+  statementsEnabled: boolean;
+  statementDay: string;
+}
+
+const toDraft = (c: ReferralConfig): Draft => ({
+  programEnabled: c.programEnabled,
+  targets: c.targets,
+  maxCommission: String(c.maxCommissionPercent),
+  minPayoutRupees: c.minPayoutPaise ? String(Math.round(c.minPayoutPaise / 100)) : "",
+  defaultHoldDays: String(c.defaultHoldDays),
+  signInEnabled: c.signInEnabled,
+  linksEnabled: c.linksEnabled,
+  linkLifetimeDays: String(c.linkLifetimeDays),
+  inviteHours: String(c.inviteHours),
+  statementsEnabled: c.statementsEnabled,
+  statementDay: String(c.statementDay),
+});
+
+const between = (v: string, lo: number, hi: number, unit: string) => (v === "" || Number(v) < lo || Number(v) > hi ? `Use ${lo} to ${hi.toLocaleString("en-IN")} ${unit}.` : "");
 
 export function ReferralsCard() {
-  const [hold, setHold] = useState("");
-  const [linkDays, setLinkDays] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [d, setD] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    getReferralConfigAction().then((c) => {
-      setHold(String(c.defaultHoldDays));
-      setLinkDays(String(c.linkLifetimeDays));
-      setLoaded(true);
-    });
+    getReferralConfigAction().then((c) => setD(toDraft(c)));
   }, []);
-  const holdN = Number(hold);
-  const linkN = Number(linkDays);
-  const holdErr = hold === "" || holdN < REFERRAL_LIMITS.holdMin || holdN > REFERRAL_LIMITS.holdMax ? `Use ${REFERRAL_LIMITS.holdMin} to ${REFERRAL_LIMITS.holdMax} days.` : "";
-  const linkErr = linkDays === "" || linkN < REFERRAL_LIMITS.linkDaysMin || linkN > REFERRAL_LIMITS.linkDaysMax ? `Use ${REFERRAL_LIMITS.linkDaysMin} to ${REFERRAL_LIMITS.linkDaysMax} days.` : "";
+  const set = (patch: Partial<Draft>) => setD((x) => (x ? { ...x, ...patch } : x));
+
+  const err = d
+    ? {
+        maxCommission: !/^\d{1,2}(\.\d)?$/.test(d.maxCommission) || Number(d.maxCommission) > L.commissionMax ? `Use 0 to ${L.commissionMax}, up to one decimal.` : "",
+        minPayout: d.minPayoutRupees === "" ? "" : between(d.minPayoutRupees, 0, R.minPayoutPaise[1] / 100, "rupees, or leave it empty"),
+        hold: between(d.defaultHoldDays, L.holdMin, L.holdMax, "days"),
+        linkDays: between(d.linkLifetimeDays, L.linkDaysMin, L.linkDaysMax, "days"),
+        invite: between(d.inviteHours, R.inviteHours[0], R.inviteHours[1], "hours"),
+        day: between(d.statementDay, R.statementDay[0], R.statementDay[1], ""),
+      }
+    : null;
+  const invalid = !err || Object.values(err).some(Boolean);
+
   const save = async () => {
+    if (!d || invalid) return;
     setSaving(true);
-    const r = await saveReferralConfigAction({ defaultHoldDays: holdN, linkLifetimeDays: linkN });
+    const r = await saveReferralConfigAction({
+      programEnabled: d.programEnabled,
+      targets: d.targets,
+      maxCommissionPercent: Number(d.maxCommission),
+      minPayoutPaise: d.minPayoutRupees === "" ? 0 : Number(d.minPayoutRupees) * 100,
+      defaultHoldDays: Number(d.defaultHoldDays),
+      signInEnabled: d.signInEnabled,
+      linksEnabled: d.linksEnabled,
+      linkLifetimeDays: Number(d.linkLifetimeDays),
+      inviteHours: Number(d.inviteHours),
+      statementsEnabled: d.statementsEnabled,
+      statementDay: Number(d.statementDay),
+    });
     setSaving(false);
     if (r.ok) toast.success("Referral settings saved");
     else toast.error("Not saved", r.error);
   };
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Referrals</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Default hold for new partners, days" hint="Commission stays Pending this long, then becomes Available. Change it per partner on their profile.">
-            <Input inputMode="numeric" disabled={!loaded} value={hold} onChange={(e) => setHold(digits(e.target.value))} aria-invalid={loaded && holdErr ? true : undefined} />
-          </Field>
-          <Field label="Private link works for, days" hint="Counted from when it's made.">
-            <Input inputMode="numeric" disabled={!loaded} value={linkDays} onChange={(e) => setLinkDays(digits(e.target.value))} aria-invalid={loaded && linkErr ? true : undefined} />
-          </Field>
-        </div>
-        {loaded && (holdErr || linkErr) && (
-          <p role="alert" className="text-xs text-destructive">
-            {holdErr || linkErr}
-          </p>
+      <CardContent>
+        {!d || !err ? (
+          <Loader2 className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-label="Loading" />
+        ) : (
+          <div className="space-y-4">
+            <Toggle checked={d.programEnabled} onChange={(v) => set({ programEnabled: v })} label="Referral program" hint="Off: every referral code is refused at checkout, so no new commission. Partners can still see what they've earned." />
+            <fieldset className="space-y-2" disabled={!d.programEnabled}>
+              <legend className="mb-1 text-xs text-muted-foreground">Referral codes work on</legend>
+              {CODE_TARGETS.map((t) => (
+                <Toggle key={t.id} checked={d.targets.includes(t.id)} onChange={(v) => set({ targets: v ? [...d.targets, t.id] : d.targets.filter((x) => x !== t.id) })} label={t.label} />
+              ))}
+            </fieldset>
+
+            <SubHead>Commission and payouts</SubHead>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Highest commission, %" hint={err.maxCommission ? undefined : "A code set higher pays this at most."}>
+                <Input inputMode="decimal" value={d.maxCommission} onChange={(e) => set({ maxCommission: e.target.value.replace(/[^\d.]/g, "").slice(0, 4) })} aria-invalid={err.maxCommission ? true : undefined} />
+                {err.maxCommission && <span className="block text-[11px] text-destructive">{err.maxCommission}</span>}
+              </Field>
+              <NumberField label="Smallest payout, ₹" hint="Leave empty for no minimum." value={d.minPayoutRupees} onChange={(v) => set({ minPayoutRupees: v })} error={err.minPayout} disabled={false} max={6} />
+              <NumberField label="Default hold for new partners, days" hint="Change it per partner on their profile." value={d.defaultHoldDays} onChange={(v) => set({ defaultHoldDays: v })} error={err.hold} disabled={false} max={2} />
+            </div>
+
+            <SubHead>Partner access</SubHead>
+            <Toggle checked={d.signInEnabled} onChange={(v) => set({ signInEnabled: v })} label="Partner sign-in" hint="Off: nobody can sign in at /influencer, and invites can't be sent." />
+            <Toggle checked={d.linksEnabled} onChange={(v) => set({ linksEnabled: v })} label="Private links" hint="Off: every partner's private link stops working until you turn this back on." />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField label="Private link works for, days" hint="Counted from when it's made." value={d.linkLifetimeDays} onChange={(v) => set({ linkLifetimeDays: v })} error={err.linkDays} disabled={!d.linksEnabled} max={3} />
+              <NumberField label="Invite email works for, hours" value={d.inviteHours} onChange={(v) => set({ inviteHours: v })} error={err.invite} disabled={!d.signInEnabled} max={3} />
+            </div>
+
+            <SubHead>Monthly statement</SubHead>
+            <Toggle checked={d.statementsEnabled} onChange={(v) => set({ statementsEnabled: v })} label="Email partners a monthly statement" hint="Only to partners who earned something the month before." />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField label="Send it on day of the month" hint="1 to 28." value={d.statementDay} onChange={(v) => set({ statementDay: v })} error={err.day ? "Use 1 to 28." : ""} disabled={!d.statementsEnabled} max={2} />
+            </div>
+
+            <Button disabled={invalid || saving} onClick={() => void save()}>
+              {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+              Save
+            </Button>
+          </div>
         )}
-        <Button disabled={!loaded || !!holdErr || !!linkErr || saving} onClick={() => void save()}>
-          {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
-          Save
-        </Button>
       </CardContent>
     </Card>
   );

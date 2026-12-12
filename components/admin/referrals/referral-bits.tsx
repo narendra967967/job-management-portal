@@ -4,6 +4,7 @@
 // the partner modal, Record payout and Reverse commission dialogs, and the
 // sales and codes tables used on the main page and on a partner's page.
 
+import { referralTermsNote, type AdminCodeLimits } from "@/lib/coupons/model";
 import { useState } from "react";
 import Link from "next/link";
 import { CircleAlert, Copy, Download, Eye, Loader2, Pause, Pencil, Play, Square, Undo2 } from "lucide-react";
@@ -549,7 +550,10 @@ export function CodesTable({
   onEnd,
   resetKey,
   fileName,
+  limits,
 }: {
+  /** Settings' master values: a note under any target they cut down. */
+  limits?: AdminCodeLimits;
   codes: ReferralCode[];
   partners: Pick<Partner, "id" | "name">[];
   sales: Sale[];
@@ -636,6 +640,7 @@ export function CodesTable({
                 {TARGETS.map((t) => (
                   <td key={t} className={cn("max-w-[11rem] px-4 py-2.5 text-xs", !c.terms[t].on && "text-muted-foreground")}>
                     {termsLabel(c.terms[t])}
+                    {limits && referralTermsNote(c.terms[t], limits) && <span className="block text-amber-700">{referralTermsNote(c.terms[t], limits)}</span>}
                   </td>
                 ))}
                 <td className="px-4 py-2.5 text-right tabular-nums">

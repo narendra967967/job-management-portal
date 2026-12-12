@@ -20,7 +20,7 @@ import { formatPaise } from "@/lib/billing-model";
 import { absoluteUrl } from "@/lib/site-url";
 import { normalizeCode } from "@/lib/coupons/model";
 import { getReferralConfig, newLinkToken } from "@/lib/referrals/data";
-import { PAYOUT_METHOD_LABELS, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
+import { PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
 
 type Result = { ok: true } | { ok: false; error: string };
 const PATH = "/jmp-admin/referrals";
@@ -114,6 +114,7 @@ export async function sendPartnerInviteAction(rawId: unknown): Promise<Result> {
   if (!id.success) return { ok: false, error: "That partner no longer exists." };
   const [p] = await db.select({ email: referralPartners.email, status: referralPartners.status }).from(referralPartners).where(eq(referralPartners.id, id.data));
   if (!p) return { ok: false, error: "That partner no longer exists." };
+  if (!(await getReferralConfig()).signInEnabled) return { ok: false, error: "Partner sign-in is turned off in Settings → Referrals." };
   try {
     await authPartner.api.requestPasswordReset({ body: { email: p.email, redirectTo: "/influencer/set-password" } });
   } catch (err) {
@@ -282,6 +283,8 @@ export async function recordPayoutAction(raw: unknown): Promise<Result> {
     const [partner] = await tx.select().from(referralPartners).where(eq(referralPartners.id, v.partnerId)).for("update");
     if (!partner) return { ok: false, error: "That partner no longer exists." } as const;
     const b = await balance(tx, v.partnerId);
+    const { minPayoutPaise } = await getReferralConfig();
+    if (v.amountPaise < minPayoutPaise) return { ok: false, error: `The smallest payout is ${formatPaise(minPayoutPaise, "INR")} (Settings → Referrals).` } as const;
     if (v.amountPaise > b.available) return { ok: false, error: `That's more than they have available (${formatPaise(b.available, "INR")}).` } as const;
     await tx.insert(referralPayouts).values({ partnerId: v.partnerId, amountPaise: v.amountPaise, paidOn: new Date(v.paidOn), method: v.method, reference: v.reference, note: v.note, recordedBy: adminId });
     return { ok: true, partner } as const;
@@ -341,12 +344,21 @@ export async function saveReferralConfigAction(raw: unknown): Promise<Result> {
     .object({
       defaultHoldDays: z.number().int().min(REFERRAL_LIMITS.holdMin).max(REFERRAL_LIMITS.holdMax),
       linkLifetimeDays: z.number().int().min(REFERRAL_LIMITS.linkDaysMin).max(REFERRAL_LIMITS.linkDaysMax),
+      programEnabled: z.boolean(),
+      targets: z.array(z.enum(TARGETS)).max(3),
+      maxCommissionPercent: z.number().min(0).max(REFERRAL_LIMITS.commissionMax).refine((n) => Number.isInteger(Math.round(n * 10)) && Math.abs(n * 10 - Math.round(n * 10)) < 1e-9),
+      minPayoutPaise: z.number().int().min(REFERRAL_CONFIG_RANGES.minPayoutPaise[0]).max(REFERRAL_CONFIG_RANGES.minPayoutPaise[1]),
+      signInEnabled: z.boolean(),
+      linksEnabled: z.boolean(),
+      inviteHours: z.number().int().min(REFERRAL_CONFIG_RANGES.inviteHours[0]).max(REFERRAL_CONFIG_RANGES.inviteHours[1]),
+      statementsEnabled: z.boolean(),
+      statementDay: z.number().int().min(REFERRAL_CONFIG_RANGES.statementDay[0]).max(REFERRAL_CONFIG_RANGES.statementDay[1]),
     })
     .safeParse(raw);
-  if (!p.success) return { ok: false, error: "Check both numbers." };
-  await db
-    .insert(referralConfig)
-    .values({ id: "app", ...p.data, updatedBy: adminId })
-    .onConflictDoUpdate({ target: referralConfig.id, set: { ...p.data, updatedBy: adminId } });
+  if (!p.success) return { ok: false, error: "Check the values marked in red." };
+  const { maxCommissionPercent, ...rest } = p.data;
+  const row = { ...rest, targets: [...new Set(rest.targets)], maxCommissionTenths: Math.round(maxCommissionPercent * 10), updatedBy: adminId };
+  await db.insert(referralConfig).values({ id: "app", ...row }).onConflictDoUpdate({ target: referralConfig.id, set: row });
+  revalidatePath("/jmp-admin/referrals", "layout");
   return { ok: true };
 }

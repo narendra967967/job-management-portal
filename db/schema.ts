@@ -2800,18 +2800,74 @@ export const referralPayouts = pgTable(
   ],
 );
 
-/** Settings → Referrals (F30): one row. */
+/** Settings → Referrals (F30 + master values, docs/settings-coupons-referrals.md): one row. */
 export const referralConfig = pgTable(
   "referral_config",
   {
     id: text("id").primaryKey().default("app"),
     defaultHoldDays: integer("default_hold_days").notNull().default(7),
     linkLifetimeDays: integer("link_lifetime_days").notNull().default(180),
+    // R1: off = every referral code is refused at checkout.
+    programEnabled: boolean("program_enabled").notNull().default(true),
+    // R2: where referral codes work (plans | ai_interviews | packages).
+    targets: text("targets").array().notNull().default(sql`'{plans,ai_interviews,packages}'::text[]`),
+    // R3: the highest commission worked out at payment, percent × 10.
+    maxCommissionTenths: integer("max_commission_tenths").notNull().default(500),
+    // R4: smallest payout admin can record (0 = no minimum).
+    minPayoutPaise: integer("min_payout_paise").notNull().default(0),
+    // R5 / R6: partner sign-in and private links.
+    signInEnabled: boolean("sign_in_enabled").notNull().default(true),
+    linksEnabled: boolean("links_enabled").notNull().default(true),
+    // R8: how long the "set your password" email works.
+    inviteHours: integer("invite_hours").notNull().default(24),
+    // R9: the monthly statement email.
+    statementsEnabled: boolean("statements_enabled").notNull().default(true),
+    statementDay: integer("statement_day").notNull().default(1),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [check("referral_config_ck", sql`${t.defaultHoldDays} between 0 and 90 and ${t.linkLifetimeDays} between 7 and 730`)],
+  (t) => [
+    check(
+      "referral_config_ck",
+      sql`${t.defaultHoldDays} between 0 and 90 and ${t.linkLifetimeDays} between 7 and 730 and ${t.maxCommissionTenths} between 0 and 500 and ${t.minPayoutPaise} between 0 and 10000000 and ${t.inviteHours} between 1 and 168 and ${t.statementDay} between 1 and 28 and ${t.targets} <@ array['plans', 'ai_interviews', 'packages']::text[]`,
+    ),
+  ],
+);
+
+/** Settings → Coupons & discounts: master values over every code (docs/settings-coupons-referrals.md). One row. */
+export const couponConfig = pgTable(
+  "coupon_config",
+  {
+    id: text("id").primaryKey().default("app"),
+    // C1: off = every coupon code is refused at checkout.
+    couponsEnabled: boolean("coupons_enabled").notNull().default(true),
+    // C2: where coupon codes work (plans | ai_interviews | packages).
+    targets: text("targets").array().notNull().default(sql`'{plans,ai_interviews,packages}'::text[]`),
+    // C3: free AI interview codes.
+    freeInterviewEnabled: boolean("free_interview_enabled").notNull().default(true),
+    // C4 / C5: the most any code (coupon or referral) can take off: % of the price, and ₹ per order (null = no limit).
+    maxPercent: integer("max_percent").notNull().default(99),
+    maxOffPaise: integer("max_off_paise"),
+    // C6 / C9: ?code= links, and how many days a link's code is remembered.
+    linksEnabled: boolean("links_enabled").notNull().default(true),
+    linkDays: integer("link_days").notNull().default(7),
+    // C7: how long a code is held while someone pays.
+    holdMinutes: integer("hold_minutes").notNull().default(30),
+    // C8: codes that don't exist, per person per hour.
+    wrongTriesPerHour: integer("wrong_tries_per_hour").notNull().default(10),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    check(
+      "coupon_config_ck",
+      sql`${t.maxPercent} between 1 and 99 and (${t.maxOffPaise} is null or ${t.maxOffPaise} between 100 and 10000000) and ${t.linkDays} between 1 and 30 and ${t.holdMinutes} between 10 and 120 and ${t.wrongTriesPerHour} between 3 and 50 and ${t.targets} <@ array['plans', 'ai_interviews', 'packages']::text[]`,
+    ),
+  ],
 );

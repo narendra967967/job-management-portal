@@ -18,19 +18,35 @@ import {
   type PayoutMethod,
   type ReferralCode,
   type ReferralConfig,
+  DEFAULT_REFERRAL_CONFIG,
+  TARGETS,
   type Sale,
   type Target,
 } from "@/lib/referrals/model";
-import type { BillingPeriod, PlanPaymentType } from "@/lib/coupons/model";
+import type { AdminCodeLimits, BillingPeriod, PlanPaymentType } from "@/lib/coupons/model";
+import { getCodeLimits } from "@/lib/coupons/config";
 
 type PartnerRow = typeof referralPartners.$inferSelect;
 type CodeRow = typeof coupons.$inferSelect;
 
-export const DEFAULT_REFERRAL_CONFIG: ReferralConfig = { defaultHoldDays: 7, linkLifetimeDays: 180 };
+export { DEFAULT_REFERRAL_CONFIG };
 
 export async function getReferralConfig(): Promise<ReferralConfig> {
   const [r] = await db.select().from(referralConfig).where(eq(referralConfig.id, "app"));
-  return r ? { defaultHoldDays: r.defaultHoldDays, linkLifetimeDays: r.linkLifetimeDays } : DEFAULT_REFERRAL_CONFIG;
+  if (!r) return DEFAULT_REFERRAL_CONFIG;
+  return {
+    defaultHoldDays: r.defaultHoldDays,
+    linkLifetimeDays: r.linkLifetimeDays,
+    programEnabled: r.programEnabled,
+    targets: r.targets.filter((t): t is Target => (TARGETS as readonly string[]).includes(t)),
+    maxCommissionPercent: r.maxCommissionTenths / 10,
+    minPayoutPaise: r.minPayoutPaise,
+    signInEnabled: r.signInEnabled,
+    linksEnabled: r.linksEnabled,
+    inviteHours: r.inviteHours,
+    statementsEnabled: r.statementsEnabled,
+    statementDay: r.statementDay,
+  };
 }
 
 export function toPartner(r: PartnerRow): Partner {
@@ -146,12 +162,15 @@ async function salesFor(partnerIds: string[] | null): Promise<{ sales: Sale[]; p
 
 /** Everything the admin Referrals pages show. */
 export async function loadReferralAdminData() {
-  const [partnerRows, codeRows, { sales, payouts }] = await Promise.all([
+  const [partnerRows, codeRows, { sales, payouts }, codeLimits, cfg] = await Promise.all([
     db.select().from(referralPartners).orderBy(desc(referralPartners.createdAt)),
     db.select().from(coupons).where(and(eq(coupons.kind, "referral"), isNotNull(coupons.partnerId))).orderBy(desc(coupons.createdAt)),
     salesFor(null),
+    getCodeLimits(),
+    getReferralConfig(),
   ]);
-  return { partners: partnerRows.map(toPartner), codes: codeRows.map(toReferralCode), sales, payouts };
+  const limits: AdminCodeLimits = { ...codeLimits, maxCommissionPercent: cfg.maxCommissionPercent };
+  return { partners: partnerRows.map(toPartner), codes: codeRows.map(toReferralCode), sales, payouts, limits };
 }
 
 /** One partner's dashboard: their codes, sales (no buyer contact details) and payouts. */
@@ -162,7 +181,15 @@ export async function partnerView(partnerId: string) {
     db.select().from(coupons).where(and(eq(coupons.kind, "referral"), eq(coupons.partnerId, partnerId))).orderBy(desc(coupons.createdAt)),
     salesFor([partnerId]),
   ]);
-  return { partner: toPartner(p), codes: codeRows.map(toReferralCode), sales: forPartner(sales), payouts };
+  const cfg = await getReferralConfig();
+  return {
+    partner: toPartner(p),
+    codes: codeRows.map(toReferralCode),
+    sales: forPartner(sales),
+    payouts,
+    // What the partner should know about Settings: codes paused for everyone, and the smallest payout.
+    program: { on: cfg.programEnabled, minPayoutPaise: cfg.minPayoutPaise },
+  };
 }
 
 /* ---------------- the private link (F21) ---------------- */
@@ -178,6 +205,8 @@ export function newLinkToken(): { token: string; hash: string } {
 /** The partner behind a private link, if it's on and hasn't expired. Notes the visit. */
 export async function partnerIdByLink(token: string): Promise<string | null> {
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
+  // Settings → Referrals can shut every private link at once (R6).
+  if (!(await getReferralConfig()).linksEnabled) return null;
   const [p] = await db
     .select({ id: referralPartners.id })
     .from(referralPartners)

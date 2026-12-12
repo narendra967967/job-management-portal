@@ -15,7 +15,7 @@ export default async function PartnerDashboardPage() {
   return (
     <>
       <PartnerHeader appName={await getAppName()} signedIn />
-      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} />
+      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} program={view.program} />
     </>
   );
 }

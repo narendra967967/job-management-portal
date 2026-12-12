@@ -5,6 +5,7 @@
 // (actions/admin-referrals.ts) and then reloads the page's data. Each returns
 // null when done, or the problem to show.
 
+import type { AdminCodeLimits } from "@/lib/coupons/model";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/admin/ui/toast";
 import {
@@ -28,6 +29,8 @@ export interface ReferralData {
   codes: ReferralCode[];
   sales: Sale[];
   payouts: Payout[];
+  /** Settings' master values, for the notes on codes they switch off or cut down. */
+  limits: AdminCodeLimits;
 }
 
 export function useReferralStore(data: ReferralData, couponCodes: string[]) {

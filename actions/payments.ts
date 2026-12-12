@@ -6,6 +6,8 @@
 
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { cookies } from "next/headers";
+import { LINK_CODE_COOKIE } from "@/lib/coupons/link-code";
 import { db } from "@/lib/db";
 import { paymentOrders } from "@/db/schema";
 import { getSessionUser } from "@/lib/current-user";
@@ -61,7 +63,10 @@ export async function verifyCheckoutAction(raw: unknown): Promise<ConfirmResult>
 
   try {
     const payment = await fetchPayment(creds, v.razorpayPaymentId);
-    return await confirmPayment(order, payment, creds);
+    const res = await confirmPayment(order, payment, creds);
+    // The code is used now, so a link's saved copy shouldn't fill in again (C17).
+    if (res.ok && order.couponId) (await cookies()).delete(LINK_CODE_COOKIE);
+    return res;
   } catch (err) {
     console.error("[payments] verify:", err instanceof Error ? err.message : err);
     return {

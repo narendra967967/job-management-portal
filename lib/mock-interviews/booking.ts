@@ -20,7 +20,7 @@ import { claimFreeInterviewCode, recordFreeInterviewUse } from "@/lib/coupons/da
 import { isBillingComplete } from "@/lib/invoices/billing-details";
 
 export type BookingResult =
-  | { ok: true; id: string; checkout?: AiCheckoutStart }
+  | { ok: true; id: string; checkout?: AiCheckoutStart; /** A free AI interview code was used for this booking. */ usedCode?: boolean }
   | { ok: false; error: string; field?: string; /** A paid booking needs billing details first (invoices spec I4). */ needsBilling?: boolean };
 type Result = BookingResult;
 
@@ -290,7 +290,7 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
     if (freeCode) {
       await recordFreeInterviewUse(tx, { ...freeCode, userId, interviewId: row.id, pricePaise: listPrice });
     }
-    return { ok: true, id: row.id, pay: !!quote } as const;
+    return { ok: true, id: row.id, pay: !!quote, usedCode: !!freeCode } as const;
   });
   if (!booked.ok) return booked;
   if ("pay" in booked && booked.pay) {
@@ -301,5 +301,5 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
     }
     return { ok: true, id: booked.id, checkout: start.checkout };
   }
-  return { ok: true, id: booked.id };
+  return { ok: true, id: booked.id, usedCode: "usedCode" in booked && booked.usedCode };
 }

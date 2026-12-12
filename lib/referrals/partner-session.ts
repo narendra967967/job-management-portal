@@ -5,8 +5,11 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authPartner } from "@/lib/auth-partner";
+import { getReferralConfig } from "@/lib/referrals/data";
 
+/** Signed in and sign-in still open (Settings → Referrals can close it, R5). */
 export async function getPartnerId(): Promise<string | null> {
+  if (!(await getReferralConfig()).signInEnabled) return null;
   const s = await authPartner.api.getSession({ headers: await headers() }).catch(() => null);
   return s?.user?.id ?? null;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 // The monthly statement email to partners (docs/referrals/spec.md F26): on the
-// first daily run of each month, for the month before, only to partners whose
+// first daily run on or after the day set in Settings → Referrals, for the month before, only to partners whose
 // codes earned commission that month. Each partner is claimed (statement_sent_for
 // = that month) before the email goes, so a second run never sends it twice.
 // Runs inside the daily "Renewal reminders" job.
@@ -13,6 +13,7 @@ import { formatPaise } from "@/lib/billing-model";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
 import { absoluteUrl } from "@/lib/site-url";
+import { getReferralConfig } from "@/lib/referrals/data";
 
 /** The month before `now` in India time: its key ("2026-11"), name and bounds. */
 export function lastMonth(now = new Date()) {
@@ -27,6 +28,10 @@ export function lastMonth(now = new Date()) {
 }
 
 export async function sendMonthlyStatements(now = new Date()): Promise<{ statements: number }> {
+  // Settings → Referrals: statements on or off, and from which day of the month (R9).
+  const cfg = await getReferralConfig();
+  const istDay = new Date(now.getTime() + 330 * 60_000).getUTCDate();
+  if (!cfg.statementsEnabled || istDay < cfg.statementDay) return { statements: 0 };
   const month = lastMonth(now);
   const earners = await db
     .select({

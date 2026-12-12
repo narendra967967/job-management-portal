@@ -13,6 +13,7 @@ import {
   CreditCard,
   Wallet,
   Handshake,
+  TicketPercent,
   Mail,
   Sparkles,
   Coins,
@@ -61,6 +62,7 @@ import { PromptCompare } from "@/components/admin/settings/prompt-compare";
 import type { CompareKind } from "@/lib/prompt-compare-model";
 import { CaptchaCard } from "@/components/admin/settings/captcha-card";
 import { ReferralsCard } from "@/components/admin/settings/referrals-card";
+import { CouponsCard } from "@/components/admin/settings/coupons-card";
 import { PaymentsCard } from "@/components/admin/settings/payments-card";
 import { EmailDeliverySection } from "@/components/admin/settings/email-delivery-card";
 import { Badge } from "@/components/admin/ui/badge";
@@ -123,11 +125,13 @@ const SECTION = {
   retention: { id: "retention", label: "Data retention", icon: Archive, render: (i: AdminSettings) => <RetentionCard initial={i.retention} /> },
   // The influencer master settings (docs/referrals/spec.md F30).
   referrals: { id: "referrals", label: "Referrals", icon: Handshake, render: () => <ReferralsCard /> },
+  // Master values over every code (docs/settings-coupons-referrals.md).
+  coupons: { id: "coupons", label: "Coupons & discounts", icon: TicketPercent, render: () => <CouponsCard /> },
 } satisfies Record<string, SettingsSection>;
 
 const GROUPS: { label: string; items: SettingsSection[] }[] = [
   { label: "Account", items: [SECTION.profile, SECTION.password] },
-  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.referrals, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
+  { label: "Application", items: [SECTION.general, SECTION.billing, SECTION.payments, SECTION.coupons, SECTION.referrals, SECTION.email, SECTION.intake, SECTION.ai, SECTION.aiPrices, SECTION.cron, SECTION.security, SECTION.retention] },
 ];
 const SECTIONS: SettingsSection[] = GROUPS.flatMap((g) => g.items);
 

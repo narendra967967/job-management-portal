@@ -262,7 +262,39 @@ export const forPartner = (sales: Sale[]): Sale[] =>
     return rest;
   });
 
+/** Settings → Referrals (referral_config): F30 plus the master values (docs/settings-coupons-referrals.md). */
 export interface ReferralConfig {
   defaultHoldDays: number;
   linkLifetimeDays: number;
+  programEnabled: boolean;
+  targets: Target[];
+  /** Percent; one decimal allowed. */
+  maxCommissionPercent: number;
+  minPayoutPaise: number;
+  signInEnabled: boolean;
+  linksEnabled: boolean;
+  inviteHours: number;
+  statementsEnabled: boolean;
+  statementDay: number;
 }
+
+export const DEFAULT_REFERRAL_CONFIG: ReferralConfig = {
+  defaultHoldDays: 7,
+  linkLifetimeDays: 180,
+  programEnabled: true,
+  targets: ["plans", "ai_interviews", "packages"],
+  maxCommissionPercent: 50,
+  minPayoutPaise: 0,
+  signInEnabled: true,
+  linksEnabled: true,
+  inviteHours: 24,
+  statementsEnabled: true,
+  statementDay: 1,
+};
+
+/** The allowed ranges (the database checks the same). */
+export const REFERRAL_CONFIG_RANGES = {
+  inviteHours: [1, 168],
+  statementDay: [1, 28],
+  minPayoutPaise: [0, 10_000_000],
+} as const;

@@ -18,7 +18,7 @@ export default async function PartnerLinkPage({ params }: { params: Promise<{ to
   return (
     <>
       <PartnerHeader appName={await getAppName()} signedIn={false} />
-      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} />
+      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} program={view.program} />
     </>
   );
 }

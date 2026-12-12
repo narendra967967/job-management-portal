@@ -8,9 +8,9 @@ import "server-only";
 
 import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, referralCommissions, referralPartners, user } from "@/db/schema";
+import { getCodeLimits, getCouponConfig } from "@/lib/coupons/config";
+import { couponAttempts, couponRedemptions, coupons, invoices, paymentOrders, referralCommissions, referralConfig, referralPartners, user } from "@/db/schema";
 import {
-  COUPON_LIMITS,
   checkCoupon,
   normalizeCode,
   type Audience,
@@ -32,7 +32,6 @@ type Exec = typeof db | Tx;
 type Row = typeof coupons.$inferSelect;
 
 /** How long a use is held while the buyer is in checkout (C14). */
-export const HOLD_MINUTES = 30;
 
 /** Referral codes share the coupons table (docs/referrals/spec.md F7) but have their own screens and rules. */
 const NOT_REFERRAL = ne(coupons.kind, "referral");
@@ -117,17 +116,19 @@ export type CheckCtx = Omit<CouponContext, "user" | "usesSoFar">;
 /** Check a code for this buyer and purchase, without holding anything. */
 export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx): Promise<CouponCheck> {
   const [row] = await db.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
-  const f = await facts(db, userId, row?.id ?? null);
+  const [f, limits] = await Promise.all([facts(db, userId, row?.id ?? null), getCodeLimits()]);
   const blocked = row ? await referralBlock(db, row, f.user.email) : null;
   if (blocked) return blocked;
-  return checkCoupon(row ? toCoupon(row) : null, { ...ctx, user: f.user, usesSoFar: f.usesSoFar });
+  return checkCoupon(row ? toCoupon(row) : null, { ...ctx, limits, user: f.user, usesSoFar: f.usesSoFar });
 }
 
 /* ---------------- typed codes: log + guessing limit (C20, C35) ---------------- */
 
 export const TOO_MANY = "Too many codes that don't exist in the last hour. Try again later.";
 
+/** Settings → Coupons & discounts sets how many codes that don't exist a person may try in an hour (C8). */
 export async function tooManyWrongCodes(userId: string): Promise<boolean> {
+  const { wrongTriesPerHour } = await getCouponConfig();
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(couponAttempts)
@@ -139,7 +140,7 @@ export async function tooManyWrongCodes(userId: string): Promise<boolean> {
         gte(couponAttempts.createdAt, new Date(Date.now() - 3_600_000)),
       ),
     );
-  return n >= COUPON_LIMITS.wrongTriesPerHour;
+  return n >= wrongTriesPerHour;
 }
 
 export async function logAttempt(userId: string, code: string, target: CouponTarget, result: CouponCheck): Promise<void> {
@@ -171,12 +172,13 @@ export async function holdCoupon(a: {
 }): Promise<Hold> {
   // The guessing limit applies here too, so checkout can't be used to try codes (C20).
   if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
+  const limits = await getCodeLimits();
   const held: Hold = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
     const f = await facts(tx, a.userId, row?.id ?? null);
     const blocked = row ? await referralBlock(tx, row, f.user.email) : null;
     if (blocked && !blocked.ok) return { ok: false, error: blocked.message } as const;
-    const r = checkCoupon(row ? toCoupon(row) : null, { ...a.ctx, user: f.user, usesSoFar: f.usesSoFar });
+    const r = checkCoupon(row ? toCoupon(row) : null, { ...a.ctx, limits, user: f.user, usesSoFar: f.usesSoFar });
     if (!r.ok) return { ok: false, error: r.message } as const;
     if (r.free || !row) return { ok: false, error: "That code is for a free AI mock interview. Use it when you book one." } as const;
     const t = a.totals(r.discountPaise);
@@ -192,7 +194,7 @@ export async function holdCoupon(a: {
         pricePaise: t.before,
         discountPaise: t.before - t.after,
         status: "held",
-        heldUntil: new Date(Date.now() + HOLD_MINUTES * 60_000),
+        heldUntil: new Date(Date.now() + limits.holdMinutes * 60_000),
         mode: a.mode,
       })
       .returning({ id: couponRedemptions.id });
@@ -264,7 +266,9 @@ async function commissionForOrder(tx: Tx, order: { id: string; baseAmount: numbe
   const t = c.terms[use.target as CouponTarget];
   const [p] = await tx.select({ holdDays: referralPartners.holdDays }).from(referralPartners).where(eq(referralPartners.id, c.partnerId));
   if (!t || !p) return;
-  const tenths = Math.round(t.commissionPercent * 10);
+  // Settings → Referrals' highest commission wins over the code's own (R3).
+  const [cfg] = await tx.select({ max: referralConfig.maxCommissionTenths }).from(referralConfig).where(eq(referralConfig.id, "app"));
+  const tenths = Math.min(Math.round(t.commissionPercent * 10), cfg?.max ?? 500);
   await tx
     .insert(referralCommissions)
     .values({
@@ -297,6 +301,7 @@ export async function claimFreeInterviewCode(
   if (!row) await logWrongCode(a.userId, a.code, "ai_interviews");
   const f = await facts(tx, a.userId, row?.id ?? null);
   const r = checkCoupon(row ? toCoupon(row) : null, {
+    limits: await getCodeLimits(tx),
     target: "ai_interviews",
     pricePaise: a.pricePaise,
     difficulty: a.difficulty,

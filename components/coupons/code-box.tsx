@@ -5,25 +5,55 @@
 // applied code; the server checks it and works out what it takes off
 // (checkCouponAction), and checkout charges exactly that.
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Loader2, Ticket, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { checkCouponAction } from "@/actions/coupons";
-import { COUPON_LIMITS, normalizeCode, type BillingPeriod, type CouponCheck } from "@/lib/coupons/model";
+import { COUPON_LIMITS, normalizeCode, type BillingPeriod, type CouponCheck, type CouponTarget } from "@/lib/coupons/model";
+import { LINK_CODE_COOKIE } from "@/lib/coupons/link-code";
 import type { Difficulty } from "@/lib/mock-interviews/model";
 import { cn } from "@/lib/utils";
 
-/** A code from a link (?code=…), kept for the visit so checkout can fill it in (C17). */
-const LINK_KEY = "jobtiva:coupon-code";
+/* ---------------- the code from a link (C17, C6, C9) ---------------- */
 
-/** Remember a ?code= from the address bar for this visit. Mounted once in the dashboard layout. */
-export function CouponLinkCatcher() {
+function readLinkCode(): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${LINK_CODE_COOKIE}=([A-Z0-9-]{3,30})(?:;|$)`));
+  return m ? m[1] : null;
+}
+
+function clearLinkCode() {
+  document.cookie = `${LINK_CODE_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax`;
+}
+
+/**
+ * Remember a ?code= from the address bar for the days set in Settings (C9), or
+ * forget any saved one when links are turned off (C6). Mounted once in the root
+ * layout, so a link to any page works.
+ */
+export function CouponLinkCatcher({ enabled, days }: { enabled: boolean; days: number }) {
   useEffect(() => {
+    // The old per-tab copy (before the cookie); harmless to drop.
+    try {
+      sessionStorage.removeItem("jobtiva:coupon-code");
+    } catch {}
+    if (!enabled) return clearLinkCode();
     const code = new URLSearchParams(window.location.search).get("code");
-    if (code && /^[A-Za-z0-9-]{3,30}$/.test(code.trim())) sessionStorage.setItem(LINK_KEY, normalizeCode(code));
-  }, []);
+    if (code && /^[A-Za-z0-9-]{3,30}$/.test(code.trim())) {
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `${LINK_CODE_COOKIE}=${normalizeCode(code)}; Max-Age=${days * 86_400}; Path=/; SameSite=Lax${secure}`;
+    }
+  }, [enabled, days]);
   return null;
+}
+
+/* ---------------- where codes work (Settings' master switches) ---------------- */
+
+const CodeTargets = createContext<CouponTarget[] | null>(null);
+
+/** The dashboard layout says where any code can work; elsewhere the box shows as before. */
+export function CodeTargetsProvider({ targets, children }: { targets: CouponTarget[]; children: React.ReactNode }) {
+  return <CodeTargets.Provider value={targets}>{children}</CodeTargets.Provider>;
 }
 
 /** What's being bought (ids only; the server prices it). null = nothing to price right now. */
@@ -62,6 +92,7 @@ export function useCouponCode(req: CouponReq) {
 
   const ok = code && result?.ok ? result : null;
   return {
+    target: req?.target ?? null,
     code,
     result: code ? result : null,
     ok,
@@ -74,7 +105,7 @@ export function useCouponCode(req: CouponReq) {
     remove: () => {
       setCode(null);
       setResult(null);
-      sessionStorage.removeItem(LINK_KEY);
+      clearLinkCode();
     },
     /** Checkout refused the code after all (e.g. its last use was just taken). */
     fail: (message: string) => setResult({ ok: false, reason: "used_up", message }),
@@ -97,10 +128,14 @@ export function CodeBox({
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const { code, result, apply, remove, checking } = coupon;
+  const targets = useContext(CodeTargets);
+  // Settings can turn codes off here; then there's no box at all.
+  const shown = !targets || (coupon.target ? targets.includes(coupon.target) : targets.length > 0);
 
   // A code from a link fills itself in once (C17); it isn't counted as a guess.
   useEffect(() => {
-    const saved = sessionStorage.getItem(LINK_KEY);
+    if (!shown) return;
+    const saved = readLinkCode();
     if (saved && !code) {
       setTyped(saved);
       apply(saved, false);
@@ -108,6 +143,8 @@ export function CodeBox({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (!shown) return null;
 
   if (code && result?.ok && !note)
     return (

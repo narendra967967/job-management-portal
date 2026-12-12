@@ -5,6 +5,8 @@
 // D13a–e). Each one checks the session and passes only the signed-in user on;
 // the booking itself lives in lib/mock-interviews/booking.ts.
 
+import { cookies } from "next/headers";
+import { LINK_CODE_COOKIE } from "@/lib/coupons/link-code";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -26,6 +28,8 @@ export async function bookAiInterviewAction(form: FormData): Promise<Result> {
   const userId = await getCurrentUserId();
   const r = await bookAiInterview(userId, form);
   if (r.ok && !r.checkout) revalidatePath("/mock-interviews", "layout");
+  // A free interview code was used: a link's saved copy shouldn't fill in again (C17).
+  if (r.ok && r.usedCode) (await cookies()).delete(LINK_CODE_COOKIE);
   return r;
 }
 

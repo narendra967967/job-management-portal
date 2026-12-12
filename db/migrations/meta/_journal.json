@@ -617,6 +617,13 @@
       "when": 1796912001931,
       "tag": "0087_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796916492092,
+      "tag": "0088_master_settings_coupons_referrals",
+      "breakpoints": true
     }
   ]
 }

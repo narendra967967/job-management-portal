@@ -232,6 +232,8 @@ export interface CouponContext {
   /** AI interview booking: the chosen level and length (free interview codes). */
   difficulty?: Difficulty;
   durationMin?: number;
+  /** Settings' master values; all open when left out. */
+  limits?: CodeLimits;
   /** hasPaidBefore: any payment ever (new users only); hasPaidPlanBefore: a plan payment (first plan payment only). */
   user: { email: string; hasPaidBefore: boolean; hasPaidPlanBefore: boolean; usesOfThisCode: number };
   /** Uses so far, counting held ones (C14). */
@@ -255,7 +257,73 @@ export type RefusalReason =
   | "first_payment_only"
   | "below_minimum"
   | "wrong_interview"
-  | "below_charge";
+  | "below_charge"
+  | "switched_off";
+
+/**
+ * The master values over every code, from Settings → Coupons & discounts and
+ * Settings → Referrals (docs/settings-coupons-referrals.md). They win over
+ * whatever a code itself allows, existing codes included.
+ */
+export interface CodeLimits {
+  couponsOn: boolean;
+  couponTargets: CouponTarget[];
+  freeInterviewOn: boolean;
+  referralsOn: boolean;
+  referralTargets: CouponTarget[];
+  /** The most any code can take off: % of the price, and ₹ per order (null = no limit). */
+  maxPercent: number;
+  maxOffPaise: number | null;
+}
+
+export const OPEN_LIMITS: CodeLimits = {
+  couponsOn: true,
+  couponTargets: ["plans", "ai_interviews", "packages"],
+  freeInterviewOn: true,
+  referralsOn: true,
+  referralTargets: ["plans", "ai_interviews", "packages"],
+  maxPercent: 99,
+  maxOffPaise: null,
+};
+
+/** Can any code work on this target under these limits? (The "Have a code?" box shows only then.) */
+export function codesWorkOn(l: CodeLimits, target: CouponTarget): boolean {
+  return (l.couponsOn && l.couponTargets.includes(target)) || (l.referralsOn && l.referralTargets.includes(target));
+}
+
+/** Settings → Coupons & discounts (one row, coupon_config). */
+export interface CouponConfig {
+  couponsEnabled: boolean;
+  targets: CouponTarget[];
+  freeInterviewEnabled: boolean;
+  maxPercent: number;
+  maxOffPaise: number | null;
+  linksEnabled: boolean;
+  linkDays: number;
+  holdMinutes: number;
+  wrongTriesPerHour: number;
+}
+
+export const DEFAULT_COUPON_CONFIG: CouponConfig = {
+  couponsEnabled: true,
+  targets: ["plans", "ai_interviews", "packages"],
+  freeInterviewEnabled: true,
+  maxPercent: 99,
+  maxOffPaise: null,
+  linksEnabled: true,
+  linkDays: 7,
+  holdMinutes: 30,
+  wrongTriesPerHour: 10,
+};
+
+/** The allowed ranges (the database checks the same). */
+export const COUPON_CONFIG_RANGES = {
+  maxPercent: [1, 99],
+  maxOffPaise: [100, 10_000_000],
+  linkDays: [1, 30],
+  holdMinutes: [10, 120],
+  wrongTriesPerHour: [3, 50],
+} as const;
 
 export const REFUSAL_LABELS: Record<RefusalReason, string> = {
   not_found: "Not a valid code",
@@ -274,6 +342,7 @@ export const REFUSAL_LABELS: Record<RefusalReason, string> = {
   below_minimum: "Below the minimum order",
   wrong_interview: "Not for this level and length",
   below_charge: "Would bring the price below ₹1",
+  switched_off: "Turned off in Settings",
 };
 
 export type CouponCheck =
@@ -286,6 +355,11 @@ const no = (reason: RefusalReason, message: string): CouponCheck => ({ ok: false
 export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
   const now = x.now ?? Date.now();
   if (!c) return no("not_found", "That code doesn't exist. Check the spelling.");
+  // Settings' master switches come first: they hold for every code, old or new.
+  const L = x.limits ?? OPEN_LIMITS;
+  if (c.kind === "referral" ? !L.referralsOn : !L.couponsOn) return no("switched_off", "Discount codes aren't available right now.");
+  if (!(c.kind === "referral" ? L.referralTargets : L.couponTargets).includes(x.target)) return no("switched_off", `Codes don't work on ${TARGET_IN_TEXT[x.target]} right now.`);
+  if (c.kind === "free_interview" && !L.freeInterviewOn) return no("switched_off", "Free interview codes aren't available right now.");
   if (c.endsAt && new Date(c.endsAt).getTime() <= now) return no("ended", "That code has ended.");
   if (c.startsAt && new Date(c.startsAt).getTime() > now) return no("not_started", `That code starts on ${day(c.startsAt)}.`);
   if (c.paused) return no("paused", "That code isn't available right now.");
@@ -320,10 +394,15 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
   let off = kind === "percent" ? Math.round((x.pricePaise * value) / 100) : value;
   if (kind === "percent" && cap) off = Math.min(off, cap);
   off = Math.min(off, x.pricePaise);
+  // Settings' ceiling: no code takes off more than this share of the price, or this many rupees.
+  const ceiling = Math.min(Math.floor((x.pricePaise * L.maxPercent) / 100), L.maxOffPaise ?? Infinity);
+  const limited = off > ceiling;
+  if (limited) off = ceiling;
+  if (off <= 0) return no("switched_off", "That code can't be used on this order.");
   const final = x.pricePaise - off;
   // A paid order must still be at least ₹1 (C7).
   if (final < MIN_CHARGE_PAISE) return no("below_charge", "That code can't be used on this order.");
-  const label = t ? valueLabel({ kind: t.discountKind, value: t.discountValue, capPaise: t.capPaise, freeInterview: null }) : valueLabel(c);
+  const label = limited ? `${rupeesOf(off)} off` : t ? valueLabel({ kind: t.discountKind, value: t.discountValue, capPaise: t.capPaise, freeInterview: null }) : valueLabel(c);
   return { ok: true, discountPaise: off, finalPaise: final, free: false, label };
 }
 
@@ -380,4 +459,43 @@ export interface CouponAttempt {
   code: string;
   accepted: boolean;
   reason: RefusalReason | null;
+}
+
+/* ---------------- admin notes: what Settings does to a code ---------------- */
+
+/** Settings' master values as the admin code lists need them (referral commission ceiling included). */
+export type AdminCodeLimits = CodeLimits & { maxCommissionPercent: number };
+
+const TARGET_SHORT: Record<CouponTarget, string> = { plans: "plans", ai_interviews: "single interviews", packages: "packages" };
+
+/** A banner over a code list when Settings switches that kind of code off, fully or in places. */
+export function codesOffBanner(l: CodeLimits, which: "coupons" | "referrals"): string | null {
+  const on = which === "coupons" ? l.couponsOn : l.referralsOn;
+  const where = which === "coupons" ? l.couponTargets : l.referralTargets;
+  const page = which === "coupons" ? "Settings → Coupons & discounts" : "Settings → Referrals";
+  const name = which === "coupons" ? "Coupon codes" : "Referral codes";
+  if (!on) return `${name} are turned off in ${page}, so none of these work at checkout.`;
+  const off = (["plans", "ai_interviews", "packages"] as const).filter((t) => !where.includes(t));
+  if (off.length) return `${name} are turned off for ${off.map((t) => TARGET_SHORT[t]).join(" and ")} in ${page}.`;
+  return null;
+}
+
+/** A short note on a coupon that Settings cuts down (null = it works as set). */
+export function couponSettingsNote(c: Pick<Coupon, "kind" | "value" | "capPaise">, l: CodeLimits): string | null {
+  if (c.kind === "free_interview") return l.freeInterviewOn ? null : "Free interview codes are off in Settings";
+  return discountNote(c.kind, c.value, c.capPaise, l);
+}
+
+function discountNote(kind: string, value: number, capPaise: number | null, l: CodeLimits): string | null {
+  if (kind === "percent" && value > l.maxPercent) return `Cut to ${l.maxPercent}% by Settings`;
+  if (l.maxOffPaise !== null && ((kind === "amount" && value > l.maxOffPaise) || (kind === "percent" && (capPaise === null || capPaise > l.maxOffPaise))))
+    return `At most ${rupeesOf(l.maxOffPaise)} off per order (Settings)`;
+  return null;
+}
+
+/** The same for one target of a referral code: its discount and its commission. */
+export function referralTermsNote(t: { on: boolean; discountKind: string; discountValue: number; capPaise: number | null; commissionPercent: number }, l: AdminCodeLimits): string | null {
+  if (!t.on) return null;
+  const notes = [discountNote(t.discountKind, t.discountValue, t.capPaise, l), t.commissionPercent > l.maxCommissionPercent ? `Commission cut to ${l.maxCommissionPercent}% by Settings` : null].filter(Boolean);
+  return notes.length ? notes.join("; ") : null;
 }
