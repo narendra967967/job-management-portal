@@ -1,7 +1,8 @@
 # Conversation mode: plan for step 1
 
 Status: **approved by the owner, December 12, 2026**, with all five recommendations in section 7. It changes
-decision D8 in [spec.md](spec.md). Phase 0 (the microphone header) is done.
+decision D8 in [spec.md](spec.md). Phase 0 (the microphone header) is done. Phase 1's
+screens are ready for the owner to check, on sample data: /mock-interviews/ai/talk-preview in development.
 
 The interviewer asks out loud and the person answers by talking, without touching the keyboard.
 Typing stays exactly as it is today, as the other choice.
