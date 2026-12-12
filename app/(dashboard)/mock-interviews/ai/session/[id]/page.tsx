@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { AiComingSoon } from "@/components/mock-interviews/coming-soon";
 import { InterviewChat } from "@/components/mock-interviews/interview-chat";
 import { getCurrentUserId } from "@/lib/current-user";
-import { candidateAiOpen } from "@/lib/mock-interviews/config";
+import { candidateAiOpen, conversationModeOn } from "@/lib/mock-interviews/config";
 import { getSession } from "@/lib/mock-interviews/data";
 
 export const metadata: Metadata = { title: "AI interview" };
@@ -18,5 +18,5 @@ export default async function AiInterviewSessionPage({ params }: { params: Promi
   if (session === "not_started") redirect(`/mock-interviews/ai/prepare/${id}`);
   if (!session) notFound();
   // Keyed on status and messages, so a refresh after ending shows the server's copy.
-  return <InterviewChat key={`${session.status}-${session.messages.length}`} session={session} />;
+  return <InterviewChat key={`${session.status}-${session.messages.length}`} session={session} talkOn={conversationModeOn()} />;
 }

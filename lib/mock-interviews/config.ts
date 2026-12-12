@@ -84,6 +84,15 @@ export async function candidateAiOpen(): Promise<boolean> {
 }
 
 /**
+ * Conversation mode (docs/interview-prep/conversation-mode-plan.md): the
+ * interviewer speaks and the candidate talks. Being built, so development only;
+ * phase 3 replaces this with the switch in Interview settings.
+ */
+export function conversationModeOn(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
+/**
  * For the public site: whether the AI mock interviews landing page and its
  * links show (only while the switch is Open). False when the database can't be
  * reached, as during `next build`.

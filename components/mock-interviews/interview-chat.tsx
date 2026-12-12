@@ -10,8 +10,10 @@ import {
   FileText,
   LifeBuoy,
   Plus,
+  RotateCcw,
   SendHorizontal,
   Square,
+  Volume2,
   WifiOff,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -37,6 +39,10 @@ import {
   DictationButton,
   useDictation,
 } from "@/components/mock-interviews/dictation";
+import { ANSWER_MODE_KEY } from "@/components/mock-interviews/talk/answer-mode";
+import { TalkDock } from "@/components/mock-interviews/talk/talk-dock";
+import { useTalk } from "@/components/mock-interviews/talk/use-talk";
+import { talkSupported } from "@/components/mock-interviews/talk/voice";
 
 // The AI interview (spec D10, D13): the conversation in the middle, a live panel
 // beside it (time, progress, topics, pace, what's scored, a tip), and an answer
@@ -76,7 +82,7 @@ function lengthHint(n: number) {
 /** Interview screens open in this tab, by interview id (see the leave effect). */
 const openScreens = new Map<string, number>();
 
-export function InterviewChat({ session }: { session: SessionData }) {
+export function InterviewChat({ session, talkOn = false }: { session: SessionData; /** Conversation mode is available. */ talkOn?: boolean }) {
   const router = useRouter();
   const profile = useProfile();
   const { durationMin, settings } = session;
@@ -100,6 +106,16 @@ export function InterviewChat({ session }: { session: SessionData }) {
     onText: setDraft,
     max: MAX_ANSWER,
   });
+  // Conversation mode: only where it's switched on and the browser can do it.
+  const [canTalk, setCanTalk] = useState(false);
+  const [talking, setTalking] = useState(false);
+  useEffect(() => {
+    if (!talkOn || !talkSupported()) return;
+    setCanTalk(true);
+    try {
+      setTalking(localStorage.getItem(ANSWER_MODE_KEY) === "talk");
+    } catch {}
+  }, [talkOn]);
 
   // The clock only runs while connected (owner, November 17, 2026). Offline,
   // it stops here and no heartbeats go out, so the server doesn't count the
@@ -261,9 +277,32 @@ export function InterviewChat({ session }: { session: SessionData }) {
     ],
   );
 
-  async function send() {
+  const lastMessage = messages.at(-1);
+  const talk = useTalk({
+    on: talking,
+    // Nothing is said while an interrupted interview is still being resumed, or
+    // on opening one that's already over.
+    question: lastMessage?.from === "ai" && session.status !== "interrupted" && session.phase !== "ended" ? { id: lastMessage.id, text: lastMessage.text, closing: lastMessage.kind === "closing" } : null,
+    ended,
+    thinking,
+    draft,
+    onDraft: setDraft,
+    max: MAX_ANSWER,
+    onSend: () => send(),
+  });
+  const setMode = (to: "talk" | "type") => {
+    dictation.stop();
+    setTalking(to === "talk");
+    if (to === "talk" && waitingForAnswer) talk.joinIn();
+    try {
+      localStorage.setItem(ANSWER_MODE_KEY, to);
+    } catch {}
+  };
+
+  /** True once the answer is in. False leaves it in the box. */
+  async function send(): Promise<boolean> {
     const text = draft.trim();
-    if (!text || thinking || ended || !waitingForAnswer) return;
+    if (!text || thinking || ended || !waitingForAnswer) return false;
     dictation.stop();
     const tempId = `pending-${Date.now()}`;
     setMessages((m) => [...m, { id: tempId, from: "you", text, at: elapsed }]);
@@ -276,16 +315,18 @@ export function InterviewChat({ session }: { session: SessionData }) {
         setMessages((m) => m.filter((x) => x.id !== tempId));
         setDraft(text);
         toast.error("Not sent", r.error);
-        return;
+        return false;
       }
       setMessages((m) => [...m.filter((x) => x.id !== tempId), ...r.messages]);
       setActive(r.state.activeSeconds);
       setAwayLeft(r.state.awayLeftSeconds);
       setState(r.state.phase);
+      return true;
     } catch {
       setMessages((m) => m.filter((x) => x.id !== tempId));
       setDraft(text);
       toast.error("Not sent", "Check your connection and try again. Your answer is still in the box.");
+      return false;
     } finally {
       setThinking(false);
     }
@@ -439,6 +480,17 @@ export function InterviewChat({ session }: { session: SessionData }) {
                           {mmss(m.at)}
                         </span>
                       )}
+                      {talking && !ended && !thinking && m.id === lastMessage?.id && (
+                        <button
+                          type="button"
+                          onClick={talk.ask}
+                          aria-label="Hear it again"
+                          title="Hear it again"
+                          className="-my-3 -mr-2 ml-auto inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-primary sm:-my-1 sm:size-8"
+                        >
+                          <RotateCcw className="size-3.5" aria-hidden />
+                        </button>
+                      )}
                     </div>
                     <p className="text-sm leading-relaxed">
                       <span className="sr-only">Interviewer: </span>
@@ -541,6 +593,24 @@ export function InterviewChat({ session }: { session: SessionData }) {
                 </Link>
               </div>
             </div>
+          ) : talking ? (
+            <TalkDock
+              view={talk.view}
+              text={draft}
+              onText={talk.edit}
+              onEdit={talk.edit}
+              maxLength={MAX_ANSWER}
+              autoSend={talk.autoSend}
+              willSend={talk.willSend}
+              onAutoSend={talk.setAutoSend}
+              onBegin={talk.ask}
+              onSkip={talk.skip}
+              onContinue={talk.resume}
+              onStop={talk.stop}
+              onSend={() => void talk.send()}
+              onWait={talk.wait}
+              onType={() => setMode("type")}
+            />
           ) : (
             <div
               className={cn(
@@ -616,9 +686,15 @@ export function InterviewChat({ session }: { session: SessionData }) {
                   )}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  {canTalk && (
+                    <Button variant="ghost" className="text-muted-foreground" onClick={() => setMode("talk")} disabled={thinking || !waitingForAnswer}>
+                      <Volume2 className="size-4" aria-hidden />
+                      Talk instead
+                    </Button>
+                  )}
                   <DictationButton dictation={dictation} disabled={thinking || !waitingForAnswer} />
                   <Button variant="action"
-                    onClick={send}
+                    onClick={() => void send()}
                     disabled={!draft.trim() || thinking || !waitingForAnswer}
                     className="bg-gradient-to-r from-primary to-violet-600 text-white shadow-sm hover:opacity-90"
                   >

@@ -60,9 +60,9 @@ const COMMANDS: [RegExp, string][] = [
  * lone "i" becomes "I", and sentences start with a capital. `before` is the text
  * already in the box, to know whether the next word starts a sentence.
  */
-export function formatSpoken(spoken: string, before: string): string {
+export function formatSpoken(spoken: string, before: string, commands = true): string {
   let t = spoken;
-  for (const [re, out] of COMMANDS) t = t.replace(re, out);
+  if (commands) for (const [re, out] of COMMANDS) t = t.replace(re, out);
   t = t
     .replace(/([.,?!:])(?=[A-Za-z])/g, "$1 ") // a space after punctuation
     .replace(/ {2,}/g, " ")
@@ -76,8 +76,8 @@ export function formatSpoken(spoken: string, before: string): string {
 }
 
 /** Joins the box text and new dictated text without a space before punctuation. */
-function joinSpoken(before: string, spoken: string): string {
-  const formatted = formatSpoken(spoken, before);
+function joinSpoken(before: string, spoken: string, commands: boolean): string {
+  const formatted = formatSpoken(spoken, before, commands);
   return /^[.,?!:\n]/.test(formatted) ? before.replace(/\s+$/, "") + formatted : before + formatted;
 }
 
@@ -92,8 +92,12 @@ const ERRORS: Record<string, [string, string]> = {
  * Dictation into a text value. `text` is the current value; `onText` receives
  * the value with what was said appended (interim words included, so they show
  * as they're spoken). `max` caps the length.
+ *
+ * Conversation mode also passes `onProblem`, to show what went wrong in its own
+ * place instead of a toast, and turns `commands` off: nobody dictates
+ * punctuation in a conversation, and "comma" may be a word they mean.
  */
-export function useDictation({ text, onText, max }: { text: string; onText: (v: string) => void; max: number }) {
+export function useDictation({ text, onText, max, commands = true, onProblem }: { text: string; onText: (v: string) => void; max: number; commands?: boolean; onProblem?: (code: string) => void }) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
@@ -104,8 +108,8 @@ export function useDictation({ text, onText, max }: { text: string; onText: (v: 
   // session still delivers (Chrome sends its last phrase after stop()) is ignored
   // and can't bring back text the user has since deleted.
   const session = useRef(0);
-  const latest = useRef({ text, onText, max });
-  latest.current = { text, onText, max };
+  const latest = useRef({ text, onText, max, commands, onProblem });
+  latest.current = { text, onText, max, commands, onProblem };
 
   useEffect(() => setSupported(!!recognitionCtor()), []);
 
@@ -136,16 +140,17 @@ export function useDictation({ text, onText, max }: { text: string; onText: (v: 
         if (e.results[i].isFinal) finals.current += phrase.trim() + " ";
         else interim += phrase;
       }
-      const next = joinSpoken(base.current, finals.current + interim).slice(0, latest.current.max);
+      const next = joinSpoken(base.current, finals.current + interim, latest.current.commands).slice(0, latest.current.max);
       latest.current.onText(next);
     };
     r.onerror = (e) => {
       if (session.current !== id) return;
       if (e.error === "no-speech" || e.error === "aborted") return;
-      const [title, desc] = ERRORS[e.error] ?? ["Speech to text stopped", "Try again, or type your answer."];
-      toast.error(title, desc);
       wanted.current = false;
       setListening(false);
+      if (latest.current.onProblem) return latest.current.onProblem(e.error);
+      const [title, desc] = ERRORS[e.error] ?? ["Speech to text stopped", "Try again, or type your answer."];
+      toast.error(title, desc);
     };
     r.onend = () => {
       if (session.current !== id) return;
@@ -171,6 +176,7 @@ export function useDictation({ text, onText, max }: { text: string; onText: (v: 
       setListening(true);
     } catch {
       wanted.current = false;
+      if (latest.current.onProblem) return latest.current.onProblem("start");
       toast.error("Speech to text didn't start", "Try again, or type your answer.");
     }
   }, []);

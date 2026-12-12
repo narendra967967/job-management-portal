@@ -1,8 +1,8 @@
 # Conversation mode: plan for step 1
 
 Status: **approved by the owner, December 12, 2026**, with all five recommendations in section 7. It changes
-decision D8 in [spec.md](spec.md). Phase 0 (the microphone header) is done. Phase 1's
-screens are ready for the owner to check, on sample data: /mock-interviews/ai/talk-preview in development.
+decision D8 in [spec.md](spec.md). Phases 0 (the microphone header), 1 (the screens, approved
+by the owner) and 2 (talking and listening) are done. Development only until phase 3's admin switch.
 
 The interviewer asks out loud and the person answers by talking, without touching the keyboard.
 Typing stays exactly as it is today, as the other choice.
@@ -91,7 +91,7 @@ The room is always in one clear state:
 |---|---|
 | V1 | The question is always on screen in full. Nothing is only spoken. |
 | V2 | The mic is off while the interviewer speaks, so it doesn't hear itself. |
-| V3 | An answer sends itself after **4 seconds of silence plus a 3-second countdown**. Talking again cancels the countdown. |
+| V3 | An answer sends itself after **4 seconds of silence plus a 3-second countdown**. Talking again cancels the countdown. An answer of three words or fewer waits 8 seconds first, since it may only be a start. |
 | V4 | Silence before they've said anything never sends. After 20 seconds it shows "Take your time", and that's all. |
 | V5 | Touching the text turns the mic and automatic sending off for that answer. They press Send. |
 | V6 | Automatic sending can be switched off in the room, for people who pause a lot. It's remembered. |
@@ -119,7 +119,7 @@ says so and stops listening instead of cutting words off.
 | iPhone won't speak without a tap | The interview screen shows **Tap to begin** when it needs one. |
 | Phones stop listening sooner than computers | [Reported for mobile browsers](https://textintoaudio.com/speech-recognition-browser-support). We restart quietly, and test on a real Android phone and iPhone before offering Talk there. |
 | Accents and technical words are misheard | Their words are on screen before sending, and V12 covers the report. |
-| A gap while the AI thinks feels long out loud | Measure it in phase 2. If it's usually over 4 seconds, improve it before release. |
+| A gap while the AI thinks feels long out loud | First measurement (phase 2, locally): about 2 seconds from sending to the next question starting. Keep an eye on it on preprod. |
 
 ---
 

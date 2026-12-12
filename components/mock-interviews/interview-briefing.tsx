@@ -33,6 +33,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { startInterviewAction } from "@/actions/mock-interviews";
+import { AnswerModeSection } from "@/components/mock-interviews/talk/answer-mode";
 import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
@@ -55,7 +56,7 @@ const METRIC_ICON: Record<MetricKey, LucideIcon> = {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function InterviewBriefing({ data }: { data: BriefingData }) {
+export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData; /** Conversation mode is available. */ talkOn?: boolean }) {
   const { booking, settings, answered, atQuestion, lastQuestion } = data;
   const resuming = booking.status === "interrupted" || booking.status === "in_progress";
   const questions = plannedQuestions(booking.durationMin, settings.minutesPerQuestion);
@@ -174,6 +175,8 @@ export function InterviewBriefing({ data }: { data: BriefingData }) {
             </section>
           )}
 
+          {talkOn && <AnswerModeSection />}
+
           {/* What to expect */}
           <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-5">
             <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -184,7 +187,9 @@ export function InterviewBriefing({ data }: { data: BriefingData }) {
               {[
                 { icon: MessageCircle, title: "One question at a time", text: `About ${questions} questions planned around your role, the job${booking.topics.length ? " and your topics" : " and your resume"}. The interviewer asks follow-ups when an answer needs more.` },
                 { icon: Timer, title: `${booking.durationMin} minutes on the clock`, text: `A timer shows the time left. If time runs out mid-answer, the interviewer takes up to ${settings.wrapUpMinutes} more minutes to wrap up, then ends.` },
-                { icon: Mic, title: "Type or speak", text: "Type your answers, or tap the mic to speak and check the words before sending. Speaking works in Chrome, Edge and Safari." },
+                talkOn
+                  ? { icon: Mic, title: "Talk or type", text: "Whichever you pick above, you can switch at any point in the interview without losing what you've said." }
+                  : { icon: Mic, title: "Type or speak", text: "Type your answers, or tap the mic to speak and check the words before sending. Speaking works in Chrome, Edge and Safari." },
                 { icon: FileText, title: "Your report straight after", text: "Scores for five skills, what went well, what to fix and better ways to answer. It usually takes under a minute." },
               ].map(({ icon: Icon, title, text }, i) => (
                 <li key={title} className="flex gap-3">

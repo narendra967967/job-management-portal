@@ -4,7 +4,7 @@ import { AiComingSoon } from "@/components/mock-interviews/coming-soon";
 import { InterviewBriefing } from "@/components/mock-interviews/interview-briefing";
 import { FreshOnShow, renderedAt } from "@/components/mock-interviews/fresh-on-show-server";
 import { getCurrentUserId } from "@/lib/current-user";
-import { candidateAiOpen } from "@/lib/mock-interviews/config";
+import { candidateAiOpen, conversationModeOn } from "@/lib/mock-interviews/config";
 import { getBriefing } from "@/lib/mock-interviews/data";
 
 export const metadata: Metadata = { title: "Get ready" };
@@ -20,7 +20,7 @@ export default async function PrepareInterviewPage({ params }: { params: Promise
     <>
       {/* Back / returning to the tab / an interview just left: read the page again (D13f). */}
       <FreshOnShow renderedAt={renderedAt()} live={briefing.booking.status === "in_progress"} />
-      <InterviewBriefing data={briefing} />
+      <InterviewBriefing data={briefing} talkOn={conversationModeOn()} />
     </>
   );
 }

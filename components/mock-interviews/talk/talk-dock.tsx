@@ -16,7 +16,8 @@ export type PauseReason = "manual" | "edit" | "tab" | "blocked" | "no-mic" | "ne
 export type TalkView =
   | { kind: "tap" }
   | { kind: "speaking" }
-  | { kind: "listening"; quiet?: boolean }
+  /** quiet: nothing said for a while. held: they pressed Wait. */
+  | { kind: "listening"; quiet?: boolean; held?: boolean }
   | { kind: "sending"; left: number; total: number }
   | { kind: "thinking" }
   | { kind: "paused"; reason: PauseReason };
@@ -78,7 +79,9 @@ export function TalkDock({
   onText,
   maxLength,
   autoSend,
+  willSend = autoSend,
   onAutoSend,
+  onEdit,
   onBegin,
   onSkip,
   onContinue,
@@ -92,6 +95,10 @@ export function TalkDock({
   onText: (v: string) => void;
   maxLength: number;
   autoSend: boolean;
+  /** This answer will send by itself (not once they've edited it). */
+  willSend?: boolean;
+  /** They tapped the text, before changing it. */
+  onEdit?: () => void;
   onAutoSend: (on: boolean) => void;
   onBegin: () => void;
   onSkip: () => void;
@@ -110,7 +117,12 @@ export function TalkDock({
   const head = {
     tap: { title: "Ready when you are", text: "Your browser needs one tap before it can play sound." },
     speaking: { title: "The interviewer is speaking", text: "Your microphone turns on when the question ends." },
-    listening: { title: view.kind === "listening" && view.quiet ? "Take your time" : "Listening", text: view.kind === "listening" && view.quiet ? "Nothing sends until you've said something." : autoSend ? "Pause when you're done and it sends by itself." : "Press Send when you're done." },
+    listening:
+      view.kind === "listening" && view.quiet
+        ? { title: "Take your time", text: "Nothing sends until you've said something." }
+        : view.kind === "listening" && view.held
+          ? { title: "Take your time", text: "Nothing sends until you talk again or press Send." }
+          : { title: "Listening", text: willSend ? "Pause when you're done and it sends by itself." : "Press Send when you're done." },
     sending: { title: view.kind === "sending" ? `Sending in ${view.left}…` : "", text: "Keep talking if you're not done." },
     thinking: { title: "Reading your answer", text: "The next question is coming." },
     paused: view.kind === "paused" ? PAUSED[view.reason] : { title: "", text: "" },
@@ -181,6 +193,7 @@ export function TalkDock({
           value={text}
           maxLength={maxLength}
           onChange={(e) => onText(e.target.value)}
+          onPointerDown={() => view.kind !== "paused" && onEdit?.()}
           rows={3}
           aria-label="Your words. Edit them here"
           placeholder={view.kind === "listening" ? "Your words appear here as you speak" : "Nothing said yet"}
