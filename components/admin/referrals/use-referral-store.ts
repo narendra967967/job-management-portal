@@ -16,6 +16,7 @@ import {
   removePartnerPhotoAction,
   savePartnerAction,
   savePartnerPhotoAction,
+  savePayoutProofAction,
   saveReferralCodeAction,
   sendPartnerInviteAction,
   setPartnersStatusAction,
@@ -105,7 +106,17 @@ export function useReferralStore(data: ReferralData, couponCodes: string[]) {
     },
 
     async recordPayout(d: PayoutDraft) {
-      return done(await recordPayoutAction(d), "Payout recorded", "We've emailed them that you've paid.");
+      const { proof, ...payout } = d;
+      const form = new FormData();
+      form.set("payout", JSON.stringify(payout));
+      if (proof) form.set("proof", proof);
+      return done(await recordPayoutAction(form), "Payout recorded", "We've emailed them that you've paid.");
+    },
+    async saveProof(payoutId: string, proof: File) {
+      const form = new FormData();
+      form.set("payoutId", payoutId);
+      form.set("proof", proof);
+      return done(await savePayoutProofAction(form), "Proof saved");
     },
     async reverse(saleId: string, reason: string) {
       return done(await reverseCommissionAction(saleId, reason), "Commission reversed");

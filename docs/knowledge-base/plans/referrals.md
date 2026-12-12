@@ -50,8 +50,14 @@ code, the partner earns nothing from the renewal.
 ## Paying a partner
 
 Send the money yourself, by bank transfer or UPI, then press **Record payout** with the amount,
-date, method and reference. The app won't accept more than they have available. The partner gets an
-email with the reference. We don't store their bank account or UPI ID anywhere in the app.
+date, method and reference. The partner list shows everyone with what they have available, and you
+can type to search it. The app won't accept more than that amount. The partner gets an email with
+the reference. We don't store their bank account or UPI ID anywhere in the app.
+
+You can attach a screenshot of the transfer as proof: drop it in, paste it or choose a file (JPG,
+PNG or WebP, up to 1 MB). Forgot it? In Payouts, press **Add** in the Proof column. **View** opens
+one that's there, and you can replace it if you picked the wrong image. Only admins can see proofs,
+because they often show our own account details.
 
 For a chargeback or a fake order, use **Reverse commission** in the sale's row menu and give a
 reason of at least 10 characters. The partner sees that reason, so word it with that in mind.

@@ -287,7 +287,7 @@ export function PartnerDetail({
               />
             </>
           )}
-          {tab === "payouts" && <PayoutsTable payouts={mine.payouts} partners={partners} showPartner={false} resetKey={partnerId} fileName={`referral-payouts-${p.name}.csv`} />}
+          {tab === "payouts" && <PayoutsTable onSaveProof={store.saveProof} payouts={mine.payouts} partners={partners} showPartner={false} resetKey={partnerId} fileName={`referral-payouts-${p.name}.csv`} />}
         </div>
       </section>
 
@@ -322,7 +322,7 @@ export function PartnerDetail({
         open={paying}
         partners={[p]}
         defaultPartnerId={p.id}
-        availableOf={(id) => store.balanceOf(id).availablePaise}
+        balanceOf={store.balanceOf}
         onClose={() => setPaying(false)}
         onSave={async (d) => {
           const problem = await store.recordPayout(d);

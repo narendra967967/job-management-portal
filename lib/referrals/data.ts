@@ -7,7 +7,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { couponRedemptions, coupons, paymentOrders, referralCommissions, referralConfig, referralPartners, referralPayouts } from "@/db/schema";
+import { couponRedemptions, coupons, paymentOrders, referralCommissions, referralConfig, referralPartners, referralPayoutProofs, referralPayouts } from "@/db/schema";
 import { PERIOD_LABELS } from "@/lib/billing-model";
 import {
   allocatePayouts,
@@ -119,7 +119,7 @@ async function salesFor(partnerIds: string[] | null): Promise<{ sales: Sale[]; p
       .where(where)
       .orderBy(desc(referralCommissions.createdAt)),
     db
-      .select()
+      .select({ p: referralPayouts, hasProof: sql<boolean>`exists (select 1 from ${referralPayoutProofs} where ${referralPayoutProofs.payoutId} = ${referralPayouts.id})` })
       .from(referralPayouts)
       .where(partnerIds ? inArray(referralPayouts.partnerId, partnerIds.length ? partnerIds : ["-"]) : undefined)
       .orderBy(desc(referralPayouts.paidOn)),
@@ -144,8 +144,9 @@ async function salesFor(partnerIds: string[] | null): Promise<{ sales: Sale[]; p
     availableOn: c.availableFrom.toISOString(),
     reversedReason: c.reversedReason,
   }));
-  const payouts: Payout[] = payoutRows.map((p) => ({
+  const payouts: Payout[] = payoutRows.map(({ p, hasProof }) => ({
     id: p.id,
+    hasProof,
     partnerId: p.partnerId,
     amountPaise: p.amountPaise,
     paidOn: p.paidOn.toISOString(),
@@ -206,7 +207,7 @@ export async function partnerView(partnerId: string, opts: { signedIn: boolean }
     },
     codes: codeRows.map((c) => ({ ...toReferralCode(c), note: "" })),
     sales: forPartner(sales),
-    payouts: payouts.map((x) => ({ ...x, note: "" })),
+    payouts: payouts.map((x) => ({ ...x, note: "", hasProof: undefined })),
     // What the partner should know about Settings: codes paused for everyone, and the smallest payout.
     // linkDays: how long a ?code= link is remembered; null when links are off, so there's no link to copy.
     program: { on: cfg.programEnabled, minPayoutPaise: cfg.minPayoutPaise, linkDays: couponCfg.linksEnabled ? couponCfg.linkDays : null, supportEmail: supportEmail || null },

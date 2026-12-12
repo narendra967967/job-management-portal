@@ -2,7 +2,7 @@
 title: Interview practice on leads (practice panel, interview dates, practice to-do, Interviews coming up)
 category: Leads and automation
 summary: While AI mock interviews are open, every lead links to practice for that job. The lead page shows past practices and the latest score with its change, cards get a Practiced chip, and moving a lead to Interview offers a practice right away.
-keywords: practice, mock interview from lead, readiness, practiced filter, prepare for interview, interview coming up, practice now, score trend
+keywords: practice, mock interview from lead, readiness, practiced filter, prepare for interview, interview coming up, practice now, score trend, lead with an interview date doesn't go stale
 ---
 
 A user with a real interview coming up shouldn't have to go looking for the practice feature. So the lead side now points at it wherever a lead shows up. All of it depends on the **AI interviews** switch in Mock interviews → Interview settings → Availability. On Coming soon, none of what's below appears, and a saved "Practiced" filter stops doing anything.

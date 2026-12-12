@@ -135,8 +135,14 @@ export interface Sale {
   reversedReason?: string | null;
 }
 
+/** Transfer proof on a payout: the same limit in the dialog, the action and the database. */
+export const PROOF_MAX_BYTES = 1024 * 1024;
+export const PROOF_MAX_LABEL = "1 MB";
+
 export interface Payout {
   id: string;
+  /** Admin only: a transfer proof is attached. Left out of what partners get. */
+  hasProof?: boolean;
   partnerId: string;
   amountPaise: number;
   paidOn: string;

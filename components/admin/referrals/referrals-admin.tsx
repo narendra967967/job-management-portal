@@ -92,7 +92,7 @@ export function ReferralsAdmin({
         />
       )}
       {tab === "codes" && <CodesView codes={codes} partners={partners} sales={sales} limits={store.data.limits} onEdit={(c) => setEditCode({ code: c })} onPause={store.pauseCode} onPauseMany={store.pauseCodes} onEnd={setEnding} />}
-      {tab === "payouts" && <PayoutsView payouts={payouts} partners={partners} />}
+      {tab === "payouts" && <PayoutsView onSaveProof={store.saveProof} payouts={payouts} partners={partners} />}
       {tab === "analytics" && <AnalyticsTab partners={partners} codes={codes} sales={sales} onReverse={setReversing} />}
 
       <PartnerModal
@@ -123,9 +123,9 @@ export function ReferralsAdmin({
       />
       <PayoutDialog
         open={payoutFor !== null}
-        partners={partners.filter((p) => store.balanceOf(p.id).availablePaise > 0)}
+        partners={partners}
         defaultPartnerId={payoutFor?.partnerId}
-        availableOf={(id) => store.balanceOf(id).availablePaise}
+        balanceOf={store.balanceOf}
         onClose={() => setPayoutFor(null)}
         onSave={async (d) => {
           const problem = await store.recordPayout(d);
@@ -411,7 +411,7 @@ function CodesView({
 
 /* ---------------- Payouts ---------------- */
 
-function PayoutsView({ payouts, partners }: { payouts: ReferralData["payouts"]; partners: Partner[] }) {
+function PayoutsView({ payouts, partners, onSaveProof }: { onSaveProof: (payoutId: string, f: File) => Promise<string | null>; payouts: ReferralData["payouts"]; partners: Partner[] }) {
   const [query, setQuery] = useState("");
   const [partner, setPartner] = useState("all");
   const [method, setMethod] = useState<"all" | PayoutMethod>("all");
@@ -463,7 +463,7 @@ function PayoutsView({ payouts, partners }: { payouts: ReferralData["payouts"]; 
         <StatBox label="By bank transfer" value={count(inRange.filter((p) => p.method === "bank").length)} active={method === "bank"} onClick={() => setMethod(method === "bank" ? "all" : "bank")} />
         <StatBox label="By UPI" value={count(inRange.filter((p) => p.method === "upi").length)} active={method === "upi"} onClick={() => setMethod(method === "upi" ? "all" : "upi")} />
       </div>
-      <PayoutsTable payouts={filtered} partners={partners} showPartner resetKey={`${query}|${partner}|${method}|${range.from}|${range.to}`} fileName={`referral-payouts-${range.from}-to-${range.to}.csv`} />
+      <PayoutsTable onSaveProof={onSaveProof} payouts={filtered} partners={partners} showPartner resetKey={`${query}|${partner}|${method}|${range.from}|${range.to}`} fileName={`referral-payouts-${range.from}-to-${range.to}.csv`} />
     </div>
   );
 }

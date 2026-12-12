@@ -77,6 +77,8 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   check("S2", "a payout locks the partner, and never goes above Available", /recordPayoutAction[\s\S]*?\.for\("update"\)[\s\S]*?v\.amountPaise > b\.available/.test(admin));
   check("S2", "the balance a payout is checked against leaves out test payments", /async function balance[\s\S]*?eq\(paymentOrders\.mode, "live"\)/.test(admin));
 
+  check("S8", "a payout and its proof are saved together, and only admins can open a proof", /db\.transaction\(async \(tx\) => \{[\s\S]*?tx\.insert\(referralPayoutProofs\)/.test(admin) && /await requireAdmin\(\);/.test(read("app/api/admin/payout-proof/[payoutId]/route.ts")));
+
   const own = bodies(read("actions/partner-profile.ts"));
   check("S3", "a partner's photo actions take who it's for from the session only", own.length === 2 && own.every((b) => /const id = await getPartnerId\(\);\n\s+if \(!id\) return SIGNED_OUT;/.test(b)) && !/form\.get\("id"\)/.test(own.join("")));
 
@@ -143,6 +145,7 @@ const restoreRow = (table: string, row: Record<string, unknown> | undefined) =>
 const setRef = (set: string) => q(`update referral_config set ${set} where id = 'app'`);
 const setCoup = (set: string) => q(`update coupon_config set ${set} where id = 'app'`);
 let pkgId = "";
+let proofPayout = "";
 
 try {
   // Start from known settings, whatever this machine has.
@@ -243,6 +246,13 @@ try {
     check("D6", "a commission can't be deleted", await refused(`delete from referral_commissions where id = $1`, [c.id]));
     const [{ id: payoutId }] = await q<{ id: string }>(`insert into referral_payouts (partner_id, amount_paise, paid_on, method, reference, note) values ($1, 100, now(), 'upi', 'REFCHK1', $2) returning id`, [pid, NOTE]);
     check("D6", "a payout can't be deleted", await refused(`delete from referral_payouts where id = $1`, [payoutId]));
+    await q(`insert into referral_payout_proofs (payout_id, content_type, data) values ($1, 'image/png', '\\x89504e47')`, [payoutId]);
+    proofPayout = payoutId;
+    check("D7", "a proof over 1 MB, or not an image, is refused", (await refused(`update referral_payout_proofs set data = decode(repeat('00', 1048577), 'hex') where payout_id = $1`, [payoutId])) && (await refused(`update referral_payout_proofs set content_type = 'image/svg+xml' where payout_id = $1`, [payoutId])));
+    const { readProof } = await import("../../lib/referrals/payout-proof.ts");
+    const fakePng = await readProof(new File(["<svg onload=alert(1)>"], "x.png", { type: "image/png" }));
+    const tooBig = await readProof(new File([new Uint8Array(1024 * 1024 + 1)], "x.png", { type: "image/png" }));
+    check("D7", "the server checks the file itself, whatever the browser says", !fakePng.ok && !tooBig.ok);
 
     // The ceiling in Settings wins over the code's own percent.
     await setRef(`max_commission_tenths = 50`);
@@ -266,6 +276,7 @@ try {
     const signedIn = JSON.stringify(await partnerView(pid, { signedIn: true }));
     const byLink = JSON.stringify(await partnerView(pid, { signedIn: false }));
     check("V1", "the partner's page data has no buyer email or full name", ![signedIn, byLink].some((j) => j.includes(buyerEmail) || j.includes("Refcheck Buyer")) && signedIn.includes("Refcheck B."));
+    check("V2", "they aren't told whether a payout has a proof", !signedIn.includes("hasProof") && !byLink.includes("hasProof"));
     check("V2", "admin-only notes are never in it", ![signedIn, byLink].some((j) => j.includes(NOTE)));
     check("V3", "their own email is there only when signed in", signedIn.includes(pEmail) && !byLink.includes(pEmail));
 
@@ -350,6 +361,10 @@ try {
     check("P1", "it's kept out of search engines", /<meta name="robots" content="noindex/.test(html));
     check("P2", "a wrong link is a plain 404", (await get(`/influencer/r/${newLinkToken().token}`)).status === 404);
     check("P3", "the dashboard needs a sign-in", (await get("/influencer/dashboard")).headers.get("location")?.endsWith("/influencer") === true);
+    if (proofPayout) {
+      const proof = await get(`/api/admin/payout-proof/${proofPayout}`);
+      check("P4", "a transfer proof needs an admin", proof.status >= 300 && proof.status < 400 && !!proof.headers.get("location")?.includes("/jmp-admin/login"), `status ${proof.status}`);
+    }
     check("P4", "a photo's own address needs a sign-in", (await get(`/api/partner-photo/${pid}`)).status === 404);
     const post = (path: string, body: unknown) => realFetch(`${APP}/api/partner-auth${path}`, { method: "POST", headers: { "content-type": "application/json", origin: APP }, body: JSON.stringify(body) });
     const signUp = await post("/sign-up/email", { name: "X", email: `refcheck-new-${run.toLowerCase()}@jobtiva.test`, password: "Checks-12345!" });
@@ -374,6 +389,7 @@ try {
     const orders = (await c.query(`select id from payment_orders where user_id = $1`, [buyerId])).rows.map((r) => r.id);
     const purchases = (await c.query(`select id from interview_package_purchases where user_id = $1`, [buyerId])).rows.map((r) => r.id);
     await c.query(`delete from referral_commissions where partner_id = any($1::text[])`, [partners]);
+    await c.query(`delete from referral_payout_proofs where payout_id in (select id from referral_payouts where partner_id = any($1::text[]))`, [partners]);
     await c.query(`delete from referral_payouts where partner_id = any($1::text[])`, [partners]);
     await c.query(`delete from coupon_redemptions where code = any($1::text[])`, [codes]);
     await c.query(`delete from coupon_attempts where user_id = $1`, [buyerId]);

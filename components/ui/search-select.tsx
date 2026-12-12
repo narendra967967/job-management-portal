@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 interface Option {
   value: string;
   label: string;
+  /** A second, smaller line in the list. */
+  hint?: string;
 }
 
 export function SearchSelect({
@@ -95,7 +97,10 @@ export function SearchSelect({
                   <Combobox.ItemIndicator className="col-start-1">
                     <Check className="size-4 text-primary" aria-hidden />
                   </Combobox.ItemIndicator>
-                  <span className="col-start-2 truncate">{item.label}</span>
+                  <span className="col-start-2 min-w-0">
+                    <span className="block truncate">{item.label}</span>
+                    {item.hint && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}
+                  </span>
                 </Combobox.Item>
               )}
             </Combobox.List>

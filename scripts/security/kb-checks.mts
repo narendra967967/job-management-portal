@@ -159,6 +159,10 @@ const answered: [string, string][] = [
   ["What does the Practiced chip on a lead card mean?", "Interview practice on leads"],
   ["How does a user practice for an interview from a lead?", "Interview practice on leads"],
   ["Why did a lead with an interview date not go stale?", "Interview practice on leads"],
+  ["How do I create a coupon code?", "Coupons & discounts"],
+  ["How do I pay a referral partner their commission?", "Referral partners"],
+  ["How do I attach proof of a payout transfer?", "Referral partners"],
+  ["Can I turn off the whole referral program?", "Referral settings"],
   ["Why is our OpenAI bill so high this month?", "AI usage page"],
   ["What happens when the AI key runs out of credit?", "AI keys, backup keys"],
   ["How do I test the API key?", "AI keys, backup keys"],
@@ -177,7 +181,6 @@ const unanswered = [
   "How do I export all users to a spreadsheet?",
   "What is the company's office address?",
   "Can I change the color theme to dark mode?",
-  "How do I create a coupon code?",
   "Does Jobtiva integrate with Slack?",
 ];
 for (const [q, expect] of answered) {

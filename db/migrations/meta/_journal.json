@@ -631,6 +631,13 @@
       "when": 1797057434143,
       "tag": "0089_partner_type_and_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797064658375,
+      "tag": "0090_payout_proof",
+      "breakpoints": true
     }
   ]
 }

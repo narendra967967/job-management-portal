@@ -2819,6 +2819,24 @@ export const referralPayouts = pgTable(
   ],
 );
 
+/**
+ * A payout's optional transfer proof (a screenshot, up to 1 MB), kept apart so
+ * lists never load it. Admins only: it can show our own account details.
+ */
+export const referralPayoutProofs = pgTable(
+  "referral_payout_proofs",
+  {
+    payoutId: uuid("payout_id")
+      .primaryKey()
+      .references(() => referralPayouts.id, { onDelete: "restrict" }),
+    contentType: text("content_type").notNull(),
+    data: bytea("data").notNull(),
+    uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("referral_payout_proofs_ck", sql`${t.contentType} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.data}) between 1 and 1048576`)],
+);
+
 /** Settings → Referrals (F30 + master values, docs/settings-coupons-referrals.md): one row. */
 export const referralConfig = pgTable(
   "referral_config",

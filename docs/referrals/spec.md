@@ -46,7 +46,7 @@ code with an owner and a commission, so this spec only describes what's differen
 |---|---|
 | F16 | The wallet is a ledger: every commission, reversal and payout is a row, and the balances are added up from it. Nothing in it is ever changed or deleted. |
 | F17 | Balances shown everywhere: **Earned** (all commission not reversed), **Pending**, **Available**, **Paid**. |
-| F18 | *owner* Payouts are made outside the app (bank transfer or UPI). Admin records one with the amount, date, method and a reference (UTR or similar), up to the Available balance. |
+| F18 | *owner* Payouts are made outside the app (bank transfer or UPI). Admin records one with the amount, date, method and a reference (UTR or similar), up to the Available balance. *owner* The partner list is searchable and shows everyone with their available amount. *owner* An optional transfer proof (image, up to 1 MB; dropped, pasted or chosen) is saved with it, or added later; admins only. |
 | F19 | Recording a payout emails the partner (through Email templates). |
 | F20 | No bank account numbers or UPI IDs are stored in the app; admin keeps those wherever they pay from. (Keeps sensitive financial data out of the app.) |
 

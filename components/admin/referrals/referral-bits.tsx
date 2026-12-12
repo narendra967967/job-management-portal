@@ -7,7 +7,7 @@
 import { referralTermsNote, type AdminCodeLimits } from "@/lib/coupons/model";
 import { useState } from "react";
 import Link from "next/link";
-import { CircleAlert, Copy, Download, Eye, Loader2, Pause, Pencil, Play, Square, Undo2 } from "lucide-react";
+import { CircleAlert, Copy, Download, Eye, ImageUp, Loader2, Pause, Pencil, Play, Square, Undo2 } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
@@ -15,6 +15,8 @@ import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
 import { BulkBar, RowActions, RowCheckbox, SelectAllCheckbox, TableBox, TablePagination, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
 import { toast } from "@/components/admin/ui/toast";
+import { ImageDrop } from "@/components/admin/ui/image-drop";
+import { SearchSelect } from "@/components/ui/search-select";
 import { csvRupees, downloadCsv } from "@/lib/csv";
 import { FieldBox, digits, money as moneyInput, toPaise } from "@/components/admin/coupons/coupon-modal";
 import { money } from "@/components/admin/ui/chart-blocks";
@@ -22,6 +24,8 @@ import {
   COMMISSION_STATUS_LABELS,
   earns,
   PAYOUT_METHOD_LABELS,
+  PROOF_MAX_BYTES,
+  PROOF_MAX_LABEL,
   REFERRAL_LIMITS,
   TARGETS,
   TARGET_LABELS,
@@ -189,28 +193,30 @@ function PartnerBody({
 
 /* ---------------- record payout ---------------- */
 
-export type PayoutDraft = { partnerId: string; amountPaise: number; paidOn: string; method: PayoutMethod; reference: string; note: string };
+export type PayoutDraft = { partnerId: string; amountPaise: number; paidOn: string; method: PayoutMethod; reference: string; note: string; proof: File | null };
+type PayoutPartner = Pick<Partner, "id" | "name" | "email">;
+type PayoutBalance = { availablePaise: number; pendingPaise: number };
 
 export function PayoutDialog({
   open,
   partners,
   defaultPartnerId,
-  availableOf,
+  balanceOf,
   onClose,
   onSave,
 }: {
   open: boolean;
-  partners: Pick<Partner, "id" | "name">[];
+  /** Every partner, not just those with money available: an empty list would look broken. */
+  partners: PayoutPartner[];
   defaultPartnerId?: string;
-  /** The partner's Available balance (paise). */
-  availableOf: (partnerId: string) => number;
+  balanceOf: (partnerId: string) => PayoutBalance;
   onClose: () => void;
   onSave: (d: PayoutDraft) => Promise<string | null>;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
-        {open && <PayoutBody partners={partners} defaultPartnerId={defaultPartnerId} availableOf={availableOf} onClose={onClose} onSave={onSave} />}
+        {open && <PayoutBody partners={partners} defaultPartnerId={defaultPartnerId} balanceOf={balanceOf} onClose={onClose} onSave={onSave} />}
       </DialogContent>
     </Dialog>
   );
@@ -219,13 +225,13 @@ export function PayoutDialog({
 function PayoutBody({
   partners,
   defaultPartnerId,
-  availableOf,
+  balanceOf,
   onClose,
   onSave,
 }: {
-  partners: Pick<Partner, "id" | "name">[];
+  partners: PayoutPartner[];
   defaultPartnerId?: string;
-  availableOf: (partnerId: string) => number;
+  balanceOf: (partnerId: string) => PayoutBalance;
   onClose: () => void;
   onSave: (d: PayoutDraft) => Promise<string | null>;
 }) {
@@ -235,14 +241,22 @@ function PayoutBody({
   const [method, setMethod] = useState<PayoutMethod>("bank");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
-  const available = partnerId ? availableOf(partnerId) : 0;
+  // Those who can be paid come first, then by name.
+  const options = partners
+    .map((p) => ({ p, available: balanceOf(p.id).availablePaise }))
+    .sort((a, b) => Number(b.available > 0) - Number(a.available > 0) || a.p.name.localeCompare(b.p.name))
+    .map(({ p, available }) => ({ value: p.id, label: p.name, hint: `${money(available)} available · ${p.email}` }));
+  const balance = partnerId ? balanceOf(partnerId) : null;
+  const available = balance?.availablePaise ?? 0;
   const paise = toPaise(amount) ?? 0;
   const errors: Record<string, string> = {};
   if (!partnerId) errors.partner = "Pick a partner.";
-  if (!(paise >= 100)) errors.amount = "Enter at least ₹1.";
+  if (partnerId && available <= 0) errors.partner = "They have nothing available to be paid yet.";
+  else if (!(paise >= 100)) errors.amount = "Enter at least ₹1.";
   else if (paise > available) errors.amount = `More than they have available (${money(available)}).`;
   if (!paidOn) errors.paidOn = "Pick the date you paid.";
   else if (paidOn > ymd(new Date())) errors.paidOn = "Can't be in the future.";
@@ -254,7 +268,7 @@ function PayoutBody({
     setServerError("");
     if (Object.keys(errors).length) return;
     setSaving(true);
-    const problem = await onSave({ partnerId, amountPaise: paise, paidOn: new Date(`${paidOn}T12:00:00`).toISOString(), method, reference: reference.trim(), note: note.trim() }).catch(() => "Couldn't save. Try again.");
+    const problem = await onSave({ partnerId, amountPaise: paise, paidOn: new Date(`${paidOn}T12:00:00`).toISOString(), method, reference: reference.trim(), note: note.trim(), proof }).catch(() => "Couldn't save. Try again.");
     setSaving(false);
     if (problem) setServerError(problem);
   };
@@ -277,15 +291,19 @@ function PayoutBody({
           <label htmlFor="po-partner" className="text-xs text-muted-foreground">
             Partner
           </label>
-          <select id="po-partner" className={cn(tableSelectCls, "h-9 w-full")} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
-            <option value="">Pick a partner</option>
-            {partners.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          {partnerId && <p className="text-[11px] text-muted-foreground">Available: {money(available)}</p>}
+          {partners.length === 1 && defaultPartnerId ? (
+            <p id="po-partner" className="text-sm font-medium">
+              {partners[0].name}
+            </p>
+          ) : (
+            <SearchSelect id="po-partner" value={partnerId} onChange={setPartnerId} options={options} placeholder="Search by name" invalid={!!show("partner")} emptyText={partners.length ? "No partner with that name." : "No partners yet."} className="sm:h-9" />
+          )}
+          {balance && (
+            <p className="text-[11px] text-muted-foreground">
+              Available: {money(available)}
+              {balance.pendingPaise > 0 && `, and ${money(balance.pendingPaise)} still pending`}
+            </p>
+          )}
           <Err k="partner" />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -336,6 +354,12 @@ function PayoutBody({
           </label>
           <Input id="po-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={REFERRAL_LIMITS.noteMax} placeholder="e.g. November commission" />
         </div>
+        <div className="space-y-1.5">
+          <label htmlFor="po-proof" className="text-xs text-muted-foreground">
+            Transfer proof (optional, only admins see it)
+          </label>
+          <ImageDrop id="po-proof" label="Add the transfer proof" file={proof} onFile={setProof} maxBytes={PROOF_MAX_BYTES} maxLabel={PROOF_MAX_LABEL} />
+        </div>
         <p className="text-[11px] text-muted-foreground">They get an email that you&apos;ve paid them. Tax deducted at source (TDS) is handled outside the app.</p>
       </div>
       <DialogFooter className="items-center">
@@ -351,6 +375,72 @@ function PayoutBody({
           {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
           Record payout
         </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/* ---------------- a payout's transfer proof ---------------- */
+
+/** See the proof, or add / replace it, on a payout that's already recorded. */
+function ProofDialog({ payout, partnerName, onClose, onSave }: { payout: Payout | null; partnerName: string; onClose: () => void; onSave: (payoutId: string, f: File) => Promise<string | null> }) {
+  return (
+    <Dialog open={payout !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">{payout && <ProofBody key={payout.id} payout={payout} partnerName={partnerName} onClose={onClose} onSave={onSave} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function ProofBody({ payout, partnerName, onClose, onSave }: { payout: Payout; partnerName: string; onClose: () => void; onSave: (payoutId: string, f: File) => Promise<string | null> }) {
+  const [editing, setEditing] = useState(!payout.hasProof);
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+  const src = `/api/admin/payout-proof/${payout.id}`;
+  const save = async () => {
+    if (!file) return setProblem("Add the image first.");
+    setProblem("");
+    setSaving(true);
+    const p = await onSave(payout.id, file).catch(() => "Couldn't save. Try again.");
+    setSaving(false);
+    if (p) setProblem(p);
+    else onClose();
+  };
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Transfer proof</DialogTitle>
+        <DialogDescription>
+          {money(payout.amountPaise)} to {partnerName}, {payout.reference}
+        </DialogDescription>
+      </DialogHeader>
+      {editing ? (
+        <ImageDrop id="proof-file" label="Add the transfer proof" file={file} onFile={setFile} maxBytes={PROOF_MAX_BYTES} maxLabel={PROOF_MAX_LABEL} />
+      ) : (
+        <a href={src} target="_blank" rel="noopener noreferrer" title="Open full size" className="block rounded-lg border bg-muted/40 p-1">
+          {/* eslint-disable-next-line @next/next/no-img-element -- admins only, never cached */}
+          <img src={src} alt={`Transfer proof, ${payout.reference}`} className="mx-auto max-h-[60dvh] w-auto rounded-md object-contain" />
+        </a>
+      )}
+      <DialogFooter className="items-center">
+        {problem && (
+          <p role="alert" className="mr-auto text-xs text-destructive">
+            {problem}
+          </p>
+        )}
+        <Button variant="outline" className="h-11 sm:h-9" onClick={onClose}>
+          {editing ? "Cancel" : "Close"}
+        </Button>
+        {editing ? (
+          <Button className="h-11 sm:h-9" disabled={saving} onClick={() => void save()}>
+            {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+            Save proof
+          </Button>
+        ) : (
+          <Button variant="outline" className="h-11 sm:h-9" onClick={() => setEditing(true)}>
+            Replace
+          </Button>
+        )}
       </DialogFooter>
     </>
   );
@@ -713,8 +803,9 @@ export function CodesTable({
   );
 }
 
-export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileName }: { payouts: Payout[]; partners: Pick<Partner, "id" | "name">[]; showPartner: boolean; resetKey: string; fileName: string }) {
+export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileName, onSaveProof }: { onSaveProof: (payoutId: string, f: File) => Promise<string | null>; payouts: Payout[]; partners: Pick<Partner, "id" | "name">[]; showPartner: boolean; resetKey: string; fileName: string }) {
   const mounted = useMounted();
+  const [proofOf, setProofOf] = useState<Payout | null>(null);
   const sorted = [...payouts].sort((a, b) => b.paidOn.localeCompare(a.paidOn));
   const paging = usePagination(sorted, resetKey);
   const selection = useRowSelection(sorted.map((p) => p.id));
@@ -728,15 +819,15 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
           onClick={() =>
             downloadCsv(
               fileName,
-              ["Paid on", "Partner", "Amount (INR)", "Method", "Reference", "Note"],
-              sorted.filter((p) => selection.isSelected(p.id)).map((p) => [p.paidOn.slice(0, 10), nameOf(p.partnerId), csvRupees(p.amountPaise), PAYOUT_METHOD_LABELS[p.method], p.reference, p.note]),
+              ["Paid on", "Partner", "Amount (INR)", "Method", "Reference", "Proof", "Note"],
+              sorted.filter((p) => selection.isSelected(p.id)).map((p) => [p.paidOn.slice(0, 10), nameOf(p.partnerId), csvRupees(p.amountPaise), PAYOUT_METHOD_LABELS[p.method], p.reference, p.hasProof ? "Yes" : "No", p.note]),
             )
           }
         >
           <Download className="size-4" /> Export CSV
         </Button>
       </BulkBar>
-      <TableBox minWidth={showPartner ? 860 : 740}>
+      <TableBox minWidth={showPartner ? 940 : 820}>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
             <th className="w-10 px-3 py-2.5">
@@ -747,6 +838,7 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
             <th className="px-4 py-2.5 text-right font-medium">Amount</th>
             <th className="px-4 py-2.5 font-medium">Method</th>
             <th className="px-4 py-2.5 font-medium">Reference</th>
+            <th className="px-4 py-2.5 font-medium">Proof</th>
             <th className="px-4 py-2.5 font-medium">Note</th>
             <th className="px-4 py-2.5 text-right font-medium">Action</th>
           </tr>
@@ -768,6 +860,11 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
               <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{money(p.amountPaise)}</td>
               <td className="px-4 py-2.5">{PAYOUT_METHOD_LABELS[p.method]}</td>
               <td className="px-4 py-2.5 font-mono text-xs">{p.reference}</td>
+              <td className="px-4 py-2.5">
+                <button type="button" onClick={() => setProofOf(p)} className={cn("text-sm hover:underline", p.hasProof ? "font-medium text-primary" : "text-muted-foreground")}>
+                  {p.hasProof ? "View" : "Add"}
+                </button>
+              </td>
               <td className="px-4 py-2.5 text-xs text-muted-foreground">{p.note}</td>
               <td className="px-4 py-2 text-right">
                 <RowActions label={`Payout of ${money(p.amountPaise)}`}>
@@ -776,6 +873,9 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
                       <Eye /> Open partner
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuItem onClick={() => setProofOf(p)}>
+                    <ImageUp /> {p.hasProof ? "View proof" : "Add proof"}
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
                       void navigator.clipboard?.writeText(p.reference);
@@ -790,7 +890,7 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
           ))}
           {sorted.length === 0 && (
             <tr>
-              <td colSpan={showPartner ? 8 : 7} className="px-4 py-10 text-center text-sm text-muted-foreground">
+              <td colSpan={showPartner ? 9 : 8} className="px-4 py-10 text-center text-sm text-muted-foreground">
                 No payouts match these filters.
               </td>
             </tr>
@@ -798,6 +898,7 @@ export function PayoutsTable({ payouts, partners, showPartner, resetKey, fileNam
         </tbody>
       </TableBox>
       <TablePagination paging={paging} />
+      <ProofDialog payout={proofOf} partnerName={proofOf ? nameOf(proofOf.partnerId) : ""} onClose={() => setProofOf(null)} onSave={onSaveProof} />
     </div>
   );
 }

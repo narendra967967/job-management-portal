@@ -11,7 +11,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { coupons, couponRedemptions, referralCommissions, referralConfig, referralPartners, referralPayouts, paymentOrders } from "@/db/schema";
+import { coupons, couponRedemptions, referralCommissions, referralConfig, referralPartners, referralPayoutProofs, referralPayouts, paymentOrders } from "@/db/schema";
 import { requireAdmin } from "@/lib/current-user";
 import { authPartner } from "@/lib/auth-partner";
 import { sendTemplateEmail } from "@/lib/email-templates";
@@ -20,6 +20,7 @@ import { formatPaise } from "@/lib/billing-model";
 import { absoluteUrl } from "@/lib/site-url";
 import { normalizeCode } from "@/lib/coupons/model";
 import { getReferralConfig, newLinkToken } from "@/lib/referrals/data";
+import { readProof } from "@/lib/referrals/payout-proof";
 import { removePartnerPhoto, savePartnerPhoto } from "@/lib/referrals/photo";
 import { PARTNER_TYPES, PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
 
@@ -295,11 +296,20 @@ const payoutSchema = z.object({
   note: z.string().trim().max(REFERRAL_LIMITS.noteMax),
 });
 
-export async function recordPayoutAction(raw: unknown): Promise<Result> {
+/** Form fields: payout (the details as JSON) and, if there is one, proof (an image). */
+export async function recordPayoutAction(form: FormData): Promise<Result> {
   const adminId = await requireAdmin();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("payout") ?? ""));
+  } catch {
+    raw = null;
+  }
   const p = payoutSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: "Check the amount, date and reference." };
   const v = p.data;
+  const proof = form.has("proof") ? await readProof(form.get("proof")) : null;
+  if (proof && !proof.ok) return proof;
   if (new Date(v.paidOn).getTime() > Date.now() + 86_400_000) return { ok: false, error: "The payout date can't be in the future." };
   const r = await db.transaction(async (tx) => {
     const [partner] = await tx.select().from(referralPartners).where(eq(referralPartners.id, v.partnerId)).for("update");
@@ -308,7 +318,11 @@ export async function recordPayoutAction(raw: unknown): Promise<Result> {
     const { minPayoutPaise } = await getReferralConfig();
     if (v.amountPaise < minPayoutPaise) return { ok: false, error: `The smallest payout is ${formatPaise(minPayoutPaise, "INR")} (Settings → Referrals).` } as const;
     if (v.amountPaise > b.available) return { ok: false, error: `That's more than they have available (${formatPaise(b.available, "INR")}).` } as const;
-    await tx.insert(referralPayouts).values({ partnerId: v.partnerId, amountPaise: v.amountPaise, paidOn: new Date(v.paidOn), method: v.method, reference: v.reference, note: v.note, recordedBy: adminId });
+    const [payout] = await tx
+      .insert(referralPayouts)
+      .values({ partnerId: v.partnerId, amountPaise: v.amountPaise, paidOn: new Date(v.paidOn), method: v.method, reference: v.reference, note: v.note, recordedBy: adminId })
+      .returning({ id: referralPayouts.id });
+    if (proof) await tx.insert(referralPayoutProofs).values({ payoutId: payout.id, contentType: proof.contentType, data: proof.data, uploadedBy: adminId });
     return { ok: true, partner } as const;
   });
   if (!r.ok) return r;
@@ -328,6 +342,21 @@ export async function recordPayoutAction(raw: unknown): Promise<Result> {
   } catch (err) {
     console.error("[referrals] payout email failed:", err instanceof Error ? err.message : err);
   }
+  refresh();
+  return { ok: true };
+}
+
+/** Add or replace the transfer proof of a payout already recorded (form fields: payoutId, proof). */
+export async function savePayoutProofAction(form: FormData): Promise<Result> {
+  const adminId = await requireAdmin();
+  const id = z.string().uuid().safeParse(form.get("payoutId"));
+  if (!id.success) return { ok: false, error: "That payout no longer exists." };
+  const proof = await readProof(form.get("proof"));
+  if (!proof.ok) return proof;
+  const [payout] = await db.select({ id: referralPayouts.id }).from(referralPayouts).where(eq(referralPayouts.id, id.data));
+  if (!payout) return { ok: false, error: "That payout no longer exists." };
+  const row = { contentType: proof.contentType, data: proof.data, uploadedBy: adminId, uploadedAt: new Date() };
+  await db.insert(referralPayoutProofs).values({ payoutId: payout.id, ...row }).onConflictDoUpdate({ target: referralPayoutProofs.payoutId, set: row });
   refresh();
   return { ok: true };
 }
