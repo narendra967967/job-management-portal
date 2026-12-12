@@ -1305,6 +1305,12 @@ async function main() {
       );
       check("U2", "the AI usage log has nowhere to keep a prompt or a reply", cols.n === 0);
     }
+    {
+      // A microphone=() header makes Chrome refuse speech to text without asking,
+      // and links inside the app keep the first page's policy, so every page counts.
+      const mic = await Promise.all(["/", "/login", "/mock-interviews/ai"].map(async (path) => (await fetch(`${APP}${path}`, { redirect: "manual" })).headers.get("permissions-policy") ?? ""));
+      check("V1", "the mic is allowed for our own pages, and only ours", mic.every((h) => /microphone=\(self\)/.test(h)));
+    }
     check("Z1", "nothing reached a real AI service or Razorpay", strayCalls.length === 0, strayCalls.join(", ") || "all outbound calls went to stand-ins");
   } finally {
     // ---- put everything back

@@ -38,9 +38,13 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// microphone: interview answers can be spoken (components/mock-interviews/dictation.tsx).
+// Blocked, Chrome refuses speech to text without even asking. It's allowed on
+// every page because links inside the app keep the policy of the first page that
+// loaded. Only our own pages, and the browser still asks each person.
 // payment: Razorpay's window may use the Payment Request API (cards/UPI).
 const permissions = (camera: "" | "self") =>
-  `camera=(${camera}), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=(), browsing-topics=()`;
+  `camera=(${camera}), microphone=(self), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=(), browsing-topics=()`;
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
