@@ -80,7 +80,7 @@ export function PartnerDashboard({
   program,
   canEdit,
 }: {
-  partner: Pick<Partner, "name" | "type" | "typeOther" | "photo" | "links" | "holdDays" | "createdAt"> & { email: string | null };
+  partner: Pick<Partner, "name" | "status" | "type" | "typeOther" | "photo" | "links" | "holdDays" | "createdAt"> & { email: string | null };
   codes: ReferralCode[];
   sales: Sale[];
   payouts: Payout[];
@@ -178,8 +178,17 @@ export function PartnerDashboard({
   };
   const removePhoto = async () => done(await removeMyPhotoAction(), "Photo removed");
 
+  /** Why none of their codes work at checkout, whatever each code says; null when they do. */
+  const stopped =
+    partner.status === "ended"
+      ? "Your codes have ended and no longer work at checkout."
+      : partner.status === "paused"
+        ? "Your codes are paused and won't work at checkout for now."
+        : !program.on
+          ? "Referral codes are paused for everyone right now, so yours won't work at checkout."
+          : null;
   /** Codes people can use today. */
-  const live = codes.filter((c) => !c.paused && !(mounted && ((c.endsAt && new Date(c.endsAt).getTime() <= now) || (c.startsAt && new Date(c.startsAt).getTime() > now))));
+  const live = stopped ? [] : codes.filter((c) => !c.paused && !(mounted && ((c.endsAt && new Date(c.endsAt).getTime() <= now) || (c.startsAt && new Date(c.startsAt).getTime() > now))));
   const copyCode = (c: ReferralCode) => {
     void navigator.clipboard?.writeText(c.code);
     toast.success("Code copied", c.code);
@@ -216,9 +225,9 @@ export function PartnerDashboard({
         </div>
       </section>
 
-      {!program.on && (
+      {stopped && (
         <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Referral codes are paused for now, so new purchases with your codes won&apos;t earn commission. What you&apos;ve earned so far stays yours.
+          {stopped} What you&apos;ve earned so far stays yours.
         </p>
       )}
 
@@ -293,7 +302,7 @@ export function PartnerDashboard({
                           {c.paused && " · paused"}
                         </p>
                       </div>
-                      {!ended && (
+                      {!ended && !stopped && (
                         <button type="button" onClick={() => copyLink(c)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted sm:min-h-9">
                           <Copy className="size-4" aria-hidden /> Copy link
                         </button>

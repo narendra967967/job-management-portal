@@ -194,6 +194,7 @@ export async function partnerView(partnerId: string, opts: { signedIn: boolean }
     // so the admin-only notes (partner, code, payout) must never be in it.
     partner: {
       name: p.name,
+      status: p.status as Partner["status"],
       type: p.partnerType as Partner["type"],
       typeOther: p.partnerTypeOther,
       links: p.links,

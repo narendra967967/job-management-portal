@@ -61,7 +61,9 @@ and each gets it once. Switch it off to stop it entirely. Test-mode payments nev
 ## When something looks off
 
 A partner says their code stopped working: check the program switch and where codes work
-first, then the code itself (paused, ended, used up).
+first, then whether the partner is paused, then the code itself (paused, ended, used up).
+Pausing a partner stops all their codes. Their dashboard says so and hides the copy buttons
+until you resume them, so they don't keep sharing a code that won't work.
 
 A payout won't save: it's below the smallest payout or above what they have available.
 
