@@ -150,11 +150,14 @@ const paymentEvent = (event: string, entity: Record<string, unknown>) => ({ even
 
 /* ---------------- static audit: every Server Action checks its caller ---------------- */
 
-const AUTH_CALLS = ["requireAdmin(", "getSessionUser(", "getSessionUserId(", "getCurrentUserId(", "getActiveUserId("];
+const AUTH_CALLS = ["getPartnerId(", "requirePartner(", "requireAdmin(", "getSessionUser(", "getSessionUserId(", "getCurrentUserId(", "getActiveUserId("];
 // Public by design: sign-up (behind the admin switch + rate limit), password
 // reset (needs the emailed token) and one-click unsubscribe (HMAC-signed token,
 // checked in constant time in lib/unsubscribe.ts).
 const PUBLIC_BY_DESIGN = new Set([
+  // Setting a first password: the single-use token from the emailed link is the proof.
+  "actions/admin-set-password.ts:adminSetPasswordAction",
+  "actions/partner-auth.ts:partnerSetPasswordAction",
   "actions/signup.ts:signUpAction",
   "actions/auth.ts:resetPasswordAction",
   "actions/unsubscribe.ts:unsubscribeAction",
@@ -200,6 +203,7 @@ async function main() {
   );
   const [other] = await q<{ id: string }>(`select id from "user" where email <> $1 and role <> 'admin' order by created_at limit 1`, [USER.email]);
   const startedAt = new Date();
+  const countersBefore = await q<{ series: string; last_seq: number; updated_at: Date }>("select series, last_seq, updated_at from invoice_counters");
   const tempOrders: string[] = [];
   if (!gw || !billing || !u || !other) throw new Error("missing gateway / billing / test users");
   const plans = await q<{ id: string; name: string; is_free: boolean; status: string; show_on_pricing: boolean; monthly_price: number; yearly_price: number }>(
@@ -594,6 +598,9 @@ async function main() {
       const ownOrders = `(select id from payment_orders where (user_id = $1 and created_at >= $2) or id = any($3::uuid[]))`;
       await cleanup.query(`delete from invoices where order_id in ${ownOrders}`, [u.id, startedAt, tempOrders]);
       await cleanup.query(`delete from payment_orders where id in ${ownOrders}`, [u.id, startedAt, tempOrders]);
+      // The invoice numbers those test orders took go back too.
+      await cleanup.query("delete from invoice_counters");
+      for (const r of countersBefore) await cleanup.query("insert into invoice_counters (series, last_seq, updated_at) values ($1, $2, $3)", [r.series, r.last_seq, r.updated_at]);
       await cleanup.query("commit");
     } catch (e) {
       await cleanup.query("rollback");
