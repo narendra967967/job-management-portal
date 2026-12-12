@@ -18,9 +18,11 @@ since October 20, before the mic button existed). It's on jobtiva.in and preprod
 [documented case](https://tech.rebounder.jp/en/posts/permissions-policy-microphone-self-blocks-web-speech/)
 shows the same header blocking speech to text on a site's own pages, with no permission prompt.
 
-The mic button has worked in the owner's tests, so not every browser applies the header to speech. Where
-one does, the button fails today with "Microphone blocked", and changing browser settings doesn't help.
-Conversation mode can't depend on that.
+**Confirmed in the owner's Chrome 159 on December 12.** Two test pages that differed only in this header:
+with it, speech to text failed at once with `not-allowed`; without it, Chrome asked, and it started
+listening. So the mic button fails there today with "Microphone blocked", and changing browser settings
+doesn't help. It worked in the owner's earlier tests, so older versions may not have applied the header to
+speech.
 
 **Fix:** allow the microphone for our own site only (`microphone=(self)`), on every page. It has to be every
 page because the browser keeps the rule of the first page opened, and people reach the interview from
@@ -111,7 +113,7 @@ says so and stops listening instead of cutting words off.
 | Risk | What we do |
 |---|---|
 | It sends while someone is thinking | V3 to V6. The pause length is an admin setting, so it can change without a release. |
-| The free voice sounds robotic | Pick the best English voice on the device and let people choose. The real answer is the comparison in phase 5. |
+| The free voice sounds robotic | Pick the best English voice on the device and let people choose. On the owner's Windows Chrome there are six, none with an Indian accent, and the three natural-sounding Google ones are online voices (V14). The real answer is the comparison in phase 5. |
 | Chrome cuts off long speech | [A known limit of about 15 seconds](https://issues.chromium.org/issues/41346274). We speak one sentence at a time. |
 | iPhone won't speak without a tap | The interview screen shows **Tap to begin** when it needs one. |
 | Phones stop listening sooner than computers | [Reported for mobile browsers](https://textintoaudio.com/speech-recognition-browser-support). We restart quietly, and test on a real Android phone and iPhone before offering Talk there. |
