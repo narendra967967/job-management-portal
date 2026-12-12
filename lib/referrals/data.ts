@@ -183,10 +183,12 @@ export async function partnerView(partnerId: string) {
   ]);
   const cfg = await getReferralConfig();
   return {
-    partner: toPartner(p),
-    codes: codeRows.map(toReferralCode),
+    // Only what their screen shows: everything here reaches the partner's browser,
+    // so the admin-only notes (partner, code, payout) must never be in it.
+    partner: { name: p.name, holdDays: p.holdDays },
+    codes: codeRows.map((c) => ({ ...toReferralCode(c), note: "" })),
     sales: forPartner(sales),
-    payouts,
+    payouts: payouts.map((x) => ({ ...x, note: "" })),
     // What the partner should know about Settings: codes paused for everyone, and the smallest payout.
     program: { on: cfg.programEnabled, minPayoutPaise: cfg.minPayoutPaise },
   };
