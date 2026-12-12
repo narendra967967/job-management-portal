@@ -37,6 +37,8 @@ export function InterviewActivityBlock({ data, range }: BlockProps) {
           <p className="text-2xl font-semibold tabular-nums">{formatCount(a.booked)}</p>
           <p className="text-xs text-muted-foreground">
             booked · {formatCount(cov.plan)} in a plan, {formatCount(cov.free)} free, {formatCount(cov.paid)} paid
+            {cov.pack ? `, ${formatCount(cov.pack)} from a package` : ""}
+            {cov.coupon ? `, ${formatCount(cov.coupon)} with a free code` : ""}
             {cov.credit ? `, ${formatCount(cov.credit)} given back` : ""}
           </p>
           <BarChart className="mt-2" data={a.trend} unit="booked" />
@@ -73,7 +75,7 @@ export function InterviewMoneyBlock({ data, range }: BlockProps) {
         <StatRow label="Margin on paid interviews" value={cost(margin)} tone={margin < 0 ? "bad" : "good"} />
         <StatRow
           label="AI cost of included interviews"
-          hint="In a plan, free or given back"
+          hint="In a plan, free, from a package, with a free code or given back"
           value={cost(m.costIncluded)}
           href={links.aiInterviews({ pay: "included", from: range.from, to: range.to })}
         />

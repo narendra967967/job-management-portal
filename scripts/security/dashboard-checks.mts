@@ -417,7 +417,7 @@ if (first) {
   check(
     "U4",
     "interview activity matches a direct count, and its kinds add up",
-    d.activity.booked === direct.booked && cov.paid === direct.paid && cov.plan + cov.free + cov.paid + cov.credit === d.activity.booked && d.activity.pausedNow === direct.paused &&
+    d.activity.booked === direct.booked && cov.paid === direct.paid && Object.values(cov).reduce((a, n) => a + n, 0) === d.activity.booked && d.activity.pausedNow === direct.paused &&
       d.setups.levels.reduce((a, p) => a + p.value, 0) === d.activity.booked,
     `${d.activity.booked} booked`,
   );

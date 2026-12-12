@@ -367,7 +367,8 @@ export interface InterviewsDashboard {
   open: boolean;
   activity: {
     booked: number;
-    byCoverage: { plan: number; free: number; paid: number; credit: number };
+    /** Every way a booking is covered (ai_interviews_coverage_ck); they add up to `booked`. */
+    byCoverage: { plan: number; free: number; paid: number; credit: number; pack: number; coupon: number };
     started: number;
     completed: number;
     endedEarly: number;

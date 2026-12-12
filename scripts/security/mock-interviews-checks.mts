@@ -9,8 +9,10 @@
 // point it at a production build's copy to run against that instead. Needs the
 // LOCAL_TEST_* accounts (ui-test, ui-admin).
 //
-// It never reaches OpenAI, Razorpay or a mail server. In this process, outbound
-// fetch is replaced by a stand-in (AI replies, Razorpay orders) and email by a
+// It never reaches OpenAI or Razorpay. If LOCAL_TEST_EMAIL is a real address it
+// gets one receipt and the interview emails (owner's choice, December 12, 2026);
+// a .test address is never mailed. In this process, outbound
+// fetch is replaced by a stand-in (AI replies, Razorpay orders) and SMTP by a
 // recorder, so the module key is only ever handed to the stand-in. The HTTP
 // checks only make requests that must be refused before any of that happens.
 //
@@ -340,6 +342,10 @@ async function main() {
       [u.id],
     );
   }
+
+  // Package credits the account already has would cover the bookings these checks
+  // expect to be refused or paid for, so they're set aside and given back at the end.
+  const ownCredits = (await q<{ id: string }>("update interview_credits set used_at = now() where user_id = $1 and used_at is null returning id", [u.id])).map((r) => r.id);
 
   try {
     await q("update mock_interview_config set ai_state = 'open' where id = 'app'");
@@ -697,6 +703,7 @@ async function main() {
 
         // Handler and webhook confirming the same payment at once.
         const mailBefore = sentMail.length;
+        const mailFrom = new Date();
         const both = await Promise.all([confirmPayment(easyOrder, pay(easyOrder), creds), confirmPayment(easyOrder, pay(easyOrder), creds)]);
         const third = await confirmPayment(easyOrder, pay(easyOrder), creds);
         await sleep(2500); // the receipt is sent in the background
@@ -704,7 +711,12 @@ async function main() {
         const o = await orderOf(easy.id);
         const b = await priceOf(easy.id);
         const [{ n }] = await q<{ n: number }>("select count(*)::int n from payment_orders where ai_interview_id = $1", [easy.id]);
-        const receipts = sentMail.slice(mailBefore).length;
+        // A real test address gets the receipt through the live email service, which only the log shows.
+        const [{ logged }] = await q<{ logged: number }>(
+          "select count(*)::int logged from sent_email_log where lower(to_address) = lower($1) and sent_at >= $2 and status = 'sent' and subject like 'Payment received%'",
+          [USER.email, mailFrom],
+        );
+        const receipts = Math.max(sentMail.slice(mailBefore).length, logged);
         check(
           "D4",
           "confirming one payment three times (two at once) books it once, one order, one receipt",
@@ -1293,7 +1305,7 @@ async function main() {
       );
       check("U2", "the AI usage log has nowhere to keep a prompt or a reply", cols.n === 0);
     }
-    check("Z1", "nothing reached a real AI service, Razorpay or a mail server", strayCalls.length === 0, strayCalls.join(", ") || "all outbound calls went to stand-ins");
+    check("Z1", "nothing reached a real AI service or Razorpay", strayCalls.length === 0, strayCalls.join(", ") || "all outbound calls went to stand-ins");
   } finally {
     // ---- put everything back
     await restoreRow("mock_interview_config", "id", cfg);
@@ -1328,6 +1340,8 @@ async function main() {
     // The AI usage rows this run's stand-in calls made.
     await q("delete from ai_usage_log where created_at >= $1 and (user_id is null or user_id in ($2, $3))", [startedAt, u.id, other.id]);
     for (const id of tempPlanIds) await q("delete from plans where id = $1", [id]);
+
+    await q("update interview_credits set used_at = null, used_by_interview_id = null where id = any($1::uuid[])", [ownCredits]);
 
     // ---- and prove it
     const [cfgNow] = await q("select * from mock_interview_config where id = 'app'");

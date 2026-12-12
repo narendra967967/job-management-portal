@@ -50,6 +50,8 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
         count(*) filter (where i.status <> 'pending_payment' and ${created} and i.coverage = 'free')::int as free,
         count(*) filter (where i.status <> 'pending_payment' and ${created} and i.coverage = 'paid')::int as paid,
         count(*) filter (where i.status <> 'pending_payment' and ${created} and i.coverage = 'credit')::int as credit,
+        count(*) filter (where i.status <> 'pending_payment' and ${created} and i.coverage = 'pack')::int as pack,
+        count(*) filter (where i.status <> 'pending_payment' and ${created} and i.coverage = 'coupon')::int as coupon,
         count(*) filter (where ${within(sql`i.started_at`, range, tz)})::int as started,
         count(*) filter (where i.status = 'completed' and ${within(sql`i.ended_at`, range, tz)})::int as completed,
         count(*) filter (where i.status = 'stopped' and ${within(sql`i.ended_at`, range, tz)})::int as ended_early,
@@ -107,7 +109,7 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
     open,
     activity: {
       booked: num(act.booked),
-      byCoverage: { plan: num(act.plan), free: num(act.free), paid: num(act.paid), credit: num(act.credit) },
+      byCoverage: { plan: num(act.plan), free: num(act.free), paid: num(act.paid), credit: num(act.credit), pack: num(act.pack), coupon: num(act.coupon) },
       started: num(act.started),
       completed: num(act.completed),
       endedEarly: num(act.ended_early),
