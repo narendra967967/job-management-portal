@@ -1188,6 +1188,76 @@ async function main() {
         afterTheirs === null && otherAfter === null && saved === mine && afterDelete === null,
         `${saved === mine ? "saved" : "not saved"}, after delete ${afterDelete}`,
       );
+
+      // The prep page's Your setup card names what the booking really uses.
+      const setJd = (userId: string, leadId: string, jd: string) =>
+        q(
+          "insert into job_lead_details (user_id, lead_id, jd_text) values ($1, $2, $3) on conflict (lead_id) do update set jd_text = excluded.jd_text",
+          [userId, leadId, jd],
+        );
+      const ownJd = `Own lead text ${LEAD_MARK}: run delivery for the payments team.`;
+      const secondJd = `Second lead text ${LEAD_MARK}: run delivery for the cards team.`;
+      const goneJd = `Gone lead text ${LEAD_MARK}: run delivery for the loans team.`;
+      const foreignJd = `Foreign lead text ${LEAD_MARK}: run delivery for the audit team.`;
+      const secondLead = await newLead(u.id, "second", "Second Co");
+      const goneLead = await newLead(u.id, "gone", "Gone Co");
+      const bareLead = await newLead(u.id, "bare", "Bare Co"); // no job description row
+      await setJd(u.id, ownLead, ownJd);
+      await setJd(u.id, secondLead, `  ${secondJd}\n`); // the booking keeps the trimmed text
+      await setJd(u.id, goneLead, goneJd);
+      await setJd(other.id, otherLead, foreignJd);
+      const renamed = await newResume(u.id);
+      const goneResume = await newResume(u.id);
+      await q("update resumes set label = 'Foreign resume' where id = $1", [theirs]);
+
+      const savedAs = (id: string) => ({ resume_source: "saved", resume_id: id, resume_label: "Check resume" });
+      const fromLead = (id: string, company: string, jd: string) => ({
+        lead_id: id,
+        lead_label: `Lead check role at ${company}`,
+        job_description_source: "lead",
+        job_description: jd,
+      });
+      const cases: { name: string; row: Row; resume: string; jd: string }[] = [
+        { name: "pasted, general", row: {}, resume: "Pasted text", jd: "General preparation" },
+        {
+          name: "uploaded, pasted job description",
+          row: { resume_source: "upload", resume_label: "my-cv.pdf", job_description_source: "paste", job_description: ownJd },
+          resume: "my-cv.pdf (uploaded)",
+          jd: "Pasted job description",
+        },
+        { name: "saved and renamed, lead", row: { ...savedAs(renamed), ...fromLead(ownLead, "Check Co", ownJd) }, resume: "Renamed resume", jd: "From your lead: Lead check role at Check Co" },
+        { name: "another lead's text", row: fromLead(ownLead, "Check Co", secondJd), resume: "Pasted text", jd: "From your lead: Lead check role at Second Co" },
+        { name: "lead's text edited since", row: fromLead(ownLead, "Check Co", "An older version of the text."), resume: "Pasted text", jd: "From your lead: Lead check role at Check Co" },
+        { name: "lead's text removed since", row: fromLead(bareLead, "Bare Co", "The text it had at booking."), resume: "Pasted text", jd: "From your lead: Lead check role at Bare Co" },
+        {
+          name: "both deleted since",
+          row: { ...savedAs(goneResume), ...fromLead(goneLead, "Gone Co", goneJd) },
+          resume: "Check resume (deleted since)",
+          jd: "From your lead: Lead check role at Gone Co (deleted since)",
+        },
+        {
+          name: "another user's resume and lead",
+          row: { ...savedAs(theirs), ...fromLead(otherLead, "My Co", foreignJd) },
+          resume: "Check resume (deleted since)",
+          jd: "From your lead: Lead check role at My Co (deleted since)",
+        },
+      ];
+      const setupIds: string[] = [];
+      for (const c of cases) setupIds.push(await insertInterview(u.id, MARK, "ready", c.row));
+      await q("update resumes set label = 'Renamed resume' where id = $1", [renamed]);
+      await q("delete from resumes where id = $1", [goneResume]);
+      await q("delete from job_leads where id = $1", [goneLead]);
+      const wrong: string[] = [];
+      for (const [n, c] of cases.entries()) {
+        const s = (await getBriefing(u.id, setupIds[n]))?.setup;
+        if (s?.resume !== c.resume || s.jobDescription !== c.jd) wrong.push(`${c.name}: ${s?.resume} / ${s?.jobDescription}`);
+      }
+      check(
+        "P12",
+        "the prep page names the resume and job description a booking really uses, and never another user's",
+        wrong.length === 0,
+        wrong.join("; ") || `${cases.length} cases`,
+      );
       await q("delete from resumes where blob_url = $1", [`temp://${LEAD_MARK}`]);
     }
 

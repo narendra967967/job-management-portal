@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiInterviewMessages, aiInterviews, couponRedemptions, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
+import { aiInterviewMessages, aiInterviews, couponRedemptions, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeadDetails, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
 import { careerCompletionFor } from "@/lib/career-data";
 import { aiPaymentAvailable } from "@/lib/payments/ai-interview-orders";
 import { AWAY_SHOWN_SEC, awayLeftSeconds, settleInterview, type Phase } from "./engine";
@@ -253,6 +253,40 @@ export interface BriefingData {
   lastQuestion: string;
   /** Seconds on the clock so far (it counts connected time only). */
   activeSeconds: number;
+  /** What the booking uses, in words, for the Your setup card. */
+  setup: { resume: string; jobDescription: string };
+}
+
+async function resumeSetup(userId: string, i: InterviewRow): Promise<string> {
+  if (i.resumeSource === "paste") return "Pasted text";
+  if (i.resumeSource === "upload") return `${i.resumeLabel} (uploaded)`;
+  // Saved: its name today. The label copied at booking is for a resume deleted since.
+  const [r] = i.resumeId
+    ? await db
+        .select({ label: resumes.label })
+        .from(resumes)
+        .where(and(eq(resumes.id, i.resumeId), eq(resumes.userId, userId)))
+    : [];
+  return r?.label ?? `${i.resumeLabel} (deleted since)`;
+}
+
+async function jobDescriptionSetup(userId: string, i: InterviewRow): Promise<string> {
+  if (i.jobDescriptionSource === "none") return "General preparation";
+  if (i.jobDescriptionSource === "paste") return "Pasted job description";
+  // A booking for one lead can use another lead's job description, and only the
+  // first lead is stored. So the lead whose text was copied comes first, then
+  // the booking's own lead (its text may have been edited since).
+  const hasText = sql<boolean>`strpos(coalesce(${jobLeadDetails.jdText}, ''), ${i.jobDescription}) > 0`;
+  const [l] = i.leadId
+    ? await db
+        .select({ title: jobLeads.title, company: jobLeads.company })
+        .from(jobLeads)
+        .leftJoin(jobLeadDetails, and(eq(jobLeadDetails.leadId, jobLeads.id), eq(jobLeadDetails.userId, userId)))
+        .where(and(eq(jobLeads.userId, userId), or(eq(jobLeads.id, i.leadId), hasText)))
+        .orderBy(desc(hasText), desc(eq(jobLeads.id, i.leadId)))
+        .limit(1)
+    : [];
+  return l ? `From your lead: ${l.title} at ${l.company}` : `From your lead: ${i.leadLabel} (deleted since)`;
 }
 
 /** The briefing before starting or resuming (D13e). Only startable bookings. */
@@ -262,10 +296,15 @@ export async function getBriefing(userId: string, id: string): Promise<BriefingD
   if (!i) return null;
   const booking = toBooking(i, undefined, Date.now());
   if (!["ready", "in_progress", "interrupted"].includes(booking.status)) return null;
-  const messages = booking.status === "ready" ? [] : await messagesOf(i.id);
+  const [messages, resume, jobDescription] = await Promise.all([
+    booking.status === "ready" ? [] : messagesOf(i.id),
+    resumeSetup(userId, i),
+    jobDescriptionSetup(userId, i),
+  ]);
   return {
     booking,
     settings: i.settings,
+    setup: { resume, jobDescription },
     answered: messages.filter((m) => m.from === "you").length,
     atQuestion: messages.reduce((n, m) => Math.max(n, m.questionNo ?? 0), 0),
     lastQuestion: [...messages].reverse().find((m) => m.from === "ai")?.text ?? "",

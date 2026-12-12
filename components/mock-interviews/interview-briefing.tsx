@@ -285,8 +285,8 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             </div>
             <dl className="space-y-2 p-4 text-sm">
               <SetupRow label="Industry" value={booking.industry} />
-              <SetupRow label="Resume" value="Your default saved resume" />
-              <SetupRow label="Job description" value="General preparation" />
+              <SetupRow label="Resume" value={data.setup.resume} />
+              <SetupRow label="Job description" value={data.setup.jobDescription} />
               <div>
                 <dt className="text-xs text-muted-foreground">Topics</dt>
                 <dd className="mt-1 flex flex-wrap gap-1.5">
@@ -398,7 +398,7 @@ function SetupRow({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
+      <dd className="font-medium wrap-anywhere">{value}</dd>
     </div>
   );
 }
