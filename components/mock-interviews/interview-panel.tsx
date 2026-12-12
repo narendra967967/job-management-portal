@@ -195,8 +195,48 @@ function TipBlock({ tip }: { tip: string }) {
   );
 }
 
-/** The desktop column. */
-export function InterviewPanel({ d }: { d: PanelData }) {
+/** A tip only when they ask: in a real interview nobody hands you one. */
+function TipOnAsk({ tip }: { tip: string }) {
+  return (
+    <details key={tip} className="group rounded-xl border bg-card">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <Lightbulb className="size-4" aria-hidden />
+        <span className="flex-1 group-open:font-medium">Need a tip?</span>
+        <span className="text-xs text-primary group-open:hidden">Show</span>
+        <span className="hidden text-xs text-primary group-open:inline">Hide</span>
+      </summary>
+      <p className="px-3.5 pb-3.5 text-sm leading-snug">{tip}</p>
+    </details>
+  );
+}
+
+/** The desktop column. `quiet` is for spoken interviews: time, progress and little else, so the eye stays on the interviewer. */
+export function InterviewPanel({ d, quiet = false }: { d: PanelData; quiet?: boolean }) {
+  if (quiet) {
+    const p = pace(d);
+    return (
+      <div className="space-y-3">
+        {d.phase !== "ended" && (
+          <section className="flex flex-col items-center gap-2 rounded-xl border bg-card p-3.5" aria-label="Time">
+            <TimerRing d={d} size={92} />
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground" title={p.note}>
+              <Gauge className="size-3.5" aria-hidden />
+              {p.label}
+            </p>
+          </section>
+        )}
+        <Card title="Progress">
+          <QuestionTrack d={d} />
+        </Card>
+        {d.topics.length > 0 && (
+          <Card title="Your topics">
+            <TopicList d={d} />
+          </Card>
+        )}
+        {d.phase !== "ended" && <TipOnAsk tip={d.tip} />}
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
       {d.phase !== "ended" && (

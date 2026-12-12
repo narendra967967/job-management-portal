@@ -68,6 +68,8 @@ export interface LiveState {
   activeSeconds: number;
   /** Time away the candidate has left for the rest of the interview (D13f). */
   awayLeftSeconds: number;
+  /** The interviewer's closing words, on the heartbeat that ended the interview. */
+  goodbye?: string;
 }
 export interface NewMessage {
   id: string;
@@ -448,18 +450,24 @@ export async function heartbeat(userId: string, id: string): Promise<LiveState |
 
 async function beat(userId: string, id: string): Promise<LiveState | null> {
   let evaluate = false;
+  let goodbye: string | undefined;
   const state = await db.transaction(async (tx) => {
     const i = await lockOwn(tx, userId, id);
     if (!i) return null;
     if (i.status === "in_progress") {
       const t = await tick(tx, i, new Date());
-      if (t.closed) evaluate = t.evaluate;
-      else if (overTime(i)) evaluate = await finish(tx, i, "time_up", CLOSING);
+      if (t.closed) {
+        evaluate = t.evaluate;
+        goodbye = t.text;
+      } else if (overTime(i)) {
+        evaluate = await finish(tx, i, "time_up", CLOSING);
+        goodbye = CLOSING;
+      }
     }
     return stateOf(i);
   });
   if (evaluate) later(() => evaluateInterview(id));
-  return state;
+  return state && goodbye ? { ...state, goodbye } : state;
 }
 
 /* ---------------- answers and the interviewer's turn ---------------- */

@@ -33,7 +33,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { startInterviewAction } from "@/actions/mock-interviews";
-import { AnswerModeSection } from "@/components/mock-interviews/talk/answer-mode";
+import { SoundCheck } from "@/components/mock-interviews/talk/sound-check";
 import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
@@ -175,7 +175,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             </section>
           )}
 
-          {talkOn && <AnswerModeSection />}
+          {talkOn && <SoundCheck />}
 
           {/* What to expect */}
           <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-5">
@@ -188,7 +188,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
                 { icon: MessageCircle, title: "One question at a time", text: `About ${questions} questions planned around your role, the job${booking.topics.length ? " and your topics" : " and your resume"}. The interviewer asks follow-ups when an answer needs more.` },
                 { icon: Timer, title: `${booking.durationMin} minutes on the clock`, text: `A timer shows the time left. If time runs out mid-answer, the interviewer takes up to ${settings.wrapUpMinutes} more minutes to wrap up, then ends.` },
                 talkOn
-                  ? { icon: Mic, title: "Talk or type", text: "Whichever you pick above, you can switch at any point in the interview without losing what you've said." }
+                  ? { icon: Mic, title: "Talk or type", text: "On a computer with Chrome, Edge or Safari, the interviewer speaks and you answer out loud. You can always type an answer instead." }
                   : { icon: Mic, title: "Type or speak", text: "Type your answers, or tap the mic to speak and check the words before sending. Speaking works in Chrome, Edge and Safari." },
                 { icon: FileText, title: "Your report straight after", text: "Scores for five skills, what went well, what to fix and better ways to answer. It usually takes under a minute." },
               ].map(({ icon: Icon, title, text }, i) => (

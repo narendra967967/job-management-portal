@@ -7,7 +7,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDictation } from "@/components/mock-interviews/dictation";
-import type { PauseReason, TalkView } from "@/components/mock-interviews/talk/talk-dock";
+import { micMeter } from "@/components/mock-interviews/talk/mic-level";
+import type { PauseReason, TalkView } from "@/components/mock-interviews/talk/talk-stage";
 import { useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
 
 const AUTO_KEY = "jobtiva:talk-autosend";
@@ -68,6 +69,9 @@ export function useTalk({
   const startedAt = useRef(0);
   const spokenFor = useRef<string | null>(null);
   const sending = useRef(false);
+  /** They started typing while the question was being read: don't open the mic after it. */
+  const typing = useRef(false);
+  const meter = useRef<ReturnType<typeof micMeter> | null>(null);
   /** They've already tapped for sound once; if there's still none, carry on without it. */
   const tapped = useRef(false);
   const now = useRef({ draft, question, ended, on, onDraft, onSend, max });
@@ -124,6 +128,7 @@ export function useTalk({
   const listen = useCallback(() => {
     cancel();
     heardAt.current = startedAt.current = Date.now();
+    typing.current = false;
     setLeft(null);
     setQuiet(false);
     setHeld(false);
@@ -145,6 +150,7 @@ export function useTalk({
       }
       if (how === "ended") tapped.current = false;
       if (q.closing || now.current.ended) return setPhase({ kind: "idle" });
+      if (typing.current) return setPhase({ kind: "paused", reason: "edit" });
       listen();
     });
   }, [speak, listen]);
@@ -154,6 +160,7 @@ export function useTalk({
   useEffect(() => {
     if (!on || !id || spokenFor.current === id) return;
     spokenFor.current = id;
+    typing.current = false;
     setByHand(false);
     ask();
   }, [on, id, ask]);
@@ -210,6 +217,35 @@ export function useTalk({
     }
   }, [cancel]);
 
+  // Their own voice, for the stage. It starts once the mic is allowed, which on a
+  // first visit is only after Chrome's question, so it looks again for a while.
+  const isListening = phase.kind === "listening";
+  useEffect(() => {
+    if (!isListening) return;
+    let tries = 0;
+    const open = () => {
+      if (meter.current?.live() || tries++ > 10) return clearInterval(t);
+      meter.current?.stop();
+      meter.current = micMeter();
+    };
+    const t = setInterval(open, 1500);
+    open();
+    return () => {
+      clearInterval(t);
+      meter.current?.stop();
+      meter.current = null;
+    };
+  }, [isListening]);
+
+  const voiceLevel = voice.level;
+  const level = useCallback(() => {
+    if (!isListening) return voiceLevel();
+    if (meter.current?.live()) return meter.current.read();
+    // No meter (Safari): a swell for each word that arrives.
+    const ago = Date.now() - heardAt.current;
+    return heardAt.current === startedAt.current ? 0.05 : 0.6 * Math.exp(-ago / 420);
+  }, [isListening, voiceLevel]);
+
   // The pause, the countdown and "Take your time".
   const willSend = autoSend && !byHand;
   useEffect(() => {
@@ -230,7 +266,7 @@ export function useTalk({
   const view: TalkView = thinking
     ? { kind: "thinking" }
     : phase.kind === "idle"
-      ? { kind: "thinking" }
+      ? { kind: ended ? "done" : "thinking" }
       : phase.kind === "listening"
         ? left !== null
           ? { kind: "sending", left, total: COUNTDOWN }
@@ -239,6 +275,7 @@ export function useTalk({
 
   return {
     view,
+    level,
     voice,
     autoSend,
     setAutoSend,
@@ -256,19 +293,22 @@ export function useTalk({
     /** They touched or changed the text. */
     edit: useCallback(
       (v?: string) => {
-        setByHand(true);
-        pause("edit");
+        // A tap alone changes nothing; editing the words means they decide when it goes.
+        if (v !== undefined) setByHand(true);
+        // Let the question finish; the mic just won't open after it.
+        typing.current = true;
+        setPhase((p) => {
+          if (p.kind === "speaking" || p.kind === "tap" || (p.kind === "paused" && p.reason === "edit")) return p;
+          stopMic.current();
+          setLeft(null);
+          return { kind: "paused", reason: "edit" };
+        });
         if (v !== undefined) {
           now.current.draft = v;
           now.current.onDraft(v);
         }
       },
-      [pause],
+      [],
     ),
-    /** Type → Talk with a question already read: start listening, don't repeat it. */
-    joinIn: useCallback(() => {
-      spokenFor.current = now.current.question?.id ?? null;
-      listen();
-    }, [listen]),
   };
 }

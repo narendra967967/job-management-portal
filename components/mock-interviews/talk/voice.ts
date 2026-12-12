@@ -83,6 +83,8 @@ export function useInterviewerVoice() {
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Chrome can drop an utterance nobody holds, and its "end" with it.
   const held = useRef<SpeechSynthesisUtterance[]>([]);
+  /** The word being said, for the stage's animation: when it began and how big it is (0 to 1). */
+  const word = useRef({ on: false, at: 0, size: 0, timed: false });
 
   useEffect(() => {
     if (!("speechSynthesis" in window)) return;
@@ -113,6 +115,7 @@ export function useInterviewerVoice() {
     run.current++;
     clearInterval(timer.current);
     held.current = [];
+    word.current.on = false;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
@@ -127,6 +130,7 @@ export function useInterviewerVoice() {
       run.current++;
       clearInterval(timer.current);
       held.current = [];
+      word.current.on = false;
       if (how !== "ended") synth.cancel();
       onEnd(how);
     };
@@ -143,6 +147,12 @@ export function useInterviewerVoice() {
         u.lang = v?.lang ?? "en-US";
         u.onstart = () => {
           started = true;
+          if (run.current === id) word.current = { on: true, at: performance.now(), size: 0.6, timed: word.current.timed };
+        };
+        u.onboundary = (e) => {
+          if (run.current !== id || (e.name && e.name !== "word")) return;
+          const n = e.charLength || piece.slice(e.charIndex).search(/\s|$/);
+          word.current = { on: true, at: performance.now(), size: Math.min(1, 0.45 + n / 16), timed: true };
         };
         u.onerror = (e) => {
           if (run.current !== id || e.error === "canceled" || e.error === "interrupted") return;
@@ -173,7 +183,24 @@ export function useInterviewerVoice() {
 
   useEffect(() => cancel, [cancel]);
 
+  /**
+   * About how loud the voice is now, 0 to 1. Browsers don't share the sound
+   * itself, so this follows the words as they're said. Voices that don't report
+   * words get a rhythm like speech.
+   */
+  const level = useCallback(() => {
+    const w = word.current;
+    if (!w.on) return 0;
+    const t = performance.now();
+    const ago = t - w.at;
+    if (!w.timed) return 0.3 + 0.35 * Math.abs(Math.sin(t / 130) * Math.sin(t / 470)) + 0.12 * Math.abs(Math.sin(t / 61));
+    // Up fast, a flutter for the syllables, then down until the next word.
+    const rise = Math.min(1, ago / 45);
+    return Math.max(0.04, w.size * rise * Math.exp(-ago / (170 + w.size * 190)) * (0.82 + 0.18 * Math.sin(ago / 24)));
+  }, []);
+
   return {
+    level,
     /** For a list to choose from. */
     voices: useMemo(() => voices.map((v) => ({ id: v.voiceURI, label: v.name.replace(/^Microsoft (\w+).*$/, "$1 (Microsoft)") + (v.lang ? `, ${v.lang.replace("_", "-")}` : "") })), [voices]),
     voice: current?.voiceURI ?? "",

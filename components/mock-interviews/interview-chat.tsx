@@ -13,7 +13,6 @@ import {
   RotateCcw,
   SendHorizontal,
   Square,
-  Volume2,
   WifiOff,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,8 +38,8 @@ import {
   DictationButton,
   useDictation,
 } from "@/components/mock-interviews/dictation";
-import { ANSWER_MODE_KEY, savedAnswerMode } from "@/components/mock-interviews/talk/answer-mode";
 import { TalkDock } from "@/components/mock-interviews/talk/talk-dock";
+import { TalkStage } from "@/components/mock-interviews/talk/talk-stage";
 import { useTalk } from "@/components/mock-interviews/talk/use-talk";
 import { talkSupported } from "@/components/mock-interviews/talk/voice";
 
@@ -107,13 +106,19 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
     max: MAX_ANSWER,
   });
   // Conversation mode: only where it's switched on and the browser can do it.
-  const [canTalk, setCanTalk] = useState(false);
-  const [talking, setTalking] = useState(false);
+  // Every interview there is spoken, with a box to type in as well. The server
+  // can't tell, so it draws the spoken room and a browser that can't do it swaps
+  // to the typed one.
+  const [cantTalk, setCantTalk] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!talkOn || !talkSupported()) return;
-    setCanTalk(true);
-    setTalking(savedAnswerMode() === "talk");
-  }, [talkOn]);
+    setCantTalk(!talkSupported());
+    setReady(true);
+  }, []);
+  // Opening one that's already over shows the plain transcript, with no stage.
+  // Only as it was on opening: one that ends here still says goodbye first.
+  const [wasOver] = useState(session.phase === "ended");
+  const talking = talkOn && !cantTalk && !wasOver;
 
   // The clock only runs while connected (owner, November 17, 2026). Offline,
   // it stops here and no heartbeats go out, so the server doesn't count the
@@ -214,6 +219,12 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
         setActive(r.activeSeconds);
         setAwayLeft(r.awayLeftSeconds);
         setState(r.phase);
+        // Time ran out between answers: the interviewer still says goodbye.
+        const bye = r.goodbye;
+        if (bye)
+          setMessages((m) =>
+            m.some((x) => x.kind === "closing") ? m : [...m, { id: "closing", from: "ai", text: bye, at: r.activeSeconds, kind: "closing" }],
+          );
       } catch {
         /* the next beat tries again */
       }
@@ -277,10 +288,10 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
 
   const lastMessage = messages.at(-1);
   const talk = useTalk({
-    on: talking,
+    on: talking && ready,
     // Nothing is said while an interrupted interview is still being resumed, or
     // on opening one that's already over.
-    question: lastMessage?.from === "ai" && session.status !== "interrupted" && session.phase !== "ended" ? { id: lastMessage.id, text: lastMessage.text, closing: lastMessage.kind === "closing" } : null,
+    question: lastMessage?.from === "ai" && session.status !== "interrupted" && !wasOver ? { id: lastMessage.id, text: lastMessage.text, closing: lastMessage.kind === "closing" } : null,
     ended,
     thinking,
     draft,
@@ -288,14 +299,17 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
     max: MAX_ANSWER,
     onSend: () => send(),
   });
-  const setMode = (to: "talk" | "type") => {
-    dictation.stop();
-    setTalking(to === "talk");
-    if (to === "talk" && waitingForAnswer) talk.joinIn();
-    try {
-      localStorage.setItem(ANSWER_MODE_KEY, to);
-    } catch {}
-  };
+
+  // The stage stays for the goodbye, then makes way for the end card. The short
+  // wait covers the moment between the interview ending and the goodbye starting.
+  const saidAll = talk.view.kind === "done";
+  const [stageOver, setStageOver] = useState(false);
+  useEffect(() => {
+    if (!saidAll) return setStageOver(false);
+    const t = setTimeout(() => setStageOver(true), 600);
+    return () => clearTimeout(t);
+  }, [saidAll]);
+  const stage = talking && !stageOver;
 
   /** True once the answer is in. False leaves it in the box. */
   async function send(): Promise<boolean> {
@@ -366,7 +380,42 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
           {/* Header: sticks to the top while scrolling. The frosted strip (negative top
               plus matching padding) covers <main>'s top padding, so messages don't show
               through the gap above it. */}
-          <div className="sticky -top-4 z-10 -mx-1 bg-white/30 pt-4 backdrop-blur-md md:-top-6 md:pt-6">
+          {stage && (
+            <TalkStage
+              view={talk.view}
+              level={talk.level}
+              willSend={talk.willSend}
+              onBegin={talk.ask}
+              onSkip={talk.skip}
+              onMicOn={talk.resume}
+              onWait={talk.wait}
+              header={
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="min-w-0 truncate text-sm font-semibold">{session.role}</p>
+                      <StatusPill state={state} />
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {session.category} · {session.difficulty} · {durationMin} min
+                    </p>
+                  </div>
+                  {!ended && (
+                    <>
+                      <span className={cn("shrink-0 rounded-lg border px-2.5 py-1.5 text-sm font-semibold tabular-nums lg:hidden", tone.chip)} aria-label={`Time left ${mmss(secondsLeft)}`}>
+                        {mmss(secondsLeft)}
+                      </span>
+                      <Button variant="outline" onClick={() => void endNow()} className="h-11 shrink-0 border-rose-200 bg-white/70 text-rose-700 hover:bg-rose-50 hover:text-rose-800 sm:h-9">
+                        <Square className="size-3.5" aria-hidden />
+                        End<span className="hidden sm:inline"> interview</span>
+                      </Button>
+                    </>
+                  )}
+                </div>
+              }
+            />
+          )}
+          <div className={cn("sticky -top-4 z-10 -mx-1 bg-white/30 pt-4 backdrop-blur-md md:-top-6 md:pt-6", stage && "hidden")}>
             <div className="overflow-hidden rounded-2xl border bg-card/95 shadow-sm">
               <div className="bg-gradient-to-r from-primary/12 via-violet-500/8 to-transparent px-3.5 py-3">
                 <div className="flex items-center gap-3">
@@ -423,7 +472,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
             </div>
           </div>
 
-          <InterviewPanelCompact d={panel} />
+          {!talking && <InterviewPanelCompact d={panel} />}
 
           {offline && !ended && (
             <p
@@ -599,15 +648,9 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
               onEdit={talk.edit}
               maxLength={MAX_ANSWER}
               autoSend={talk.autoSend}
-              willSend={talk.willSend}
               onAutoSend={talk.setAutoSend}
-              onBegin={talk.ask}
-              onSkip={talk.skip}
-              onContinue={talk.resume}
-              onStop={talk.stop}
+              onMic={talk.view.kind === "listening" || talk.view.kind === "sending" ? talk.stop : talk.resume}
               onSend={() => void talk.send()}
-              onWait={talk.wait}
-              onType={() => setMode("type")}
             />
           ) : (
             <div
@@ -684,12 +727,6 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
                   )}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {canTalk && (
-                    <Button variant="ghost" className="text-muted-foreground" onClick={() => setMode("talk")} disabled={thinking || !waitingForAnswer}>
-                      <Volume2 className="size-4" aria-hidden />
-                      Talk instead
-                    </Button>
-                  )}
                   <DictationButton dictation={dictation} disabled={thinking || !waitingForAnswer} />
                   <Button variant="action"
                     onClick={() => void send()}
@@ -711,7 +748,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
           className="sticky top-0 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-xl lg:block"
           aria-label="Interview panel"
         >
-          <InterviewPanel d={panel} />
+          <InterviewPanel d={panel} quiet={talking} />
         </aside>
       </div>
 
