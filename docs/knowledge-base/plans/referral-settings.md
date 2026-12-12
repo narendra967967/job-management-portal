@@ -47,6 +47,11 @@ just like a wrong link. Turning it back on brings the same links back; nothing i
 for, hours** (1 to 168, 24 to start) is how long the "set your password" link in the invite
 email lasts. A partner whose link ran out needs a new invite.
 
+A partner can add, change or remove their own photo, from a file or their camera, but only after
+signing in. Someone opening the private link sees the photo, not the partner's email address,
+and can't change anything, because a link can be forwarded. Everything else on the profile
+(name, what they do, links) is changed by an admin, with **Edit profile** on the partner's page.
+
 ## Monthly statement
 
 The statement email goes out on the day of the month you set (1 to 28), on the first daily

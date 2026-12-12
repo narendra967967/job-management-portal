@@ -44,3 +44,12 @@ export async function removePartnerPhoto(partnerId: string): Promise<void> {
     await tx.update(referralPartners).set({ image: null }).where(eq(referralPartners.id, partnerId));
   });
 }
+
+/**
+ * The photo written into the page itself, for the private link: there's no
+ * session there, so /api/partner-photo would refuse it.
+ */
+export async function partnerPhotoDataUrl(partnerId: string): Promise<string | null> {
+  const [row] = await db.select().from(referralPartnerPhotos).where(eq(referralPartnerPhotos.partnerId, partnerId));
+  return row ? `data:${row.contentType};base64,${row.data.toString("base64")}` : null;
+}

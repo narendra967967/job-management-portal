@@ -10,12 +10,12 @@ import { requirePartner } from "@/lib/referrals/partner-session";
 export const dynamic = "force-dynamic";
 
 export default async function PartnerDashboardPage() {
-  const view = await partnerView(await requirePartner());
+  const view = await partnerView(await requirePartner(), { signedIn: true });
   if (!view) notFound();
   return (
     <>
       <PartnerHeader appName={await getAppName()} signedIn />
-      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} program={view.program} />
+      <PartnerDashboard partner={view.partner} codes={view.codes} sales={view.sales} payouts={view.payouts} appUrl={siteUrl()} program={view.program} canEdit />
     </>
   );
 }

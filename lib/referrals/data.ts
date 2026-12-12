@@ -177,8 +177,11 @@ export async function loadReferralAdminData() {
   return { partners: partnerRows.map(toPartner), codes: codeRows.map(toReferralCode), sales, payouts, limits };
 }
 
-/** One partner's dashboard: their codes, sales (no buyer contact details) and payouts. */
-export async function partnerView(partnerId: string) {
+/**
+ * One partner's dashboard: their codes, sales (no buyer contact details) and payouts.
+ * A private link can be forwarded, so their email is only there when they're signed in.
+ */
+export async function partnerView(partnerId: string, opts: { signedIn: boolean }) {
   const [p] = await db.select().from(referralPartners).where(eq(referralPartners.id, partnerId));
   if (!p) return null;
   const [codeRows, { sales, payouts }] = await Promise.all([
@@ -189,7 +192,16 @@ export async function partnerView(partnerId: string) {
   return {
     // Only what their screen shows: everything here reaches the partner's browser,
     // so the admin-only notes (partner, code, payout) must never be in it.
-    partner: { name: p.name, holdDays: p.holdDays },
+    partner: {
+      name: p.name,
+      type: p.partnerType as Partner["type"],
+      typeOther: p.partnerTypeOther,
+      links: p.links,
+      holdDays: p.holdDays,
+      createdAt: p.createdAt.toISOString(),
+      photo: toPartner(p).photo,
+      email: opts.signedIn ? p.email : null,
+    },
     codes: codeRows.map((c) => ({ ...toReferralCode(c), note: "" })),
     sales: forPartner(sales),
     payouts: payouts.map((x) => ({ ...x, note: "" })),

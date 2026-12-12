@@ -23,6 +23,9 @@ export function PartnerAvatar({ name, photo, className }: { name: string; photo:
   );
 }
 
+/** The large avatar at the top of a profile. */
+export const PROFILE_AVATAR = "size-24 text-3xl ring-4 ring-card sm:size-28";
+
 const SIDE = 400;
 
 /**
