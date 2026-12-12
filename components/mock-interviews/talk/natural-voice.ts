@@ -302,7 +302,7 @@ async function allowed(c: AudioContext): Promise<boolean> {
 
 export type NaturalEnd = "ended" | "needs-tap" | "failed" | "stopped";
 
-/** Say it. Starts as soon as the first piece is made and makes the rest meanwhile. */
+/** Say it. The one place a voice provider matters: another one gets its sentences here. Starts as soon as the first piece is made and makes the rest meanwhile. */
 export async function sayNaturally(text: string, voice: InterviewerVoice, pace: number, onStart: () => void): Promise<NaturalEnd> {
   stopVoice();
   const mine = turn;

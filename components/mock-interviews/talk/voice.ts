@@ -9,21 +9,20 @@
 // so they're used only when the device has none (rule V14).
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { INTERVIEWER_VOICES, interviewerVoice, paceOf, type PaceId } from "@/lib/mock-interviews/voices";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceLevel, voiceProgress, voiceState, whenReady } from "./natural-voice";
 
 const VOICE_KEY = "jobtiva:talk-voice";
-const PACE_KEY = "jobtiva:talk-pace";
 /** In the room, how long a question waits for a voice still loading before the browser's one reads it. */
 const WAIT_MS = 12_000;
 
-/** The voice this person picked, or the first. */
-export function savedVoice(): string {
+/** The voice this person picked, if it's still offered, or the one admin puts first. */
+export function savedVoice(talk: TalkConfig): string {
   try {
-    return interviewerVoice(localStorage.getItem(VOICE_KEY))?.id ?? INTERVIEWER_VOICES[0].id;
-  } catch {
-    return INTERVIEWER_VOICES[0].id;
-  }
+    const kept = localStorage.getItem(VOICE_KEY);
+    if (talk.voices.some((v) => v.id === kept)) return kept!;
+  } catch {}
+  return talk.defaultVoice;
 }
 /**
  * Chrome cuts an utterance off at about 15 seconds, so speech goes out in short
@@ -90,25 +89,20 @@ export type SpeakEnd =
   /** No sound came out; the question is on screen, so carry on. */
   | "failed";
 
-export function useInterviewerVoice() {
+export function useInterviewerVoice(talk: TalkConfig | null) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [chosen, setChosen] = useState(INTERVIEWER_VOICES[0].id);
+  const [chosen, setChosen] = useState(talk?.defaultVoice ?? "");
   const natural = useSyncExternalStore(onVoiceChange, voiceState, () => "idle" as const);
   const progress = useSyncExternalStore(onVoiceChange, voiceProgress, () => 0);
   const pick = useRef(chosen);
   useEffect(() => {
     pick.current = chosen;
   }, [chosen]);
-  const [pace, setPaceState] = useState<PaceId>(paceOf(null).id);
-  const speed = useRef<number>(paceOf(null).speed);
+  const config = useRef(talk);
   useEffect(() => {
-    setChosen(savedVoice());
-    try {
-      const p = paceOf(localStorage.getItem(PACE_KEY));
-      setPaceState(p.id);
-      speed.current = p.speed;
-    } catch {}
-  }, []);
+    config.current = talk;
+    if (talk) setChosen(savedVoice(talk));
+  }, [talk]);
   // Each speak() has a number. Cancelling moves it on, so nothing an old one
   // still reports can move the interview along.
   const run = useRef(0);
@@ -138,16 +132,6 @@ export function useInterviewerVoice() {
     pick.current = id;
     try {
       localStorage.setItem(VOICE_KEY, id);
-    } catch {}
-  }, []);
-
-  /** From the next thing they say. */
-  const setPace = useCallback((id: string) => {
-    const p = paceOf(id);
-    setPaceState(p.id);
-    speed.current = p.speed;
-    try {
-      localStorage.setItem(PACE_KEY, p.id);
     } catch {}
   }, []);
 
@@ -187,7 +171,7 @@ export function useInterviewerVoice() {
         const u = new SpeechSynthesisUtterance(piece);
         if (v) u.voice = v;
         u.lang = v?.lang ?? "en-US";
-        u.rate = speed.current;
+        u.rate = config.current?.speed ?? 1;
         u.onstart = () => {
           if (!started && run.current === id) onStart();
           started = true;
@@ -227,13 +211,13 @@ export function useInterviewerVoice() {
 
   const speak = useCallback(
     (text: string, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
-      const v = interviewerVoice(pick.current);
+      const v = config.current?.voices.find((x) => x.id === pick.current);
       if (!v || voiceState() === "failed") return speakPlainly(text, onEnd, onStart);
       loadVoice();
       const id = ++run.current;
       void whenReady(WAIT_MS).then(async (ready) => {
         if (run.current !== id) return;
-        const how = ready ? await sayNaturally(text, v, speed.current, onStart) : "failed";
+        const how = ready ? await sayNaturally(text, v, config.current?.speed ?? 1, onStart) : "failed";
         if (run.current !== id || how === "stopped") return;
         if (how === "failed") return speakPlainly(text, onEnd, onStart);
         run.current++;
@@ -264,7 +248,7 @@ export function useInterviewerVoice() {
   return {
     level,
     /** To choose from. Empty when only the browser's own voice works: it picks the best one itself. */
-    voices: natural === "failed" ? [] : INTERVIEWER_VOICES,
+    voices: natural === "failed" ? [] : (talk?.voices ?? []),
     voice: chosen,
     setVoice,
     /** Start loading it, the first time about 118 MB. */
@@ -272,7 +256,5 @@ export function useInterviewerVoice() {
     loading: natural === "loading" ? progress : null,
     speak,
     cancel,
-    pace,
-    setPace,
   };
 }

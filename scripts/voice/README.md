@@ -1,6 +1,7 @@
 # The interviewer's voice
 
-Divya and Sameer, chosen by the owner by ear on December 12, 2026, after hearing 14 free voices.
+goonj's ten Indian English voices. The owner chose Divya and Sameer by ear on December 12, 2026, after hearing 14
+free ones; admin decides which are offered (Interview settings → Conversation mode).
 
 ## Not cleared for release
 
@@ -9,7 +10,7 @@ which says it's Apache 2.0. Its page also says it was trained on audio made with
 terms may not allow that audio to train a voice model, or allow that model in a paid product. The author's
 license can't settle it. The choices are: written confirmation, a lawyer's view, or a voice with a clean history.
 
-Until then it only runs in development, like the rest of Conversation mode (`conversationModeOn()`).
+Until then keep Conversation mode off in prod. The settings page says so too.
 
 ## How it works
 

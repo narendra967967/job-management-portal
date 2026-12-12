@@ -101,12 +101,18 @@ export async function getActiveUserId(): Promise<string> {
 /** The signed-in admin's id, redirecting to the admin login when the session is
  *  missing or the account isn't an admin. Use in admin loaders + Server Actions. */
 export async function requireAdmin(): Promise<string> {
+  const id = await getSessionAdminId();
+  if (!id) redirect("/jmp-admin/login");
+  return id;
+}
+
+/** The same check for routes that answer with a status instead of a redirect. */
+export async function getSessionAdminId(): Promise<string | null> {
   // The admin session lives in its OWN cookie (authAdmin), independent of the
   // user-dashboard session.
   const s = await authAdmin.api.getSession({ headers: await headers() });
   const u = s?.user as { id?: string; role?: string } | undefined;
-  if (!u?.id || u.role !== "admin") redirect("/jmp-admin/login");
-  return u.id;
+  return u?.id && u.role === "admin" ? u.id : null;
 }
 
 /** Whether Google OAuth is configured, so the Settings "Connect Google" (Gmail

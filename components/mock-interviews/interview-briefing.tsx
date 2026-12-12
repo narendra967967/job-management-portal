@@ -34,6 +34,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { startInterviewAction } from "@/actions/mock-interviews";
 import { SoundCheck } from "@/components/mock-interviews/talk/sound-check";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { savedVoice, talkSupported } from "@/components/mock-interviews/talk/voice";
 import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
@@ -57,7 +58,7 @@ const METRIC_ICON: Record<MetricKey, LucideIcon> = {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData; /** Conversation mode is available. */ talkOn?: boolean }) {
+export function InterviewBriefing({ data, talk }: { data: BriefingData; /** Conversation mode, or null when interviews are typed. */ talk: TalkConfig | null }) {
   const { booking, settings, answered, atQuestion, lastQuestion } = data;
   const resuming = booking.status === "interrupted" || booking.status === "in_progress";
   const questions = plannedQuestions(booking.durationMin, settings.minutesPerQuestion);
@@ -176,7 +177,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             </section>
           )}
 
-          {talkOn && <SoundCheck />}
+          {talk && <SoundCheck talk={talk} />}
 
           {/* What to expect */}
           <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-5">
@@ -188,7 +189,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
               {[
                 { icon: MessageCircle, title: "One question at a time", text: `It starts with a hello. Then come up to ${questions} questions, the most important for the job first, with a follow-up here and there. If you answer quickly, it ends early.` },
                 { icon: Timer, title: `${booking.durationMin} minutes on the clock`, text: `A timer shows the time left. If time runs out mid-answer, the interviewer lets you finish, then ends within ${settings.wrapUpMinutes} minutes. Near the end you're asked if you have any questions.` },
-                talkOn
+                talk
                   ? { icon: Mic, title: "Talk or type", text: "On a computer with Chrome, Edge or Safari, the interviewer speaks and you answer out loud. You can always type an answer instead." }
                   : { icon: Mic, title: "Type or speak", text: "Type your answers, or tap the mic to speak and check the words before sending. Speaking works in Chrome, Edge and Safari." },
                 { icon: FileText, title: "Your report straight after", text: "Scores for five skills, what went well, what to fix and better ways to answer. It usually takes under a minute." },
@@ -272,7 +273,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
                 : `${booking.durationMin} min · up to ${questions} questions`}
             </p>
             <div className="mt-3">
-              <StartButton resuming={resuming} href={sessionHref} spoken={talkOn} />
+              <StartButton resuming={resuming} href={sessionHref} talk={talk} />
             </div>
             <Link href="/mock-interviews/ai" className={cn(buttonVariants({ variant: "ghost" }), "mt-1 w-full text-muted-foreground")}>
               Not now
@@ -333,7 +334,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
         <p className="hidden min-w-0 flex-1 text-xs text-muted-foreground sm:block">
           {resuming ? resumeLine : `${booking.durationMin} min · up to ${questions} questions`}
         </p>
-        <StartButton resuming={resuming} href={sessionHref} spoken={talkOn} compact />
+        <StartButton resuming={resuming} href={sessionHref} talk={talk} compact />
       </div>
     </div>
   );
@@ -344,7 +345,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
  * which takes a few seconds), then opens the interview screen. Resuming goes
  * straight in.
  */
-function StartButton({ resuming, href, spoken, compact }: { resuming: boolean; href: string; spoken: boolean; compact?: boolean }) {
+function StartButton({ resuming, href, talk, compact }: { resuming: boolean; href: string; talk: TalkConfig | null; compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const id = href.split("/").pop() ?? "";
@@ -352,7 +353,7 @@ function StartButton({ resuming, href, spoken, compact }: { resuming: boolean; h
     if (busy) return;
     setBusy(true);
     try {
-      const r = await startInterviewAction(id, spoken && talkSupported() ? savedVoice() : undefined);
+      const r = await startInterviewAction(id, talk && talkSupported() ? savedVoice(talk) : undefined);
       if (!r.ok) {
         toast.error(resuming ? "Couldn't resume" : "Couldn't start", r.error);
         setBusy(false);

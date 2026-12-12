@@ -10,6 +10,8 @@
  * diagram or a chart.
  */
 /** Report attempts before the retry job gives up on an interview. */
+import type { TalkSettings } from "./voices";
+
 export const MAX_EVALUATION_TRIES = 6;
 
 export const INTERVIEW_CATEGORIES = [
@@ -336,6 +338,8 @@ export interface ModuleSettings {
   pricing: PricingByDifficulty;
   weights: MetricWeights;
   prompts: { questionPlan: string; interviewer: string; evaluation: string };
+  /** Conversation mode. */
+  talk: TalkSettings;
 }
 
 export const DEFAULT_PRICING: PricingByDifficulty = {

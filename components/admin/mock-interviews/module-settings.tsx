@@ -8,6 +8,7 @@ import {
   IndianRupee,
   ListChecks,
   MessageSquareText,
+  Mic,
   Package,
   Plus,
   Power,
@@ -27,6 +28,7 @@ import { saveModuleSettingsAction } from "@/actions/admin-mock-interviews";
 import { savePackageSettingsAction } from "@/actions/admin-packages";
 import { AiAreaCard } from "@/components/admin/settings/central-ai/ai-area-card";
 import { InterviewModelPrices } from "@/components/admin/mock-interviews/interview-model-prices";
+import { ConversationSettings, talkError } from "@/components/admin/mock-interviews/conversation-settings";
 import { InterviewPromptCompare } from "@/components/admin/mock-interviews/interview-prompt-compare";
 import type { PackageSettings } from "@/lib/mock-interviews/packages-model";
 import type { AiPricesData } from "@/lib/admin/ai-prices-data";
@@ -52,11 +54,12 @@ import { cn } from "@/lib/utils";
 // 4). Each section saves on its own; every booking keeps a copy of the settings
 // it was made under (D36), so a change here never alters past bookings.
 
-type SectionId = "availability" | "ai" | "rules" | "pricing" | "packages" | "bookings" | "scoring" | "prompts";
+type SectionId = "availability" | "ai" | "rules" | "talk" | "pricing" | "packages" | "bookings" | "scoring" | "prompts";
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "availability", label: "Availability", icon: Power },
   { id: "ai", label: "AI service", icon: Bot },
   { id: "rules", label: "Interview rules", icon: ListChecks },
+  { id: "talk", label: "Conversation mode", icon: Mic },
   { id: "pricing", label: "Pricing", icon: IndianRupee },
   // AI interview packages (docs/interview-packs/spec.md §2).
   { id: "packages", label: "AI interview packages", icon: Package },
@@ -125,6 +128,9 @@ export function ModuleSettingsClient({
             </div>
           )}
           {active === "rules" && <Rules s={s} set={set} />}
+          {active === "talk" && (
+            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} save={<Save error={talkError(s.talk)} payload={() => ({ section: "talk", ...s.talk })} />} />
+          )}
           {active === "pricing" && <Pricing s={s} set={set} />}
           {active === "packages" && <PackagesSettings initial={packageSettings} />}
           {active === "bookings" && <Bookings s={s} set={set} />}

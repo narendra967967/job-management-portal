@@ -9,12 +9,11 @@ import { cookies } from "next/headers";
 import { LINK_CODE_COOKIE } from "@/lib/coupons/link-code";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { interviewerVoice } from "@/lib/mock-interviews/voices";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/current-user";
 import { aiInterviews } from "@/db/schema";
-import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
+import { aiInterviewsOpen, candidateTalk, getModuleSettings } from "@/lib/mock-interviews/config";
 import { bookAiInterview, material, parseForm, type BookingResult } from "@/lib/mock-interviews/booking";
 import { endInterview, heartbeat, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
 import { suggestTopicsForLead, type TopicSuggestion } from "@/lib/mock-interviews/topic-suggest";
@@ -103,8 +102,9 @@ async function interviewGate(id: unknown): Promise<{ userId: string; id: string 
 export async function startInterviewAction(id: unknown, voice?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const g = await interviewGate(id);
   if ("error" in g) return { ok: false, error: g.error };
-  // Only the name of one of our voices goes into the greeting, never text from the browser.
-  const r = await startInterview(g.userId, g.id, typeof voice === "string" ? interviewerVoice(voice)?.name : undefined);
+  // Only the name of a voice admin offers goes into the greeting, never text from the browser.
+  const talk = typeof voice === "string" ? await candidateTalk() : null;
+  const r = await startInterview(g.userId, g.id, talk?.voices.find((v) => v.id === voice)?.name);
   revalidatePath("/mock-interviews", "layout");
   return r;
 }

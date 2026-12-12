@@ -6,6 +6,7 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { COUNTDOWN_RANGE, interviewerVoice, PACES, SILENCE_RANGE, VOICE_PROVIDERS, type PaceId } from "@/lib/mock-interviews/voices";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
@@ -74,6 +75,19 @@ const sectionSchema = z.discriminatedUnion("section", [
       weights: z.object(Object.fromEntries(METRICS.map((m) => [m.key, whole(0, 100, m.label)])) as Record<(typeof METRICS)[number]["key"], z.ZodNumber>),
     })
     .refine((v) => Object.values(v.weights).reduce((a, b) => a + b, 0) === 100, { message: "The weights must add up to 100%." }),
+  z
+    .object({
+      section: z.literal("talk"),
+      on: z.boolean(),
+      provider: z.string().refine((id) => VOICE_PROVIDERS.some((p) => p.id === id && p.ready), "That voice provider isn't connected yet."),
+      voices: z.array(z.string().max(40)).min(1, "Offer at least one voice.").max(50),
+      defaultVoice: z.string().max(40),
+      pace: z.enum(PACES.map((p) => p.id) as [PaceId, ...PaceId[]]),
+      silenceSec: whole(SILENCE_RANGE[0], SILENCE_RANGE[1], "Pause before the countdown"),
+      countdownSec: whole(COUNTDOWN_RANGE[0], COUNTDOWN_RANGE[1], "Countdown"),
+    })
+    .refine((v) => v.voices.every((id) => interviewerVoice(id)?.provider === v.provider), { message: "One of those voices doesn't belong to this provider." })
+    .refine((v) => v.voices.includes(v.defaultVoice), { message: "The voice picked first must be one you offer." }),
   z.object({
     section: z.literal("prompts"),
     questionPlan: z.string().trim().min(20, "Each prompt needs at least 20 characters.").max(4000),
@@ -123,6 +137,9 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     case "scoring":
       next.weights = v.weights;
       break;
+    case "talk":
+      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, pace: v.pace, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
+      break;
     case "prompts":
       next.prompts = { questionPlan: v.questionPlan, interviewer: v.interviewer, evaluation: v.evaluation };
       break;
@@ -148,6 +165,13 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     promptQuestionPlan: next.prompts.questionPlan === DEFAULT_PROMPTS.questionPlan ? null : next.prompts.questionPlan,
     promptInterviewer: next.prompts.interviewer === DEFAULT_PROMPTS.interviewer ? null : next.prompts.interviewer,
     promptEvaluation: next.prompts.evaluation === DEFAULT_PROMPTS.evaluation ? null : next.prompts.evaluation,
+    talkOn: next.talk.on,
+    voiceProvider: next.talk.provider,
+    voices: next.talk.voices,
+    defaultVoice: next.talk.defaultVoice,
+    voicePace: next.talk.pace,
+    talkSilenceSec: next.talk.silenceSec,
+    talkCountdownSec: next.talk.countdownSec,
     updatedBy: adminId,
   };
   await db.insert(mockInterviewConfig).values({ id: "app", ...row }).onConflictDoUpdate({ target: mockInterviewConfig.id, set: row });

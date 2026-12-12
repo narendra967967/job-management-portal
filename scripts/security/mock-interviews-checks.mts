@@ -1122,11 +1122,35 @@ async function main() {
 
       const url = `${APP}/api/mock-interviews/speech`;
       const send = (headers: Record<string, string>, body: unknown) => realFetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      // Spoken for these, whatever this database has; the original switch comes back right after.
+      const [was] = await q<{ talk_on: boolean }>("select talk_on from mock_interview_config where id = 'app'");
+      await q("update mock_interview_config set talk_on = true where id = 'app'");
       const out = await send({}, { text: "Hi" });
       const foreign = await send({ cookie: userCookie, origin: "https://evil.example" }, { text: "Hi" });
       const tooLong = await send({ cookie: userCookie }, { text: "a".repeat(2001) });
       const fine = await send({ cookie: userCookie }, { text: "Good to meet you." });
       check("S4", "the speech route refuses signed-out, other-site and oversized requests, and answers the candidate", out.status === 401 && foreign.status === 403 && tooLong.status === 400 && fine.status === 200, `${out.status} / ${foreign.status} / ${tooLong.status} / ${fine.status}`);
+      await q("update mock_interview_config set talk_on = false where id = 'app'");
+      const typed = await send({ cookie: userCookie }, { text: "Hi" });
+      const sample = await send({ cookie: adminCookie }, { text: "Hi" });
+      const { candidateTalk } = await import("../../lib/mock-interviews/config.ts");
+      const offConfig = await candidateTalk();
+      await q("update mock_interview_config set talk_on = $1 where id = 'app'", [was.talk_on]);
+      check("S6", "Conversation mode off → interviews are typed and candidates get no speech; admins still hear samples", offConfig === null && typed.status === 404 && sample.status === 200, `${typed.status} / ${sample.status}`);
+
+      const base = { ...V.TALK_DEFAULTS, on: true };
+      const c = V.talkConfig({ ...base, voices: ["sameer", "priya", "nobody"], defaultVoice: "divya", pace: "fastest", silenceSec: 6, countdownSec: 0 });
+      check(
+        "S7",
+        "candidates get only the voices, pace and timing admin set, and a provider that isn't connected offers none",
+        c?.voices.map((x) => x.id).join() === "priya,sameer" && c.defaultVoice === "priya" && c.speed === V.paceOf("fastest").speed && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "sarvam" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
+      );
+      const save = (x: object) => action("saveModuleSettingsAction", [{ section: "talk", ...base, ...x }], adminCookie);
+      const before = JSON.stringify(await q("select * from mock_interview_config where id = 'app'"));
+      const tries = [await save({ voices: [] }), await save({ voices: ["nobody"], defaultVoice: "nobody" }), await save({ provider: "sarvam" }), await save({ defaultVoice: "priya" }), await save({ silenceSec: 0 }), await save({ pace: "warp" }), await action("saveModuleSettingsAction", [{ section: "talk", ...base }], userCookie)];
+      const untouched = JSON.stringify(await q("select * from mock_interview_config where id = 'app'")) === before;
+      check("S8", "no voice, an unknown one, an unconnected provider or odd timing is refused, and only an admin can save", tries.every((t) => (t.value as { ok?: boolean })?.ok !== true) && untouched, tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 24)).join(" | "));
+
 
       const shown = V.INTERVIEWER_VOICES.map((v) => v.name).join(" ");
       const women = V.INTERVIEWER_VOICES.filter((v) => v.who === "woman").length;

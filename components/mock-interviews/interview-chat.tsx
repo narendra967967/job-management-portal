@@ -39,6 +39,7 @@ import {
   useDictation,
 } from "@/components/mock-interviews/dictation";
 import { TalkDock } from "@/components/mock-interviews/talk/talk-dock";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { TalkStage } from "@/components/mock-interviews/talk/talk-stage";
 import { useTalk } from "@/components/mock-interviews/talk/use-talk";
 import { talkSupported } from "@/components/mock-interviews/talk/voice";
@@ -81,7 +82,7 @@ function lengthHint(n: number) {
 /** Interview screens open in this tab, by interview id (see the leave effect). */
 const openScreens = new Map<string, number>();
 
-export function InterviewChat({ session, talkOn = false }: { session: SessionData; /** Conversation mode is available. */ talkOn?: boolean }) {
+export function InterviewChat({ session, spoken }: { session: SessionData; /** Conversation mode, or null when interviews are typed. */ spoken: TalkConfig | null }) {
   const router = useRouter();
   const profile = useProfile();
   const { durationMin, settings } = session;
@@ -118,7 +119,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
   // Opening one that's already over shows the plain transcript, with no stage.
   // Only as it was on opening: one that ends here still says goodbye first.
   const [wasOver] = useState(session.phase === "ended");
-  const talking = talkOn && !cantTalk && !wasOver;
+  const talking = !!spoken && !cantTalk && !wasOver;
 
   // The clock only runs while connected (owner, November 17, 2026). Offline,
   // it stops here and no heartbeats go out, so the server doesn't count the
@@ -292,6 +293,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
 
   const lastMessage = messages.at(-1);
   const talk = useTalk({
+    talk: spoken,
     on: talking && ready,
     // Nothing is said while an interrupted interview is still being resumed, or
     // on opening one that's already over.
@@ -653,8 +655,6 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
               maxLength={MAX_ANSWER}
               autoSend={talk.autoSend}
               onAutoSend={talk.setAutoSend}
-              pace={talk.voice.pace}
-              onPace={talk.voice.setPace}
               onMic={talk.view.kind === "listening" || talk.view.kind === "sending" ? talk.stop : talk.resume}
               onSend={() => void talk.send()}
             />

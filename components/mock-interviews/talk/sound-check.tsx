@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Headphones, Loader2, Mic, Play, Square, Volume2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/components/mock-interviews/dictation";
-import { PacePicker } from "@/components/mock-interviews/talk/pace-picker";
 import { talkSupported, useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 type MicCheck = "off" | "on" | "ok" | "blocked" | "no-mic" | "silent";
@@ -28,9 +28,9 @@ const TEST_MS = 10_000;
 /** Stop this long after their last word. */
 const TEST_PAUSE_MS = 1800;
 
-export function SoundCheck() {
+export function SoundCheck({ talk }: { talk: TalkConfig }) {
   const [supported, setSupported] = useState(false);
-  const voice = useInterviewerVoice();
+  const voice = useInterviewerVoice(talk);
   const [playing, setPlaying] = useState(false);
   const [played, setPlayed] = useState(false);
   const [mic, setMic] = useState<MicCheck>("off");
@@ -143,15 +143,6 @@ export function SoundCheck() {
               ))}
             </select>
           )}
-          <PacePicker
-            pace={voice.pace}
-            onPace={(id) => {
-              voice.cancel();
-              setPlaying(false);
-              voice.setPace(id);
-            }}
-            className="w-full"
-          />
         </Step>
         <Step done={mic === "ok"} icon={Mic} title="Say a sentence about yourself">
           <Button variant="outline" className={cn("h-11 sm:h-9", mic === "on" && "border-teal-300 text-teal-700")} onClick={testMic}>

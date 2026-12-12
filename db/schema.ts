@@ -2091,6 +2091,14 @@ export const mockInterviewConfig = pgTable(
       .default(sql`'{"Easy": 40, "Medium": 60, "Hard": 90}'::jsonb`),
     // Real interviews needed before their average cost is trusted (P9).
     packageMinSample: integer("package_min_sample").notNull().default(10),
+    // Conversation mode: spoken interviews (lib/mock-interviews/voices.ts TalkSettings).
+    talkOn: boolean("talk_on").notNull().default(false),
+    voiceProvider: text("voice_provider").notNull().default("goonj"),
+    voices: text("voices").array().notNull().default(sql`'{divya,sameer}'::text[]`),
+    defaultVoice: text("default_voice").notNull().default("divya"),
+    voicePace: text("voice_pace").notNull().default("normal"),
+    talkSilenceSec: integer("talk_silence_sec").notNull().default(4),
+    talkCountdownSec: integer("talk_countdown_sec").notNull().default(3),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -2098,6 +2106,7 @@ export const mockInterviewConfig = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    check("mic_talk_ck", sql`${t.talkSilenceSec} between 2 and 10 and ${t.talkCountdownSec} between 0 and 5 and cardinality(${t.voices}) >= 1`),
     check("mic_states_ck", sql`${t.aiState} in ('open', 'coming_soon') and ${t.humanState} in ('open', 'coming_soon')`),
     check(
       "mic_package_settings_ck",

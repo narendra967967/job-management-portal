@@ -2,7 +2,7 @@
 
 Status: **approved by the owner, December 12, 2026**, with all five recommendations in section 7. It changes
 decision D8 in [spec.md](spec.md). Phases 0 (the microphone header), 1 (the screens, approved
-by the owner) and 2 (talking and listening) are done. Development only until phase 3's admin switch.
+by the owner) and 2 (talking and listening) are done. Behind the switch in Interview settings, off by default.
 
 **Changed by the owner the same day, after a full practice interview by voice:** there's no Talk or Type
 choice. Every interview is spoken, and a box to type in is always there. The room has a moving stage above
@@ -165,7 +165,8 @@ Each phase ends with a check by the owner.
 | 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done) | The look (approved) and a full interview |
 | 3a. The interviewer | M | A welcome, real reactions, questions from the job and the resume, time managed, a proper close ([how it runs](interviewer-plan.md)) (done) | A real interview |
 | 3c. The voice | M | Divya and Sameer, natural Indian voices made on the candidate's own computer, a choice of pace, no filler sounds ([how it works](../../scripts/voice/README.md)) (done) | The voices (chosen by ear) |
-| 3b. Spoken answers and the switch | M | Migration, the report rule (V12), admin switch and timings | A real interview and its report |
+| 3b. The switch | M | Interview settings → Conversation mode: on or off, provider, voices, pace, timing. Off gives the typed interview as before. Migration 0092 (done) | The settings |
+| 3d. Spoken answers in the report | S | The report is told which answers were spoken (V12) | A real interview and its report |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
 
@@ -187,6 +188,6 @@ interview checks still pass.
 | 4 | Offer spoken interviews on phones from the first release? | **Computers first**, phones once they pass on real devices. |
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
-| 8 | Which voice? | **Divya and Sameer**, free, at a pace the candidate can change. Voices only ever show a first name. **Their license history must be settled before release.** |
+| 8 | Which voice? | **Divya and Sameer**, free, at a pace **admin** sets for everyone. Candidates only pick the voice, and only ever see a first name. **Their license history must be settled before release.** |
 | 9 | "Hmm" and "um" to sound human? | **No.** Tried, and they sound wrong from a made voice. |
 | 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |

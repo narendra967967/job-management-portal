@@ -10,11 +10,10 @@ import { useDictation } from "@/components/mock-interviews/dictation";
 import { micMeter } from "@/components/mock-interviews/talk/mic-level";
 import type { PauseReason, TalkView } from "@/components/mock-interviews/talk/talk-stage";
 import { useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 
 const AUTO_KEY = "jobtiva:talk-autosend";
-/** V3: this much silence, then the countdown. A word or two waits twice as long: it may only be a start. */
-export const SILENCE_MS = 4000;
-export const COUNTDOWN = 3;
+/** V3: a quiet moment, then the countdown (both set by admin). A word or two waits twice as long: it may only be a start. */
 const FEW_WORDS = 4;
 /** V4 */
 const QUIET_MS = 20_000;
@@ -34,6 +33,7 @@ export interface TalkMessage {
 }
 
 export function useTalk({
+  talk,
   on,
   question,
   ended,
@@ -43,6 +43,8 @@ export function useTalk({
   max,
   onSend,
 }: {
+  /** Interview settings → Conversation mode; null when it's off. */
+  talk: TalkConfig | null;
   /** Talking, not typing. */
   on: boolean;
   /** The interviewer's message waiting for an answer, or their goodbye. Null while there's none. */
@@ -55,7 +57,9 @@ export function useTalk({
   /** Sends the draft. False when it didn't go, with the draft put back. */
   onSend: () => Promise<boolean>;
 }) {
-  const voice = useInterviewerVoice();
+  const voice = useInterviewerVoice(talk);
+  const silence = talk?.silenceMs ?? 4000;
+  const countdown = talk?.countdown ?? 3;
   const { speak, cancel, load } = voice;
   useEffect(() => {
     if (on) load();
@@ -258,14 +262,14 @@ export function useTalk({
       const words = count(now.current.draft);
       if (!words) return setQuiet(Date.now() - startedAt.current > QUIET_MS);
       if (!willSend || held) return;
-      const over = Date.now() - heardAt.current - (words < FEW_WORDS ? SILENCE_MS * 2 : SILENCE_MS);
+      const over = Date.now() - heardAt.current - (words < FEW_WORDS ? silence * 2 : silence);
       if (over < 0) return;
-      const n = COUNTDOWN - Math.floor(over / 1000);
+      const n = countdown - Math.floor(over / 1000);
       if (n <= 0) void submit();
       else setLeft(n);
     }, 200);
     return () => clearInterval(t);
-  }, [phase.kind, willSend, held, submit]);
+  }, [phase.kind, willSend, held, submit, silence, countdown]);
 
   const view: TalkView = thinking || phase.kind === "preparing"
     ? { kind: "thinking" }
@@ -273,7 +277,7 @@ export function useTalk({
       ? { kind: ended ? "done" : "thinking" }
       : phase.kind === "listening"
         ? left !== null
-          ? { kind: "sending", left, total: COUNTDOWN }
+          ? { kind: "sending", left, total: countdown }
           : { kind: "listening", quiet, held }
         : phase;
 

@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: conversation mode, spoken interview, voice provider, goonj, sarvam, interviewer voice, pace, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -57,12 +57,29 @@ Each section has its own **Save changes** button and only saves that section.
 | Availability | Open or Coming soon for AI interviews and for expert interviews. Changing the AI switch asks you to confirm. Interviewer applications and Pause new bookings are for the expert interview release |
 | AI service | The Mock interviews AI keys (primary and backup, with a model each), the same card as in Settings → AI, and below it the price of each key's model, read from Settings → AI model prices (read only here, with the same **Update now**). See the AI keys article for how the backup takes over and what **Test key** shows |
 | Interview rules | Kinds of interview, the lengths candidates can pick (15, 30, 45, 60 minutes), minutes per question (sets the most questions an interview can have), wrap-up extension, **Time away allowed** (in total, across every disconnection) and the pace grace period |
+| Conversation mode | Whether interviews are spoken or typed, and for spoken ones the voice provider, the voices candidates can pick, the pace and the timing (below) |
 | Pricing | A rate per minute for Easy, Medium and Hard, each with its own discount switch and percentage. The preview shows what each length costs |
 | Bookings | How many days a booking stays valid, and how many days before expiry the reminder goes out (0 sends none) |
 | Scoring | The weight of each of the five skills in the overall score. They must add up to 100% |
 | Prompts | The question plan, interviewer and evaluation prompts. They set the interviewer's tone and what it looks for. What each kind of interview, difficulty and topic choice means, the order of the interview, the follow-up limit and the reply format are fixed in the app, so no wording can switch them off. **Reset to default** puts the built-in wording back, and **Compare** tries the wording in the box against the built-in one (below) |
 
 **Kinds of interview** should all be rounds that work as a spoken one-on-one conversation, because that's what the interviewer does: no code editor, whiteboard or uploads during the interview. Coding, System design, Data analytics and Case study were taken out on November 24, 2026 for that reason. The list for new environments is HR interview, Recruiter screen, Behavioral interview, Managerial interview, Technical concepts, Product management, Project management, Leadership, Stakeholder and client communication, Sales and account management, Customer success and support, Guesstimates and problem-solving, Salary and offer discussion, and Final round. The name is passed to the interviewer as written, so a descriptive name gets better questions. Each kind shows with an icon on the booking form and the public page. Tap a kind's icon in Interview rules to choose another from the picker, and pick one with the button beside **Add a kind of interview** when adding a new kind, then **Save changes**. A kind without a chosen icon uses its built-in default, or a speech bubble for one you added. The built-in kinds also come with suggested topics; a kind you add gets the general topics.
+
+### Conversation mode
+
+**On**, the interviewer speaks and the candidate answers out loud, with a box to type in as well. **Off**, questions are shown and answers are typed, with the mic button for dictation. It starts off in a new environment. Phones, Firefox and other browsers that can't do it are always typed. An interview already under way changes the next time its page opens.
+
+| Setting | What it does |
+|---|---|
+| Voice provider | Who makes the voice. Only goonj is connected: it's free and runs on the candidate's own computer. Sarvam is listed for later. Candidates never see a provider's name |
+| Voices candidates can pick | Tick the ones to offer. **Listen** plays each at the chosen pace. **Picked first** is the one selected to begin with. With a single voice, candidates see no dropdown |
+| Pace | How fast the interviewer speaks, for everyone |
+| Pause before the countdown | How long the candidate is quiet before their answer starts to send (2 to 10 seconds, 4 to start). Too short cuts off people who stop to think. A very short answer waits twice as long |
+| Countdown | The last seconds before it sends (0 to 5). Talking again cancels it |
+
+Candidates only choose the voice, under **Check your sound** on the page before the interview, where they can also test their microphone.
+
+**The goonj voices aren't cleared for customers yet.** Their maker trained the model on audio from ElevenLabs and Fish Audio, whose terms may not allow that in a paid product. Keep Conversation mode off in prod until that's settled. The voice files aren't part of the code either: `npm run voice` makes them, and a server without them falls back to each browser's own voice.
 
 ### Comparing an interview prompt with the built-in one
 

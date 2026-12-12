@@ -13,6 +13,7 @@ import {
   type InterviewSettingsSnapshot,
   type ModuleSettings,
 } from "./model";
+import { paceOf, TALK_DEFAULTS, talkConfig, type TalkConfig } from "./voices";
 
 // Admin → Mock interviews → Module settings, read on the server. The single
 // "app" row is created on the first save; until then the defaults apply.
@@ -37,6 +38,7 @@ export const MODULE_DEFAULTS: ModuleSettings = {
   pricing: DEFAULT_PRICING,
   weights: DEFAULT_WEIGHTS,
   prompts: DEFAULT_PROMPTS,
+  talk: TALK_DEFAULTS,
 };
 
 function toSettings(r: ConfigRow | undefined): ModuleSettings {
@@ -62,6 +64,15 @@ function toSettings(r: ConfigRow | undefined): ModuleSettings {
       interviewer: r.promptInterviewer || DEFAULT_PROMPTS.interviewer,
       evaluation: r.promptEvaluation || DEFAULT_PROMPTS.evaluation,
     },
+    talk: {
+      on: r.talkOn,
+      provider: r.voiceProvider,
+      voices: r.voices,
+      defaultVoice: r.defaultVoice,
+      pace: paceOf(r.voicePace).id,
+      silenceSec: r.talkSilenceSec,
+      countdownSec: r.talkCountdownSec,
+    },
   };
 }
 
@@ -84,12 +95,12 @@ export async function candidateAiOpen(): Promise<boolean> {
 }
 
 /**
- * Conversation mode (docs/interview-prep/conversation-mode-plan.md): the
- * interviewer speaks and the candidate talks. Being built, so development only;
- * phase 3 replaces this with the switch in Interview settings.
+ * Conversation mode (docs/interview-prep/conversation-mode-plan.md) as the
+ * candidate's screens need it, or null when admin has it off and interviews are
+ * typed. Interview settings → Conversation mode.
  */
-export function conversationModeOn(): boolean {
-  return process.env.NODE_ENV !== "production";
+export async function candidateTalk(): Promise<TalkConfig | null> {
+  return talkConfig((await getModuleSettings()).talk);
 }
 
 /**
