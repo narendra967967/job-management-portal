@@ -10,9 +10,10 @@
 // turning a hold into a use, the invoice's discount line, free AI interview
 // codes only when the booking would be paid, the guessing limit, and user
 // scoping. Everything it makes is removed at the end (a superuser session skips
-// the never-delete guard) and every setting it changes is put back. Nothing is
-// emailed (the test user's .test address is only logged), and nothing reaches
-// Razorpay. Prints PASS/FAIL, exits non-zero on any FAIL.
+// the never-delete guard) and every setting it changes is put back. If the test
+// user has a real address, it really gets the receipts (owner's choice, December
+// 12, 2026); a .test address is only logged. Nothing reaches Razorpay. Prints
+// PASS/FAIL, exits non-zero on any FAIL.
 
 import { readFileSync } from "node:fs";
 import pg from "pg";
@@ -181,13 +182,8 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
 const testEmail = process.env.LOCAL_TEST_EMAIL ?? "";
 const [tu] = testEmail ? await q<{ id: string; name: string; email: string }>(`select id, name, email from "user" where lower(email) = lower($1)`, [testEmail]) : [];
 const [otherUser] = tu ? await q<{ id: string; email: string }>(`select id, email from "user" where id <> $1 order by created_at limit 1`, [tu.id]) : [];
-// The flows pay test orders and send receipts: only ever on a reserved test
-// address, which the app never really emails in development (lib/email.ts).
-const reservedTestAddress = /\.(test|localhost|example|invalid)$/i.test(testEmail.trim());
 if (!tu) {
   console.log("SKIP  F-U  no local test user (LOCAL_TEST_EMAIL)");
-} else if (!reservedTestAddress) {
-  console.log("SKIP  F-U  LOCAL_TEST_EMAIL is a real address; these flows would email it. Point it at a .test account (e.g. ui-test@jobtiva.test).");
 } else {
   const { startPackageCheckout, confirmPackagePayment } = await import("../../lib/payments/package-orders.ts");
   const { startCheckout, markOrder } = await import("../../lib/payments/orders.ts");
@@ -198,6 +194,12 @@ if (!tu) {
   const { checkCodeFor, tooManyWrongCodes, TOO_MANY, listCouponUses } = await import("../../lib/coupons/data.ts");
 
   const started = new Date(Date.now() - 1000);
+  // What was emailed to the test user: a .test address is only logged in
+  // development; a real one really gets it, so that's read from the sent-email log.
+  const mailed = async () => [
+    ...skippedMail,
+    ...(await q<{ subject: string }>(`select subject from sent_email_log where lower(to_address) = lower($1) and sent_at >= $2 and status = 'sent'`, [testEmail, started])).map((r) => r.subject),
+  ];
   const countersBefore = await q(`select series, last_seq, updated_at from invoice_counters`);
   const [cfgBefore] = await q<{ ai_state: string }>(`select ai_state from mock_interview_config where id = 'app'`);
   const codes: string[] = [];
@@ -235,14 +237,14 @@ if (!tu) {
       const [used] = await q(`select * from coupon_redemptions where payment_order_id = $1`, [o.id]);
       check("F2", "paying turns the hold into a use with what was paid", paid.ok && used?.status === "used" && used.paid_paise === o.total_amount && !!used.used_at);
       check("F2", "the use records totals before and after (GST included)", used?.price_paise === price && used.discount_paise === price - o.total_amount);
-      for (let t = 0; t < 40 && !skippedMail.some((m) => m.startsWith("Payment received: Coupon checks pack")); t++) await new Promise((r) => setTimeout(r, 250));
+      for (let t = 0; t < 80 && !(await mailed()).some((m) => m.startsWith("Payment received: Coupon checks pack")); t++) await new Promise((r) => setTimeout(r, 250));
       await ensureInvoice(o.id);
       const [inv] = await q(`select doc from invoices where order_id = $1`, [o.id]);
       const doc = inv?.doc;
       const lines = (doc?.lines ?? []).reduce((n: number, l: { taxable: number }) => n + l.taxable, 0);
       check("I1", "the invoice prints the lines before the code and a discount line", doc?.templateVersion === 2 && doc.discount?.code === "CHK-PACK20" && lines === o.taxable_before_coupon_paise && doc.discount.amount === lines - doc.totals.taxable);
       check("I1", "its taxable value and total are after the code", doc?.totals.taxable === o.base_amount && doc.totals.total === o.total_amount);
-      check("I2", "the receipt goes out through its template", skippedMail.some((s) => s.startsWith("Payment received: Coupon checks pack")), skippedMail.join(" / ") || "no email logged");
+      check("I2", "the receipt goes out through its template", (await mailed()).some((s) => s.startsWith("Payment received: Coupon checks pack")), (await mailed()).join(" / ") || "no email logged");
 
       // H: holds and limits on a one-use code.
       const a = await startPackageCheckout(tu.id, pkgId, "CHK-ONE");
@@ -297,7 +299,10 @@ if (!tu) {
       const level = "Hard" as const;
       const minutes = settings.durations.at(-1) ?? 30;
       await newCode("CHK-FREE", { kind: "free_interview", value: 0, targets: "{ai_interviews}", billing: "{}", payment_types: "{}", free_difficulty: level, free_duration_min: minutes, per_person_limit: 1 });
-      const form = (couponCode: string, difficulty = level) => {
+      // Other levels in these checks: one the account has no unused credit for, or the credit would cover it.
+      const covered = (await q<{ difficulty: string }>(`select distinct difficulty from interview_credits where user_id = $1 and used_at is null and expires_at > now()`, [tu.id])).map((r) => r.difficulty);
+      const other = covered.includes("Easy") ? "Medium" : "Easy";
+      const form = (couponCode: string, difficulty: string = level) => {
         const f = new FormData();
         f.set("setup", JSON.stringify({ role: "Coupon checks", industry: INDUSTRIES[0], industryOther: "", category: settings.categories[0], difficulty, durationMin: minutes, topics: [], leadId: null, resumeMode: "paste", resumeId: null, resumeText: "Experienced engineer. ".repeat(20), jdMode: "general", jdLeadId: null, jdText: "", couponCode }));
         return f;
@@ -310,14 +315,14 @@ if (!tu) {
         check("F4", "the use records the price it saved", fu?.discount_paise === aiInterviewQuote(minutes, settings.pricing[level]).final);
         const again = await bookAiInterview(tu.id, form("CHK-FREE"));
         check("F4", "a once-per-person code can't be used twice", !again.ok && again.field === "coupon");
-        const wrongType = await bookAiInterview(tu.id, form("CHK-FREE", "Easy"));
+        const wrongType = await bookAiInterview(tu.id, form("CHK-FREE", other));
         check("F5", "a free code for another level is refused, not ignored", !wrongType.ok && wrongType.field === "coupon");
       } else if (booked.ok) {
         check("F4", "covered by the plan or a credit: the free code stays unused", !fu, `covered by ${bi?.coverage}`);
       } else console.log(`SKIP  F4  free interview booking (${booked.error})`);
 
       // A percentage code on a paid single interview (when the plan doesn't cover it).
-      const paidBooking = await bookAiInterview(tu.id, form("CHK-PACK20", "Easy"));
+      const paidBooking = await bookAiInterview(tu.id, form("CHK-PACK20", other));
       if (paidBooking.ok && "checkout" in paidBooking && paidBooking.checkout) {
         const [ao] = await q(`select * from payment_orders where id = $1`, [paidBooking.checkout.orderId]);
         check("F6", "a percentage code comes off a paid interview, on top of the level discount", ao.coupon_code === "CHK-PACK20" && ao.total_amount === ao.price_before_coupon_paise - ao.coupon_discount_paise);

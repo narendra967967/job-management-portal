@@ -9,8 +9,9 @@
 // and admin-only actions. Works on the local test user (LOCAL_TEST_EMAIL) and
 // a throwaway package; everything it makes is removed at the end (a superuser
 // session skips the never-delete guard) and every setting it changes is put
-// back as it was. Nothing is emailed (the test user's .test address is only
-// logged), and nothing reaches Razorpay. Prints PASS/FAIL, exits non-zero on
+// back as it was. If the test user has a real address, it really gets the
+// receipt and reminder (owner's choice, December 12, 2026); a .test address is
+// only logged. Nothing reaches Razorpay. Prints PASS/FAIL, exits non-zero on
 // any FAIL.
 
 import { readFileSync } from "node:fs";
@@ -68,7 +69,7 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   const guarded = admin.match(/^export async function \w+\([^)]*\)[^{]*\{\n\s+const adminId = await requireAdmin\(\);|^export async function \w+\([^)]*\)[^{]*\{\n\s+await requireAdmin\(\);/gm) ?? [];
   check("S1", "every admin package action starts with requireAdmin", exported.length > 0 && guarded.length === exported.length, `${guarded.length}/${exported.length}`);
   const buyer = read("actions/packages.ts");
-  check("S1", "the buyer's checkout needs a session and takes only a package id", /await getCurrentUserId\(\)/.test(buyer) && /startPackageCheckout\(userId, p\.data\)/.test(buyer));
+  check("S1", "the buyer's checkout needs a session and takes only a package id and a code, never a price", /await getCurrentUserId\(\)/.test(buyer) && /startPackageCheckout\(userId, p\.data, c\.data\)/.test(buyer) && !/(price|amount|paise)\w*:/i.test(buyer));
   const orders = read("lib/payments/package-orders.ts");
   check("S2", "the price is worked out on the server from the package and today's rates", /packagePrices\(pk\.items, moduleSettings\.pricing, pk\.discountPercent\)/.test(orders));
   check("S2", "the payment is checked against the order's own amount", /payment\.amount !== order\.totalAmount/.test(orders));
@@ -176,6 +177,12 @@ if (!tu) {
   const { INDUSTRIES } = await import("../../lib/mock-interviews/model.ts");
 
   const started = new Date(Date.now() - 1000);
+  // What was emailed to the test user: a .test address is only logged in
+  // development; a real one really gets it, so that's read from the sent-email log.
+  const mailed = async () => [
+    ...skippedMail,
+    ...(await q<{ subject: string }>(`select subject from sent_email_log where lower(to_address) = lower($1) and sent_at >= $2 and status = 'sent'`, [testEmail, started])).map((r) => r.subject),
+  ];
   const countersBefore = await q(`select series, last_seq, updated_at from invoice_counters`);
   const [cfgBefore] = await q<{ ai_state: string }>(`select ai_state from mock_interview_config where id = 'app'`);
   let pkgId = "";
@@ -212,11 +219,11 @@ if (!tu) {
       check("B3", "credit values add up to what was earned before GST", credits.reduce((n, c) => n + c.value_paise, 0) === o.base_amount);
       check("F1", "the purchase keeps the name and validity that were sold", purchase?.package_name === "Checks pack" && purchase.validity_days === 30);
       // The invoice and receipt are made in the background after payment; wait for the receipt (up to 10 s).
-      for (let t = 0; t < 40 && !skippedMail.some((m) => m.startsWith("Payment received: Checks pack")); t++) await new Promise((r) => setTimeout(r, 250));
+      for (let t = 0; t < 80 && !(await mailed()).some((m) => m.startsWith("Payment received: Checks pack")); t++) await new Promise((r) => setTimeout(r, 250));
       const inv = await ensureInvoice(o.id);
       const [doc] = await q(`select doc from invoices where order_id = $1`, [o.id]);
       check("B4", "an invoice is issued with one line per type, adding up", !!inv && doc?.doc.lines.length === 1 && doc.doc.lines[0].quantity === 2 && doc.doc.lines[0].taxable === o.base_amount);
-      check("B4", "the receipt goes out through its template", skippedMail.some((s) => s.startsWith("Payment received: Checks pack")));
+      check("B4", "the receipt goes out through its template", (await mailed()).some((s) => s.startsWith("Payment received: Checks pack")));
 
       // Not on sale: archived, or AI interviews closed.
       await q(`update interview_packages set status = 'archived' where id = $1`, [pkgId]);
@@ -283,11 +290,13 @@ if (!tu) {
       await q(`update interview_credits set expires_at = now() + interval '3 days' - interval '1 hour' where purchase_id = $1`, [g.purchaseId]);
       await q(`update interview_package_purchases set expires_at = now() + interval '3 days' - interval '1 hour' where id = $1`, [g.purchaseId]);
       await sendCreditExpiryReminders();
+      for (let t = 0; t < 40 && !(await mailed()).some((s) => /expire in 3 days/.test(s)); t++) await new Promise((r) => setTimeout(r, 250));
       const [sent] = await q(`select expiry_reminder_sent_at from interview_package_purchases where id = $1`, [g.purchaseId]);
-      check("R1", "credits expiring within 7 days get the reminder", !!sent?.expiry_reminder_sent_at && skippedMail.some((s) => /expire in 3 days/.test(s)));
-      const before = skippedMail.length;
+      check("R1", "credits expiring within 7 days get the reminder", !!sent?.expiry_reminder_sent_at && (await mailed()).some((s) => /expire in 3 days/.test(s)));
+      const before = (await mailed()).filter((s) => /expire in/.test(s)).length;
       await sendCreditExpiryReminders();
-      check("R1", "only once", skippedMail.filter((s, i) => i >= before && /expire in/.test(s)).length === 0);
+      await new Promise((r) => setTimeout(r, 1500));
+      check("R1", "only once", (await mailed()).filter((s) => /expire in/.test(s)).length === before);
     }
   } catch (e) {
     check("B0", "the flows ran", false, e instanceof Error ? e.stack ?? e.message : String(e));
@@ -303,6 +312,12 @@ if (!tu) {
       await c.query(`delete from interview_package_purchases where id = any($1::uuid[])`, [purchases]);
       await c.query(`delete from invoices where order_id = any($1::uuid[])`, [orders]);
       await c.query(`delete from payment_orders where id = any($1::uuid[])`, [orders]);
+      // Give back any credit of the account's own that a test booking used: in replica
+      // mode the foreign key's ON DELETE SET NULL doesn't run, so it's done here.
+      await c.query(
+        `update interview_credits set used_at = null, used_by_interview_id = null where used_by_interview_id in (select id from ai_interviews where user_id = $1 and created_at >= $2)`,
+        [tu.id, started],
+      );
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
       if (pkgId) await c.query(`delete from interview_packages where id = $1`, [pkgId]);
       await c.query(`delete from invoice_counters`);
