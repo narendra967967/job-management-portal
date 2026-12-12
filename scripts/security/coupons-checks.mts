@@ -183,7 +183,7 @@ const [tu] = testEmail ? await q<{ id: string; name: string; email: string }>(`s
 const [otherUser] = tu ? await q<{ id: string; email: string }>(`select id, email from "user" where id <> $1 order by created_at limit 1`, [tu.id]) : [];
 // The flows pay test orders and send receipts: only ever on a reserved test
 // address, which the app never really emails in development (lib/email.ts).
-const reservedTestAddress = /.(test|localhost|example|invalid)$/i.test(testEmail.trim());
+const reservedTestAddress = /\.(test|localhost|example|invalid)$/i.test(testEmail.trim());
 if (!tu) {
   console.log("SKIP  F-U  no local test user (LOCAL_TEST_EMAIL)");
 } else if (!reservedTestAddress) {

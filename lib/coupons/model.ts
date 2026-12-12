@@ -395,7 +395,9 @@ export function checkCoupon(c: Coupon | null, x: CouponContext): CouponCheck {
   if (kind === "percent" && cap) off = Math.min(off, cap);
   off = Math.min(off, x.pricePaise);
   // Settings' ceiling: no code takes off more than this share of the price, or this many rupees.
-  const ceiling = Math.min(Math.floor((x.pricePaise * L.maxPercent) / 100), L.maxOffPaise ?? Infinity);
+  // 99%, the start value, means no limit: a fixed amount that would leave under ₹1 is refused below (C7), not trimmed.
+  const share = L.maxPercent >= COUPON_LIMITS.percentMax ? Infinity : Math.floor((x.pricePaise * L.maxPercent) / 100);
+  const ceiling = Math.min(share, L.maxOffPaise ?? Infinity);
   const limited = off > ceiling;
   if (limited) off = ceiling;
   if (off <= 0) return no("switched_off", "That code can't be used on this order.");

@@ -85,7 +85,7 @@ one by one.
 | Coupon codes | Off refuses every coupon code at checkout. Referral codes have their own switch in Settings → Referrals. |
 | Coupon codes work on | Untick plans, single AI interviews or packages to refuse coupon codes there. |
 | Free AI interview codes | Off refuses every free interview code. |
-| Largest discount, % of the price | No code takes off more than this share. A code set higher is cut down to it. |
+| Largest discount, % of the price | No code takes off more than this share. A code set higher is cut down to it. 99 means no limit. |
 | Largest discount per order, ₹ | A rupee ceiling on any one order. Empty means no limit. |
 | Codes in links | Off stops links filling in a code and forgets saved ones. Typing still works. |
 | Remember a link's code for, days | 1 to 30. |

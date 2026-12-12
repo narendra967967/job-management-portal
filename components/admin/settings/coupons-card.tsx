@@ -118,7 +118,7 @@ export function CouponsCard() {
             <SubHead>Limits on every code</SubHead>
             <p className="-mt-2 text-[11px] text-muted-foreground">These cover referral codes too. A code set higher is cut down to the limit at checkout.</p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <NumberField label="Largest discount, % of the price" value={d.maxPercent} onChange={(v) => set({ maxPercent: v })} error={err.maxPercent} disabled={off} max={2} />
+              <NumberField label="Largest discount, % of the price" hint="99 means no limit." value={d.maxPercent} onChange={(v) => set({ maxPercent: v })} error={err.maxPercent} disabled={off} max={2} />
               <NumberField label="Largest discount per order, ₹" hint="Leave empty for no limit." value={d.maxOffRupees} onChange={(v) => set({ maxOffRupees: v })} error={err.maxOff} disabled={off} max={6} />
             </div>
 

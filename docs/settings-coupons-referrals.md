@@ -12,7 +12,7 @@ codes and partners too.
 | C1 | Coupon codes on/off | On | `checkCoupon` (lib/coupons/model.ts) via `getCodeLimits` |
 | C2 | Coupon codes work on: plans / single AI interviews / packages | All | `checkCoupon` |
 | C3 | Free AI interview codes on/off | On | `checkCoupon` |
-| C4 | Largest discount, % of the price (covers referral codes too) | 99 | `checkCoupon`: the discount is cut down to it |
+| C4 | Largest discount, % of the price (covers referral codes too) | 99 | `checkCoupon`: the discount is cut down to it; 99 = no limit, so a fixed amount that would leave under ₹1 is still refused (C7) |
 | C5 | Largest discount per order, ₹ (covers referral codes too) | No limit | `checkCoupon` |
 | C6 | Codes in links (`?code=`) on/off | On | `CouponLinkCatcher` (root layout) clears the cookie when off |
 | C7 | Hold a code while paying, minutes (10–120) | 30 | `holdCoupon` |
