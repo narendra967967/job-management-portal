@@ -252,7 +252,8 @@ afterwards.
 
 ## 7. Later (not scheduled)
 
-Voice AI interviews; suggesting interviewers from tracked leads; packages and bundles; finance-only admin roles;
+Voice AI interviews (step 1 is planned in [conversation-mode-plan.md](conversation-mode-plan.md), waiting for
+the owner's approval); suggesting interviewers from tracked leads; packages and bundles; finance-only admin roles;
 Meet attendance reports (needs a higher Workspace plan).
 
 ### Coupon and promo codes (owner, November 29, 2026)
