@@ -1,7 +1,7 @@
 # Conversation mode: plan for step 1
 
-Status: **draft for the owner's approval, December 12, 2026. Nothing is built.** It changes decision D8
-in [spec.md](spec.md) ("Text only for now"), which gets updated once this is approved.
+Status: **approved by the owner, December 12, 2026**, with all five recommendations in section 7. It changes
+decision D8 in [spec.md](spec.md). Phase 0 (the microphone header) is done.
 
 The interviewer asks out loud and the person answers by talking, without touching the keyboard.
 Typing stays exactly as it is today, as the other choice.
@@ -164,9 +164,9 @@ interview checks still pass.
 
 ---
 
-## 7. Decisions for the owner
+## 7. The owner's decisions (December 12, 2026: all as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | 1 | Release the microphone fix now, on its own? | **Yes.** It may be affecting people today. |
 | 2 | Send answers automatically after a pause? | **Yes**, 4 seconds plus a 3-second countdown, with a way to turn it off. |
