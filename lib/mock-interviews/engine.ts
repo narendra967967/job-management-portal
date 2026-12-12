@@ -15,6 +15,7 @@ import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview
 import { sendCreditExpiryReminders } from "./package-reminders";
 import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type MessageKind, type PlannedQuestion } from "./model";
 import {
+  applyReview,
   CLOSING,
   closeSeconds,
   earlierBlock,
@@ -31,7 +32,11 @@ import {
   planMaxTokens,
   planSchema,
   planSystem,
+  reviewSchema,
+  reviewSystem,
+  reviewUser,
   settleTurn,
+  toPlan,
   toWriting,
   transcriptText,
   turnNote,
@@ -155,6 +160,30 @@ async function answersOf(x: Exec, interviewId: string): Promise<number> {
       ),
     );
   return r?.n ?? 0;
+}
+
+/**
+ * A second look at the plan before the candidate sees it: every question against
+ * the kind, topics, role, industry and difficulty they chose, with the ones that
+ * don't fit replaced. If it can't be done, the plan stands as written.
+ */
+async function reviewPlan(i: Row, values: PromptValues, material: string, plan: PlannedQuestion[]): Promise<PlannedQuestion[]> {
+  try {
+    const r = await moduleAiChat(reviewSystem(values, plan.length, i.topics), [{ role: "user", content: reviewUser(material, plan) }], planMaxTokens(plan.length), {
+      json: true,
+      ...INTERVIEW_CALLS.review,
+      feature: "interview_plan",
+      userId: i.userId,
+    });
+    await addUsage(db, i.id, r);
+    const review = reviewSchema.parse(parseJsonObject(r.text));
+    const replaced = review.replace.filter((x) => x.no > 1 && x.no <= plan.length).length;
+    await logEvent(db, i.id, "plan_check", replaced ? `Plan checked against the choices; ${replaced} of ${plan.length} questions replaced` : "Plan checked against the choices; all questions fit", 0);
+    return applyReview(plan, review);
+  } catch (err) {
+    await logEvent(db, i.id, "plan_check", `Plan couldn't be checked: ${aiErrorText(err)}; used as written`, 0);
+    return plan;
+  }
 }
 
 /** What they were asked in their last three practice interviews for the same role. */
@@ -310,16 +339,7 @@ async function writePlan(i: Row): Promise<{ plan: PlannedQuestion[]; opening: st
       });
       await addUsage(db, i.id, r);
       const parsed = planSchema.parse(parseJsonObject(r.text));
-      const topics = new Map(i.topics.map((t) => [t.toLowerCase(), t]));
-      const plan: PlannedQuestion[] = parsed.questions.slice(0, count).map((q, n) => ({
-        no: n + 1,
-        question: q.question,
-        tip: q.tip,
-        ...(q.topic && topics.has(q.topic.toLowerCase()) ? { topic: topics.get(q.topic.toLowerCase()) } : {}),
-        ...(q.focus ? { focus: q.focus } : {}),
-        ...(q.requirement ? { requirement: q.requirement } : {}),
-        ...(q.listen_for ? { listenFor: q.listen_for } : {}),
-      }));
+      const plan = await reviewPlan(i, values, material, toPlan(parsed.questions, count, i.topics));
       return { plan, opening: parsed.opening };
     } catch (err) {
       lastErr = err;

@@ -38,8 +38,31 @@ The welcome and the close aren't scored. Someone who only answered the greeting 
 | I11 | The clock runs during the welcome. |
 | I12 | The browser never gets the questions to come or what the interviewer listens for. |
 
+## The candidate's choices
+
+Added the same day, after the owner asked whether the questions follow the booking form strictly. They didn't:
+an HR, a Leadership, a Salary and a Final round interview for the same job got nearly the same project
+questions, and a candidate who chose one topic got it in 3 questions of 7.
+
+**The kind decides what type of question is asked. The topics decide the subject. The role, resume, job and
+industry make it specific. The difficulty decides how hard it is.**
+
+| # | Rule |
+|---|---|
+| I13 | Each of the 14 built-in kinds has its own rules in `lib/mock-interviews/kinds.ts`: what it asks, what belongs to another round, how it uses the resume and the job, how it opens, and what "technical knowledge" means in its report. A kind an admin adds goes by its name. |
+| I14 | With topics chosen, the app gives every question after the opening a topic, in turn, so they're shared evenly. With more topics than questions, some take two. When a topic doesn't suit the kind, both are kept: Budget tracking in a Leadership interview is about leading people through a budget decision. |
+| I15 | Cover all topics: free choice, always from the job description and the resume, and within the kind. |
+| I16 | Easy is one simple thing at a time. Medium is a real situation with one complication. Hard is a mix of medium and hard: goals that conflict, missing information, a decision with a cost. |
+| I17 | Situations happen in the chosen industry and turn on what matters there. |
+| I18 | Before the interview starts, a second AI call checks every question against the choices and replaces the clear misses, never the opening. If it fails, the plan is used as written. The event log says how many were replaced. |
+| I19 | Follow-ups keep to the same choices, and the report judges only what was asked. |
+
+Measured over 22 sets of choices: the check adds 2 to 3 seconds, so an interview starts in about 9. A full
+15-minute interview still costs about ₹0.31. In a full HR interview with a candidate who kept drifting into
+technical detail, the follow-ups brought it back to them. Checks: W1 to W6.
+
 **Where they live.** The prompts in Interview settings → Prompts set the tone and what to look for, and admin
-can change them. The order, the limits and the reply format are in the code (`lib/mock-interviews/prompts.ts`,
+can change them. What each choice means, the order, the limits and the reply format are in the code (`lib/mock-interviews/prompts.ts`,
 `settleTurn`), so no prompt can undo them. If the AI doesn't answer, the interview carries on from the plan.
 
 **Database:** migration 0091 allows two new kinds of message, `welcome` and `close`. Nothing else changes, and

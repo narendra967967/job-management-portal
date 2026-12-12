@@ -393,9 +393,9 @@ export async function getSession(userId: string, id: string): Promise<SessionDat
     difficulty: i.difficulty as Difficulty,
     durationMin: i.durationMin,
     settings: i.settings,
-    topics: i.topics.map((name) => ({ name, question: plan.find((q) => q.topic === name)?.no })),
+    topics: i.topics.map((name) => ({ name, question: plan.find((q) => q.topics?.includes(name) || q.topic === name)?.no })),
     // Not the questions still to come, nor what the interviewer listens for.
-    plan: plan.map(({ no, topic, tip }) => ({ no, topic, tip })),
+    plan: plan.map(({ no, tip }) => ({ no, tip })),
     messages: await messagesOf(i.id),
     activeSeconds: i.activeSeconds,
     awayLeftSeconds: awayLeftSeconds(i, Date.now()),

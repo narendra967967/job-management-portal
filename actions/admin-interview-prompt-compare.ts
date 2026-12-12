@@ -25,6 +25,7 @@ import {
   planMaxTokens,
   planSchema,
   planSystem,
+  toPlan,
   toWriting,
   transcriptText,
   turnNote,
@@ -101,7 +102,7 @@ async function runOne(kind: InterviewCompareKind, prompt: string, s: CompareSamp
         feature: FEATURE,
       });
       const p = planSchema.parse(parseJsonObject(r.text));
-      out = { kind, opening: p.opening, questions: p.questions.slice(0, count).map((q) => ({ question: q.question, tip: q.tip, topic: q.topic ?? null })) };
+      out = { kind, opening: p.opening, questions: toPlan(p.questions, count, s.topics).map((q) => ({ question: q.question, tip: q.tip, topic: q.topics?.join(" and ") ?? null })) };
     } else if (kind === "interviewer") {
       const input = turnInput(s, answerNo);
       if (!input) return { ok: false, error: "That answer isn't in the sample." };

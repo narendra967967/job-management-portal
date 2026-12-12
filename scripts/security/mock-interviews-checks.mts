@@ -316,7 +316,7 @@ async function main() {
     const turnText = P.turnSystem("Ask {{role}}", v, plan);
     const turnParts = [P.fillPrompt("Ask {{role}}", v), P.companyNote("Acme"), "Resume:\nR", "Job description:\nJ", "1. Q one", P.turnRules()];
     const sameStrings =
-      P.planSystem("Plan {{role}}", v, 3, []) === `${P.fillPrompt("Plan {{role}}", v)}\n\n${P.planFormat(3, [])}` &&
+      P.planSystem("Plan {{role}}", v, 3, []) === `${P.fillPrompt("Plan {{role}}", v)}\n\n${P.planFormat(v, 3, [])}` &&
       turnParts.every((t, n) => turnText.indexOf(t) > (n ? turnText.indexOf(turnParts[n - 1]) : -1)) &&
       P.evaluationUser(v, "T") === `${P.materialBlock(v)}\n\nTranscript:\n\nT`;
     const shared = ["planSystem(", "turnSystem(", "evaluationSystem(", "evaluationUser(", "INTERVIEW_CALLS."].every((n) => engine.includes(n) && action.includes(n));
@@ -1039,16 +1039,62 @@ async function main() {
       await q("delete from other_answer_reviews where value_key = $1", [key]);
     }
 
-    /* ---- T: with no topics, the AI plans across the whole role ---- */
+    /* ---- W: the questions follow what the candidate chose (docs/interview-prep/interviewer-plan.md) ---- */
     {
-      const none = planFormat(15, []);
-      const some = planFormat(15, ["Planning"]);
-      const block = materialBlock({ role: "PM", industry: "IT", category: CATEGORY, difficulty: "Easy", question_count: 15, topics: "", resume: "", job_description: "", career_profile: "", company: "" });
-      check(
-        "T1",
-        "no topics → the plan asks for questions across the whole role; topics → each is covered",
-        /always null/.test(none) && !/Cover every topic/.test(none) && /Cover every topic/.test(some) && block.includes(NO_TOPICS),
+      const P = await import("../../lib/mock-interviews/prompts.ts");
+      const K = await import("../../lib/mock-interviews/kinds.ts");
+      const { INTERVIEW_CATEGORIES } = await import("../../lib/mock-interviews/model.ts");
+      const bare = INTERVIEW_CATEGORIES.filter((c) => !K.RULED_KINDS.includes(c));
+      const asks = new Set(INTERVIEW_CATEGORIES.map((c) => K.kindRules(c).asks));
+      check("W1", "every built-in kind of interview has its own rules; one an admin adds goes by its name", bare.length === 0 && asks.size === INTERVIEW_CATEGORIES.length && K.kindRules("Culture chat").asks.includes("Culture chat"), bare.join(", ") || `${asks.size} kinds`);
+
+      const v = { role: "Nurse Manager", industry: "Healthcare", category: "Leadership", difficulty: "Hard", question_count: 7, topics: "Coaching, Rotas", resume: "R", job_description: "J", career_profile: "", company: "" };
+      const picks = ["Nurse Manager", "Healthcare", K.kindRules("Leadership").asks, K.levelRules("Hard"), "Coaching"];
+      // The admin's prompt is a bare word: the choices must arrive without its help.
+      const sent = {
+        plan: P.planSystem("Plan.", v, 7, ["Coaching", "Rotas"]),
+        check: P.reviewSystem(v, 7, ["Coaching", "Rotas"]),
+        turn: P.turnSystem("Ask.", v, [{ no: 1, question: "Q one" }]),
+      };
+      const missing = Object.entries(sent).flatMap(([k, t]) => picks.filter((x) => !t.includes(x)).map((x) => `${k}: ${x.slice(0, 20)}`));
+      const report = P.evaluationSystem("Score.", v);
+      check("W2", "role, industry, kind, difficulty and topics reach the plan, its check, every turn and the report, whatever the admin prompt says", missing.length === 0 && ["Nurse Manager", "Healthcare", "Hard", "Coaching", K.kindRules("Leadership").knowledge].every((x) => report.includes(x)), missing.join("; "));
+
+      const off: string[] = [];
+      for (const [count, topics] of [[7, ["A"]], [7, ["A", "B"]], [7, ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]], [30, ["A", "B", "C"]], [3, ["A", "B", "C", "D"]]] as [number, string[]][]) {
+        const slots = K.topicSlots(count, topics);
+        const used = topics.map((t) => slots.filter((x) => x.includes(t)).length);
+        const even = topics.length > count - 1 || Math.max(...used) - Math.min(...used) <= 1;
+        if (slots.length !== count || slots[0].length || slots.slice(1).some((x) => !x.length) || used.some((n) => !n) || !even) off.push(`${count}/${topics.length}`);
+      }
+      const all = K.topicSlots(7, []);
+      check("W3", "with topics chosen, every question after the opening is about one, shared evenly; with none, no question is tied to a topic", off.length === 0 && all.length === 7 && all.every((x) => !x.length), off.join(", "));
+
+      const plan = P.toPlan([1, 2, 3].map((n) => ({ question: `Question ${n}?`, tip: "T" })), 3, ["Coaching", "Rotas"]);
+      const better = (no: number) => ({ no, with: { question: `Better ${no}?`, tip: "T" } });
+      const after = P.applyReview(plan, P.reviewSchema.parse({ replace: [better(1), better(3), better(9)] }));
+      check("W4", "the check replaces only the questions that don't fit, keeps their topic and never the opening", after.map((x) => x.question).join() === "Question 1?,Question 2?,Better 3?" && after[2].topics?.join() === "Rotas" && after.length === 3);
+
+      const chosen = await insertInterview(u.id, MARK, "ready", { topics: ["Coaching", "Rotas"], category: "Leadership", difficulty: "Hard" });
+      const from = aiCalls.length;
+      const q3 = { question: "Off topic?", tip: "T" };
+      aiReplies.push(
+        JSON.stringify({ opening: "Hi Asha, how are you?", questions: [{ question: "About you?", tip: "T" }, { question: "Coaching someone?", tip: "T" }, q3] }),
+        JSON.stringify({ replace: [{ no: 3, why: "Off topic", with: { question: "A fair rota?", tip: "T" } }] }),
       );
+      await startInterview(u.id, chosen);
+      const [row] = await q<{ question_plan: { question: string; topics?: string[] }[] }>("select question_plan from ai_interviews where id = $1", [chosen]);
+      const shown = (await getSession(u.id, chosen)) as { topics: { name: string; question?: number }[] };
+      check(
+        "W5",
+        "a real start plans, checks the plan and saves the corrected one, with each topic's question for the screen",
+        aiCalls.length - from === 2 && row.question_plan[2].question === "A fair rota?" && shown.topics.map((t) => `${t.name}:${t.question}`).join() === "Coaching:2,Rotas:3",
+        shown.topics.map((t) => `${t.name}:${t.question}`).join(),
+      );
+
+      const block = materialBlock({ ...v, topics: "" });
+      const none = planFormat(v, 15, []);
+      check("W6", "no topics → free choice, but only from the job description and the resume", /TOPICS: all/.test(none) && none.includes("always from the job description and the resume") && block.includes(NO_TOPICS));
     }
 
     /* ---- L: practice on the lead side (docs/lead-interview-link/roadmap.md) ---- */

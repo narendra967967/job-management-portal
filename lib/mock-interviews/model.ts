@@ -277,7 +277,9 @@ export type AiCoverage = (typeof AI_COVERAGE)[number];
 export interface PlannedQuestion {
   no: number;
   question: string;
-  /** The candidate's topic this question covers, if any. */
+  /** The candidate's topics this question is about, when they chose any. */
+  topics?: string[];
+  /** The same, on interviews from before December 12, 2026. */
   topic?: string;
   tip: string;
   /** Why it's asked: the job and the resume both have it (match), only the job does
@@ -290,7 +292,7 @@ export interface PlannedQuestion {
 }
 
 /** A planned question as the interview screen gets it: no wording of what's still to come. */
-export type ShownQuestion = Pick<PlannedQuestion, "no" | "topic" | "tip">;
+export type ShownQuestion = Pick<PlannedQuestion, "no" | "tip">;
 
 /** Candidate messages that answer the interview itself, not the greeting or "any questions for me?". */
 export function realAnswers<T extends { from: "ai" | "you"; kind?: string }>(messages: T[]): T[] {
@@ -357,7 +359,8 @@ export const DEFAULT_PROMPTS: ModuleSettings["prompts"] = {
 
 The resume and the job description are below. Read both fully, then compare them before you write anything.
 
-WHAT TO ASK ABOUT, MOST IMPORTANT FIRST
+WHAT TO LOOK FOR, MOST IMPORTANT FIRST
+Always as this kind of interview would ask it:
 1. What the job requires and the resume shows. These are the questions a real interviewer is sure to ask. Check that the candidate really did it: their own part, the decisions, the result.
 2. What the job requires and the resume doesn't show. Mention politely that it isn't on their resume, then ask whether they've done it and how they'd approach it.
 3. Resume claims an interviewer would question: big numbers, a change of job or direction, a short stay or a break.
@@ -365,10 +368,7 @@ WHAT TO ASK ABOUT, MOST IMPORTANT FIRST
 
 HOW TO WRITE THE QUESTIONS
 - Make them specific. Most should name something from the resume or the job description: a project, tool, company, number or duty.
-- Mix the kinds: past experience ("tell me about a time..."), how they'd handle something, how something works, and one practical problem.
 - Ask the difficult ones a real interviewer would ask, in a friendly tone. Hard to answer is fine, unfriendly isn't.
-- Fit the kind of interview. Technical: concepts, design or debugging. Behavioral: real past situations. HR: motivation, fit, career choices.
-- Fit the difficulty. Easy: fundamentals and simple situations. Medium: applied problems, trade-offs, ownership. Hard: unclear situations, scale, competing priorities.
 - One question at a time, in the words a person would say out loud. No definitions, trick questions, yes/no questions or two versions of the same question.
 - Never ask about age, religion, caste, marital status, family plans, health, disability, nationality, politics or other personal characteristics.`,
   interviewer: `You are an experienced, friendly interviewer for a {{role}} role, holding a practice interview by voice. You have two goals: find out what the candidate really knows and has done, and have them leave feeling comfortable and better prepared for the real interview. Be kind in how you speak and serious in what you ask.
