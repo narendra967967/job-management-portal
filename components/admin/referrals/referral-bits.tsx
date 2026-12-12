@@ -25,6 +25,8 @@ import {
   REFERRAL_LIMITS,
   TARGETS,
   TARGET_LABELS,
+  PARTNER_TYPES,
+  PARTNER_TYPE_LABELS,
   partnerErrors,
   termsLabel,
   type CommissionStatus,
@@ -44,7 +46,7 @@ export const COMMISSION_BADGE: Record<CommissionStatus, "warning" | "neutral" | 
 
 /* ---------------- partner modal ---------------- */
 
-export type PartnerDraft = Pick<Partner, "name" | "email" | "phone" | "links" | "note" | "holdDays"> & { id: string | null };
+export type PartnerDraft = Pick<Partner, "type" | "typeOther" | "name" | "email" | "phone" | "links" | "note" | "holdDays"> & { id: string | null };
 
 export function PartnerModal({
   open,
@@ -84,6 +86,8 @@ function PartnerBody({
   onSave: (d: PartnerDraft) => Promise<string | null>;
 }) {
   const [name, setName] = useState(partner?.name ?? "");
+  const [type, setType] = useState<Partner["type"]>(partner?.type ?? "");
+  const [typeOther, setTypeOther] = useState(partner?.typeOther ?? "");
   const [email, setEmail] = useState(partner?.email ?? "");
   const [phone, setPhone] = useState(partner?.phone ?? "");
   const [links, setLinks] = useState((partner?.links ?? []).join("\n"));
@@ -96,6 +100,8 @@ function PartnerBody({
   const draft: PartnerDraft = {
     id: partner?.id ?? null,
     name: name.trim(),
+    type,
+    typeOther: type === "other" ? typeOther.trim() : "",
     email: email.trim().toLowerCase(),
     phone: phone.trim(),
     links: links.split(/\s+/).map((l) => l.trim()).filter(Boolean),
@@ -110,7 +116,7 @@ function PartnerBody({
   const save = async () => {
     setTried(true);
     setServerError("");
-    const first = (["name", "email", "phone", "links", "note", "holdDays"] as PartnerField[]).find((f) => errors[f]);
+    const first = (["name", "email", "type", "typeOther", "phone", "holdDays", "links", "note"] as PartnerField[]).find((f) => errors[f]);
     if (first) {
       document.getElementById(`cf-${first}`)?.focus();
       return;
@@ -133,6 +139,23 @@ function PartnerBody({
         <FieldBox field="email" label="Email" hint="Their sign-in, and where statements go." error={err("email")} onTouch={touch}>
           <Input {...ip("email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </FieldBox>
+        <FieldBox field="type" label="What they do" error={err("type")} onTouch={touch} className={type === "other" ? undefined : "sm:col-span-2"}>
+          <select {...ip("type")} value={type} onChange={(e) => setType(e.target.value as Partner["type"])} className={cn(tableSelectCls, "h-9 w-full aria-invalid:border-destructive")}>
+            <option value="" disabled>
+              Pick one
+            </option>
+            {PARTNER_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {PARTNER_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </FieldBox>
+        {type === "other" && (
+          <FieldBox field="typeOther" label="Please specify" hint="Shown on their profile." error={err("typeOther")} onTouch={touch}>
+            <Input {...ip("typeOther")} value={typeOther} onChange={(e) => setTypeOther(e.target.value)} maxLength={REFERRAL_LIMITS.typeOtherMax} placeholder="e.g. Podcast host" />
+          </FieldBox>
+        )}
         <FieldBox field="phone" label="Mobile (optional)" error={err("phone")} onTouch={touch}>
           <Input {...ip("phone")} inputMode="numeric" value={phone} onChange={(e) => setPhone(digits(e.target.value).slice(0, 10))} placeholder="10 digits" />
         </FieldBox>

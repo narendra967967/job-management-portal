@@ -20,7 +20,8 @@ import { formatPaise } from "@/lib/billing-model";
 import { absoluteUrl } from "@/lib/site-url";
 import { normalizeCode } from "@/lib/coupons/model";
 import { getReferralConfig, newLinkToken } from "@/lib/referrals/data";
-import { PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
+import { removePartnerPhoto, savePartnerPhoto } from "@/lib/referrals/photo";
+import { PARTNER_TYPES, PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
 
 type Result = { ok: true } | { ok: false; error: string };
 const PATH = "/jmp-admin/referrals";
@@ -31,6 +32,8 @@ const refresh = () => revalidatePath(PATH, "layout");
 const partnerSchema = z.object({
   id: z.string().min(1).max(64).nullable(),
   name: z.string().trim().max(REFERRAL_LIMITS.nameMax),
+  type: z.enum(PARTNER_TYPES, { error: "Pick what they do." }),
+  typeOther: z.string().trim().max(REFERRAL_LIMITS.typeOtherMax),
   email: z.string().trim().toLowerCase().max(254),
   phone: z.string().trim().max(20),
   links: z.array(z.string().trim().max(300)).max(REFERRAL_LIMITS.linksMax + 1),
@@ -42,7 +45,7 @@ export async function savePartnerAction(raw: unknown): Promise<Result> {
   const adminId = await requireAdmin();
   const p = partnerSchema.safeParse(raw);
   if (!p.success) return { ok: false, error: "Some details didn't come through. Reload the page and try again." };
-  const v = { ...p.data, phone: p.data.phone.replace(/\D/g, "").slice(-10) };
+  const v = { ...p.data, phone: p.data.phone.replace(/\D/g, "").slice(-10), typeOther: p.data.type === "other" ? p.data.typeOther : "" };
   const others = await db
     .select({ email: referralPartners.email })
     .from(referralPartners)
@@ -53,17 +56,36 @@ export async function savePartnerAction(raw: unknown): Promise<Result> {
     if (v.id) {
       const r = await db
         .update(referralPartners)
-        .set({ name: v.name, email: v.email, phone: v.phone, links: v.links, note: v.note, holdDays: v.holdDays, updatedBy: adminId })
+        .set({ name: v.name, partnerType: v.type, partnerTypeOther: v.typeOther, email: v.email, phone: v.phone, links: v.links, note: v.note, holdDays: v.holdDays, updatedBy: adminId })
         .where(eq(referralPartners.id, v.id))
         .returning({ id: referralPartners.id });
       if (!r.length) return { ok: false, error: "That partner no longer exists. Reload the page." };
     } else {
-      await db.insert(referralPartners).values({ id: randomUUID(), name: v.name, email: v.email, phone: v.phone, links: v.links, note: v.note, holdDays: v.holdDays, createdBy: adminId, updatedBy: adminId });
+      await db.insert(referralPartners).values({ id: randomUUID(), name: v.name, partnerType: v.type, partnerTypeOther: v.typeOther, email: v.email, phone: v.phone, links: v.links, note: v.note, holdDays: v.holdDays, createdBy: adminId, updatedBy: adminId });
     }
   } catch (err) {
     if (String(err).includes("referral_partners_email_uq")) return { ok: false, error: "Another partner already uses this email." };
     throw err;
   }
+  refresh();
+  return { ok: true };
+}
+
+/** Set or replace a partner's photo (form fields: id, photo). */
+export async function savePartnerPhotoAction(form: FormData): Promise<Result> {
+  await requireAdmin();
+  const id = z.string().min(1).max(64).safeParse(form.get("id"));
+  if (!id.success) return { ok: false, error: "That partner no longer exists." };
+  const r = await savePartnerPhoto(id.data, form.get("photo"));
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function removePartnerPhotoAction(rawId: unknown): Promise<Result> {
+  await requireAdmin();
+  const id = z.string().min(1).max(64).safeParse(rawId);
+  if (!id.success) return { ok: false, error: "That partner no longer exists." };
+  await removePartnerPhoto(id.data);
   refresh();
   return { ok: true };
 }

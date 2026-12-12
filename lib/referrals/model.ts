@@ -19,6 +19,7 @@ export const PAYOUT_METHOD_LABELS: Record<PayoutMethod, string> = { bank: "Bank 
 export const REFERRAL_LIMITS = {
   nameMax: 80,
   noteMax: 300,
+  typeOtherMax: 40,
   linksMax: 5,
   holdMin: 0,
   holdMax: 90,
@@ -29,9 +30,33 @@ export const REFERRAL_LIMITS = {
   linkDaysMax: 730,
 } as const;
 
+/** What a partner does, shown on their profile. "other" asks for their own words. */
+export const PARTNER_TYPES = ["influencer", "teacher", "coach", "college", "recruiter", "community", "writer", "student", "agency", "other"] as const;
+export type PartnerType = (typeof PARTNER_TYPES)[number];
+export const PARTNER_TYPE_LABELS: Record<PartnerType, string> = {
+  influencer: "Influencer or creator",
+  teacher: "Teacher or trainer",
+  coach: "Career coach",
+  college: "College or placement cell",
+  recruiter: "Recruiter or HR",
+  community: "Community or group admin",
+  writer: "Blogger or writer",
+  student: "Student ambassador",
+  agency: "Agency or company",
+  other: "Other",
+};
+
+/** "Career coach", or what admin typed for Other; "" when it isn't set. */
+export const partnerTypeLabel = (p: Pick<Partner, "type" | "typeOther">) => (p.type === "" ? "" : p.type === "other" ? p.typeOther : PARTNER_TYPE_LABELS[p.type]);
+
 export interface Partner {
   id: string;
   name: string;
+  /** "" = added before types existed; the form asks for it on the next edit. */
+  type: PartnerType | "";
+  typeOther: string;
+  /** The photo's address, or null. */
+  photo: string | null;
   email: string;
   phone: string;
   /** Where they promote (Instagram, YouTube, a blog…). */
@@ -192,12 +217,15 @@ export const defaultTerms = (): Record<Target, TargetTerms> => ({
   ai_interviews: { on: true, discountKind: "percent", discountValue: 10, capPaise: null, commissionPercent: 10 },
 });
 
-export type PartnerField = "name" | "email" | "phone" | "links" | "note" | "holdDays";
+export type PartnerField = "type" | "typeOther" | "name" | "email" | "phone" | "links" | "note" | "holdDays";
 
-export function partnerErrors(p: Pick<Partner, "name" | "email" | "phone" | "links" | "note" | "holdDays">, opts: { existingEmails?: string[] } = {}): Partial<Record<PartnerField, string>> {
+export function partnerErrors(p: Pick<Partner, "type" | "typeOther" | "name" | "email" | "phone" | "links" | "note" | "holdDays">, opts: { existingEmails?: string[] } = {}): Partial<Record<PartnerField, string>> {
   const e: Partial<Record<PartnerField, string>> = {};
   if (p.name.trim().length < 2) e.name = "Enter their name.";
   else if (p.name.length > REFERRAL_LIMITS.nameMax) e.name = `Keep it under ${REFERRAL_LIMITS.nameMax} characters.`;
+  if (!p.type) e.type = "Pick what they do.";
+  if (p.type === "other" && p.typeOther.trim().length < 2) e.typeOther = "Say what they do.";
+  else if (p.typeOther.length > REFERRAL_LIMITS.typeOtherMax) e.typeOther = `Keep it under ${REFERRAL_LIMITS.typeOtherMax} characters.`;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email.trim())) e.email = "Enter a valid email. It's their sign-in and where statements go.";
   else if (opts.existingEmails?.some((x) => x.toLowerCase() === p.email.trim().toLowerCase())) e.email = "Another partner already uses this email.";
   if (p.phone && !/^\d{10}$/.test(p.phone.replace(/\D/g, "").slice(-10)) ) e.phone = "Enter a 10-digit mobile number, or leave it empty.";

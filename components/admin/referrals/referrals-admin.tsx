@@ -2,7 +2,6 @@
 
 // Admin → Engagement → Referrals (docs/referrals/spec.md F27–F31): Partners,
 // Codes, Payouts and Analytics, each its own page under the Referrals menu.
-// Build step 1: sample data, changes kept in the browser.
 
 import { codesOffBanner, type AdminCodeLimits } from "@/lib/coupons/model";
 import { useMemo, useState } from "react";
@@ -16,9 +15,10 @@ import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { BulkBar, DateRangeFields, RowActions, RowCheckbox, SelectAllCheckbox, StatBox, TableBox, TablePagination, dateRangeError, lastDays, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
 import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, count, money, type Series } from "@/components/admin/ui/chart-blocks";
 import { AdminSalesTable, CODE_STATE_LABELS, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog, codeState, type CodeState } from "@/components/admin/referrals/referral-bits";
+import { PartnerAvatar } from "@/components/referrals/partner-photo";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
-import { earns, COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type PayoutMethod, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
+import { earns, partnerTypeLabel, PARTNER_TYPES, PARTNER_TYPE_LABELS, type PartnerType, COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, PAYOUT_METHOD_LABELS, TARGETS, TARGET_LABELS, type CommissionStatus, type Partner, type PartnerStatus, type PayoutMethod, type ReferralCode, type Sale, type Target } from "@/lib/referrals/model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 import { csvRupees, downloadCsv } from "@/lib/csv";
@@ -178,27 +178,29 @@ function PartnersTab({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | PartnerStatus>("all");
   const [owed, setOwed] = useState<"all" | "available" | "pending">("all");
+  const [type, setType] = useState<"all" | PartnerType>("all");
   const filtered = partners.filter((p) => {
     const b = balanceOf(p.id);
     return (
       (status === "all" || p.status === status) &&
+      (type === "all" || p.type === type) &&
       (owed === "all" || (owed === "available" ? b.availablePaise > 0 : b.pendingPaise > 0)) &&
-      (!query.trim() || [p.name, p.email, p.note].some((v) => v.toLowerCase().includes(query.trim().toLowerCase())))
+      (!query.trim() || [p.name, p.email, p.note, partnerTypeLabel(p)].some((v) => v.toLowerCase().includes(query.trim().toLowerCase())))
     );
   });
-  const paging = usePagination(filtered, `${query}|${status}|${owed}`);
+  const paging = usePagination(filtered, `${query}|${status}|${owed}|${type}`);
   const selection = useRowSelection(filtered.map((p) => p.id));
   const n = (s: PartnerStatus) => String(partners.filter((p) => p.status === s).length);
   void appUrl;
   const exportSelected = () =>
     downloadCsv(
       "referral-partners.csv",
-      ["Name", "Email", "Mobile", "Status", "Hold days", "Codes", "Sales", "Brought in (INR)", "Earned (INR)", "Pending (INR)", "Available (INR)", "Paid (INR)"],
+      ["Name", "What they do", "Email", "Mobile", "Status", "Hold days", "Codes", "Sales", "Brought in (INR)", "Earned (INR)", "Pending (INR)", "Available (INR)", "Paid (INR)"],
       filtered
         .filter((p) => selection.isSelected(p.id))
         .map((p) => {
           const b = balanceOf(p.id);
-          return [p.name, p.email, p.phone, PARTNER_STATUS_LABELS[p.status], p.holdDays, codes.filter((c) => c.partnerId === p.id).length, b.sales, csvRupees(b.revenuePaise), csvRupees(b.earnedPaise), csvRupees(b.pendingPaise), csvRupees(b.availablePaise), csvRupees(b.paidPaise)];
+          return [p.name, partnerTypeLabel(p), p.email, p.phone, PARTNER_STATUS_LABELS[p.status], p.holdDays, codes.filter((c) => c.partnerId === p.id).length, b.sales, csvRupees(b.revenuePaise), csvRupees(b.earnedPaise), csvRupees(b.pendingPaise), csvRupees(b.availablePaise), csvRupees(b.paidPaise)];
         }),
     );
   return (
@@ -208,6 +210,14 @@ function PartnersTab({
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email or note" aria-label="Search partners" className="h-9 pl-8" />
         </div>
+        <select aria-label="What they do" className={tableSelectCls} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          <option value="all">Any kind of partner</option>
+          {PARTNER_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {PARTNER_TYPE_LABELS[t]}
+            </option>
+          ))}
+        </select>
         <select aria-label="Money owed" className={tableSelectCls} value={owed} onChange={(e) => setOwed(e.target.value as typeof owed)}>
           <option value="all">Any balance</option>
           <option value="available">Has money available</option>
@@ -262,10 +272,16 @@ function PartnersTab({
                   <RowCheckbox selection={selection} id={p.id} label={p.name} />
                 </td>
                 <td className="max-w-[16rem] px-4 py-2.5">
-                  <Link href={`/jmp-admin/referrals/partners/${p.id}`} className="font-medium hover:underline">
-                    {p.name}
-                  </Link>
-                  <span className="block truncate text-xs text-muted-foreground">{p.email}</span>
+                  <div className="flex items-center gap-2.5">
+                    <PartnerAvatar name={p.name} photo={p.photo} />
+                    <div className="min-w-0">
+                      <Link href={`/jmp-admin/referrals/partners/${p.id}`} className="font-medium hover:underline">
+                        {p.name}
+                      </Link>
+                      <span className="block truncate text-xs text-muted-foreground">{p.email}</span>
+                      {p.type && <span className="block truncate text-xs text-muted-foreground">{partnerTypeLabel(p)}</span>}
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{codes.filter((c) => c.partnerId === p.id).length}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{b.sales}</td>

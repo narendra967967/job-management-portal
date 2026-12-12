@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PartnerDetail } from "@/components/admin/referrals/partner-detail";
 import { loadReferralAdmin } from "@/lib/referrals/admin-page";
 
-// Engagement → Referrals → Partners → one partner (docs/referrals/spec.md F28). Build step 1: sample data.
+// Engagement → Referrals → Partners → one partner (docs/referrals/spec.md F28).
 export const dynamic = "force-dynamic";
 
 export default async function AdminPartnerPage({ params }: { params: Promise<{ id: string }> }) {

@@ -53,6 +53,10 @@ export function toPartner(r: PartnerRow): Partner {
   return {
     id: r.id,
     name: r.name,
+    type: r.partnerType as Partner["type"],
+    typeOther: r.partnerTypeOther,
+    // Only our own photo address, never one from elsewhere.
+    photo: r.image?.startsWith("/api/partner-photo/") ? r.image : null,
     email: r.email,
     phone: r.phone,
     links: r.links,

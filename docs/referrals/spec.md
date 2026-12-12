@@ -20,7 +20,7 @@ code with an owner and a commission, so this spec only describes what's differen
 | # | Decision |
 |---|---|
 | F1 | *owner* Admin creates every referral partner ("partner" in the app, "influencer" in the URL). Nobody signs up on their own. |
-| F2 | A partner profile: name, email (for sign-in and statements), phone, where they promote (links such as Instagram or YouTube), a note, status (active / paused / ended), and **their own hold period** (F13). No bank details are stored (F20). |
+| F2 | A partner profile: name, *owner* what they do (influencer, teacher, career coach and so on, or Other with their own words), *owner* an optional photo (admin now, the partner later), email (for sign-in and statements), phone, where they promote (links such as Instagram or YouTube), a note, status (active / paused / ended), and **their own hold period** (F13). No bank details are stored (F20). |
 | F3 | *owner* A partner can have several codes. Each code belongs to exactly one partner. |
 | F4 | *owner* One code covers all three things people pay for: **plans**, **AI interview packages** and **single AI mock interviews**. Each of the three has **its own discount and its own commission**, and any of the three can be switched off on a code. |
 | F5 | Discount per target: percentage (1–99, optional cap) or fixed amount, the same rules as coupons. A free-interview kind isn't offered for referral codes (nothing is paid, so there's no commission). *owner* Commission is a **percentage only** (no fixed ₹ per sale). |
@@ -66,7 +66,7 @@ code with an owner and a commission, so this spec only describes what's differen
 | # | Decision |
 |---|---|
 | F27 | **Sales → Referrals**, tabs: **Partners** (table: name, codes, sales, revenue, earned, pending, available, paid, status), **Codes** (every referral code, like the coupons Codes tab), **Payouts** (every payout, with "Record payout"), **Analytics** (like Coupons Analytics, plus commission). |
-| F28 | A partner's page: profile, their codes, sales, wallet ledger, payouts, the private link (copy, reissue, turn off) and "Send sign-in invite". |
+| F28 | *owner* A partner's page laid out as a profile: photo, name, what they do, contacts and links on top; then the money available with how it splits, and dashboard access; then tabs for sales, codes and payouts. Also the private link (copy, reissue, turn off) and "Send sign-in invite". |
 | F29 | The referral code modal: the coupon modal with three target sections (plans / packages / single interviews), each with its discount and commission, plus the partner it belongs to. Live summary as for coupons. |
 | F30 | *owner* **Settings → Referrals** (the influencer master settings): the default hold period for new partners (7 days) and the private link's lifetime (days). Each partner's own hold is on their profile (F13). |
 | F31 | The usual table rules: filters, 7 days by default, multi-select, export, pagination (data table rule). |

@@ -13,7 +13,9 @@ import {
   recordPayoutAction,
   reissueLinkAction,
   reverseCommissionAction,
+  removePartnerPhotoAction,
   savePartnerAction,
+  savePartnerPhotoAction,
   saveReferralCodeAction,
   sendPartnerInviteAction,
   setPartnersStatusAction,
@@ -56,6 +58,15 @@ export function useReferralStore(data: ReferralData, couponCodes: string[]) {
 
     async savePartner(d: PartnerDraft) {
       return done(await savePartnerAction(d), d.id ? "Partner saved" : "Partner added", d.name);
+    },
+    async savePhoto(p: Partner, file: File) {
+      const form = new FormData();
+      form.set("id", p.id);
+      form.set("photo", file);
+      done(await savePartnerPhotoAction(form), "Photo saved", p.name);
+    },
+    async removePhoto(p: Partner) {
+      done(await removePartnerPhotoAction(p.id), "Photo removed", p.name);
     },
     async setPartnerStatus(id: string, status: Partner["status"]) {
       done(await setPartnersStatusAction([id], status), status === "active" ? "Partner resumed" : status === "paused" ? "Partner paused" : "Partner ended");

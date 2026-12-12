@@ -2623,12 +2623,17 @@ export const referralPartners = pgTable(
     name: text("name").notNull(),
     email: text("email").notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
+    // The photo's address (/api/partner-photo/…), or null; the bytes are in referral_partner_photos.
     image: text("image"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
+    // What they do (PARTNER_TYPES in lib/referrals/model.ts); "" = added before types existed.
+    partnerType: text("partner_type").notNull().default(""),
+    // Only with partner_type "other": what admin typed.
+    partnerTypeOther: text("partner_type_other").notNull().default(""),
     phone: text("phone").notNull().default(""),
     // Where they promote (https:// links).
     links: text("links").array().notNull().default(sql`'{}'::text[]`),
@@ -2657,8 +2662,22 @@ export const referralPartners = pgTable(
       "referral_partners_fields_ck",
       sql`${t.status} in ('active', 'paused', 'ended') and ${t.holdDays} between 0 and 90 and length(${t.name}) between 2 and 80 and length(${t.note}) <= 300 and coalesce(array_length(${t.links}, 1), 0) <= 5`,
     ),
+    check(
+      "referral_partners_type_ck",
+      sql`${t.partnerType} in ('', 'influencer', 'teacher', 'coach', 'college', 'recruiter', 'community', 'writer', 'student', 'agency', 'other') and length(${t.partnerTypeOther}) <= 40 and ((${t.partnerType} = 'other') = (${t.partnerTypeOther} <> ''))`,
+    ),
   ],
 );
+
+/** A partner's optional profile photo: small (cropped in the browser), kept apart so partner lists never load it. */
+export const referralPartnerPhotos = pgTable("referral_partner_photos", {
+  partnerId: text("partner_id")
+    .primaryKey()
+    .references(() => referralPartners.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // The partners' Better Auth session / account / verification tables (same
 // shape as the main ones in auth-schema.ts, but for referral_partners).

@@ -26,6 +26,9 @@ export const authPartner = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   basePath: "/api/partner-auth",
+  // Better Auth's own "edit my account" would take any name or image address
+  // unchecked. Admin sets these; a photo only goes through lib/referrals/photo.ts.
+  disabledPaths: ["/update-user"],
   advanced: {
     cookiePrefix: "jmp-partner",
     // Rate-limit by Nginx's X-Real-IP only (see lib/auth.ts).
