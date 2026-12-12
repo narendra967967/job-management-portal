@@ -1,7 +1,7 @@
 ---
 title: Coupons & discounts (discount codes)
 category: Plans and billing
-summary: Admins make discount codes in Sales → Coupons & discounts. A code takes a percentage or a fixed amount off a plan, an AI mock interview or an AI interview package, or gives one free AI interview. People type it in "Have a code?" at checkout; the server checks it and charges the lower price, with GST worked out on what's left.
+summary: Admins make discount codes in Sales → Coupons & discounts: a percentage or fixed amount off plans, AI interviews and packages, or one free AI interview. People type them in "Have a code?" at checkout, and the server works out the price.
 keywords: coupon, promo code, voucher, discount code, referral, free interview code, offer, LAUNCH20, code not working, invalid code, turned off in settings, coupon settings, code link
 status: published
 ---

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Copy, Download, Eye, Link2, Mail, Search } from "lucide-react";
 import { removeMyPhotoAction, saveMyPhotoAction } from "@/actions/partner-profile";
 import { PROFILE_AVATAR, PartnerAvatar } from "@/components/referrals/partner-photo";
+import { PartnerHelp } from "@/components/influencer/partner-help";
 import { PhotoButton } from "@/components/referrals/photo-button";
 import { EarningsSplit, PromoLinks, RecordTabs } from "@/components/referrals/profile-bits";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ const TABS = [
   { id: "sales", label: "Sales" },
   { id: "codes", label: "Codes" },
   { id: "payouts", label: "Payouts" },
+  { id: "help", label: "Help" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 const TARGET_COLOR: Record<Target, string> = { plans: BLUE, packages: ORANGE, ai_interviews: AQUA };
@@ -86,7 +88,7 @@ export function PartnerDashboard({
   payouts: Payout[];
   appUrl: string;
   /** Settings → Referrals: codes paused for everyone, and the smallest payout. */
-  program: { on: boolean; minPayoutPaise: number };
+  program: { on: boolean; minPayoutPaise: number; linkDays: number | null; supportEmail: string | null };
   /** Signed in: they can change their photo. On the private link nobody can, since it may be forwarded. */
   canEdit: boolean;
 }) {
@@ -261,9 +263,11 @@ export function PartnerDashboard({
                 <li key={c.id} className="space-y-2 border-t pt-4 first:border-0 first:pt-0">
                   <p className="font-mono text-xl font-semibold tracking-wide break-all">{c.code}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" className="h-11 sm:h-9" onClick={() => copyLink(c)}>
-                      <Link2 className="size-4" /> Copy link
-                    </Button>
+                    {program.linkDays !== null && (
+                      <Button variant="outline" className="h-11 sm:h-9" onClick={() => copyLink(c)}>
+                        <Link2 className="size-4" /> Copy link
+                      </Button>
+                    )}
                     <Button variant="outline" className="h-11 sm:h-9" onClick={() => copyCode(c)}>
                       <Copy className="size-4" /> Copy code
                     </Button>
@@ -302,7 +306,7 @@ export function PartnerDashboard({
                           {c.paused && " · paused"}
                         </p>
                       </div>
-                      {!ended && !stopped && (
+                      {!ended && !stopped && program.linkDays !== null && (
                         <button type="button" onClick={() => copyLink(c)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted sm:min-h-9">
                           <Copy className="size-4" aria-hidden /> Copy link
                         </button>
@@ -433,6 +437,7 @@ export function PartnerDashboard({
               />
             </div>
           )}
+          {tab === "help" && <PartnerHelp holdDays={partner.holdDays} minPayoutPaise={program.minPayoutPaise} linkDays={program.linkDays} supportEmail={program.supportEmail} />}
           {tab === "payouts" && (
             <div className="space-y-3">
             <BulkBar selection={paySel}>

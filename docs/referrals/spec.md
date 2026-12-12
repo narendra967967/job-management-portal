@@ -1,6 +1,6 @@
 # Referrals (influencer codes): spec
 
-Status: **final, December 10, 2026; nothing built yet.** Decisions marked *owner* are the owner's
+Status: **built, December 12, 2026.** All four steps done (see section 4). Decisions marked *owner* are the owner's
 (December 10, 2026); the rest are recommendations. Section 6 has the owner's answers. The rules in `CLAUDE.md` win over this.
 
 Influencers and other people who promote Jobtiva get their own codes. A buyer who uses one gets a
@@ -124,7 +124,9 @@ Mobile-first throughout (375 px and 768 px, no sideways scrolling, 44 px touch t
 4. **Checks:** a check script (commission maths, GST excluded, test mode, self-use, holds, reversal,
    payouts never above available, the link's token, expiry and reissue, partner sees only their own
    data and no contact details, admin-only actions), the knowledge base article and a guide for
-   partners.
+   partners. **Done December 12, 2026:** scripts/security/referrals-checks.mts (in the release
+   check), docs/knowledge-base/plans/referrals.md, and the guide as a Help tab on the partner
+   dashboard, because How-to guides are behind the job-seeker sign-in.
 
 Each step ends with an owner checkpoint.
 

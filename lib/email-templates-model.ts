@@ -611,14 +611,14 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     name: "Partner: set your password",
     trigger: "An admin sends a referral partner their sign-in email",
     recipient: "user",
-    placeholders: [APP, NAME, EMAIL],
+    placeholders: [APP, NAME, EMAIL, { key: "valid_for", label: "How long the link works (Settings → Referrals)", sample: "24 hours" }],
     defaults: {
       subject: "Your {{app_name}} partner dashboard: set your password",
       heading: "Set up your partner sign-in",
       bodyHtml: p(
         "Hi {{user_name}}, here's your sign-in for the {{app_name}} partner dashboard, where you can see your codes, every sale made with them, your commission and your payouts.",
         "Your login ID is {{user_email}}. Set a password below, then sign in at any time.",
-        "This link works for 24 hours. If it runs out, ask us for a new one.",
+        "This link works for {{valid_for}}. If it runs out, ask us for a new one.",
       ),
       buttonLabel: "Set your password",
       footerNote: "Weren't expecting this? Don't use the link, and let us know.",

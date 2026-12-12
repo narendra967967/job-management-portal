@@ -59,7 +59,7 @@ export const authPartner = betterAuth({
         .where(eq(partnerVerification.identifier, `reset-password:${token}`));
       await sendTemplateEmail("partner_invite", {
         to: who.email,
-        values: { user_name: greetingName(who.name), user_email: who.email },
+        values: { user_name: greetingName(who.name), user_email: who.email, valid_for: `${inviteHours} ${inviteHours === 1 ? "hour" : "hours"}` },
         buttonUrl: url,
       });
       if (process.env.NODE_ENV !== "production" && /\.(test|localhost|example|invalid)$/i.test(who.email)) {

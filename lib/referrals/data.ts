@@ -24,7 +24,8 @@ import {
   type Target,
 } from "@/lib/referrals/model";
 import type { AdminCodeLimits, BillingPeriod, PlanPaymentType } from "@/lib/coupons/model";
-import { getCodeLimits } from "@/lib/coupons/config";
+import { getCodeLimits, getCouponConfig } from "@/lib/coupons/config";
+import { getSupportEmail } from "@/lib/branding";
 
 type PartnerRow = typeof referralPartners.$inferSelect;
 type CodeRow = typeof coupons.$inferSelect;
@@ -188,7 +189,7 @@ export async function partnerView(partnerId: string, opts: { signedIn: boolean }
     db.select().from(coupons).where(and(eq(coupons.kind, "referral"), eq(coupons.partnerId, partnerId))).orderBy(desc(coupons.createdAt)),
     salesFor([partnerId]),
   ]);
-  const cfg = await getReferralConfig();
+  const [cfg, couponCfg, supportEmail] = await Promise.all([getReferralConfig(), getCouponConfig(), getSupportEmail()]);
   return {
     // Only what their screen shows: everything here reaches the partner's browser,
     // so the admin-only notes (partner, code, payout) must never be in it.
@@ -207,7 +208,8 @@ export async function partnerView(partnerId: string, opts: { signedIn: boolean }
     sales: forPartner(sales),
     payouts: payouts.map((x) => ({ ...x, note: "" })),
     // What the partner should know about Settings: codes paused for everyone, and the smallest payout.
-    program: { on: cfg.programEnabled, minPayoutPaise: cfg.minPayoutPaise },
+    // linkDays: how long a ?code= link is remembered; null when links are off, so there's no link to copy.
+    program: { on: cfg.programEnabled, minPayoutPaise: cfg.minPayoutPaise, linkDays: couponCfg.linksEnabled ? couponCfg.linkDays : null, supportEmail: supportEmail || null },
   };
 }
 

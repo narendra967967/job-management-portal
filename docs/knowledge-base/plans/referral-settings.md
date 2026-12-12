@@ -1,7 +1,7 @@
 ---
 title: Referral settings (switching the program off, payout minimum, partner access)
 category: Plans and billing
-summary: Settings → Referrals holds the switches above every partner and referral code. They can turn referral codes off everywhere or for plans, single interviews or packages, cap commission, set the smallest payout, close partner sign-in or private links, and control the monthly statement. They apply to existing codes and partners straight away.
+summary: Settings → Referrals holds the switches above every partner and code: the program on or off and where codes work, the commission ceiling, the smallest payout, partner sign-in and private links, and the monthly statement.
 keywords: influencer settings, partner settings, referral program off, pause referrals, minimum payout, commission cap, private link off, partner sign-in closed, statement day, invite link expired
 status: published
 ---
@@ -45,7 +45,7 @@ just like a wrong link. Turning it back on brings the same links back; nothing i
 
 **Private link works for, days** is counted from when each link is made. **Invite email works
 for, hours** (1 to 168, 24 to start) is how long the "set your password" link in the invite
-email lasts. A partner whose link ran out needs a new invite.
+email lasts, and the email says so. A partner whose link ran out needs a new invite.
 
 A partner can add, change or remove their own photo, from a file or their camera, but only after
 signing in. Someone opening the private link sees the photo, not the partner's email address,
