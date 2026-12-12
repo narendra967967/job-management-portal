@@ -14,6 +14,7 @@ import { COMPARE_SAMPLES, type CompareSample } from "@/lib/mock-interviews/compa
 import { DEFAULT_PROMPTS, overallScore, type MetricWeights } from "@/lib/mock-interviews/model";
 import {
   INTERVIEW_CALLS,
+  isRoomy,
   NO_COMPANY,
   NO_TOPICS,
   evaluationSchema,
@@ -29,6 +30,7 @@ import {
   turnNote,
   turnSchema,
   turnSystem,
+  turnText,
   MAX_FOLLOW_UPS,
   type PromptValues,
 } from "@/lib/mock-interviews/prompts";
@@ -68,13 +70,19 @@ function turnInput(s: CompareSample, answerNo: number): { turns: ChatTurn[] } | 
   const minutesLeft = Math.max(0, Math.round((s.durationMin * (s.plan.length - questionNo)) / s.plan.length));
   const turns: ChatTurn[] = msgs.map((m) => ({ role: m.sender === "ai" ? "assistant" : "user", content: m.text }));
   const note = turnNote({
+    stage: "questions",
+    durationMin: s.durationMin,
     questionNo,
     totalQuestions: s.plan.length,
     followUpsOnQuestion: followUps,
     maxFollowUps: MAX_FOLLOW_UPS,
     nextQuestion: next?.question ?? null,
     wrappingUp: false,
+    // The last answer is where the interviewer asks if they have questions.
+    closeDue: false,
     minutesLeft,
+    roomy: isRoomy(minutesLeft, s.plan.length - questionNo),
+    closes: 0,
   });
   turns[turns.length - 1] = { ...turns[turns.length - 1], content: `${turns[turns.length - 1].content}\n\n${note}` };
   return { turns };
@@ -100,7 +108,7 @@ async function runOne(kind: InterviewCompareKind, prompt: string, s: CompareSamp
       const { maxTokens, ...call } = INTERVIEW_CALLS.turn;
       const r = await moduleAiChat(turnSystem(prompt, v, s.plan), input.turns, maxTokens, { json: true, ...call, feature: FEATURE });
       const t = turnSchema.parse(parseJsonObject(r.text));
-      out = { kind, action: t.action, message: t.message };
+      out = { kind, action: t.action, message: turnText(t) };
     } else {
       const { maxTokens, ...call } = INTERVIEW_CALLS.report;
       const r = await moduleAiChat(evaluationSystem(prompt, v), [{ role: "user", content: evaluationUser(v, transcriptText(s.messages)) }], maxTokens, {

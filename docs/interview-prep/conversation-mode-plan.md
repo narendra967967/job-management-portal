@@ -105,7 +105,7 @@ quieter than in a typed interview: time, pace in two words, progress, topics, an
 | V8 | Leaving the tab turns the mic off, and it doesn't come back on by itself: they press **Turn the microphone on**. The existing pause and time-away rules still apply. |
 | V9 | If speech fails mid-interview, what they said stays in the box and they carry on by typing. |
 | V10 | The clock runs the same way as today, including while the interviewer speaks. |
-| V11 | In a spoken interview, questions are written to be heard: about 45 words at most, one thing at a time. Typed ones keep today's limit of 90. |
+| V11 | Questions are written to be heard: about 45 words at most, one thing at a time. Typed interviews too, since December 12, 2026. |
 | V12 | The report is told which answers were spoken, so nobody is marked down for a word the browser misheard or for missing punctuation. |
 | V13 | We never receive audio, and measuring their volume for the stage records nothing. The server gets the same text it gets today. |
 | V14 | Voices that run on the person's own device are preferred. Online voices send the question to the browser's maker, and questions can mention someone's resume, so they're used only when there's no other, and the Privacy Policy says so. |
@@ -163,14 +163,15 @@ Each phase ends with a check by the owner.
 | 1. Screens | M | Prep page choice, sound and mic check, every room state, with sample data, at 375 and 768 px | The look and the wording |
 | 2. Talking and listening | L | Speaking by sentence, listening, pause and countdown, switching, errors | A full practice interview by voice |
 | 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done) | The look (approved) and a full interview |
-| 3. Data and interviewer | M | Migration, shorter spoken questions, the report rule (V12), admin switch and timings | A real interview and its report |
+| 3a. The interviewer | M | A welcome, real reactions, questions from the job and the resume, time managed, a proper close ([how it runs](interviewer-plan.md)) (done) | A real interview |
+| 3b. Spoken answers and the switch | M | Migration, the report rule (V12), admin switch and timings | A real interview and its report |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
 
 It stays switched off for everyone else until phase 5 is decided.
 
 **Done when:** a 30-minute interview can be finished on a computer without touching the keyboard; nothing
-said is lost in any failure in section 4; typed interviews behave exactly as before; and the existing mock
+said is lost in any failure in section 4; typed interviews still work everywhere; and the existing mock
 interview checks still pass.
 
 ---

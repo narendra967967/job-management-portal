@@ -25,7 +25,10 @@ export interface PanelData {
   topics: { name: string; question?: number }[];
   answers: number;
   avgWords: number;
+  /** For the current question; "" in the welcome and the goodbye. */
   tip: string;
+  /** The questions are done and they've been asked for their own. */
+  closing: boolean;
 }
 
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -105,16 +108,20 @@ export function QuestionTrack({ d }: { d: PanelData }) {
   return (
     <div>
       <div className="flex items-baseline justify-between text-sm">
-        <span className="font-medium">
-          Question {Math.min(d.questionNo, d.totalQuestions)}
-          <span className="font-normal text-muted-foreground"> of about {d.totalQuestions}</span>
-        </span>
+        {d.questionNo === 0 || d.closing ? (
+          <span className="font-medium">{d.closing ? "Your turn to ask" : "Saying hello"}</span>
+        ) : (
+          <span className="font-medium">
+            Question {Math.min(d.questionNo, d.totalQuestions)}
+            <span className="font-normal text-muted-foreground"> of up to {d.totalQuestions}</span>
+          </span>
+        )}
       </div>
-      <ol className="mt-2 flex flex-wrap gap-1.5" aria-label={`Question ${d.questionNo} of about ${d.totalQuestions}`}>
+      <ol className="mt-2 flex flex-wrap gap-1.5" aria-label={d.questionNo === 0 ? "No questions yet" : `Question ${d.questionNo} of up to ${d.totalQuestions}`}>
         {Array.from({ length: d.totalQuestions }, (_, i) => {
           const n = i + 1;
-          const done = n < d.questionNo;
-          const now = n === d.questionNo;
+          const done = n < d.questionNo || (d.closing && n === d.questionNo);
+          const now = n === d.questionNo && !d.closing;
           return (
             <li
               key={n}
@@ -137,8 +144,8 @@ function TopicList({ d }: { d: PanelData }) {
   return (
     <ul className="space-y-1.5">
       {d.topics.map((t) => {
-        const done = t.question !== undefined && t.question < d.questionNo;
-        const now = t.question === d.questionNo;
+        const done = t.question !== undefined && (t.question < d.questionNo || (d.closing && t.question === d.questionNo));
+        const now = t.question === d.questionNo && !d.closing;
         return (
           <li key={t.name} className="flex items-center gap-2 text-sm">
             {done ? (
@@ -233,7 +240,7 @@ export function InterviewPanel({ d, quiet = false }: { d: PanelData; quiet?: boo
             <TopicList d={d} />
           </Card>
         )}
-        {d.phase !== "ended" && <TipOnAsk tip={d.tip} />}
+        {d.phase !== "ended" && d.tip && <TipOnAsk tip={d.tip} />}
       </div>
     );
   }
@@ -260,7 +267,7 @@ export function InterviewPanel({ d, quiet = false }: { d: PanelData; quiet?: boo
       <Card title="Progress">
         <QuestionTrack d={d} />
       </Card>
-      {d.phase !== "ended" && <TipBlock tip={d.tip} />}
+      {d.phase !== "ended" && d.tip && <TipBlock tip={d.tip} />}
       {d.topics.length > 0 && (
         <Card title="Your topics">
           <TopicList d={d} />
@@ -305,7 +312,7 @@ export function InterviewPanelCompact({ d }: { d: PanelData }) {
         <span className="hidden text-xs text-primary group-open:inline">Hide</span>
       </summary>
       <div className="space-y-3 border-t p-3">
-        {d.phase !== "ended" && <TipBlock tip={d.tip} />}
+        {d.phase !== "ended" && d.tip && <TipBlock tip={d.tip} />}
         {d.topics.length > 0 && (
           <div>
             <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Your topics</p>

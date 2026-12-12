@@ -127,7 +127,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             <Clock3 className="size-3" aria-hidden />
             {booking.durationMin} min
           </span>
-          <span className="rounded-md border bg-white/70 px-1.5 py-0.5 text-muted-foreground">about {questions} questions</span>
+          <span className="rounded-md border bg-white/70 px-1.5 py-0.5 text-muted-foreground">up to {questions} questions</span>
         </div>
       </section>
 
@@ -141,7 +141,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
                 Where you are
               </h2>
               <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Fact label="Question" value={`${atQuestion} of about ${questions}`} />
+                <Fact label="Question" value={atQuestion ? `${atQuestion} of up to ${questions}` : "Not started"} />
                 <Fact label="Answers given" value={String(answered)} />
                 <Fact label="Time used" value={`${mmss(usedSeconds)} of ${booking.durationMin}:00`} />
                 <Fact
@@ -151,7 +151,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
                 />
               </dl>
               {/* The progress so far, as dots like the interview screen's. */}
-              <ol className="mt-3 flex flex-wrap gap-1.5" aria-label={`Question ${atQuestion} of about ${questions}`}>
+              <ol className="mt-3 flex flex-wrap gap-1.5" aria-label={`Question ${atQuestion} of up to ${questions}`}>
                 {Array.from({ length: questions }, (_, i) => (
                   <li
                     key={i}
@@ -185,8 +185,8 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             </h2>
             <ol className="mt-3 space-y-3">
               {[
-                { icon: MessageCircle, title: "One question at a time", text: `About ${questions} questions planned around your role, the job${booking.topics.length ? " and your topics" : " and your resume"}. The interviewer asks follow-ups when an answer needs more.` },
-                { icon: Timer, title: `${booking.durationMin} minutes on the clock`, text: `A timer shows the time left. If time runs out mid-answer, the interviewer takes up to ${settings.wrapUpMinutes} more minutes to wrap up, then ends.` },
+                { icon: MessageCircle, title: "One question at a time", text: `It starts with a hello. Then come up to ${questions} questions, the most important for the job first, with a follow-up here and there. If you answer quickly, it ends early.` },
+                { icon: Timer, title: `${booking.durationMin} minutes on the clock`, text: `A timer shows the time left. If time runs out mid-answer, the interviewer lets you finish, then ends within ${settings.wrapUpMinutes} minutes. Near the end you're asked if you have any questions.` },
                 talkOn
                   ? { icon: Mic, title: "Talk or type", text: "On a computer with Chrome, Edge or Safari, the interviewer speaks and you answer out loud. You can always type an answer instead." }
                   : { icon: Mic, title: "Type or speak", text: "Type your answers, or tap the mic to speak and check the words before sending. Speaking works in Chrome, Edge and Safari." },
@@ -268,7 +268,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
             <p className="mt-0.5 text-xs text-muted-foreground">
               {resuming
                 ? resumeLine
-                : `${booking.durationMin} min · about ${questions} questions`}
+                : `${booking.durationMin} min · up to ${questions} questions`}
             </p>
             <div className="mt-3">
               <StartButton resuming={resuming} href={sessionHref} />
@@ -330,7 +330,7 @@ export function InterviewBriefing({ data, talkOn = false }: { data: BriefingData
       {/* Phones and tablets: the button stays in reach (right padding clears the help bubble). */}
       <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 rounded-2xl border bg-card/95 p-3 pr-[4.75rem] shadow-md backdrop-blur sm:pr-[5.25rem] lg:hidden">
         <p className="hidden min-w-0 flex-1 text-xs text-muted-foreground sm:block">
-          {resuming ? resumeLine : `${booking.durationMin} min · about ${questions} questions`}
+          {resuming ? resumeLine : `${booking.durationMin} min · up to ${questions} questions`}
         </p>
         <StartButton resuming={resuming} href={sessionHref} compact />
       </div>

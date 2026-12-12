@@ -17,10 +17,10 @@ import type {
   InterviewSummary,
   MetricScores,
   MetricWeights,
-  PlannedQuestion,
+  ShownQuestion,
   ReportWriting,
 } from "./model";
-import { companyFromLabel, includedInterviews, industryShown } from "./model";
+import { companyFromLabel, includedInterviews, industryShown, realAnswers } from "./model";
 import { candidateAiOpen } from "./config";
 import { NO_PRACTICE, type LeadPracticeRun, type PracticeState, type WorkspacePractice } from "@/lib/lead-practice";
 
@@ -305,7 +305,7 @@ export async function getBriefing(userId: string, id: string): Promise<BriefingD
     booking,
     settings: i.settings,
     setup: { resume, jobDescription },
-    answered: messages.filter((m) => m.from === "you").length,
+    answered: realAnswers(messages).length,
     atQuestion: messages.reduce((n, m) => Math.max(n, m.questionNo ?? 0), 0),
     lastQuestion: [...messages].reverse().find((m) => m.from === "ai")?.text ?? "",
     activeSeconds: i.activeSeconds,
@@ -363,7 +363,7 @@ export interface SessionData {
   settings: InterviewSettingsSnapshot;
   /** The candidate's topics and the planned question that covers each. */
   topics: { name: string; question?: number }[];
-  plan: PlannedQuestion[];
+  plan: ShownQuestion[];
   messages: ChatMessage[];
   activeSeconds: number;
   /** Time away left for the rest of the interview (D13f). */
@@ -394,7 +394,8 @@ export async function getSession(userId: string, id: string): Promise<SessionDat
     durationMin: i.durationMin,
     settings: i.settings,
     topics: i.topics.map((name) => ({ name, question: plan.find((q) => q.topic === name)?.no })),
-    plan,
+    // Not the questions still to come, nor what the interviewer listens for.
+    plan: plan.map(({ no, topic, tip }) => ({ no, topic, tip })),
     messages: await messagesOf(i.id),
     activeSeconds: i.activeSeconds,
     awayLeftSeconds: awayLeftSeconds(i, Date.now()),

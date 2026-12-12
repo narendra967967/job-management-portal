@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { aiInterviewEvents, aiInterviewMessages, aiInterviews, interviewEvaluations, user } from "@/db/schema";
@@ -13,26 +13,35 @@ import { careerBriefFor } from "@/lib/career-data";
 import { getModuleSettings } from "./config";
 import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview";
 import { sendCreditExpiryReminders } from "./package-reminders";
-import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type PlannedQuestion } from "./model";
+import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type MessageKind, type PlannedQuestion } from "./model";
 import {
+  CLOSING,
+  closeSeconds,
+  earlierBlock,
   evaluationSchema,
   evaluationSystem,
   evaluationUser,
+  followUpLimit,
   INTERVIEW_CALLS,
+  isRoomy,
   materialBlock,
-  MAX_FOLLOW_UPS,
   NO_COMPANY,
   NO_TOPICS,
   parseJsonObject,
   planMaxTokens,
   planSchema,
   planSystem,
+  settleTurn,
   toWriting,
   transcriptText,
   turnNote,
   turnSchema,
   turnSystem,
   type PromptValues,
+  type Stage,
+  type TurnAction,
+  type TurnReply,
+  type TurnState,
 } from "./prompts";
 
 // The AI interviewer (spec D10, D13, D49). Everything that decides time, order
@@ -44,6 +53,13 @@ import {
 // clock stops there. Time away is one allowance for the whole interview (D13f,
 // the settings' resume window): every drop spends from it, and when it runs out
 // the interview closes with the answers so far.
+//
+// The conversation has three stages, read from the last thing the interviewer
+// said: the welcome (a greeting and one easy question), the planned questions
+// with their follow-ups, and the close ("do you have any questions for me?").
+// The planned number is the most it asks: they're in order of importance, so a
+// slower candidate misses only the last ones, and once a quicker one has had
+// them all it finishes early (owner, December 12, 2026).
 
 const BEAT_CAP_SEC = 25;
 export const DISCONNECT_SEC = 45;
@@ -77,7 +93,7 @@ export interface NewMessage {
   text: string;
   questionNo?: number;
   at: number;
-  kind: "question" | "follow_up" | "answer" | "closing";
+  kind: MessageKind;
 }
 
 /* ---------------- small helpers ---------------- */
@@ -125,12 +141,38 @@ async function nextSeq(x: Exec, interviewId: string): Promise<number> {
   return (r?.n ?? 0) + 1;
 }
 
+/** Answers there's something to score in: not the reply to the greeting or to "any questions for me?". */
 async function answersOf(x: Exec, interviewId: string): Promise<number> {
   const [r] = await x
     .select({ n: count() })
     .from(aiInterviewMessages)
-    .where(and(eq(aiInterviewMessages.interviewId, interviewId), eq(aiInterviewMessages.sender, "candidate")));
+    .where(
+      and(
+        eq(aiInterviewMessages.interviewId, interviewId),
+        eq(aiInterviewMessages.sender, "candidate"),
+        sql`not exists (select 1 from ai_interview_messages p where p.interview_id = ${interviewId}
+          and p.seq = ${aiInterviewMessages.seq} - 1 and p.kind in ('welcome', 'close'))`,
+      ),
+    );
   return r?.n ?? 0;
+}
+
+/** What they were asked in their last three practice interviews for the same role. */
+async function earlierQuestions(i: Row): Promise<string[]> {
+  const rows = await db
+    .select({ plan: aiInterviews.questionPlan, asked: aiInterviews.questionsAsked })
+    .from(aiInterviews)
+    .where(
+      and(
+        eq(aiInterviews.userId, i.userId),
+        ne(aiInterviews.id, i.id),
+        isNotNull(aiInterviews.questionPlan),
+        sql`lower(trim(${aiInterviews.role})) = lower(trim(${i.role}))`,
+      ),
+    )
+    .orderBy(desc(aiInterviews.createdAt))
+    .limit(3);
+  return rows.flatMap((r) => (r.plan ?? []).slice(0, r.asked).map((q) => q.question));
 }
 
 /** Add an AI call's tokens and cost to the interview. The cost comes from
@@ -251,15 +293,16 @@ async function closeAwayUsedUp(tx: Tx, i: Row, endedAt: Date): Promise<{ evaluat
 
 /* ---------------- start, resume ---------------- */
 
-async function writePlan(i: Row): Promise<PlannedQuestion[]> {
+async function writePlan(i: Row): Promise<{ plan: PlannedQuestion[]; opening: string }> {
   const s = await getModuleSettings();
   const count = plannedQuestions(i.durationMin, i.settings.minutesPerQuestion);
   const values = await promptValuesWithProfile(i, null);
   const system = planSystem(s.prompts.questionPlan, values, count, i.topics);
+  const material = `${materialBlock(values)}${earlierBlock(await earlierQuestions(i))}`;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await moduleAiChat(system, [{ role: "user", content: materialBlock(values) }], planMaxTokens(count), {
+      const r = await moduleAiChat(system, [{ role: "user", content: material }], planMaxTokens(count), {
         json: true,
         ...INTERVIEW_CALLS.plan,
         feature: "interview_plan",
@@ -273,8 +316,11 @@ async function writePlan(i: Row): Promise<PlannedQuestion[]> {
         question: q.question,
         tip: q.tip,
         ...(q.topic && topics.has(q.topic.toLowerCase()) ? { topic: topics.get(q.topic.toLowerCase()) } : {}),
+        ...(q.focus ? { focus: q.focus } : {}),
+        ...(q.requirement ? { requirement: q.requirement } : {}),
+        ...(q.listen_for ? { listenFor: q.listen_for } : {}),
       }));
-      return Object.assign(plan, { opening: parsed.opening });
+      return { plan, opening: parsed.opening };
     } catch (err) {
       lastErr = err;
     }
@@ -336,10 +382,11 @@ export async function startInterview(userId: string, id: string): Promise<{ ok: 
   const i = claimed.row;
   if (i.questionPlan?.length) return { ok: true };
 
-  // First start: the AI writes the question plan, then asks the first question.
-  let plan: PlannedQuestion[] & { opening?: string };
+  // First start: the AI writes the question plan, then greets the candidate.
+  // Question 1 comes after they've said hello.
+  let written: Awaited<ReturnType<typeof writePlan>>;
   try {
-    plan = await writePlan(i);
+    written = await writePlan(i);
   } catch (err) {
     // Nothing has happened yet, so the booking goes back to ready.
     await db.transaction(async (tx) => {
@@ -354,21 +401,16 @@ export async function startInterview(userId: string, id: string): Promise<{ ok: 
   await db.transaction(async (tx) => {
     const fresh = await lockOwn(tx, userId, id);
     if (!fresh || fresh.questionPlan?.length) return;
-    const first = plan[0];
-    await tx
-      .update(aiInterviews)
-      .set({ questionPlan: plan.map(({ no, question, topic, tip }) => ({ no, question, tip, ...(topic ? { topic } : {}) })), questionsAsked: 1 })
-      .where(eq(aiInterviews.id, id));
+    await tx.update(aiInterviews).set({ questionPlan: written.plan }).where(eq(aiInterviews.id, id));
     await tx.insert(aiInterviewMessages).values({
       interviewId: id,
       seq: await nextSeq(tx, id),
       sender: "ai",
-      kind: "question",
-      questionNo: 1,
-      text: `${plan.opening ? `${plan.opening} ` : ""}${first.question}`,
+      kind: "welcome",
+      text: written.opening,
       clockSeconds: fresh.activeSeconds,
     });
-    await logEvent(tx, id, "question", "Question 1 asked", fresh.activeSeconds);
+    await logEvent(tx, id, "welcome", "Welcomed the candidate", fresh.activeSeconds);
   });
   return { ok: true };
 }
@@ -409,8 +451,6 @@ async function tick(tx: Tx, i: Row, now: Date): Promise<Ticked> {
 }
 
 const overTime = (i: Row) => i.activeSeconds >= (i.durationMin + i.settings.wrapUpMinutes) * 60;
-
-const CLOSING = "That's our time. Thank you for your answers today. Your report is being prepared and will be ready in a minute or two.";
 
 /** End the interview now (time's up, the candidate ended it, or the AI closed it). */
 async function finish(tx: Tx, i: Row, reason: string, closing: string | null): Promise<boolean> {
@@ -472,20 +512,29 @@ async function beat(userId: string, id: string): Promise<LiveState | null> {
 
 /* ---------------- answers and the interviewer's turn ---------------- */
 
-type Decision = { action: "follow_up" | "next_question" | "end"; message: string };
-
-async function interviewerTurn(i: Row, plan: PlannedQuestion[], history: ChatTurn[], questionNo: number, followUps: number): Promise<Decision> {
+async function interviewerTurn(
+  i: Row,
+  plan: PlannedQuestion[],
+  history: ChatTurn[],
+  at: { stage: Stage; questionNo: number; followUps: number; closes: number },
+): Promise<{ action: TurnAction; text: string }> {
   const s = await getModuleSettings();
-  const wrappingUp = !!i.wrapUpStartedAt || i.activeSeconds >= i.durationMin * 60;
-  const next = plan[questionNo] ?? null; // questionNo is 1-based, so this is the next one
-  const state = {
-    questionNo,
+  const secondsLeft = Math.max(0, i.durationMin * 60 - i.activeSeconds);
+  const next = plan[at.questionNo] ?? null; // questionNo is 1-based, so this is the next one
+  const state: TurnState = {
+    stage: at.stage,
+    durationMin: i.durationMin,
+    questionNo: at.questionNo,
     totalQuestions: plan.length,
-    followUpsOnQuestion: followUps,
-    maxFollowUps: MAX_FOLLOW_UPS,
+    followUpsOnQuestion: at.followUps,
+    maxFollowUps: followUpLimit(secondsLeft / 60, plan.length - at.questionNo),
     nextQuestion: next?.question ?? null,
-    wrappingUp,
-    minutesLeft: Math.max(0, Math.round((i.durationMin * 60 - i.activeSeconds) / 60)),
+    nextFocus: next?.focus,
+    wrappingUp: !!i.wrapUpStartedAt || secondsLeft === 0,
+    closeDue: secondsLeft <= closeSeconds(i.durationMin),
+    minutesLeft: Math.round(secondsLeft / 60),
+    roomy: isRoomy(secondsLeft / 60, plan.length - at.questionNo),
+    closes: at.closes,
   };
   // The system prompt and earlier turns stay identical from turn to turn, so
   // the provider can serve them from its cache; only the note on the latest
@@ -496,26 +545,19 @@ async function interviewerTurn(i: Row, plan: PlannedQuestion[], history: ChatTur
   const last = turns.at(-1);
   if (last?.role === "user") turns[turns.length - 1] = { ...last, content: `${last.content}\n\n${turnNote(state)}` };
 
-  let decision: Decision | null = null;
-  for (let attempt = 0; attempt < 2 && !decision; attempt++) {
+  let reply: TurnReply | null = null;
+  for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     try {
       const { maxTokens, ...call } = INTERVIEW_CALLS.turn;
       const r = await moduleAiChat(system, turns, maxTokens, { json: true, ...call, feature: "interview_turn", userId: i.userId });
       await addUsage(db, i.id, r);
-      decision = turnSchema.parse(parseJsonObject(r.text));
+      reply = turnSchema.parse(parseJsonObject(r.text));
     } catch (err) {
       if (attempt === 1) await logEvent(db, i.id, "error", `Interviewer reply failed: ${aiErrorText(err)}; used the plan instead`, i.activeSeconds);
     }
   }
-  // The server keeps the rules whatever the reply says.
-  if (!decision) decision = next && !wrappingUp ? { action: "next_question", message: `Thank you. Next question: ${next.question}` } : { action: "end", message: CLOSING };
-  // With the plan done and time left, the interviewer keeps probing (no follow-up cap).
-  const extraTime = !next && !wrappingUp && state.minutesLeft >= 3;
-  if (decision.action === "follow_up" && followUps >= MAX_FOLLOW_UPS && !extraTime) {
-    decision = next && !wrappingUp ? { action: "next_question", message: `Thank you. Next question: ${next.question}` } : { action: "end", message: CLOSING };
-  }
-  if (decision.action === "next_question" && (!next || wrappingUp)) decision = { action: "end", message: CLOSING };
-  return decision;
+  // The server keeps the order and the limits, whatever the reply says.
+  return settleTurn(reply, state);
 }
 
 /**
@@ -577,8 +619,11 @@ export async function submitAnswer(
   const questionNo = msgs.reduce((n, m) => Math.max(n, m.questionNo ?? 0), 0);
   const lastQuestionAt = msgs.findLastIndex((m) => m.kind === "question");
   const followUps = msgs.slice(lastQuestionAt + 1).filter((m) => m.kind === "follow_up").length;
+  const lastAsked = msgs.findLast((m) => m.sender === "ai")?.kind;
+  const stage: Stage = lastAsked === "welcome" || lastAsked === "close" ? lastAsked : "questions";
+  const closes = msgs.filter((m) => m.kind === "close").length;
   const history: ChatTurn[] = msgs.map((m) => ({ role: m.sender === "ai" ? "assistant" : "user", content: m.text }));
-  const decision = await interviewerTurn(i, i.questionPlan!, history, questionNo, followUps);
+  const decision = await interviewerTurn(i, i.questionPlan!, history, { stage, questionNo, followUps, closes });
 
   // 3. Save it, unless something moved on meanwhile.
   let evaluate = false;
@@ -590,30 +635,36 @@ export async function submitAnswer(
     const seq = await nextSeq(tx, id);
     if (seq !== saved.answer.seq + 1) return null;
     if (decision.action === "end") {
-      evaluate = await finish(tx, fresh, fresh.wrapUpStartedAt ? "time_up" : "finished", decision.message);
-      return { id: "closing", from: "ai" as const, text: decision.message, at: fresh.activeSeconds, kind: "closing" as const, state: stateOf(fresh) };
+      evaluate = await finish(tx, fresh, fresh.wrapUpStartedAt ? "time_up" : "finished", decision.text);
+      return { id: "closing", from: "ai" as const, text: decision.text, at: fresh.activeSeconds, kind: "closing" as const, state: stateOf(fresh) };
     }
     const opens = decision.action === "next_question";
+    const kind = opens ? ("question" as const) : decision.action;
     const [m] = await tx
       .insert(aiInterviewMessages)
       .values({
         interviewId: id,
         seq,
         sender: "ai",
-        kind: opens ? "question" : "follow_up",
+        kind,
         questionNo: opens ? questionNo + 1 : null,
-        text: decision.message,
+        text: decision.text,
         clockSeconds: fresh.activeSeconds,
       })
       .returning();
     if (opens) await tx.update(aiInterviews).set({ questionsAsked: questionNo + 1 }).where(eq(aiInterviews.id, id));
-    await logEvent(tx, id, opens ? "question" : "followup", opens ? `Question ${questionNo + 1} asked` : "Follow-up asked", fresh.activeSeconds);
+    const [event, detail] = opens
+      ? ["question", `Question ${questionNo + 1} asked`]
+      : decision.action === "close"
+        ? ["close", "Asked if they had any questions"]
+        : ["followup", "Follow-up asked"];
+    await logEvent(tx, id, event, detail, fresh.activeSeconds);
     return {
       id: m.id,
       from: "ai" as const,
       text: m.text,
       at: m.clockSeconds,
-      kind: (opens ? "question" : "follow_up") as NewMessage["kind"],
+      kind: kind as MessageKind,
       ...(opens ? { questionNo: questionNo + 1 } : {}),
       state: stateOf(fresh),
     };
@@ -689,7 +740,7 @@ export async function evaluateInterview(id: string): Promise<boolean> {
   if (done) return true;
 
   const msgs = await db.select().from(aiInterviewMessages).where(eq(aiInterviewMessages.interviewId, id)).orderBy(asc(aiInterviewMessages.seq));
-  if (!msgs.some((m) => m.sender === "candidate")) return false;
+  if (!(await answersOf(db, id))) return false;
   const transcript = transcriptText(msgs);
   const s = await getModuleSettings();
   const values = await promptValuesWithProfile(i, i.questionPlan);

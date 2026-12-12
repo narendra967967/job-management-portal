@@ -633,7 +633,7 @@ export function NewInterviewForm({
                         {m} min
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        about {plannedQuestions(m, options.minutesPerQuestion)} questions
+                        up to {plannedQuestions(m, options.minutesPerQuestion)} questions
                       </span>
                       {showPrices && (
                         <span className="text-[11px] font-semibold">{rupees(aiInterviewQuote(m, pricing[difficulty]).final)}</span>

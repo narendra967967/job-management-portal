@@ -29,7 +29,7 @@ import {
   type PanelData,
 } from "@/components/mock-interviews/interview-panel";
 import type { SessionData } from "@/lib/mock-interviews/data";
-import { plannedQuestions, type ChatMessage } from "@/lib/mock-interviews/model";
+import { plannedQuestions, realAnswers, type ChatMessage } from "@/lib/mock-interviews/model";
 import { useProfile } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
 import { scrollIntoMain } from "@/components/mock-interviews/scroll-into-main";
@@ -246,13 +246,14 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
     0,
   );
   const elapsed = active;
-  const yourAnswers = messages.filter((m) => m.from === "you");
+  const yourAnswers = realAnswers(messages);
   const totalWords = yourAnswers.reduce((n, m) => n + words(m.text), 0);
   const waitingForAnswer = messages.at(-1)?.from === "ai" && messages.at(-1)?.kind !== "closing";
   // How it ended: with no answers there's nothing to score; a problem on our side needs support.
   const noAnswers = session.noAnswers || (ended && yourAnswers.length === 0);
   const problem = session.status === "failed" && !noAnswers;
 
+  const closingNow = messages.some((m) => m.kind === "close");
   const panel: PanelData = useMemo(
     () => ({
       phase: state,
@@ -268,7 +269,9 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
       avgWords: yourAnswers.length
         ? Math.round(totalWords / yourAnswers.length)
         : 0,
-      tip: session.plan[Math.max(1, questionNo) - 1]?.tip ?? "Lead with the outcome, then explain how you got there.",
+      // Nothing to prepare for in the hello, or once they're asked for their own questions.
+      closing: closingNow,
+      tip: questionNo === 0 || closingNow ? "" : (session.plan[questionNo - 1]?.tip ?? "Lead with the outcome, then explain how you got there."),
     }),
     [
       state,
@@ -281,6 +284,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
       settings,
       session.topics,
       session.plan,
+      closingNow,
       yourAnswers.length,
       totalWords,
     ],
@@ -517,7 +521,7 @@ export function InterviewChat({ session, talkOn = false }: { session: SessionDat
                         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           Question {m.questionNo}
                         </span>
-                      ) : m.kind === "closing" ? null : (
+                      ) : m.kind !== "follow_up" ? null : (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                           Follow-up
                         </span>

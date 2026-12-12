@@ -111,7 +111,7 @@ export default async function AiMockInterviewsPage() {
     {
       Mock: InterviewMock,
       title: "Answer one question at a time",
-      body: "Type your answers, or tap the mic and speak, then check the words before you send. A short or vague answer gets a follow-up, the way a real interviewer would push.",
+      body: "Type your answers, or tap the mic and speak, then check the words before you send. The interviewer responds to what you said and asks more where it's worth it, then moves on.",
     },
     {
       Mock: ReportMock,
@@ -397,7 +397,7 @@ export default async function AiMockInterviewsPage() {
                             <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                             <span>
                               <span className="font-medium">{q.durationMin} min</span>
-                              <span className="block text-[11px] text-muted-foreground">about {ai.questions[q.durationMin]} questions</span>
+                              <span className="block text-[11px] text-muted-foreground">up to {ai.questions[q.durationMin]} questions</span>
                             </span>
                           </span>
                           <span className="text-right">

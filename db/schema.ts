@@ -2384,7 +2384,8 @@ export const aiInterviewMessages = pgTable(
       .references(() => aiInterviews.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull(),
     sender: text("sender").notNull(), // ai | candidate
-    kind: text("kind").notNull(), // question | follow_up | answer | closing
+    // welcome: the greeting. close: "do you have any questions for me?". closing: the goodbye.
+    kind: text("kind").notNull(), // welcome | question | follow_up | answer | close | closing
     // The planned question a question opens (shown as "Question n").
     questionNo: smallint("question_no"),
     text: text("text").notNull(),
@@ -2395,7 +2396,7 @@ export const aiInterviewMessages = pgTable(
   (t) => [
     uniqueIndex("ai_interview_messages_seq_uq").on(t.interviewId, t.seq),
     check("ai_interview_messages_sender_ck", sql`${t.sender} in ('ai', 'candidate')`),
-    check("ai_interview_messages_kind_ck", sql`${t.kind} in ('question', 'follow_up', 'answer', 'closing')`),
+    check("ai_interview_messages_kind_ck", sql`${t.kind} in ('welcome', 'question', 'follow_up', 'answer', 'close', 'closing')`),
   ],
 );
 

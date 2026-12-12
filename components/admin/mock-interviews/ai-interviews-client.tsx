@@ -62,6 +62,8 @@ type Issue = keyof typeof ISSUES;
 
 const EVENT_DOT: Record<string, string> = {
   start: "bg-primary",
+  welcome: "bg-sky-300",
+  close: "bg-sky-300",
   question: "bg-sky-500",
   answer: "bg-emerald-500",
   followup: "bg-violet-500",

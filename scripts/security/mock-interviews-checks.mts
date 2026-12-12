@@ -75,7 +75,7 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 
 const realFetch = globalThis.fetch;
 const aiReplies: string[] = []; // queued AI reply texts; empty = a reply that isn't JSON
-const aiCalls: { url: string; auth: string }[] = [];
+const aiCalls: { url: string; auth: string; body: string }[] = [];
 const razorpayOrders: { amount: number }[] = [];
 const strayCalls: string[] = [];
 
@@ -85,7 +85,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (host === "localhost" || host === "127.0.0.1") return realFetch(input, init);
   const headers = new Headers(init?.headers);
   if (/api\.openai\.com|openrouter\.ai|api\.anthropic\.com/.test(host)) {
-    aiCalls.push({ url, auth: headers.get("authorization") ?? headers.get("x-api-key") ?? "" });
+    aiCalls.push({ url, auth: headers.get("authorization") ?? headers.get("x-api-key") ?? "", body: String(init?.body ?? "") });
     const text = aiReplies.shift() ?? "Sorry, I can't help with that.";
     return Response.json({
       choices: [{ message: { content: text } }],
@@ -312,9 +312,12 @@ async function main() {
     check("Q1", "interview prompt Compare is admin-only", g.total === 1 && g.unguarded.length === 0, g.unguarded.join(", "));
     const v = { role: "Analyst", industry: "Banking and finance", category: "HR interview", difficulty: "Easy", question_count: 3, topics: P.NO_TOPICS, resume: "R", job_description: "J", career_profile: "", company: "Acme" };
     const plan = [{ no: 1, question: "Q one" }];
+    // The interviewer gets the prompt, the company, the resume, the job and the plan, then the fixed rules last.
+    const turnText = P.turnSystem("Ask {{role}}", v, plan);
+    const turnParts = [P.fillPrompt("Ask {{role}}", v), P.companyNote("Acme"), "Resume:\nR", "Job description:\nJ", "1. Q one", P.turnRules()];
     const sameStrings =
       P.planSystem("Plan {{role}}", v, 3, []) === `${P.fillPrompt("Plan {{role}}", v)}\n\n${P.planFormat(3, [])}` &&
-      P.turnSystem("Ask {{role}}", v, plan) === `${P.fillPrompt("Ask {{role}}", v)}\n\n${P.companyNote("Acme")}\n\nThe planned questions:\n1. Q one\n\n${P.turnRules(P.MAX_FOLLOW_UPS)}` &&
+      turnParts.every((t, n) => turnText.indexOf(t) > (n ? turnText.indexOf(turnParts[n - 1]) : -1)) &&
       P.evaluationUser(v, "T") === `${P.materialBlock(v)}\n\nTranscript:\n\nT`;
     const shared = ["planSystem(", "turnSystem(", "evaluationSystem(", "evaluationUser(", "INTERVIEW_CALLS."].every((n) => engine.includes(n) && action.includes(n));
     check("Q2", "Compare builds each request exactly like a real interview", sameStrings && shared && !engine.includes("fillPrompt("));
@@ -730,15 +733,15 @@ async function main() {
     await q("update payment_gateways set enabled = false where id = 'razorpay'");
 
     /* ---- E: reports always match the report format ---- */
+    const good = {
+      scores: { communication: 6, technical: 5, confidence: 7, problemSolving: 5, relevance: 6 },
+      strengths: [{ headline: "Clear structure", detail: "You framed each answer around the situation and the result." }],
+      improvements: [{ headline: "Give numbers", detail: "Say how much time or money the change saved." }],
+      missed: [],
+      betterAnswers: [],
+      nextSteps: [{ headline: "Practice estimates", detail: "Work through two estimation questions out loud." }],
+    };
     {
-      const good = {
-        scores: { communication: 6, technical: 5, confidence: 7, problemSolving: 5, relevance: 6 },
-        strengths: [{ headline: "Clear structure", detail: "You framed each answer around the situation and the result." }],
-        improvements: [{ headline: "Give numbers", detail: "Say how much time or money the change saved." }],
-        missed: [],
-        betterAnswers: [],
-        nextSteps: [{ headline: "Practice estimates", detail: "Work through two estimation questions out loud." }],
-      };
       const bad: [string, unknown][] = [
         ["score above 10", { ...good, scores: { ...good.scores, technical: 11 } }],
         ["score of 0", { ...good, scores: { ...good.scores, technical: 0 } }],
@@ -809,6 +812,84 @@ async function main() {
         if (!okScores || !okOverall || !okWriting) bad.push(String(r.ai_interview_id).slice(0, 8));
       }
       check("E7", "every saved AI report has scores 1 to 10, the right overall and the report's parts", bad.length === 0, bad.join(", ") || `${rows.length} reports`);
+    }
+
+    /* ---- N: the conversation: welcome, questions, close (docs/interview-prep/interviewer-plan.md) ---- */
+    {
+      const P = await import("../../lib/mock-interviews/prompts.ts");
+      const base = { stage: "questions", durationMin: 15, questionNo: 2, totalQuestions: 3, followUpsOnQuestion: 0, maxFollowUps: 2, nextQuestion: "Q three?", wrappingUp: false, closeDue: false, minutesLeft: 8, roomy: false, closes: 0 } as const;
+      type S = Parameters<typeof P.settleTurn>[1];
+      const says = (action: "follow_up" | "next_question" | "close" | "end") => ({ reaction: "Nine engineers is a big team.", action, message: `AI ${action}` });
+      const turn = (a: Parameters<typeof says>[0] | null, s: Partial<S> = {}) => P.settleTurn(a && says(a), { ...base, ...s } as S);
+      const order: [string, boolean][] = [
+        ["a third follow-up moves on", turn("follow_up", { followUpsOnQuestion: 2 }).action === "next_question"],
+        ["the reaction is kept", turn("follow_up", { followUpsOnQuestion: 2 }).text === "Nine engineers is a big team. Q three?"],
+        ["plan done, no more follow-ups: close", turn("follow_up", { followUpsOnQuestion: 2, nextQuestion: null }).action === "close"],
+        ["nothing new near the end", turn("next_question", { closeDue: true }).action === "close" && turn("follow_up", { closeDue: true }).action === "close"],
+        ["can't close with time and questions left", turn("close").action === "next_question"],
+        ["closes early once the plan is done", turn("close", { nextQuestion: null, minutesLeft: 9 }).action === "close"],
+        ["asks for their questions before the goodbye", turn("end", { nextQuestion: null }).action === "close"],
+        ["stops when asked to", turn("end").action === "end"],
+        ["the welcome leads to a question", turn("follow_up", { stage: "welcome", questionNo: 0 }).action === "next_question"],
+        ["the close can't go on forever", turn("close", { stage: "close", closes: P.MAX_CLOSES }).action === "end"],
+        ["no interview questions after the close", turn("next_question", { stage: "close", closes: 1 }).action === "end"],
+        ["without the AI it carries on from the plan", turn(null).text === "Thanks, let's move on. Q three?" && turn(null, { nextQuestion: null }).action === "close" && turn(null, { stage: "close" }).action === "end"],
+        ["a slower candidate gets one follow-up, not two", P.followUpLimit(7, 5) === 1 && P.followUpLimit(12, 5) === 2],
+      ];
+      const off = order.filter(([, ok]) => !ok).map(([n]) => n);
+      check("N1", "the server keeps the order and limits of the conversation, whatever the AI replies", off.length === 0, off.join("; ") || `${order.length} cases`);
+
+      const planReply = (tag: string) =>
+        JSON.stringify({
+          opening: "Hi Asha, how are you doing today?",
+          questions: ["warmup", "match", "gap"].map((focus, n) => ({ question: `${tag} question ${n + 1}?`, focus, requirement: "Reporting", topic: null, skill: "technical", tip: `Tip ${n + 1}`, listen_for: `SECRET ${n + 1}` })),
+        });
+      const reply = (action: string, message: string) => JSON.stringify({ reaction: "Glad to hear it.", action, message });
+      const lastKind = async (id: string) => (await q<{ kind: string }>("select kind from ai_interview_messages where interview_id = $1 order by seq desc limit 1", [id]))[0]?.kind;
+      const at = (id: string, sec: number) => q("update ai_interviews set active_seconds = $2, last_active_at = now() where id = $1", [id, sec]);
+
+      const talk = await insertInterview(u.id, MARK, "ready");
+      aiReplies.push(planReply("First"));
+      const opened = await startInterview(u.id, talk);
+      const [s1] = await q<Row>("select questions_asked from ai_interviews where id = $1", [talk]);
+      check("N2", "it opens with a greeting, before any question", opened.ok && (await lastKind(talk)) === "welcome" && s1.questions_asked === 0 && (await msgCount(talk)) === 1);
+      const shown = JSON.stringify(await getSession(u.id, talk));
+      check("N3", "the browser never gets the questions to come or what the interviewer listens for", shown.includes("Tip 2") && !shown.includes("First question 2") && !shown.includes("SECRET"));
+
+      aiReplies.push(reply("next_question", "First question 1?"));
+      await submitAnswer(u.id, talk, "I'm well, thank you.");
+      await at(talk, 100);
+      aiReplies.push(reply("follow_up", "How did you measure it?"));
+      await submitAnswer(u.id, talk, "I build the weekly report.");
+      const mid = [await lastKind(talk), (await q<Row>("select questions_asked from ai_interviews where id = $1", [talk]))[0].questions_asked];
+      await at(talk, 15 * 60 - 60);
+      aiReplies.push(reply("next_question", "First question 2?"));
+      await submitAnswer(u.id, talk, "I compared it with last year.");
+      const near = await lastKind(talk);
+      aiReplies.push(reply("end", "Thanks for your time, Asha."), JSON.stringify(good));
+      const bye = await submitAnswer(u.id, talk, "No questions, thank you.");
+      const ended = (await rowOf(talk)).status;
+      // The report is written in the background: let it take its reply before queuing more.
+      for (let n = 0; n < 50 && !(await q("select 1 from interview_evaluations where ai_interview_id = $1", [talk])).length; n++) await sleep(100);
+      check("N4", "greeting, question, follow-up, then it asks for their questions near the end and says goodbye", mid.join() === "follow_up,1" && near === "close" && bye.ok && bye.state.phase === "ended" && ended === "completed" && (await lastKind(talk)) === "closing", `${mid.join()} → ${near} → ${ended}`);
+
+      const hello = await insertInterview(u.id, MARK, "ready");
+      const planCall = aiCalls.length;
+      aiReplies.push(planReply("Second"));
+      await startInterview(u.id, hello);
+      const asked = aiCalls[planCall]?.body ?? "";
+      check("N5", "a repeat for the same role is told what was already asked, and only that", asked.includes("First question 1?") && !asked.includes("First question 3?"));
+      const strangers = await insertInterview(other.id, MARK, "ready");
+      const otherCall = aiCalls.length;
+      aiReplies.push(planReply("Other"));
+      await startInterview(other.id, strangers);
+      check("N6", "another user's questions for the same role are never included", !!aiCalls[otherCall]?.body && !aiCalls[otherCall].body.includes("First question"));
+      aiReplies.push(reply("next_question", "Second question 1?"));
+      await submitAnswer(u.id, hello, "Good, thanks.");
+      const before = aiCalls.length;
+      await endInterview(u.id, hello);
+      const [h] = await q<Row>("select status, end_reason from ai_interviews where id = $1", [hello]);
+      check("N7", "only the greeting answered: nothing is scored and no report is written", h.status === "failed" && String(h.end_reason).endsWith("no_answers") && aiCalls.length === before && (await evaluateInterview(hello)) === false);
     }
 
     /* ---- R: time away is one allowance for the whole interview (D13f) ---- */

@@ -1,0 +1,2 @@
+ALTER TABLE "ai_interview_messages" DROP CONSTRAINT "ai_interview_messages_kind_ck";--> statement-breakpoint
+ALTER TABLE "ai_interview_messages" ADD CONSTRAINT "ai_interview_messages_kind_ck" CHECK ("ai_interview_messages"."kind" in ('welcome', 'question', 'follow_up', 'answer', 'close', 'closing'));
