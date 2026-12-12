@@ -38,6 +38,10 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// payment: Razorpay's window may use the Payment Request API (cards/UPI).
+const permissions = (camera: "" | "self") =>
+  `camera=(${camera}), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=(), browsing-topics=()`;
+
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -45,8 +49,7 @@ const SECURITY_HEADERS = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     key: "Permissions-Policy",
-    // payment: Razorpay's window may use the Payment Request API (cards/UPI).
-    value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com"), usb=(), browsing-topics=()',
+    value: permissions(""),
   },
   // Production builds only: dev needs eval/websockets for hot reload, and HSTS
   // is meaningless on http://localhost. Preprod and prod are HTTPS-only.
@@ -70,6 +73,14 @@ const nextConfig: NextConfig = {
       ...["/upgrade", "/settings"].map((source) => ({
         source,
         headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
+      })),
+      // A partner's profile photo can be taken with the camera
+      // (components/referrals/camera-dialog.tsx). The whole section, not one
+      // page: the policy is the one the first page loaded with, and links
+      // inside the section don't reload it. The browser still asks each person.
+      ...["/jmp-admin/:path*", "/influencer/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Permissions-Policy", value: permissions("self") }],
       })),
     ];
   },

@@ -13,7 +13,8 @@ import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
 import { Input } from "@/components/admin/ui/input";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { BulkBar, DateRangeFields, RowActions, RowCheckbox, SelectAllCheckbox, StatBox, TableBox, TablePagination, dateRangeError, lastDays, tableSelectCls, usePagination, useRowSelection, ymd } from "@/components/admin/ui/data-table";
-import { AQUA, BLUE, Bars, ChartCard, Columns, ORANGE, bucketKey, buckets, count, money, type Series } from "@/components/admin/ui/chart-blocks";
+import { count, money } from "@/components/admin/ui/chart-blocks";
+import { ReferralCharts } from "@/components/admin/referrals/referral-charts";
 import { AdminSalesTable, CODE_STATE_LABELS, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog, codeState, type CodeState } from "@/components/admin/referrals/referral-bits";
 import { PartnerAvatar } from "@/components/referrals/partner-photo";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
@@ -550,61 +551,6 @@ function AnalyticsTab({ partners, codes, sales, onReverse }: { partners: Partner
       </div>
       <AdminSalesTable sales={filtered} partners={partners} showPartner onReverse={onReverse} resetKey={`${query}|${partner}|${code}|${target}|${status}|${range.from}|${range.to}`} fileName={`referral-sales-${range.from}-to-${range.to}.csv`} />
       <ReferralCharts sales={live} partners={partners} from={range.from} to={range.to} />
-    </div>
-  );
-}
-
-function ReferralCharts({ sales, partners, from, to }: { sales: Sale[]; partners: Partner[]; from: string; to: string }) {
-  const d = useMemo(() => {
-    const { unit, keys, labels } = buckets(from, to);
-    const at = new Map(keys.map((k, i) => [k, i]));
-    const revenue = keys.map(() => 0);
-    const commission = keys.map(() => 0);
-    for (const s of sales) {
-      const i = at.get(bucketKey(new Date(s.at), unit));
-      if (i === undefined) continue;
-      revenue[i] += s.paidPaise;
-      commission[i] += s.commissionPaise;
-    }
-    const byPartner = partners
-      .map((p) => ({ label: p.name, values: [sales.filter((s) => s.partnerId === p.id).reduce((n, s) => n + s.paidPaise, 0), sales.filter((s) => s.partnerId === p.id).reduce((n, s) => n + s.commissionPaise, 0)] }))
-      .filter((r) => r.values[0] > 0)
-      .sort((a, b) => b.values[0] - a.values[0]);
-    const byTarget = TARGETS.map((t) => ({ label: TARGET_LABELS[t], values: [sales.filter((s) => s.target === t).reduce((n, s) => n + s.paidPaise, 0)] }));
-    const codes = [...new Set(sales.map((s) => s.code))];
-    let byCode = codes.map((c) => ({ label: c, values: [sales.filter((s) => s.code === c).length] })).sort((a, b) => b.values[0] - a.values[0]);
-    if (byCode.length > 8) byCode = [...byCode.slice(0, 7), { label: "Other codes", values: [byCode.slice(7).reduce((n, r) => n + r.values[0], 0)] }];
-    return { unit, labels, revenue, commission, byPartner, byTarget, byCode };
-  }, [sales, partners, from, to]);
-  const per = d.unit;
-  const empty = sales.length === 0 && "No referral sales in this selection.";
-  const moneySeries: Series[] = [
-    { key: "rev", label: "Brought in", color: BLUE },
-    { key: "com", label: "Commission", color: ORANGE },
-  ];
-  return (
-    <div className="space-y-3 pt-2">
-      <h2 className="text-base font-semibold">Charts</h2>
-      <ChartCard
-        title="Revenue and commission over time"
-        info={`What buyers paid with referral codes, and the commission it earned, per ${per}.`}
-        legend={moneySeries}
-        empty={empty}
-        table={{ head: [per === "month" ? "Month" : per === "week" ? "Week of" : "Day", "Brought in", "Commission"], rows: d.labels.map((l, i) => [l, money(d.revenue[i]), money(d.commission[i])]) }}
-      >
-        <Columns grid={{ labels: d.labels, series: moneySeries, values: [d.revenue, d.commission] }} fmt={money} ariaLabel={`Revenue and commission per ${per}`} />
-      </ChartCard>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
-        <ChartCard title="By partner" legend={moneySeries} empty={empty} table={{ head: ["Partner", "Brought in", "Commission"], rows: d.byPartner.map((r) => [r.label, money(r.values[0]), money(r.values[1])]) }}>
-          <Bars items={d.byPartner} series={moneySeries} fmt={money} ariaLabel="Revenue and commission by partner" />
-        </ChartCard>
-        <ChartCard title="Revenue by what was bought" empty={empty} table={{ head: ["Bought", "Brought in"], rows: d.byTarget.map((r) => [r.label, money(r.values[0])]) }}>
-          <Bars items={d.byTarget} series={[{ key: "v", label: "Brought in", color: AQUA }]} fmt={money} ariaLabel="Revenue by what was bought" />
-        </ChartCard>
-        <ChartCard title="Sales by code" empty={empty} table={{ head: ["Code", "Sales"], rows: d.byCode.map((r) => [r.label, count(r.values[0])]) }}>
-          <Bars items={d.byCode} series={[{ key: "n", label: "Sales", color: BLUE }]} fmt={count} ariaLabel="Sales by code" />
-        </ChartCard>
-      </div>
     </div>
   );
 }

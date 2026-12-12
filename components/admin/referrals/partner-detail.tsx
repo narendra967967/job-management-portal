@@ -13,12 +13,14 @@ import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { toast } from "@/components/admin/ui/toast";
 import { DateRangeFields, dateRangeError, lastDays, tableSelectCls, ymd } from "@/components/admin/ui/data-table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/admin/ui/dropdown-menu";
+import { CameraDialog } from "@/components/referrals/camera-dialog";
 import { PartnerAvatar, shrinkPhoto } from "@/components/referrals/partner-photo";
 import { money } from "@/components/admin/ui/chart-blocks";
 import { AdminSalesTable, CodesTable, PartnerModal, PayoutDialog, PayoutsTable, ReverseDialog } from "@/components/admin/referrals/referral-bits";
+import { ReferralCharts } from "@/components/admin/referrals/referral-charts";
 import { ReferralCodeModal } from "@/components/admin/referrals/referral-code-modal";
 import { useReferralStore, type ReferralData } from "@/components/admin/referrals/use-referral-store";
-import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, partnerTypeLabel, type CommissionStatus, type Partner, type ReferralCode, type Sale } from "@/lib/referrals/model";
+import { COMMISSION_STATUS_LABELS, PARTNER_STATUS_LABELS, earns, partnerTypeLabel, type CommissionStatus, type Partner, type ReferralCode, type Sale } from "@/lib/referrals/model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +62,7 @@ function AccessIcon({ icon: Icon, on }: { icon: typeof KeyRound; on: boolean }) 
 /** The photo with its camera button: pick one, or change / remove the one there. */
 function PhotoButton({ partner, onSave, onRemove }: { partner: Partner; onSave: (f: File) => Promise<void>; onRemove: () => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const pick = () => input.current?.click();
   const run = async (work: () => Promise<void>) => {
@@ -67,6 +70,12 @@ function PhotoButton({ partner, onSave, onRemove }: { partner: Partner; onSave: 
     await work().catch(() => toast.error("Not saved", "Something went wrong. Try again."));
     setBusy(false);
   };
+  const use = (file: File) =>
+    run(async () => {
+      const small = await shrinkPhoto(file);
+      if (small) await onSave(small);
+      else toast.error("Couldn't open that photo", "Use a JPG, PNG or WebP photo.");
+    });
   const badge = "absolute -right-1 -bottom-1 flex size-11 items-center justify-center rounded-full border-4 border-background bg-primary bg-clip-padding text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-70";
   const icon = busy ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Camera className="size-4" aria-hidden />;
   return (
@@ -81,33 +90,35 @@ function PhotoButton({ partner, onSave, onRemove }: { partner: Partner; onSave: 
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (!file) return;
-          void run(async () => {
-            const small = await shrinkPhoto(file);
-            if (small) await onSave(small);
-            else toast.error("Couldn't open that photo", "Use a JPG, PNG or WebP photo.");
-          });
+          if (file) void use(file);
         }}
       />
-      {partner.photo ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger disabled={busy} aria-label="Change or remove photo" className={badge}>
-            {icon}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={pick}>
-              <ImageUp /> Change photo
-            </DropdownMenuItem>
+      <DropdownMenu>
+        <DropdownMenuTrigger disabled={busy} aria-label={partner.photo ? "Change or remove photo" : "Add a photo"} title={partner.photo ? "Change or remove photo" : "Add a photo"} className={badge}>
+          {icon}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onClick={() => setCamera(true)}>
+            <Camera /> Take a photo
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={pick}>
+            <ImageUp /> Choose a photo
+          </DropdownMenuItem>
+          {partner.photo && (
             <DropdownMenuItem onClick={() => void run(onRemove)}>
               <Trash2 /> Remove photo
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        <button type="button" disabled={busy} onClick={pick} aria-label="Add a photo" title="Add a photo" className={badge}>
-          {icon}
-        </button>
-      )}
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <CameraDialog
+        open={camera}
+        onClose={() => setCamera(false)}
+        onPhoto={(f) => {
+          setCamera(false);
+          void use(f);
+        }}
+      />
     </div>
   );
 }
@@ -388,6 +399,12 @@ export function PartnerDetail({
               </div>
               {rangeError && <p className="-mt-1 text-xs text-destructive">{rangeError}</p>}
               <AdminSalesTable sales={shownSales} partners={partners} showPartner={false} onReverse={setReversing} resetKey={`${saleStatus}|${range.from}|${range.to}`} fileName={`referral-sales-${p.name}-${range.from}-to-${range.to}.csv`} />
+              <ReferralCharts
+                sales={shownSales.filter(earns)}
+                from={range.from}
+                to={range.to}
+                emptyText={shownSales.some((x) => x.status === "test") ? "Only test payments here, and those aren't counted." : undefined}
+              />
             </>
           )}
           {tab === "payouts" && <PayoutsTable payouts={mine.payouts} partners={partners} showPartner={false} resetKey={partnerId} fileName={`referral-payouts-${p.name}.csv`} />}
