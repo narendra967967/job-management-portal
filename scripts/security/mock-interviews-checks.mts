@@ -394,7 +394,6 @@ async function main() {
       "removeVoiceKeyAction",
       "saveAiAreaAction",
       "testAiAreaKeyAction",
-      "getAiInterviewEventsAction",
       "creditAiInterviewAction",
       "listOtherAnswersAction",
       "markOtherAnswersAction",
@@ -456,7 +455,6 @@ async function main() {
         "saveModuleSettingsAction",
         "saveAiAreaAction",
         "testAiAreaKeyAction",
-        "getAiInterviewEventsAction",
         "creditAiInterviewAction",
       ];
       const leaked: string[] = [];
@@ -486,7 +484,7 @@ async function main() {
       const leaked: string[] = [];
       const s = await action("saveModuleSettingsAction", [{ section: "availability", aiState: "coming_soon", humanState: "coming_soon" }], userCookie);
       if (!refused(s)) leaked.push(`save ${val(s).slice(0, 60)}`);
-      for (const n of ["testAiAreaKeyAction", "saveAiAreaAction", "getAiInterviewEventsAction", "creditAiInterviewAction"]) {
+      for (const n of ["testAiAreaKeyAction", "saveAiAreaAction", "creditAiInterviewAction"]) {
         const arg =
           n === "creditAiInterviewAction"
             ? { id: fakeId, note: "a long enough reason" }
@@ -1199,13 +1197,14 @@ async function main() {
         const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS)) ?? [])).length;
         await sleep(300);
         const [cost] = await q<{ voice_chars: number; ai_cost_paise: number }>("select voice_chars, ai_cost_paise from ai_interviews where id = $1", [mine]);
-        const [row] = await q<{ n: number; cost: number }>("select count(*)::int n, sum(cost_paise)::float8 cost from ai_usage_log where feature = 'interview_voice' and provider = 'sarvam' and ok and user_id = $1 and created_at >= $2", [u.id, startedAt]);
-        const want = (TEXT.length / 1000) * 200;
+        const [row] = await q<{ n: number; cost: number }>("select count(*)::int n, sum(cost_paise)::float8 cost from ai_usage_log where feature = 'interview_voice' and provider = 'sarvam' and ok and user_id = $1 and created_at >= $2 and interview_id = $3 and chars = $4", [u.id, startedAt, mine, TEXT.length - 1]);
+        // The space between its two parts isn't sent, so it isn't charged.
+        const want = ((TEXT.length - 1) / 1000) * 200;
         const near = (n: number) => Math.abs(n - want) < 1;
         check(
           "Y4",
           "a question is spoken in two parts, with résumé respelled and the verb left alone, and its cost is recorded",
-          parts === 2 && voiceCalls.map((c) => c.text).join(" ") === TEXT.replace("résumé", "rezumé") && voiceCalls.every((c) => c.auth === FAKE) && cost.voice_chars === TEXT.length && near(cost.ai_cost_paise) && row.n === 1 && near(row.cost),
+          parts === 2 && voiceCalls.map((c) => c.text).join(" ") === TEXT.replace("résumé", "rezumé") && voiceCalls.every((c) => c.auth === FAKE) && cost.voice_chars === TEXT.length - 1 && near(cost.ai_cost_paise) && row.n === 1 && near(row.cost),
           `${cost.voice_chars} characters, ${Number(cost.ai_cost_paise).toFixed(1)} paise`,
         );
 
@@ -1246,6 +1245,52 @@ async function main() {
           await q(`insert into voice_provider_keys (${Object.keys(k).join(", ")}) values (${Object.keys(k).map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(k));
         await q("update mock_interview_config set talk_on = $1, voice_provider = $2, voices = $3, default_voice = $4 where id = 'app'", [talkBefore.talk_on, talkBefore.voice_provider, talkBefore.voices, talkBefore.default_voice]);
       }
+    }
+
+    /* ---- X: admin's page for one interview ---- */
+    {
+      const AD = await import("../../lib/mock-interviews/admin-data.ts");
+      const { costOf, profitOf } = await import("../../lib/mock-interviews/admin-model.ts");
+      const [admin] = await q<{ id: string }>(`select id from "user" where email = $1`, [ADMIN.email]);
+      const SECRET = "Zebra lighthouse forty two.";
+      const extra = { started_at: new Date(Date.now() - 600_000), ended_at: new Date(), active_seconds: 300, voice_chars: 2000, voice_cost_paise: 400, ai_cost_paise: 450, tokens_in: 100, tokens_out: 50 };
+      const id = await insertInterview(other.id, OTHER_MARK, "in_progress", { ...extra, ended_at: null, last_active_at: new Date() });
+      await q("insert into ai_interview_messages (interview_id, seq, sender, kind, text, spoken) values ($1, 1, 'ai', 'question', 'One two three.', false), ($1, 2, 'candidate', 'answer', $2, true)", [id, SECRET]);
+      for (const [feature, provider, chars, cost] of [["interview_plan", "openai", 0, 20], ["interview_turn", "openai", 0, 30], ["interview_voice", "sarvam", 2000, 400]])
+        await q("insert into ai_usage_log (feature, key_kind, user_id, provider, model, ok, cost_paise, chars, interview_id) values ($1, 'module', $2, $3, 'sec-model', true, $4, $5, $6)", [feature, other.id, provider, cost, chars, id]);
+
+      const running = await AD.loadAdminSession(admin.id, id);
+      const views = async () => (await q<{ n: number }>("select count(*)::int n from ai_interview_events where interview_id = $1 and kind = 'admin_view'", [id]))[0].n;
+      const quiet = running && !running.over && !running.messages.length && !running.report && !running.resumeText && !JSON.stringify(running).includes(SECRET) && (await views()) === 0;
+      await q("update ai_interviews set status = 'completed', ended_at = now() where id = $1", [id]);
+      const done = await AD.loadAdminSession(admin.id, id);
+      await AD.loadAdminSession(admin.id, id);
+      check("X1", "admin reads an interview only once it's over, and the look is recorded once", !!quiet && !!done?.over && done.messages.length === 2 && done.resumeText === RESUME && (await views()) === 1);
+
+      const paths = [`/jmp-admin/mock-interviews/ai/${id}`, "/jmp-admin/mock-interviews/ai"];
+      const seen = (await Promise.all([userCookie, ""].flatMap((c) => paths.map((p) => page(p, c))))).filter((r) => r.html.includes(OTHER_MARK) || r.html.includes(SECRET));
+      const asAdmin = await page(paths[0], adminCookie);
+      check("X2", "a candidate or a signed-out visitor can't open admin's interview pages; an admin can", seen.length === 0 && asAdmin.status === 200 && asAdmin.html.includes(SECRET), `admin ${asAdmin.status}`);
+
+      const s = done!.session;
+      const steps = done!.steps.reduce((n, x) => n + x.paise, 0);
+      check(
+        "X3",
+        "words, characters, the voice's GST and the cost by step add up",
+        s.said.interviewer.words === 3 && s.said.interviewer.chars === 14 && s.said.candidate.words === 4 && s.said.candidate.chars === SECRET.length && s.spoken && s.aiPaise === 50 && s.voice.paise === 400 && s.voice.gstPaise === 72 && costOf(s) === 522 && steps + s.voice.gstPaise === costOf(s) && done!.voicePrice.per1kPaise === 200,
+        `cost ${costOf(s)} paise`,
+      );
+
+      // Income: nothing is known for a plan, nothing came in for a free one, and a paid one counts before GST.
+      const freeId = await insertInterview(other.id, OTHER_MARK, "completed", { ...extra, coverage: "free" });
+      const paidId = await insertInterview(other.id, OTHER_MARK, "completed", { ...extra, coverage: "paid", price_full_paise: 4000, price_paise: 3000 });
+      const [free, paid] = [await AD.loadAdminSession(admin.id, freeId), await AD.loadAdminSession(admin.id, paidId)];
+      check("X4", "profit is income less the AI, the voice and its GST, and plan interviews claim none", profitOf(s) === null && profitOf(free!.session) === -522 && profitOf(paid!.session) === 3000 - 522);
+
+      const use = (await AD.loadVoiceUse()).filter((v) => !v.sample).reduce((n, v) => n + v.chars, 0);
+      const [{ n: logged }] = await q<{ n: number }>("select coalesce(sum(chars), 0)::int n from ai_usage_log where feature = 'interview_voice'");
+      check("X5", "the voice check counts every character in the log", use === logged && use >= 2000, `${use}`);
+      await q("delete from ai_usage_log where interview_id = $1", [id]);
     }
 
     /* ---- M: spoken answers are scored fairly (V12) ---- */
@@ -1682,7 +1727,7 @@ async function main() {
       // AI usage log (admin Monitoring → AI usage): every AI call this process
       // made went through the shared AI functions, so each left one row.
       const logged = await q<{ feature: string; key_kind: string; ok: boolean; tokens_in: number }>(
-        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and feature <> 'interview_voice' and (user_id is null or user_id in ($2, $3))",
+        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and feature not like 'interview_voice%' and (user_id is null or user_id in ($2, $3))",
         [startedAt, u.id, other.id],
       );
       const unknown = logged.filter((r) => !isAiFeature(r.feature));
@@ -1694,6 +1739,8 @@ async function main() {
           logged.some((r) => r.feature === "interview_report") && logged.some((r) => r.ok && r.tokens_in === 1000),
         `${logged.length} rows for ${aiCalls.length} AI calls; keys ${[...kinds].join(", ")}${unknown.length ? `; unknown ${unknown.map((r) => r.feature).join(", ")}` : ""}`,
       );
+      const [loose] = await q<{ n: number }>("select count(*)::int n from ai_usage_log where created_at >= $1 and feature in ('interview_plan', 'interview_turn', 'interview_report') and user_id in ($2, $3) and interview_id is null", [startedAt, u.id, other.id]);
+      check("U3", "every AI call of an interview says which interview it was for", loose.n === 0, `${loose.n} without one`);
       const [cols] = await q<{ n: number }>(
         "select count(*)::int n from information_schema.columns where table_name = 'ai_usage_log' and column_name ~ '(prompt|reply|text|content|message)'",
       );

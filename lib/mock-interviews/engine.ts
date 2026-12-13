@@ -177,7 +177,7 @@ async function reviewPlan(i: Row, values: PromptValues, material: string, plan: 
       json: true,
       ...INTERVIEW_CALLS.review,
       feature: "interview_plan",
-      userId: i.userId,
+      userId: i.userId, interviewId: i.id,
     });
     await addUsage(db, i.id, r);
     const review = reviewSchema.parse(parseJsonObject(r.text));
@@ -339,7 +339,7 @@ async function writePlan(i: Row, interviewer?: string): Promise<{ plan: PlannedQ
         json: true,
         ...INTERVIEW_CALLS.plan,
         feature: "interview_plan",
-        userId: i.userId,
+        userId: i.userId, interviewId: i.id,
       });
       await addUsage(db, i.id, r);
       const parsed = planSchema.parse(parseJsonObject(r.text));
@@ -573,7 +573,7 @@ async function interviewerTurn(
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     try {
       const { maxTokens, ...call } = INTERVIEW_CALLS.turn;
-      const r = await moduleAiChat(system, turns, maxTokens, { json: true, ...call, feature: "interview_turn", userId: i.userId });
+      const r = await moduleAiChat(system, turns, maxTokens, { json: true, ...call, feature: "interview_turn", userId: i.userId, interviewId: i.id });
       await addUsage(db, i.id, r);
       reply = turnSchema.parse(parseJsonObject(r.text));
     } catch (err) {
@@ -776,7 +776,7 @@ export async function evaluateInterview(id: string): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const { maxTokens, ...call } = INTERVIEW_CALLS.report;
-      const r = await moduleAiChat(system, [{ role: "user", content: user }], maxTokens, { json: true, ...call, feature: "interview_report", userId: i.userId });
+      const r = await moduleAiChat(system, [{ role: "user", content: user }], maxTokens, { json: true, ...call, feature: "interview_report", userId: i.userId, interviewId: i.id });
       await addUsage(db, id, r);
       const e = evaluationSchema.parse(parseJsonObject(r.text));
       const overall = overallScore(e.scores, i.settings.weights);
@@ -823,7 +823,7 @@ async function repairSpoken<T extends { sender: string; kind: string; questionNo
       json: true,
       ...INTERVIEW_CALLS.repair,
       feature: "interview_report",
-      userId: i.userId,
+      userId: i.userId, interviewId: i.id,
     });
     await addUsage(db, i.id, r);
     const fixed = withRepairs(msgs, repairSchema.parse(parseJsonObject(r.text)));

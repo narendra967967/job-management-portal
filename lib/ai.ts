@@ -95,7 +95,7 @@ function usageFromAnthropic(data: {
   };
 }
 
-type LogTag = { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null; keySlot?: AiSlot; fallbackReason?: string | null; freePlan?: boolean };
+type LogTag = { feature: AiFeature; keyKind: AiKeyKind; userId?: string | null; keySlot?: AiSlot; fallbackReason?: string | null; freePlan?: boolean; interviewId?: string | null };
 
 /** Run one provider call and log it (ok or failed), then pass on the result or the error. */
 async function logged<T extends CallResult>(ai: UserAi, tag: LogTag, call: () => Promise<T>): Promise<T> {
@@ -501,6 +501,8 @@ export interface ModuleAiOptions extends AiCallOptions, AiUsageTag {
   json?: boolean;
   /** The candidate the call is for (AI usage). */
   userId?: string | null;
+  /** The interview it's for, so admin can see its cost by step. */
+  interviewId?: string | null;
 }
 
 /**
@@ -565,7 +567,7 @@ export async function moduleAiChat(system: string, turns: ChatTurn[], maxTokens:
   const { r, ai } = await runArea(
     "interviews",
     "default",
-    { feature: opts.feature, keyKind: "module", userId: opts.userId },
+    { feature: opts.feature, keyKind: "module", userId: opts.userId, interviewId: opts.interviewId },
     (k) =>
       k.provider === "anthropic"
         ? chatAnthropic(k, system, turns, maxTokens, opts)

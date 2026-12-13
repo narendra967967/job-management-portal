@@ -1357,11 +1357,16 @@ export const aiUsageLog = pgTable(
     // The user was on a free plan when the call was made: the Free total sums
     // these (D11).
     freePlan: boolean("free_plan").notNull().default(false),
+    // The AI interview the call was for (admin's cost by step), and the characters
+    // a voice service was asked for. Voices have no tokens.
+    interviewId: uuid("interview_id").references((): AnyPgColumn => aiInterviews.id, { onDelete: "set null" }),
+    chars: integer("chars").notNull().default(0),
   },
   (t) => [
     index("ai_usage_log_created_idx").on(t.createdAt.desc()),
     index("ai_usage_log_feature_created_idx").on(t.feature, t.createdAt.desc()),
     index("ai_usage_log_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("ai_usage_log_interview_idx").on(t.interviewId),
     check("ai_usage_log_key_kind_ck", sql`${t.keyKind} in ('user', 'admin', 'module')`),
     check("ai_usage_log_key_slot_ck", sql`${t.keySlot} is null or ${t.keySlot} in ('primary', 'backup')`),
   ],
@@ -2219,8 +2224,10 @@ export const aiInterviews = pgTable(
     tokensOut: integer("tokens_out").notNull().default(0),
     aiCostPaise: real("ai_cost_paise").notNull().default(0),
     // Characters spoken by a paid voice service, capped per interview
-    // (lib/mock-interviews/voice-service.ts). Their cost is in ai_cost_paise.
+    // (lib/mock-interviews/voice-service.ts), and what they cost before GST. That
+    // cost is part of ai_cost_paise too.
     voiceChars: integer("voice_chars").notNull().default(0),
+    voiceCostPaise: real("voice_cost_paise").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

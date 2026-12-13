@@ -41,6 +41,7 @@ export const AI_FEATURES = {
   interview_turn: { label: "Interviewer replies", section: "interviews", key: "module" },
   interview_report: { label: "Interview report", section: "interviews", key: "module" },
   interview_voice: { label: "Interviewer's voice", section: "interviews", key: "module" },
+  interview_voice_sample: { label: "Voice samples", section: "interviews", key: "module" },
   module_key_test: { label: "Module key test", section: "interviews", key: "module" },
   interview_prompt_compare: { label: "Interview prompt comparison", section: "interviews", key: "module" },
   key_test: { label: "AI key test", section: "settings", key: "admin" },

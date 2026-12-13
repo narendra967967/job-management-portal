@@ -98,7 +98,7 @@ async function sarvam(key: string, text: string, voice: { model: string; speaker
         method: "POST",
         headers: { "api-subscription-key": key, "content-type": "application/json" },
         body: JSON.stringify({
-          text: forSarvam(text),
+          text,
           target_language_code: "en-IN",
           model: voice.model,
           speaker: voice.speaker,
@@ -163,7 +163,9 @@ export async function speakMessage(userId: string, interviewId: string, messageI
     .orderBy(desc(aiInterviewMessages.seq))
     .limit(1);
   if (!m) return null;
-  const letters = m.text.length;
+  // Counted as Sarvam counts them: exactly what's sent, spaces and all.
+  const texts = serviceParts(m.text).map(forSarvam);
+  const letters = texts.reduce((n, t) => n + t.length, 0);
   // Counted before it's made, in one statement, so asking many times at once can't slip past the limit.
   const within = await db
     .update(aiInterviews)
@@ -173,24 +175,35 @@ export async function speakMessage(userId: string, interviewId: string, messageI
   if (!within.length) return null;
 
   const started = Date.now();
-  const texts = serviceParts(m.text);
   const parts = texts.map((t) => sarvam(k.key, t, service, sound).then((audio): SpeechPart => ({ audio, pause: 0.3 })));
   void Promise.allSettled(parts).then(async (all) => {
     const bad = all.find((x) => x.status === "rejected");
     // Only what was made is charged.
     const made = texts.reduce((n, t, i) => n + (all[i].status === "fulfilled" ? t.length : 0), 0);
     const cost = (made / 1000) * k.pricePer1kPaise;
-    if (cost) await db.update(aiInterviews).set({ aiCostPaise: sql`${aiInterviews.aiCostPaise} + ${cost}` }).where(eq(aiInterviews.id, interviewId)).catch(() => {});
-    await logVoice(userId, voice, !bad, bad?.status === "rejected" ? bad.reason : null, Date.now() - started, cost);
+    await db
+      .update(aiInterviews)
+      .set({
+        aiCostPaise: sql`${aiInterviews.aiCostPaise} + ${cost}`,
+        voiceCostPaise: sql`${aiInterviews.voiceCostPaise} + ${cost}`,
+        // What wasn't made isn't charged, so it doesn't count.
+        voiceChars: sql`greatest(0, ${aiInterviews.voiceChars} - ${letters - made})`,
+      })
+      .where(eq(aiInterviews.id, interviewId))
+      .catch(() => {});
+    await logVoice({ userId, interviewId, voice, ok: !bad, err: bad?.status === "rejected" ? bad.reason : null, durationMs: Date.now() - started, chars: made, costPaise: cost });
   });
   return parts;
 }
 
-function logVoice(userId: string | null, voice: InterviewerVoice, ok: boolean, err: unknown, durationMs: number, costPaise: number) {
+/** No interview: it was a sample. */
+function logVoice({ userId = null, interviewId = null, voice, ok, err, durationMs, chars, costPaise }: { userId?: string | null; interviewId?: string | null; voice: InterviewerVoice; ok: boolean; err?: unknown; durationMs: number; chars: number; costPaise: number }) {
   return logAiUsage({
-    feature: "interview_voice",
+    feature: interviewId ? "interview_voice" : "interview_voice_sample",
     keyKind: "module",
     userId,
+    interviewId,
+    chars,
     provider: "sarvam",
     model: voice.service.model,
     tokensIn: 0,
@@ -212,16 +225,16 @@ export async function speakSample(voice: InterviewerVoice, kind: SampleKind, sou
   if (!made) {
     const k = await keyOf(voice.provider);
     if (!k) return null;
-    const text = sampleText(voice, kind);
+    const text = forSarvam(sampleText(voice, kind));
     const started = Date.now();
     made = sarvam(k.key, text, voice.service, sound);
     samples.set(id, made);
     if (samples.size > 60) samples.delete(samples.keys().next().value!);
     made.then(
-      () => logVoice(null, voice, true, null, Date.now() - started, (text.length / 1000) * k.pricePer1kPaise),
+      () => logVoice({ voice, ok: true, durationMs: Date.now() - started, chars: text.length, costPaise: (text.length / 1000) * k.pricePer1kPaise }),
       (err) => {
         samples.delete(id);
-        return logVoice(null, voice, false, err, Date.now() - started, 0);
+        return logVoice({ voice, ok: false, err, durationMs: Date.now() - started, chars: 0, costPaise: 0 });
       },
     );
   }

@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: conversation mode, spoken interview, voice provider, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, loudness, pitch, sample rate, codec, bitrate, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: conversation mode, interview words, characters used, interview report admin, read transcript, interview profit, sarvam bill, spoken interview, voice provider, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, loudness, pitch, sample rate, codec, bitrate, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -101,7 +101,7 @@ None of these changes the cost. If the voice doesn't play after a change, go bac
 
 Each prompt in Interview settings → Prompts has a **Compare** link (grayed out under 20 characters). It runs the built-in prompt and whatever is in the box, saved or not, side by side, on a **sample interview**. Both get exactly what a real interview would send, built by the same code, on the Mock interviews key, so the only difference is the prompt. Nothing is saved, and no real interview is touched.
 
-The samples are made up, never real candidates' interviews, because admins don't see interview transcripts. There are three: a data analyst with strong answers, the same job and questions with weak answers, and a customer success manager with mixed answers.
+The samples are made up, never real candidates' interviews. There are three: a data analyst with strong answers, the same job and questions with weak answers, and a customer success manager with mixed answers.
 
 - **Question plan** shows each side's opening and planned questions, with topics and tips.
 - **Interviewer** replays one moment: pick an answer in **Reply to** and see what each prompt says next (Follow-up, Next question, Asks for their questions or Ends the interview). The candidate's answer is shown above the results.
@@ -159,9 +159,39 @@ Every 5 minutes the server runs **Mock interview upkeep** (job "interviews"). It
 
 ## The AI interviews screen
 
-It lists interviews that have started, from the last 7 days by default. The boxes along the top filter by status, and below them are the totals for what candidates paid, the AI cost, tokens and minutes completed. The chart switches between sessions per day and AI cost per day. Select rows to export them as CSV.
+It lists interviews that have started, from the last 7 days by default. The boxes along the top filter by status. Under them are the totals for the interviews shown: income, voice cost, AI cost, profit, average score, minutes used, cost per minute used and voice characters. Besides status, level and payment you can filter spoken or typed, and order the list by cost, profit, score or voice characters.
 
-**View event log** on a row shows what happened during that interview: when it started, the welcome, each question, when they were asked for their own questions, disconnections, a resume, the wrap-up, the end and any errors. Read it before deciding on a give-back. Event logs are trimmed by Settings → Data retention (AI interview event logs); the interview and its report stay.
+Each row shows the score, the time used against the time booked, what each side said (characters and words), the cost with the voice and the AI apart, the income and the profit. Select rows to export them as CSV with every number. The export never has answers, reports or resumes in it.
+
+**Charts and costs** is the second tab. It has sessions, cost and average score over the dates, then two tables:
+
+| Table | What it's for |
+|---|---|
+| By level and length | What an average Easy 15-minute or Hard 60-minute interview costs and earns, so you can see whether its price is right |
+| Sarvam check | Every character we asked Sarvam for in the dates, for interviews and for samples, with the cost and GST. Compare it with Settings → Usage in the Sarvam account. Anything made on Sarvam's own site isn't in it |
+
+### One interview's page
+
+Choose an interview's role, or **Open interview** in its Action menu.
+
+- **Words and cost** counts the words and characters of the interviewer and the candidate, shows the Sarvam sum (characters ÷ 1,000 × price, plus GST) and splits the cost into the question plan, the replies, the report and the voice.
+- **Report** is the report the candidate got.
+- **Conversation** is everything said, with the time and the characters of each message.
+- **Resume and job** is the resume text and job description the AI was given.
+- **Event log** shows what happened: when it started, each question, disconnections, errors and the end. Read it before deciding on a give-back. Logs are trimmed by Settings → Data retention (AI interview event logs); the interview and its report stay.
+
+The report, conversation, resume and job description open only once the interview is over. Each admin who opens them is written in the event log, at most once an hour. Don't copy them anywhere else: candidates haven't agreed to that yet (`docs/privacy-policy-points.md` has what must be settled first).
+
+### How the money is worked out
+
+| Number | How |
+|---|---|
+| Voice cost | Sarvam charges ₹2 for 1,000 characters and 18% GST on top. Every character counts, spaces too, but it doesn't round up to the next 1,000, so 2,734 characters cost ₹5.47, or ₹6.45 with GST |
+| AI cost | The tokens of every AI call at the prices in Settings → AI model prices |
+| Income | Before GST: what was paid for the interview, or the package credit's share of its package. Free ones count as 0. Plan interviews show **Plan** and no profit, because the plan's price covers them with everything else |
+| Profit | Income less the voice (with GST) and the AI. Razorpay's fees and voice samples aren't taken off |
+
+Characters charged can be a few fewer than the interviewer's characters: the space between the two parts of a message isn't sent, and a part the voice missed isn't charged. They can also be more, when a question is made again after a reload. The cost of each step is known for interviews since December 13, 2026, while their AI usage log is kept; older ones show the AI and the voice as one line each.
 
 ## Giving an interview back
 

@@ -13,6 +13,8 @@ export interface VoiceProvider {
   starts: string[];
   /** The price to begin with, in paise per 1,000 characters, before GST. */
   pricePer1kPaise: number;
+  /** GST the provider adds on top of that price. */
+  gstPercent: number;
 }
 
 export const VOICE_PROVIDERS: VoiceProvider[] = [
@@ -22,6 +24,7 @@ export const VOICE_PROVIDERS: VoiceProvider[] = [
     about: "Paid by the character, about ₹6 to ₹8 for 15 minutes with GST.",
     starts: ["zarina", "shubh"],
     pricePer1kPaise: 200,
+    gstPercent: 18,
   },
 ];
 

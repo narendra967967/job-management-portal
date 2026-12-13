@@ -30,6 +30,10 @@ export interface AiUsageEntry {
   freePlan?: boolean;
   /** The cost when it isn't worked out from tokens: voices are charged by the character. */
   costPaise?: number;
+  /** The AI interview the call was for. */
+  interviewId?: string | null;
+  /** Characters a voice service was asked for. */
+  chars?: number;
 }
 
 type Price = { inputPerMTok: number; cachedPerMTok: number; outputPerMTok: number };
@@ -80,6 +84,8 @@ export async function logAiUsage(e: AiUsageEntry): Promise<void> {
       keySlot: e.keySlot ?? null,
       fallbackReason: e.fallbackReason ? e.fallbackReason.slice(0, 40) : null,
       freePlan: !!e.freePlan,
+      interviewId: e.interviewId ?? null,
+      chars: Math.max(0, Math.round(e.chars ?? 0)),
     });
     if (e.freePlan && e.userId) await addFreeTokens(e.userId, Math.round(e.tokensIn + e.tokensOut));
   } catch (err) {

@@ -363,6 +363,8 @@ export function AdminShell({
         ? "Knowledge base"
         : pathname.startsWith("/jmp-admin/referrals/partners/")
           ? "Referral partner"
+          : pathname.startsWith("/jmp-admin/mock-interviews/ai/")
+          ? "AI interview"
           : pathname.startsWith("/jmp-admin/mock-interviews/packages/")
           ? "AI interview package"
         : pathname.startsWith("/jmp-admin/broadcasts/")

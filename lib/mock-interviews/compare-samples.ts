@@ -1,6 +1,5 @@
 // Fictional interviews for Module settings → Prompts → Compare. Admin compares
-// prompts on these, never on real candidates' interviews (admins don't see
-// transcripts). Two share a setup and plan with a strong and a weak candidate,
+// prompts on these, never on real candidates' interviews. Two share a setup and plan with a strong and a weak candidate,
 // so a good evaluation prompt should score them far apart. Client-safe.
 
 import type { PromptValues } from "./prompts";

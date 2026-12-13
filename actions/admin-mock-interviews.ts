@@ -4,7 +4,7 @@
 // (docs/interview-prep/spec.md §4, D13, D55). Admin-guarded and Zod-validated.
 // The module AI key is encrypted at rest; only its last 4 characters are read back.
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { COUNTDOWN_RANGE, interviewerVoice, SILENCE_RANGE, VOICE_PROVIDERS, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
 import { soundSchema } from "@/lib/mock-interviews/voice-sound";
@@ -12,10 +12,9 @@ import { hasVoiceKey, removeVoiceKey, saveVoiceKey, voiceKeyStatuses } from "@/l
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
-import { aiInterviewEvents, aiInterviews, mockInterviewConfig } from "@/db/schema";
+import { aiInterviews, mockInterviewConfig } from "@/db/schema";
 import { getModuleSettings, settingsSnapshot } from "@/lib/mock-interviews/config";
 import { DEFAULT_PROMPTS, DIFFICULTIES, METRICS, type ModuleSettings } from "@/lib/mock-interviews/model";
-import type { SessionEvent } from "@/lib/mock-interviews/admin-model";
 import { KIND_ICON_KEYS } from "@/components/mock-interviews/category-icons";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -212,20 +211,6 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
 }
 
 /* ---------------- AI interview sessions ---------------- */
-
-/** The event log of one interview (admin reads it before giving one back). */
-export async function getAiInterviewEventsAction(id: unknown): Promise<{ ok: true; events: SessionEvent[] } | { ok: false; error: string }> {
-  await requireAdmin();
-  const p = z.string().uuid().safeParse(id);
-  if (!p.success) return { ok: false, error: "Unknown interview." };
-  const rows = await db
-    .select({ kind: aiInterviewEvents.kind, detail: aiInterviewEvents.detail, clockSeconds: aiInterviewEvents.clockSeconds })
-    .from(aiInterviewEvents)
-    .where(eq(aiInterviewEvents.interviewId, p.data))
-    .orderBy(asc(aiInterviewEvents.createdAt))
-    .limit(500);
-  return { ok: true, events: rows.map((r) => ({ kind: r.kind, text: r.detail, clockSeconds: r.clockSeconds })) };
-}
 
 /**
  * Give an interview back (D13, D55): a new booking of the same setup at no
