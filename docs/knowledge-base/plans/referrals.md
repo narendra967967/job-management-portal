@@ -31,6 +31,8 @@ locked. End it and make a new one instead.
 
 A partner can't use their own code. It's matched on the email they're signed in with.
 
+The code's window warns you when its discount and the commission together would sell an AI interview or a package at a loss. Packages with a big discount are the ones to watch: 15% off and 20% commission can be more than a package earns. Give the code smaller terms on packages, or switch packages off for it.
+
 ## How commission is worked out
 
 Take what the buyer paid after the discount, leave out GST, and apply the code's percentage for

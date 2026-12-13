@@ -22,6 +22,7 @@ import {
   type PackageStatus,
 } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
+import { lossesWith, type CodeTerms, type Loss } from "@/lib/coupons/profit";
 
 export const cardCls = "rounded-2xl border bg-card p-4 md:p-5";
 
@@ -90,20 +91,34 @@ export function levelDiscountNote(items: PackageItem[], pricing: PricingByDiffic
 }
 
 /** Problems with the current numbers, beside them (P12, P13). */
-export function CheckNotes({ checks, settings }: { checks: PackageChecks; settings: PackageSettings }) {
-  if (!checks.belowCost && !checks.lowMargin && !checks.dearerThanOneByOne) return null;
+/** The code that would lose the most on this package, if any would. */
+export function worstCode(name: string, pricePaise: number, costPaise: number, codes: CodeTerms[], settings: PackageSettings): Loss | null {
+  return lossesWith([{ target: "packages", label: name, pricePaise, costPaise }], codes, settings.gatewayFeePercent)[0] ?? null;
+}
+
+export function CheckNotes({ checks, settings, codeLoss }: { checks: PackageChecks; settings: PackageSettings; codeLoss?: Loss | null }) {
+  if (!checks.belowCost && !checks.lowMargin && !checks.dearerThanOneByOne && !codeLoss) return null;
   return (
     <div className="space-y-1.5">
       {checks.belowCost && (
         <p className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <Ban className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          The package price doesn&apos;t cover the AI cost and the gateway fee if every interview runs its full length. It can&apos;t be made active like this.
+          The package price doesn&apos;t cover the AI, the voice and the gateway fee if every interview runs its full length. It can&apos;t be made active like this.
         </p>
       )}
       {checks.lowMargin && (
         <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Margin is under your {settings.minMarginPercent}% minimum. Making it active will ask you to confirm.
+        </p>
+      )}
+      {codeLoss && !checks.belowCost && (
+        <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            With the code <span className="font-mono font-semibold">{codeLoss.code.code}</span>, buyers pay {rupees(codeLoss.paidPaise)}
+            {codeLoss.commissionPaise > 0 && <> and the partner earns {rupees(codeLoss.commissionPaise)}</>}, so you&apos;d lose {rupees(-codeLoss.profitPaise)} if every interview runs its full length. Raise the price, or leave packages out of that code.
+          </span>
         </p>
       )}
       {checks.dearerThanOneByOne && (
@@ -124,7 +139,7 @@ export function CheckNotes({ checks, settings }: { checks: PackageChecks; settin
  *  vision); two sit under 3:1 on white, so every segment is labeled in the
  *  legend and on hover, and the numbers are one tap away as a table. */
 const SEG = {
-  cost: { label: "AI cost", color: "#f47230" },
+  cost: { label: "AI and voice", color: "#f47230" },
   fee: { label: "Gateway fee", color: "#00b894" },
   profit: { label: "Profit", color: "#257de0" },
 } as const;
@@ -152,8 +167,8 @@ export function ProfitTable({ items, prices, basis, settings }: { items: Package
         <div className="flex items-center gap-2">
           <h2 className="text-base font-semibold">Price and profit comparison</h2>
           <InfoTip label="About the comparison">
-            Each bar splits a price into the AI cost, the payment gateway fee ({settings.gatewayFeePercent}%) and the profit left. The AI cost assumes every
-            interview runs its full length, the most it can cost. The guardrails use the same numbers.
+            Each bar splits a price into what the AI and the interviewer&apos;s voice cost (with the voice&apos;s GST), the payment gateway fee ({settings.gatewayFeePercent}%) and the profit left. The cost
+            assumes every interview runs its full length, the most it can cost. The guardrails use the same numbers.
           </InfoTip>
         </div>
         <Segmented
@@ -202,7 +217,7 @@ export function ProfitTable({ items, prices, basis, settings }: { items: Package
                   <div
                     className="relative mt-1.5 h-5 rounded bg-card/70"
                     role="img"
-                    aria-label={`${label}: charged ${rupees(m.price)}; AI cost ${rupees(m.cost)}, gateway fee ${rupees(m.fee)}, ${m.profit < 0 ? `loss ${rupees(-m.profit)}` : `profit ${rupees(m.profit)}`}, margin ${m.percent.toFixed(0)}%.`}
+                    aria-label={`${label}: charged ${rupees(m.price)}; AI and voice ${rupees(m.cost)}, gateway fee ${rupees(m.fee)}, ${m.profit < 0 ? `loss ${rupees(-m.profit)}` : `profit ${rupees(m.profit)}`}, margin ${m.percent.toFixed(0)}%.`}
                   >
                     <div className="absolute inset-y-0 left-0 flex gap-[2px]" style={{ width: pct(total) }}>
                       {shown.map((p, j) => (
@@ -245,7 +260,7 @@ export function ProfitTable({ items, prices, basis, settings }: { items: Package
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="py-2 pr-3 font-medium">Price</th>
                 <th className="px-3 py-2 text-right font-medium">Charged</th>
-                <th className="px-3 py-2 text-right font-medium">AI cost</th>
+                <th className="px-3 py-2 text-right font-medium">AI and voice</th>
                 <th className="px-3 py-2 text-right font-medium">Gateway fee</th>
                 <th className="px-3 py-2 text-right font-medium">Profit</th>
                 <th className="py-2 pl-3 text-right font-medium">Margin</th>
@@ -269,7 +284,7 @@ export function ProfitTable({ items, prices, basis, settings }: { items: Package
 
       {items.length > 0 && (
         <>
-          <p className="mt-3 text-[11px] text-muted-foreground">AI cost per minute used:</p>
+          <p className="mt-3 text-[11px] text-muted-foreground">AI and voice cost per minute used:</p>
           <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {used.map((d) => {
               const c = basis[d];
@@ -278,6 +293,10 @@ export function ProfitTable({ items, prices, basis, settings }: { items: Package
                   <span className="font-medium">{d}</span> {rupees(c.paisePerMin)}{" "}
                   {c.source === "real" ? (
                     <span className="text-muted-foreground">from {c.interviews} interviews in the last 30 days</span>
+                  ) : c.source === "recent" ? (
+                    <span className="text-amber-700">
+                      from the {c.interviews} {c.interviews === 1 ? "interview" : "interviews"} of any level so far (your estimate is lower)
+                    </span>
                   ) : (
                     <span className="text-amber-700">
                       your estimate (only {c.interviews} real {c.interviews === 1 ? "interview" : "interviews"} so far)

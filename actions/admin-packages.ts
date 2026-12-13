@@ -13,7 +13,9 @@ import { interviewPackageItems, interviewPackages, mockInterviewConfig, user } f
 import { grantPackage } from "@/lib/mock-interviews/package-purchases";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { getPackageForAdmin, getPackageSettings, getRealLevelCosts } from "@/lib/mock-interviews/packages-data";
+import type { Offers } from "@/lib/coupons/profit";
 import { DIFFICULTIES } from "@/lib/mock-interviews/model";
+import { loadOffers } from "@/lib/mock-interviews/offers";
 import {
   PACKAGE_LIMITS,
   costBasis,
@@ -24,6 +26,12 @@ import {
   packagePrices,
   type PackageItem,
 } from "@/lib/mock-interviews/packages-model";
+
+/** What's on sale and what it can cost, for the loss warning in a code's window. */
+export async function loadOffersAction(): Promise<Offers> {
+  await requireAdmin();
+  return loadOffers();
+}
 
 type Result = { ok: true; id?: string } | { ok: false; error: string; needsConfirm?: boolean };
 
@@ -57,7 +65,7 @@ async function activationProblem(items: PackageItem[], discountPercent: number, 
   const prices = packagePrices(items, moduleSettings.pricing, discountPercent);
   const worst = packageCost(items, costBasis(real, settings), "worst");
   const checks = packageChecks(prices, worst, settings);
-  if (checks.belowCost) return fail("Its price doesn't cover the AI cost and the gateway fee. Raise the price or lower the discount.");
+  if (checks.belowCost) return fail("Its price doesn't cover the AI, the voice and the gateway fee. Raise the price or lower the discount.");
   if (checks.lowMargin && !confirmLowMargin) {
     const m = margin(prices.package, worst, settings.gatewayFeePercent);
     return fail(`Margin is ${m.percent.toFixed(0)}%, under your ${settings.minMarginPercent}% minimum.`, true);

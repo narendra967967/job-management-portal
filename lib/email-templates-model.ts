@@ -73,6 +73,7 @@ export type EmailTemplateKey =
   | "reactivation_request"
   | "ai_backup_used"
   | "ai_keys_failing"
+  | "voice_failing"
   | "partner_invite"
   | "partner_payout"
   | "partner_statement";
@@ -797,6 +798,25 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         "Open AI settings and run Test key on each key to see which needs fixing. A backup key from a different provider keeps AI running the next time one key fails.",
       ),
       buttonLabel: "Open AI settings",
+      footerNote: "You get this at most once every 6 hours while it lasts.",
+    },
+  },
+  {
+    key: "voice_failing",
+    group: "System",
+    name: "Interviewer's voice not working (to admins)",
+    trigger: "The voice service refused our key, ran out of credit or failed three times in a row; at most once every 6 hours",
+    recipient: "admins",
+    placeholders: [APP, { key: "reason", label: "What went wrong", sample: "the account is out of credit (402)" }],
+    defaults: {
+      subject: "{{app_name}}: the interviewer's voice isn't working",
+      heading: "AI interviews have lost their voice",
+      bodyHtml: p(
+        "The voice service stopped answering, so candidates now hear their browser's own voice, which sounds flat and robotic. Their interviews carry on.",
+        "What happened: {{reason}}.",
+        "If it's credit, top up the account with the voice provider. If it's the key, paste a new one in Interview settings. Then press Listen beside a voice to check that it works again.",
+      ),
+      buttonLabel: "Open Conversation mode",
       footerNote: "You get this at most once every 6 hours while it lasts.",
     },
   },

@@ -8,6 +8,8 @@
 import { useState } from "react";
 import { CircleAlert, Loader2, Shuffle } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
+import { LossNote } from "@/components/admin/coupons/loss-note";
+import { termsOfCode } from "@/lib/coupons/profit";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { Input } from "@/components/admin/ui/input";
 import { tableSelectCls, ymd } from "@/components/admin/ui/data-table";
@@ -346,6 +348,7 @@ function Body({
             ))}
           </ul>
         </div>
+        <LossNote terms={termsOfCode({ code: c.code, kind: "referral", value: 0, capPaise: null, targets: [], minOrderPaise: c.minOrderPaise, referralTerms: c.terms })} />
       </div>
 
       <DialogFooter className="items-center">

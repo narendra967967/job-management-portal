@@ -47,6 +47,7 @@ const ISSUES = {
   paused: { label: "Paused now", has: (r: AdminSession) => !!r.paused },
   problem: { label: "Stopped by a problem", has: (r: AdminSession) => !!r.problem },
   report: { label: "Report failed", has: (r: AdminSession) => !!r.reportFailed },
+  voice: { label: "Voice failed", has: (r: AdminSession) => r.voice.missed > 0 },
 } as const;
 type Issue = keyof typeof ISSUES;
 
@@ -92,7 +93,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
   const [level, setLevel] = useState<"all" | Difficulty>(() => pick(sp.get("level"), ["all", "Easy", "Medium", "Hard"] as const, "all"));
   // "included" (from the dashboard) means every way of paying except paid per minute.
   const [pay, setPay] = useState<"all" | "included" | PayKind>(() => pick(sp.get("pay"), ["all", "included", "paid", "plan", "free", "credit", "pack", "coupon"] as const, "all"));
-  const [issue, setIssue] = useState<"all" | Issue>(() => pick(sp.get("issue"), ["all", "running", "paused", "problem", "report"] as const, "all"));
+  const [issue, setIssue] = useState<"all" | Issue>(() => pick(sp.get("issue"), ["all", "running", "paused", "problem", "report", "voice"] as const, "all"));
   const initial = useMemo(() => {
     const from = dateParam(sp.get("from"));
     const to = dateParam(sp.get("to"));
@@ -225,6 +226,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
         "Candidate words",
         "Candidate characters",
         "Voice characters charged",
+        "Messages the voice missed",
         "Voice cost (INR)",
         "Voice GST (INR)",
         "AI cost (INR)",
@@ -256,6 +258,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
         String(r.said.candidate.words),
         String(r.said.candidate.chars),
         String(r.voice.chars),
+        String(r.voice.missed),
         inr(r.voice.paise),
         inr(r.voice.gstPaise),
         inr(r.aiPaise),
@@ -530,7 +533,8 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
                   </td>
                   <td className="px-4 py-2.5">
                     <Badge variant={STATUS[r.status].variant} className="whitespace-nowrap">{STATUS[r.status].label}</Badge>
-                    {r.credited && <span className="mt-1 block text-xs text-emerald-700">Interview given back</span>}
+                    {r.voice.missed > 0 && <span className="mt-1 block text-xs text-amber-700">Voice failed {r.voice.missed === 1 ? "once" : `${r.voice.missed} times`}</span>}
+                {r.credited && <span className="mt-1 block text-xs text-emerald-700">Interview given back</span>}
                   </td>
                   <td className={cn("px-4 py-2.5 text-right font-medium tabular-nums", r.score !== null && scoreTone(r.score))}>{r.score ?? "–"}</td>
                   <Two top={clockLabel(r.usedSeconds)} under={`of ${r.durationMin} min`} />

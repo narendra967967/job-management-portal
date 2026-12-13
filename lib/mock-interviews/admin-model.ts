@@ -38,6 +38,8 @@ export interface AdminSession {
     /** Before GST. */
     paise: number;
     gstPaise: number;
+    /** Messages it couldn't say, so the browser's own voice did. */
+    missed: number;
   };
   payment: { kind: "paid"; paise: number } | { kind: "plan" } | { kind: "free" } | { kind: "credit" } | { kind: "pack" } | { kind: "coupon" };
   /** Earned before GST, in paise: what was paid, or the package credit's share of its package. Null for plan interviews, which the plan's price covers. */

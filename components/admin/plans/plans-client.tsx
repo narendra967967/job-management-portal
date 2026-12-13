@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/admin/ui/toast";
 import { TokenCount } from "@/components/admin/ui/token-count";
 
-export function PlansClient({ initial, costPerMTok }: { initial: Plan[]; costPerMTok: number }) {
+export function PlansClient({ initial, costPerMTok, interviewCostPaise }: { initial: Plan[]; costPerMTok: number; interviewCostPaise: number }) {
   const router = useRouter();
   const plans = initial;
   const [formOpen, setFormOpen] = useState(false);
@@ -126,7 +126,7 @@ export function PlansClient({ initial, costPerMTok }: { initial: Plan[]; costPer
         )}
       </div>
 
-      <PlanFormDialog open={formOpen} onOpenChange={setFormOpen} plan={editing} onSave={savePlan} costPerMTok={costPerMTok} />
+      <PlanFormDialog open={formOpen} onOpenChange={setFormOpen} plan={editing} onSave={savePlan} costPerMTok={costPerMTok} interviewCostPaise={interviewCostPaise} />
 
       <ConfirmDialog
         open={deleteTarget !== null}

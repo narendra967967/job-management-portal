@@ -1231,6 +1231,28 @@ async function main() {
         const others = await VS.speakMessage(u.id, theirs, theirAsk, zarina, V.SOUND_DEFAULTS);
         check("Y5", "an interview can't use more than its share of the voice, and nobody else's is spoken", over === null && others === null && voiceCalls.length === 0);
 
+        // Out of credit. alert_at is set so this run never emails the admins.
+        await q("update ai_interviews set voice_chars = 0, voice_missed = 0 where id = $1", [mine]);
+        await q("update voice_provider_keys set failing_at = null, failing_reason = null, alert_at = now()");
+        voiceStatus = 402;
+        const broken = await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS);
+        await Promise.allSettled(broken ?? []);
+        await sleep(400);
+        const trouble = await VS.voiceTrouble("sarvam");
+        const [hurt] = await q<{ voice_missed: number; voice_chars: number; noted: number }>(
+          "select voice_missed, voice_chars, (select count(*)::int from ai_interview_events e where e.interview_id = i.id and e.kind = 'voice_missed' and e.detail like '%out of credit%') noted from ai_interviews i where id = $1",
+          [mine],
+        );
+        voiceStatus = 200;
+        await Promise.allSettled((await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS)) ?? []);
+        await sleep(400);
+        check(
+          "Y8",
+          "a voice out of credit raises the alert, marks the interview, charges nothing, and clears once it speaks again",
+          trouble?.reason === "http_402" && hurt.voice_missed === 1 && hurt.voice_chars === 0 && hurt.noted === 1 && (await VS.voiceTrouble("sarvam")) === null,
+          `${trouble?.reason} / missed ${hurt.voice_missed} / characters ${hurt.voice_chars}`,
+        );
+
         const leaks: string[] = [];
         for (const [who, p] of [["admin", "/jmp-admin/mock-interviews/settings?section=talk"], ["user", "/mock-interviews/ai"]] as const) {
           const r = await page(p, who === "admin" ? adminCookie : userCookie);

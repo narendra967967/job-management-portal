@@ -34,7 +34,7 @@ It covers people who signed up in the period: Signed up, Verified email, Set up 
 
 ## Needs attention
 
-This strip shows only what needs you, most urgent first, and says "All clear" otherwise. It covers email not set up, scheduled jobs that failed on their last run (urgent) or haven't run on schedule, tickets waiting more than 24 hours, failed payments in the last 7 days, forwarding switched off, paid plans that ended in the last 7 days without renewal, account deletion requests, job alerts stuck in the AI queue for over an hour, failing Gmail syncs, Amazon SES still in the sandbox, failed emails in the last broadcast, unanswered knowledge base questions, and accounts deactivated in the last 7 days. It can't be moved or hidden.
+This strip shows only what needs you, most urgent first, and says "All clear" otherwise. It covers email not set up, the interviewer's voice not working (while Conversation mode is on), scheduled jobs that failed on their last run (urgent) or haven't run on schedule, tickets waiting more than 24 hours, failed payments in the last 7 days, forwarding switched off, paid plans that ended in the last 7 days without renewal, account deletion requests, job alerts stuck in the AI queue for over an hour, failing Gmail syncs, Amazon SES still in the sandbox, failed emails in the last broadcast, unanswered knowledge base questions, and accounts deactivated in the last 7 days. It can't be moved or hidden.
 
 When only the AI model prices job is late or failed, its line opens **Settings → AI model prices**, where **Update now** runs it by hand and clears the warning. If it comes back the next day, the server's daily schedule isn't running that job. Other job lines open the System block further down, where each job's error is shown. If you've hidden System with Edit dashboard, the line still appears but has nowhere to go, so show the block again from the tray. A job that has never run, as on a fresh setup, isn't flagged.
 
@@ -47,17 +47,18 @@ Clicking a number keeps its filter as a chip or selected option on the page, and
 | Clicked | Opens |
 |---|---|
 | A "Next due" person in Renewals | Renewals searched for them, or Users if their plan ends more than 90 days out |
-| Interview money | Orders showing interview payments only |
-| AI cost of included interviews | AI interviews that weren't paid per minute |
+| Interview money | AI interview sessions, on Charts and costs |
+| Voice, with GST | Interview settings → Conversation mode |
+| Packages sold | AI interview package sales |
 | Running now, Paused now, Stopped by a problem, Reports that failed | AI interviews filtered to just those sessions |
 | Signed in, or a bar in Active users | Everyone who signed in on those days, not only those whose last sign-in was then |
 | A job in the System block | The page where its work shows: the AI queue, broadcasts, AI interviews, Cron or Email intake settings, renewal reminders, data retention, or AI model prices |
 
 ## Interview blocks
 
-Four blocks cover AI mock interviews. **Interview activity** counts interviews booked in the period, split into plan-included, free, paid and given back, with a trend, plus how many started, completed, ended early or expired unused, and how many are running or paused right now. **Interview money** puts what paid interviews brought in (before GST, live payments only, so test payments don't count) next to what their AI calls cost, the margin, and the AI cost of interviews that were included in a plan, free or given back. The AI cost is for interviews started in the period, at the prices in Interview settings.
+Four blocks cover AI mock interviews. **Interview activity** counts interviews booked in the period, split into plan-included, free, paid and given back, with a trend, plus how many started, completed, ended early or expired unused, the average score, how many were spoken, and how many are running or paused right now. **Interview money** is about the interviews started in the period. Income is what was paid for them plus the value of the package credits they used, before GST and without test payments. Under it are what those interviews cost, the profit on them, and the cost of the rest: in a plan, free, given back or paid with a test payment. Costs cover the AI and the interviewer's voice with its GST, and the two are also shown apart for all interviews. **Packages sold** is what packages brought in during the period, whether or not their credits are used yet.
 
-**Interview health** shows interviews stopped by a problem in the period, reports still being written, reports whose retries ran out, paused interviews and failed AI calls on the interview key. **Most-booked interviews** ranks the kinds of interview, levels and lengths booked in the period; a level opens the list filtered to it. The interview figures open Mock interviews → AI interview sessions, Orders or Monitoring → AI usage, already filtered. While AI interviews are set to Coming soon, the activity block says so.
+**Interview health** shows interviews stopped by a problem in the period, reports still being written, reports whose retries ran out, paused interviews, failed AI calls on the interview key, and interviews where the browser's voice had to take over from the interviewer's. **Most-booked interviews** ranks the kinds of interview, levels and lengths booked in the period; a level opens the list filtered to it. The interview figures open Mock interviews → AI interview sessions, Orders or Monitoring → AI usage, already filtered. While AI interviews are set to Coming soon, the activity block says so.
 
 ## Other blocks
 

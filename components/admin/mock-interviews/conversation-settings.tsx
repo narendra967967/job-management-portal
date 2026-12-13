@@ -52,6 +52,7 @@ export function ConversationSettings({
   onChange,
   keys,
   onKeys,
+  use,
   save,
 }: {
   talk: TalkSettings;
@@ -59,6 +60,8 @@ export function ConversationSettings({
   /** Voice services' keys (last 4 characters) and prices, by provider. */
   keys: Record<string, VoiceKeyStatus>;
   onKeys: (k: Record<string, VoiceKeyStatus>) => void;
+  /** This month's use and cost, under the key. */
+  use?: ReactNode;
   save: ReactNode;
 }) {
   const patch = (p: Partial<TalkSettings>) => onChange({ ...talk, ...p });
@@ -112,6 +115,8 @@ export function ConversationSettings({
           {keys[provider.id] && (
             <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
           )}
+
+          {use}
 
           {/* Above the voices, so each change can be heard with Listen right below. */}
           <SoundSettings sound={talk.sound} onChange={(sound) => patch({ sound })} />

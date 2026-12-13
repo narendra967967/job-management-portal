@@ -29,6 +29,8 @@ discount on a single interview and the package discount on a package. Every paid
 still come to at least ₹1. A code that would take it lower is refused for that order. Only a
 free AI interview code makes something free.
 
+**Watch for losses.** While you fill in a code, its window lists any AI interview or package it would sell at a loss, with how much. It counts the gateway fee and the most the AI and the voice can cost. It doesn't stop you saving, in case you mean it.
+
 ## Who can use it, and how often
 
 **Anyone with the code**, **Specific people** (a list of up to 500 emails; they must be signed

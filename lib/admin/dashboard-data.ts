@@ -34,6 +34,9 @@ import { getSesAccount } from "@/lib/ses";
 import { JOBS, isLate } from "@/lib/job-runs-model";
 import { loadInterviewsDashboard } from "@/lib/admin/dashboard-interviews";
 import { loadAiHealth } from "@/lib/admin/ai-health";
+import { aiReasonText } from "@/lib/central-ai-model";
+import { getModuleSettings } from "@/lib/mock-interviews/config";
+import { voiceTrouble } from "@/lib/mock-interviews/voice-service";
 import { AI_AREA_LABELS } from "@/lib/central-ai-model";
 
 
@@ -155,6 +158,10 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
   // The interview blocks run alongside everything else.
   const interviewsP = loadInterviewsDashboard(range, tz);
   const aiHealthP = loadAiHealth();
+  // Only while interviews are spoken: a key nobody uses can wait.
+  const voiceP = getModuleSettings()
+    .then(({ talk }) => (talk.on ? voiceTrouble(talk.provider) : null))
+    .catch(() => null);
   const prev = previousRange(range);
   const now = Date.now();
   const nowSql = sql`now()`;
@@ -481,6 +488,16 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       href: links.settings("ai"),
     });
   }
+  const voice = await voiceP;
+  add(!!voice, {
+    key: "voice-failing",
+    severity: "critical",
+    count: 1,
+    text: voice?.reason
+      ? `The interviewer's voice isn't working: ${aiReasonText(voice.reason)}. Candidates hear their browser's voice`
+      : "The interviewer's voice has no API key, so candidates hear their browser's voice",
+    href: links.voiceSettings(),
+  });
   // A job with its own run button (AI model prices: Update now) opens there;
   // otherwise the System block, which shows each job's last run and error.
   const jobsHref = (list: JobRun[]) => (list.length === 1 && list[0].key === "prices" ? links.job("prices") : links.systemBlock());

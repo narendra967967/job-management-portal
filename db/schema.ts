@@ -1380,6 +1380,11 @@ export const voiceProviderKeys = pgTable("voice_provider_keys", {
   keyLast4: text("key_last4").notNull(),
   // Paise per 1,000 characters, before GST.
   pricePer1kPaise: integer("price_per_1k_paise").notNull(),
+  // Set when it stops working and cleared by the next sound it makes: why (as
+  // ai_usage_log.error), since when, and when admins were last told.
+  failingReason: text("failing_reason"),
+  failingAt: timestamp("failing_at", { withTimezone: true }),
+  alertAt: timestamp("alert_at", { withTimezone: true }),
   updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -2112,7 +2117,7 @@ export const mockInterviewConfig = pgTable(
     packageCostEstimate: jsonb("package_cost_estimate")
       .$type<Record<Difficulty, number>>()
       .notNull()
-      .default(sql`'{"Easy": 40, "Medium": 60, "Hard": 90}'::jsonb`),
+      .default(sql`'{"Easy": 75, "Medium": 75, "Hard": 90}'::jsonb`),
     // Real interviews needed before their average cost is trusted (P9).
     packageMinSample: integer("package_min_sample").notNull().default(10),
     // Conversation mode: spoken interviews (lib/mock-interviews/voices.ts TalkSettings).
@@ -2228,6 +2233,8 @@ export const aiInterviews = pgTable(
     // cost is part of ai_cost_paise too.
     voiceChars: integer("voice_chars").notNull().default(0),
     voiceCostPaise: real("voice_cost_paise").notNull().default(0),
+    // Messages the voice service couldn't say, so the browser's own voice did.
+    voiceMissed: integer("voice_missed").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

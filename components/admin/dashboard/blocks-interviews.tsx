@@ -1,7 +1,7 @@
 "use client";
 
 // Dashboard blocks about AI mock interviews (docs/ai-usage/spec.md, phase 4):
-// activity, revenue against AI cost, health, and the most-booked setups. Every
+// activity, income against the AI and voice cost, health, and the most-booked setups. Every
 // figure opens the matching list: AI interviews, Orders or AI usage.
 
 import { Activity, BarChart3, IndianRupee, Stethoscope } from "lucide-react";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { BlockCard, Empty, Meter, Note, StatRow } from "./parts";
 import type { BlockProps } from "./blocks-growth";
 
-/** AI cost, often a fraction of a rupee. */
+/** Costs are often a fraction of a rupee. */
 function cost(paise: number): string {
   if (paise < 0) return `-${cost(-paise)}`;
   const r = paise / 100;
@@ -47,6 +47,8 @@ export function InterviewActivityBlock({ data, range }: BlockProps) {
           <StatRow label="Started" value={formatCount(a.started)} href={links.aiInterviews({ from: range.from, to: range.to })} />
           <StatRow label="Completed" value={formatCount(a.completed)} tone="good" href={links.aiInterviews({ status: "completed", from: range.from, to: range.to })} />
           <StatRow label="Ended early" value={formatCount(a.endedEarly)} href={links.aiInterviews({ status: "stopped", from: range.from, to: range.to })} />
+          <StatRow label="Average score" value={a.averageScore === null ? "–" : `${Math.round(a.averageScore)} / 100`} href={links.aiInterviews({ from: range.from, to: range.to, view: "insights" })} />
+          <StatRow label="Spoken" hint={`${formatCount(Math.max(0, a.started - a.spoken))} typed`} value={formatCount(a.spoken)} href={links.aiInterviews({ from: range.from, to: range.to, how: "spoken" })} />
           <StatRow label="Expired unused" value={formatCount(a.expired)} tone={a.expired ? "warn" : "default"} />
           <StatRow label="Running now" value={formatCount(a.runningNow)} href={links.aiInterviews({ issue: "running" })} />
           <StatRow label="Paused now" value={formatCount(a.pausedNow)} href={links.aiInterviews({ issue: "paused" })} />
@@ -58,27 +60,27 @@ export function InterviewActivityBlock({ data, range }: BlockProps) {
 
 export function InterviewMoneyBlock({ data, range }: BlockProps) {
   const m = data.interviews.money;
-  const margin = m.revenue - m.costPaid;
+  const profit = m.income - m.costEarning;
   return (
     <BlockCard
       title="Interview money"
       icon={IndianRupee}
-      href={links.orders({ status: "paid", from: range.from, to: range.to, mode: "live", type: "ai_interview" })}
-      cta="Orders"
-      info="Revenue is paid interviews in the period, before GST. AI cost is what the AI calls of interviews started in the period cost, at the prices in Module settings."
+      href={links.aiInterviews({ from: range.from, to: range.to, view: "insights" })}
+      cta="Charts and costs"
+      info="Interviews started in the period. Income is what was paid for them, plus the value of the package credits they used, before GST. Cost is the AI and the interviewer's voice, with the voice's GST. Interviews paid with test payments count as earning nothing, so their cost isn't taken from the profit."
     >
-      <p className="text-2xl font-semibold tabular-nums">{formatMoney(m.revenue)}</p>
-      <p className="text-xs text-muted-foreground">from {formatCount(m.paidOrders)} paid interviews</p>
+      <p className="text-2xl font-semibold tabular-nums">{formatMoney(m.income)}</p>
+      <p className="text-xs text-muted-foreground">
+        from {formatCount(m.paid)} paid {m.paid === 1 ? "interview" : "interviews"} and {formatCount(m.fromPackages)} from packages
+      </p>
       <Note>Excludes GST and test payments</Note>
       <div className="mt-2">
-        <StatRow label="AI cost of paid interviews" value={cost(m.costPaid)} href={links.aiInterviews({ pay: "paid", from: range.from, to: range.to })} />
-        <StatRow label="Margin on paid interviews" value={cost(margin)} tone={margin < 0 ? "bad" : "good"} />
-        <StatRow
-          label="AI cost of included interviews"
-          hint="In a plan, free, from a package, with a free code or given back"
-          value={cost(m.costIncluded)}
-          href={links.aiInterviews({ pay: "included", from: range.from, to: range.to })}
-        />
+        <StatRow label="Cost of those" value={cost(m.costEarning)} />
+        <StatRow label="Profit on those" value={cost(profit)} tone={profit < 0 ? "bad" : "good"} />
+        <StatRow label="Cost of the rest" hint="In a plan, free, given back or paid with a test payment" value={cost(m.costOther)} />
+        <StatRow label="Voice, with GST" hint="All interviews" value={cost(m.voiceCost)} href={links.voiceSettings()} />
+        <StatRow label="AI" hint="All interviews" value={cost(m.aiCost)} href={links.aiUsage({ section: "interviews", from: range.from, to: range.to })} />
+        <StatRow label="Packages sold" hint="Credits used or not" value={formatMoney(m.packageSales)} href={`/jmp-admin/package-purchases?from=${range.from}&to=${range.to}`} />
       </div>
     </BlockCard>
   );
@@ -103,6 +105,13 @@ export function InterviewHealthBlock({ data, range }: BlockProps) {
         value={formatCount(h.aiFailures)}
         tone={h.aiFailures ? "bad" : "good"}
         href={links.aiUsage({ key: "module", status: "failed", from: range.from, to: range.to })}
+      />
+      <StatRow
+        label="Voice failed"
+        hint="Interviews where the browser's voice took over"
+        value={formatCount(h.voiceMissed)}
+        tone={h.voiceMissed ? "warn" : "good"}
+        href={links.aiInterviews({ issue: "voice", from: range.from, to: range.to })}
       />
     </BlockCard>
   );

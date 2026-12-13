@@ -16,6 +16,8 @@ export interface AiUsageTotal {
   failed: number;
   tokensIn: number;
   tokensOut: number;
+  /** Characters a voice service was asked for; voices have no tokens. */
+  chars: number;
   /** Estimated cost in paise of the calls that had a price. */
   costPaise: number;
   /** Calls with no price for their model (not in costPaise). */
@@ -43,6 +45,7 @@ export interface AiUsageCall {
   tokensIn: number;
   tokensCached: number;
   tokensOut: number;
+  chars: number;
   ok: boolean;
   error: string | null;
   durationMs: number;
@@ -68,6 +71,7 @@ export async function loadAiUsage(range: { from: string; to: string }, tz: strin
         count(*) filter (where not l.ok)::int as failed,
         coalesce(sum(l.tokens_in), 0)::bigint as tokens_in,
         coalesce(sum(l.tokens_out), 0)::bigint as tokens_out,
+        coalesce(sum(l.chars), 0)::int as chars,
         coalesce(sum(l.cost_paise), 0)::float8 as cost,
         count(*) filter (where l.cost_paise is null and l.ok)::int as unpriced,
         coalesce(avg(l.duration_ms), 0)::int as avg_ms,
@@ -85,7 +89,7 @@ export async function loadAiUsage(range: { from: string; to: string }, tz: strin
       group by 1 order by 1`),
     db.execute(sql`
       select l.id, l.created_at, l.feature, l.key_kind, l.user_id, u.name as user_name, u.email as user_email,
-        l.provider, l.model, l.tokens_in, l.tokens_cached, l.tokens_out, l.ok, l.error, l.duration_ms, l.cost_paise
+        l.provider, l.model, l.tokens_in, l.tokens_cached, l.tokens_out, l.chars, l.ok, l.error, l.duration_ms, l.cost_paise
       from ai_usage_log l
       left join "user" u on u.id = l.user_id
       where ${within}
@@ -93,11 +97,11 @@ export async function loadAiUsage(range: { from: string; to: string }, tz: strin
       limit ${MAX_ROWS + 1}`),
   ]);
 
-  type T = { feature: string; key_kind: string; calls: number; failed: number; tokens_in: string; tokens_out: string; cost: number; unpriced: number; avg_ms: number; users: number };
+  type T = { feature: string; key_kind: string; calls: number; failed: number; tokens_in: string; tokens_out: string; chars: number; cost: number; unpriced: number; avg_ms: number; users: number };
   type D = { day: string; calls: number; cost: number };
   type C = {
     id: string; created_at: string | Date; feature: string; key_kind: string; user_id: string | null; user_name: string | null; user_email: string | null;
-    provider: string; model: string; tokens_in: number; tokens_cached: number; tokens_out: number; ok: boolean; error: string | null; duration_ms: number; cost_paise: number | null;
+    provider: string; model: string; tokens_in: number; tokens_cached: number; tokens_out: number; chars: number; ok: boolean; error: string | null; duration_ms: number; cost_paise: number | null;
   };
   const callRows = calls.rows as C[];
   return {
@@ -108,6 +112,7 @@ export async function loadAiUsage(range: { from: string; to: string }, tz: strin
       failed: r.failed,
       tokensIn: Number(r.tokens_in),
       tokensOut: Number(r.tokens_out),
+      chars: r.chars,
       costPaise: Number(r.cost),
       unpriced: r.unpriced,
       avgMs: r.avg_ms,
@@ -128,6 +133,7 @@ export async function loadAiUsage(range: { from: string; to: string }, tz: strin
       tokensIn: r.tokens_in,
       tokensCached: r.tokens_cached,
       tokensOut: r.tokens_out,
+      chars: r.chars,
       ok: r.ok,
       error: r.error,
       durationMs: r.duration_ms,

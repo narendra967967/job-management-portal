@@ -139,7 +139,7 @@ const SRC = ["app", "components", "lib", "actions", "docs"].flatMap((d) => walk(
   const cols = await q<{ table_name: string; column_name: string }>(
     `select table_name, column_name from information_schema.columns
       where table_schema = 'public' and table_name in ('user_settings','app_ai_config','mock_interview_config')
-        and column_name ~ '(key|ciphertext|provider)'`,
+        and column_name ~ '(key|ciphertext|provider)' and column_name <> 'voice_provider'`,
   );
   check("S6", "no AI key columns left on user_settings, app_ai_config or mock_interview_config", !cols.length, cols.map((c) => `${c.table_name}.${c.column_name}`).join(", "));
 

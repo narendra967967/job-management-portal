@@ -100,7 +100,7 @@ async function sessions(where: SQL | undefined, limit: number): Promise<AdminSes
         tokensIn: i.tokensIn,
         tokensOut: i.tokensOut,
         aiPaise: Math.max(0, i.aiCostPaise - i.voiceCostPaise),
-        voice: { chars: i.voiceChars, paise: i.voiceCostPaise, gstPaise: gstOn(i.voiceCostPaise) },
+        voice: { chars: i.voiceChars, paise: i.voiceCostPaise, gstPaise: gstOn(i.voiceCostPaise), missed: i.voiceMissed },
         payment,
         incomePaise: payment.kind === "paid" ? (r.paidBase ?? i.pricePaise) : payment.kind === "pack" ? (r.creditValue ?? 0) : payment.kind === "plan" ? null : 0,
         ...(r.creditNote ? { credited: { note: r.creditNote } } : {}),

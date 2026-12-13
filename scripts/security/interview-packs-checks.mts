@@ -116,6 +116,19 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   const basis2 = model.costBasis({ Easy: { paisePerMin: 55, interviews: 12, typicalShare: 0.5 } }, s);
   check("P3", "then the real average takes over", basis2.Easy.source === "real" && basis2.Easy.paisePerMin === 55);
   check("P3", "worst case = full length × the rate", model.packageCost([{ difficulty: "Easy", durationMin: 15, count: 2 }], basis2, "worst") === 15 * 2 * 55);
+  const basis3 = model.costBasis({ Easy: { paisePerMin: 55, interviews: 3, typicalShare: 0.5 }, all: { paisePerMin: 74, interviews: 2, typicalShare: 0.5 } }, s);
+  check("P3", "an estimate below what interviews have cost so far isn't used", basis3.Easy.source === "recent" && basis3.Easy.paisePerMin === 74 && basis3.Medium.paisePerMin === 74 && basis3.Hard.source === "estimate" && basis3.Hard.paisePerMin === 90);
+  {
+    const { lossesWith, termsOfCode, withCode } = await import("../../lib/coupons/profit.ts");
+    const offer = { target: "packages" as const, label: "Pack", pricePaise: 13500, costPaise: 11250 };
+    const open = { on: true, discountKind: "percent" as const, discountValue: 15, capPaise: null, commissionPercent: 20 };
+    const referral = termsOfCode({ code: "REF", kind: "referral", value: 0, capPaise: null, targets: [], minOrderPaise: null, referralTerms: { plans: open, packages: open, ai_interviews: { ...open, on: false } } });
+    const half = { code: "HALF", kind: "percent" as const, value: 50, capPaise: 1000, targets: ["packages" as const], minOrderPaise: null };
+    const r = withCode(offer, referral.find((t) => t.target === "packages")!, 2.36)!;
+    check("P6", "a referral code takes off its discount, the partner's commission and the fee", r.paidPaise === 11475 && r.commissionPaise === 2295 && r.profitPaise === Math.round(11475 - 270.81 - 2295 - 11250), String(r.profitPaise));
+    check("P6", "a switched-off target, a free interview code and an order under the minimum are left out", referral.length === 2 && termsOfCode({ ...half, kind: "free_interview" }).length === 0 && lossesWith([offer], termsOfCode({ ...half, value: 99, capPaise: null, minOrderPaise: 99_999 }), 2.36).length === 0);
+    check("P6", "a cap is respected, and only sales at a loss are listed, the worst first", withCode(offer, termsOfCode(half)[0], 2.36)!.paidPaise === 12500 && lossesWith([offer, { ...offer, label: "Dear", costPaise: 1000 }], [...referral, ...termsOfCode({ ...half, capPaise: null })], 2.36).map((l) => l.code.code).join() === "HALF,REF");
+  }
   const errs = model.packageErrors({ name: "X", description: "", validityDays: 3, discountPercent: 95, items: [...items, items[0]] });
   check("P4", "bad names, validity, discount and a type listed twice are refused", errs.length >= 4, errs.join(" / "));
   const split = model.splitByListPrice(items, [e.full, m.full], 12345);

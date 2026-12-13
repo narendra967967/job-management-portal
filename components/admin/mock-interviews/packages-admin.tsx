@@ -34,8 +34,8 @@ import {
 } from "@/components/admin/ui/data-table";
 import { Field } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { ContentsChips, PackageStatusBadge, marginTone } from "@/components/admin/mock-interviews/package-bits";
-import { rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
+import { ContentsChips, PackageStatusBadge, marginTone, worstCode } from "@/components/admin/mock-interviews/package-bits";
+import { rupees, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
   PACKAGE_STATUSES,
   PACKAGE_STATUS_LABELS,
@@ -50,11 +50,12 @@ import {
   type InterviewPackage,
   type PackageSettings,
   type PackageStatus,
-  type RealLevelCost,
+  type RealCosts,
 } from "@/lib/mock-interviews/packages-model";
 import type { PackagePurchase } from "@/lib/mock-interviews/packages-model";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { deletePackageDraftAction, giveCreditsAction, setPackagePopularAction, setPackagesStatusAction } from "@/actions/admin-packages";
+import type { CodeTerms } from "@/lib/coupons/profit";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -81,15 +82,18 @@ export function PackagesAdmin({
   pricing,
   realCosts,
   settings,
+  codes,
 }: {
   packages: AdminPackage[];
   pricing: PricingByDifficulty;
-  realCosts: Partial<Record<Difficulty, RealLevelCost>>;
+  realCosts: RealCosts;
   settings: PackageSettings;
+  /** Codes that work on packages, to warn about the ones that would sell at a loss. */
+  codes: CodeTerms[];
 }) {
   return (
     <div className="space-y-4">
-      <PackagesTab packages={initial} pricing={pricing} realCosts={realCosts} settings={settings} />
+      <PackagesTab packages={initial} pricing={pricing} realCosts={realCosts} settings={settings} codes={codes} />
     </div>
   );
 }
@@ -111,11 +115,14 @@ function PackagesTab({
   pricing,
   realCosts,
   settings,
+  codes,
 }: {
   packages: AdminPackage[];
   pricing: PricingByDifficulty;
-  realCosts: Partial<Record<Difficulty, RealLevelCost>>;
+  realCosts: RealCosts;
   settings: PackageSettings;
+  /** Codes that work on packages, to warn about the ones that would sell at a loss. */
+  codes: CodeTerms[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -134,13 +141,13 @@ function PackagesTab({
         packages.map((p) => {
           const prices = packagePrices(p.items, pricing, p.discountPercent);
           const worst = packageCost(p.items, basis, "worst");
-          return [p.id, { prices, m: margin(prices.package, worst, settings.gatewayFeePercent), checks: packageChecks(prices, worst, settings) }];
+          return [p.id, { prices, m: margin(prices.package, worst, settings.gatewayFeePercent), checks: packageChecks(prices, worst, settings), codeLoss: worstCode(p.name, prices.package, worst, codes, settings) }];
         }),
       ),
-    [packages, pricing, basis, settings],
+    [packages, pricing, basis, settings, codes],
   );
 
-  const needsLook = (p: InterviewPackage) => p.status === "active" && Object.values(numbers.get(p.id)!.checks).some(Boolean);
+  const needsLook = (p: InterviewPackage) => p.status === "active" && (Object.values(numbers.get(p.id)!.checks).some(Boolean) || !!numbers.get(p.id)!.codeLoss);
   const flagged = packages.filter(needsLook).length;
 
   const filtered = useMemo(() => {
@@ -182,7 +189,7 @@ function PackagesTab({
   function activate(p: AdminPackage) {
     const n = numbers.get(p.id)!;
     if (n.checks.belowCost) {
-      toast.error("Can't make it active", "Its price doesn't cover the AI cost and gateway fee. Edit the package first.");
+      toast.error("Can't make it active", "Its price doesn't cover the AI, the voice and the gateway fee. Edit the package first.");
       return;
     }
     if (n.checks.lowMargin)
@@ -292,7 +299,7 @@ function PackagesTab({
             <th className="px-4 py-2.5 text-right font-medium">Price</th>
             <th className="px-4 py-2.5 text-right font-medium">
               <span className="inline-flex items-center gap-1">
-                Margin <InfoTip label="About margin">Package price less worst-case AI cost and the gateway fee, at today&apos;s rates and costs.</InfoTip>
+                Margin <InfoTip label="About margin">Package price less the gateway fee and the most the AI and the voice can cost, at today&apos;s rates and costs.</InfoTip>
               </span>
             </th>
             <th className="px-4 py-2.5 font-medium">Validity</th>
@@ -303,7 +310,7 @@ function PackagesTab({
         <tbody>
           {paging.paged.map((p) => {
             const n = numbers.get(p.id)!;
-            const flagged = p.status === "active" && Object.values(n.checks).some(Boolean);
+            const flagged = needsLook(p);
             return (
               <tr key={p.id} className={cn("border-b border-border align-top last:border-0 hover:bg-muted/40", selection.isSelected(p.id) && "bg-primary/5")}>
                 <td className="px-3 py-3">
@@ -333,6 +340,11 @@ function PackagesTab({
                 </td>
                 <td className={cn("px-4 py-2.5 text-right whitespace-nowrap tabular-nums", marginTone(n.m.percent, n.m.profit, settings))}>
                   {n.m.percent.toFixed(0)}%<span className="block text-xs">{rupees(n.m.profit)}</span>
+                  {p.status === "active" && n.codeLoss && (
+                    <span className="mt-0.5 block text-xs text-destructive">
+                      {rupees(n.codeLoss.profitPaise).replace("₹-", "-₹")} with {n.codeLoss.code.code}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-2.5 whitespace-nowrap">{validityLabel(p.validityDays)}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">

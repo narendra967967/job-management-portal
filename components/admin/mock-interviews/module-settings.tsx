@@ -31,6 +31,7 @@ import { InterviewModelPrices } from "@/components/admin/mock-interviews/intervi
 import { ConversationSettings, talkError } from "@/components/admin/mock-interviews/conversation-settings";
 import { InterviewPromptCompare } from "@/components/admin/mock-interviews/interview-prompt-compare";
 import type { PackageSettings } from "@/lib/mock-interviews/packages-model";
+import { costBasis, type CostBasis, type RealCosts } from "@/lib/mock-interviews/packages-model";
 import type { AiPricesData } from "@/lib/admin/ai-prices-data";
 import type { AiAreaSettings } from "@/lib/central-ai-model";
 import {
@@ -48,7 +49,9 @@ import {
   type ModuleSettings,
   type PartState,
 } from "@/lib/mock-interviews/model";
-import type { VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { exact, type VoiceUse } from "@/lib/mock-interviews/admin-model";
+import { VOICE_PROVIDERS, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 
 // Admin → Mock interviews → Module settings (docs/interview-prep/spec.md section
@@ -80,6 +83,8 @@ export function ModuleSettingsClient({
   prices,
   packageSettings,
   voiceKeys,
+  realCosts,
+  voiceUse,
 }: {
   initial: ModuleSettings;
   section?: string;
@@ -87,6 +92,8 @@ export function ModuleSettingsClient({
   prices: AiPricesData;
   packageSettings: PackageSettings;
   voiceKeys: Record<string, VoiceKeyStatus>;
+  realCosts: RealCosts;
+  voiceUse: VoiceUse[];
 }) {
   const router = useRouter();
   const fromUrl = (section ?? null) as SectionId | null;
@@ -133,9 +140,9 @@ export function ModuleSettingsClient({
           )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "talk" && (
-            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} keys={keys} onKeys={setKeys} save={<Save error={talkError(s.talk, keys)} payload={() => ({ section: "talk", ...s.talk })} />} />
+            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} keys={keys} onKeys={setKeys} use={<VoiceUseNote use={voiceUse} real={realCosts} />} save={<Save error={talkError(s.talk, keys)} payload={() => ({ section: "talk", ...s.talk })} />} />
           )}
-          {active === "pricing" && <Pricing s={s} set={set} />}
+          {active === "pricing" && <Pricing s={s} set={set} basis={costBasis(realCosts, packageSettings)} feePercent={packageSettings.gatewayFeePercent} />}
           {active === "packages" && <PackagesSettings initial={packageSettings} />}
           {active === "bookings" && <Bookings s={s} set={set} />}
           {active === "scoring" && <Scoring s={s} set={set} />}
@@ -432,8 +439,8 @@ function PackagesSettings({ initial }: { initial: PackageSettings }) {
           <Input type="number" min={1} max={500} value={Number.isFinite(v.minSample) ? v.minSample : ""} onChange={(e) => setV({ ...v, minSample: num(e.target.value) })} className="h-11 w-24 sm:h-9" />
         </Field>
       </div>
-      <SubHead>AI cost estimate per minute</SubHead>
-      <p className="-mt-1 mb-3 text-xs text-muted-foreground">Used for a level until it has enough real interviews. Then the real average takes over.</p>
+      <SubHead>Cost estimate per minute</SubHead>
+      <p className="-mt-1 mb-3 text-xs text-muted-foreground">The AI and the voice with its GST. Used for a level until it has enough real interviews, unless interviews have cost more than this so far.</p>
       <div className="grid gap-3 sm:grid-cols-3">
         {DIFFICULTIES.map((d) => (
           <Field key={d} label={d}>
@@ -616,9 +623,56 @@ function Rules({ s, set }: SectionProps) {
   );
 }
 
+/** This month's voice use and what a spoken interview costs a minute, above the voice's own settings. */
+function VoiceUseNote({ use, real }: { use: VoiceUse[]; real: RealCosts }) {
+  const mounted = useMounted();
+  if (!mounted) return null;
+  const now = new Date();
+  const month = use.filter((v) => {
+    const d = new Date(v.at);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const line = (sample: boolean) => {
+    const list = month.filter((v) => v.sample === sample);
+    const paise = list.reduce((n, v) => n + v.paise, 0) * (1 + VOICE_PROVIDERS[0].gstPercent / 100);
+    return `${list.reduce((n, v) => n + v.chars, 0).toLocaleString("en-IN")} characters, ${exact(paise)}`;
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+      <p className="flex items-center gap-1 text-xs font-semibold">
+        {now.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+        <InfoTip label="About voice use">With GST. Samples are the Listen buttons here and the sample candidates play before an interview. AI interview sessions → Charts and costs has any other dates.</InfoTip>
+      </p>
+      <dl className="mt-1.5 grid gap-x-4 gap-y-1 tabular-nums sm:grid-cols-3">
+        {[
+          ["Interviews", line(false)],
+          ["Samples", line(true)],
+          ["A spoken interview costs", real.all ? `${exact(real.all.paisePerMin)} a minute, with the AI` : "Not known yet"],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** Under a price: what that interview can cost us, and what's left. */
+function CostLeft({ price, cost, feePercent }: { price: number; cost: number; feePercent: number }) {
+  const left = price - cost - Math.round((price * feePercent) / 100);
+  return (
+    <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground tabular-nums">
+      Cost {exact(cost)}
+      <span className={cn("block", left < 0 ? "font-medium text-destructive" : "text-emerald-700")}>{left < 0 ? `Loses ${exact(-left)}` : `${exact(left)} left`}</span>
+    </p>
+  );
+}
+
 /* ---------------- Pricing ---------------- */
 
-function Pricing({ s, set }: SectionProps) {
+function Pricing({ s, set, basis, feePercent }: SectionProps & { basis: CostBasis; feePercent: number }) {
   const update = (d: Difficulty, patch: Partial<ModuleSettings["pricing"][Difficulty]>) => set("pricing", { ...s.pricing, [d]: { ...s.pricing[d], ...patch } });
   const errors = DIFFICULTIES.flatMap((d) => {
     const p = s.pricing[d];
@@ -633,7 +687,7 @@ function Pricing({ s, set }: SectionProps) {
       <div className="flex items-center gap-2">
         <h2 className="text-base font-semibold">Pricing</h2>
         <InfoTip label="About pricing">
-          For AI interviews not included in a plan. Price = minutes × the level&apos;s rate, less its discount when on, rounded to the nearest rupee. Prices include GST.
+          For AI interviews not included in a plan. Price = minutes × the level&apos;s rate, less its discount when on, rounded to the nearest rupee. Prices include GST. Cost is the most an interview of that length can cost us, the AI and the voice with its GST. Left is the price less that cost and the gateway fee; a discount code takes more off.
         </InfoTip>
       </div>
       <div className="mt-4 space-y-3">
@@ -692,6 +746,7 @@ function Pricing({ s, set }: SectionProps) {
                           "-"
                         )}
                       </p>
+                      {q && <CostLeft price={q.final} cost={Math.round(m * basis[d].paisePerMin)} feePercent={feePercent} />}
                     </div>
                   );
                 })}

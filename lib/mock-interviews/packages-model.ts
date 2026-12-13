@@ -141,7 +141,8 @@ export interface PackageSettings {
 export const PACKAGE_DEFAULTS: PackageSettings = {
   gatewayFeePercent: 2.36,
   minMarginPercent: 30,
-  costEstimatePaisePerMin: { Easy: 40, Medium: 60, Hard: 90 },
+  // A spoken interview costs about ₹0.74 a minute, the voice's GST included (December 2026).
+  costEstimatePaisePerMin: { Easy: 75, Medium: 75, Hard: 90 },
   minSample: 10,
 };
 
@@ -158,9 +159,9 @@ export const PACKAGE_LIMITS = {
   validityMax: 730,
 } as const;
 
-/** What the last 30 days of real interviews say about one level's AI cost. */
+/** What the last 30 days of real interviews say about one level's cost: the AI, and the voice with its GST. */
 export interface RealLevelCost {
-  /** Average AI cost per booked minute, paise. */
+  /** Average cost per minute used, paise. */
   paisePerMin: number;
   /** Completed interviews it's based on. */
   interviews: number;
@@ -168,23 +169,33 @@ export interface RealLevelCost {
   typicalShare: number;
 }
 
+/** By level, and `all`: every level together, interviews that ended early included. */
+export type RealCosts = Partial<Record<Difficulty | "all", RealLevelCost>>;
+
 export interface LevelCost {
   paisePerMin: number;
-  source: "real" | "estimate";
+  /** real: this level's own average. recent: what any level has cost so far, because the estimate is lower than that. */
+  source: "real" | "recent" | "estimate";
   interviews: number;
   typicalShare: number;
 }
 export type CostBasis = Record<Difficulty, LevelCost>;
 
-/** Real cost when there's enough of it, otherwise the admin estimate (P9). */
-export function costBasis(real: Partial<Record<Difficulty, RealLevelCost>>, s: PackageSettings): CostBasis {
+/**
+ * Real cost when there's enough of it, otherwise the admin estimate (P9), but
+ * never less than interviews have really cost so far: an old estimate must not
+ * make a package look more profitable than it is.
+ */
+export function costBasis(real: RealCosts, s: PackageSettings): CostBasis {
   const out = {} as CostBasis;
   for (const d of DIFFICULTIES) {
     const r = real[d];
+    const seen = real.all;
+    const low = !!seen && seen.paisePerMin > s.costEstimatePaisePerMin[d];
     out[d] =
       r && r.interviews >= s.minSample
         ? { paisePerMin: r.paisePerMin, source: "real", interviews: r.interviews, typicalShare: clamp01(r.typicalShare) }
-        : { paisePerMin: s.costEstimatePaisePerMin[d], source: "estimate", interviews: r?.interviews ?? 0, typicalShare: clamp01(r?.typicalShare ?? 1) };
+        : { paisePerMin: low ? seen.paisePerMin : s.costEstimatePaisePerMin[d], source: low ? "recent" : "estimate", interviews: low ? seen.interviews : (r?.interviews ?? 0), typicalShare: clamp01(r?.typicalShare ?? 1) };
   }
   return out;
 }
@@ -218,7 +229,7 @@ export function savingPercent(p: Pick<PackagePrices, "actual" | "package">): num
 export const interviewCount = (items: PackageItem[]) => items.reduce((n, it) => n + it.count, 0);
 export const totalMinutes = (items: PackageItem[]) => items.reduce((n, it) => n + it.count * it.durationMin, 0);
 
-/** AI cost of every interview in the package: full length (worst) or as used (typical) (P10). Paise. */
+/** Cost of every interview in the package, the AI and the voice: full length (worst) or as used (typical) (P10). Paise. */
 export function packageCost(items: PackageItem[], basis: CostBasis, mode: "worst" | "typical"): number {
   return Math.round(
     items.reduce((n, it) => {
@@ -237,7 +248,7 @@ export interface Margin {
   percent: number;
 }
 
-/** Profit on a price after AI cost and the gateway fee (P8, P11). */
+/** Profit on a price after the AI and voice cost and the gateway fee (P8, P11). */
 export function margin(price: number, cost: number, gatewayFeePercent: number): Margin {
   const fee = Math.round((price * gatewayFeePercent) / 100);
   const profit = price - cost - fee;

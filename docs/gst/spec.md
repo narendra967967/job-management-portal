@@ -108,3 +108,10 @@ Release 2.
 
 Until this ships, Release 1 purchases (AI interviews) go through the existing order and tax logic, which already
 stores each order's tax details, with GST off.
+
+## When GST registration happens: profit sums (noted December 13, 2026)
+
+Prices include GST, and while we aren't registered all of it is ours. Once registered, 18/118 of each price goes to the
+government, so these must take it off first: package margin and guardrails (`lib/mock-interviews/packages-model.ts` margin),
+the loss warnings on codes (`lib/coupons/profit.ts`) and "left" under each price in Interview settings → Pricing. Sarvam's
+GST could then be claimed back, so it would stop being a cost.

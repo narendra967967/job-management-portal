@@ -8,6 +8,8 @@
 import { useState } from "react";
 import { CircleAlert, Loader2, Shuffle } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
+import { LossNote } from "@/components/admin/coupons/loss-note";
+import { termsOfCode } from "@/lib/coupons/profit";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { Input } from "@/components/admin/ui/input";
 import { Label } from "@/components/admin/ui/label";
@@ -486,6 +488,7 @@ function ModalBody({
         <div className="rounded-xl bg-primary/5 px-3 py-2.5 text-sm">
           <span className="font-mono font-semibold">{c.code || "CODE"}</span>: {describeCoupon({ ...c, paused: false }, planNames)}
         </div>
+        <LossNote terms={termsOfCode(c)} />
       </div>
 
       <DialogFooter className="items-center">

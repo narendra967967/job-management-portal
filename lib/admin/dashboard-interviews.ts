@@ -6,6 +6,7 @@ import { candidateAiOpen } from "@/lib/mock-interviews/config";
 import { MAX_EVALUATION_TRIES } from "@/lib/mock-interviews/model";
 import type { DayRange, InterviewsDashboard } from "@/lib/admin/dashboard-model";
 import type { Point } from "@/components/admin/ui/charts";
+import { VOICE_PROVIDERS } from "@/lib/mock-interviews/voices";
 
 // The admin dashboard's interview blocks (docs/ai-usage/spec.md, phase 4):
 // activity, revenue against AI cost, health, and the most-booked setups. Counted
@@ -57,7 +58,11 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
         count(*) filter (where i.status = 'stopped' and ${within(sql`i.ended_at`, range, tz)})::int as ended_early,
         count(*) filter (where i.status = 'expired' and ${within(sql`i.valid_until`, range, tz)})::int as expired,
         count(*) filter (where i.status = 'interrupted')::int as paused_now,
-        count(*) filter (where i.status = 'in_progress')::int as running_now
+        count(*) filter (where i.status = 'in_progress')::int as running_now,
+        count(*) filter (where ${within(sql`i.started_at`, range, tz)}
+          and exists (select 1 from ai_interview_messages m where m.interview_id = i.id and m.spoken))::int as spoken,
+        (select avg(v.overall)::float8 from interview_evaluations v join ai_interviews x on x.id = v.ai_interview_id
+          where v.status = 'submitted' and ${within(sql`x.started_at`, range, tz)}) as score
       from ai_interviews i`),
     rows(sql`
       select to_char(i.created_at at time zone ${tz}, ${bucket}) as k, count(*)::int as n
@@ -65,15 +70,29 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
       where i.status <> 'pending_payment' and ${created}
       group by 1 order by 1`),
     rows(sql`
+      with mine as (
+        select i.ai_cost_paise - i.voice_cost_paise as ai, i.voice_cost_paise * ${1 + VOICE_PROVIDERS[0].gstPercent / 100}::float8 as voice,
+          o.base_amount as paid, c.value_paise as credit
+        from ai_interviews i
+        left join payment_orders o on o.ai_interview_id = i.id and o.kind = 'ai_interview' and o.status = 'paid' and o.mode = 'live'
+        left join (
+          select cr.id, cr.value_paise from interview_credits cr
+          join interview_package_purchases p on p.id = cr.purchase_id
+          join payment_orders po on po.id = p.payment_order_id and po.mode = 'live'
+        ) c on c.id = i.credit_id and i.coverage = 'pack'
+        where ${within(sql`i.started_at`, range, tz)}
+      )
       select
+        coalesce(sum(coalesce(paid, 0) + coalesce(credit, 0)), 0)::bigint as income,
+        count(paid)::int as paid,
+        count(credit)::int as packs,
+        coalesce(sum(ai + voice) filter (where paid is not null or credit is not null), 0)::float8 as cost_earning,
+        coalesce(sum(ai + voice) filter (where paid is null and credit is null), 0)::float8 as cost_other,
+        coalesce(sum(voice), 0)::float8 as voice,
+        coalesce(sum(ai), 0)::float8 as ai,
         (select coalesce(sum(o.base_amount), 0)::bigint from payment_orders o
-          where o.kind = 'ai_interview' and o.status = 'paid' and o.mode = 'live' and ${within(sql`o.paid_at`, range, tz)}) as revenue,
-        (select count(*)::int from payment_orders o
-          where o.kind = 'ai_interview' and o.status = 'paid' and o.mode = 'live' and ${within(sql`o.paid_at`, range, tz)}) as orders,
-        coalesce(sum(i.ai_cost_paise) filter (where i.coverage = 'paid'), 0)::float8 as cost_paid,
-        coalesce(sum(i.ai_cost_paise) filter (where i.coverage <> 'paid'), 0)::float8 as cost_included
-      from ai_interviews i
-      where ${within(sql`i.started_at`, range, tz)}`),
+          where o.kind = 'ai_interview_package' and o.status = 'paid' and o.mode = 'live' and ${within(sql`o.paid_at`, range, tz)}) as package_sales
+      from mine`),
     rows(sql`
       with unreported as (
         select i.id,
@@ -89,7 +108,8 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
         (select count(*)::int from unreported where tries < ${MAX_EVALUATION_TRIES}) as pending,
         (select count(*)::int from unreported where tries >= ${MAX_EVALUATION_TRIES}) as failed,
         (select count(*)::int from ai_interviews where status = 'interrupted') as paused,
-        (select count(*)::int from ai_usage_log l where l.key_kind = 'module' and not l.ok and ${within(sql`l.created_at`, range, tz)}) as ai_failures`),
+        (select count(*)::int from ai_usage_log l where l.key_kind = 'module' and l.provider <> 'sarvam' and not l.ok and ${within(sql`l.created_at`, range, tz)}) as ai_failures,
+        (select count(*)::int from ai_interviews i where i.voice_missed > 0 and ${within(sql`i.started_at`, range, tz)}) as voice_missed`),
     rows(sql`select i.category as label, count(*)::int as n from ai_interviews i where i.status <> 'pending_payment' and ${created} group by 1 order by 2 desc, 1 limit 5`),
     rows(sql`select i.difficulty as label, count(*)::int as n from ai_interviews i where i.status <> 'pending_payment' and ${created} group by 1 order by 2 desc, 1`),
     rows(sql`select i.duration_min::text as label, count(*)::int as n from ai_interviews i where i.status <> 'pending_payment' and ${created} group by i.duration_min order by 2 desc, i.duration_min`),
@@ -116,15 +136,27 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
       expired: num(act.expired),
       pausedNow: num(act.paused_now),
       runningNow: num(act.running_now),
+      spoken: num(act.spoken),
+      averageScore: act.score === null || act.score === undefined ? null : num(act.score),
       trend: trendPoints,
     },
-    money: { revenue: num(money.revenue), paidOrders: num(money.orders), costPaid: num(money.cost_paid), costIncluded: num(money.cost_included) },
+    money: {
+      income: num(money.income),
+      paid: num(money.paid),
+      fromPackages: num(money.packs),
+      costEarning: num(money.cost_earning),
+      costOther: num(money.cost_other),
+      voiceCost: num(money.voice),
+      aiCost: num(money.ai),
+      packageSales: num(money.package_sales),
+    },
     health: {
       problems: num(health.problems),
       reportsPending: num(health.pending),
       reportsFailed: num(health.failed),
       pausedNow: num(health.paused),
       aiFailures: num(health.ai_failures),
+      voiceMissed: num(health.voice_missed),
     },
     setups: { kinds: points(kinds), levels: points(levels), lengths: points(lengths, " min") },
   };

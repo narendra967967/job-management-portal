@@ -7,7 +7,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { interviewCredits, interviewPackageItems, interviewPackagePurchases, interviewPackages, mockInterviewConfig } from "@/db/schema";
+import { getModuleSettings } from "./config";
 import { DIFFICULTIES, type Difficulty } from "./model";
+import { talkConfig, VOICE_PROVIDERS } from "./voices";
 import {
   PACKAGE_DEFAULTS,
   sortItems,
@@ -17,7 +19,7 @@ import {
   type PackageItem,
   type PackageSettings,
   type PackageStatus,
-  type RealLevelCost,
+  type RealCosts,
 } from "./packages-model";
 
 const isDifficulty = (d: string): d is Difficulty => (DIFFICULTIES as readonly string[]).includes(d);
@@ -43,27 +45,40 @@ export async function getPackageSettings(): Promise<PackageSettings> {
 }
 
 /**
- * What the last 30 days of completed AI interviews cost, per level (P9). The
+ * What the last 30 days of AI interviews cost, per level (P9): the AI, and the
+ * voice with its GST. While interviews are spoken, only spoken ones count, so
+ * cheap typed ones can't hide what the voice costs; and the other way round. The
  * rate is per minute actually used, so "worst case" (every interview runs its
  * full length) is the rate × the full length. typicalShare = minutes used ÷
  * minutes booked, for the "typical" case.
  */
-export async function getRealLevelCosts(): Promise<Partial<Record<Difficulty, RealLevelCost>>> {
+export async function getRealLevelCosts(): Promise<RealCosts> {
+  const spoken = !!talkConfig((await getModuleSettings()).talk)?.voices.length;
   const rows = await db.execute<{ difficulty: string; n: number; ppm: number | null; share: number | null }>(sql`
+    with mine as (
+      select difficulty, status, active_seconds, duration_min,
+             ai_cost_paise + voice_cost_paise * ${VOICE_PROVIDERS[0].gstPercent}::float8 / 100 as paise
+        from ai_interviews
+       where status in ('completed', 'stopped')
+         and ended_at >= now() - interval '30 days'
+         and active_seconds >= 60
+         and duration_min > 0
+         and ${spoken ? sql`voice_chars > 0` : sql`voice_chars = 0`}
+    ), parts as (
+      select difficulty, active_seconds, duration_min, paise from mine where status = 'completed'
+      union all
+      select 'all', active_seconds, duration_min, paise from mine
+    )
     select difficulty,
            count(*)::int as n,
-           (sum(ai_cost_paise) / nullif(sum(active_seconds) / 60.0, 0))::float8 as ppm,
+           (sum(paise) / nullif(sum(active_seconds) / 60.0, 0))::float8 as ppm,
            avg(least(1.0, active_seconds / (duration_min * 60.0)))::float8 as share
-      from ai_interviews
-     where status = 'completed'
-       and ended_at >= now() - interval '30 days'
-       and active_seconds >= 60
-       and duration_min > 0
+      from parts
      group by difficulty`);
-  const out: Partial<Record<Difficulty, RealLevelCost>> = {};
+  const out: RealCosts = {};
   for (const r of rows.rows) {
-    if (!isDifficulty(r.difficulty) || r.ppm === null) continue;
-    out[r.difficulty] = { paisePerMin: Math.round(r.ppm * 100) / 100, interviews: r.n, typicalShare: r.share ?? 1 };
+    if (!(isDifficulty(r.difficulty) || r.difficulty === "all") || r.ppm === null) continue;
+    out[r.difficulty as Difficulty | "all"] = { paisePerMin: Math.round(r.ppm * 100) / 100, interviews: r.n, typicalShare: r.share ?? 1 };
   }
   return out;
 }

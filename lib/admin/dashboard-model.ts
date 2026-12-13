@@ -202,8 +202,10 @@ export const links = {
    * shows all of them.
    */
   aiInterviews: (
-    f: { status?: string; pay?: string; level?: string; from?: string; to?: string; issue?: "problem" | "report" | "running" | "paused" } = {},
-  ) => `/jmp-admin/mock-interviews/ai${q({ status: f.status, pay: f.pay, level: f.level, from: f.from, to: f.to, issue: f.issue })}`,
+    f: { status?: string; pay?: string; level?: string; from?: string; to?: string; issue?: "problem" | "report" | "running" | "paused" | "voice"; how?: "spoken" | "typed"; view?: "insights" } = {},
+  ) => `/jmp-admin/mock-interviews/ai${q({ status: f.status, pay: f.pay, level: f.level, from: f.from, to: f.to, issue: f.issue, how: f.how, view: f.view })}`,
+  /** The voice's key, sound and use. */
+  voiceSettings: () => "/jmp-admin/mock-interviews/settings?section=talk",
   /** key: user, admin or module. status: ok or failed. */
   aiUsage: (f: { key?: string; status?: string; section?: string; from?: string; to?: string } = {}) =>
     `/jmp-admin/ai-usage${q({ key: f.key, status: f.status, section: f.section, from: f.from, to: f.to })}`,
@@ -375,16 +377,26 @@ export interface InterviewsDashboard {
     expired: number;
     pausedNow: number;
     runningNow: number;
+    /** Of the ones started: answered out loud, and the average score of the ones with a report. */
+    spoken: number;
+    averageScore: number | null;
     /** Booked per day (or month) for the period, for the trend. */
     trend: Point[];
   };
   money: {
-    /** Paise, net of GST, live orders paid in the period. */
-    revenue: number;
-    paidOrders: number;
-    /** What the AI cost, in paise, for interviews started in the period. */
-    costPaid: number;
-    costIncluded: number;
+    /** Paise before GST, for interviews started in the period: live payments, and the package credits of live sales. */
+    income: number;
+    paid: number;
+    fromPackages: number;
+    /** What those cost, the AI and the voice with its GST. */
+    costEarning: number;
+    /** The same for every other interview: in a plan, free, given back or paid with a test payment. */
+    costOther: number;
+    /** Every interview in the period, split: the voice with its GST, and the AI. */
+    voiceCost: number;
+    aiCost: number;
+    /** Live package sales in the period, before GST, used or not. */
+    packageSales: number;
   };
   health: {
     problems: number;
@@ -392,6 +404,8 @@ export interface InterviewsDashboard {
     reportsFailed: number;
     pausedNow: number;
     aiFailures: number;
+    /** Interviews in the period where the browser's voice had to take over. */
+    voiceMissed: number;
   };
   setups: {
     kinds: Point[];

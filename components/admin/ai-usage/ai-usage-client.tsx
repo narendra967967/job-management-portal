@@ -155,7 +155,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
     const chosen = data.calls.filter((c) => selection.isSelected(c.id));
     downloadCsv(
       `ai-usage-${range.from}-to-${range.to}.csv`,
-      ["Time", "Section", "Feature", "Key", "User", "Email", "Provider", "Model", "Tokens in", "Cached", "Tokens out", "Cost (Rs)", "Seconds", "Result"],
+      ["Time", "Section", "Feature", "Key", "User", "Email", "Provider", "Model", "Tokens in", "Cached", "Tokens out", "Voice characters", "Cost (Rs)", "Seconds", "Result"],
       chosen.map((c) => [
         c.at,
         sectionOf(c.feature) ? AI_SECTION_LABELS[sectionOf(c.feature)!] : "",
@@ -168,6 +168,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
         c.tokensIn,
         c.tokensCached,
         c.tokensOut,
+        c.chars || "",
         c.costPaise === null ? "" : (c.costPaise / 100).toFixed(4),
         (c.durationMs / 1000).toFixed(1),
         c.ok ? "ok" : (c.error ?? "failed"),
@@ -222,7 +223,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
       </div>
       {rangeError && <p className="-mt-2 text-xs text-destructive">{rangeError}</p>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatBox label="AI calls" value={n(calls)} active={status === "all" && key === "all"} onClick={() => { setStatus("all"); setKey("all"); }} />
         <StatBox label="Failed" value={calls ? `${n(failed)} (${Math.round((failed / calls) * 100)}%)` : "0"} active={status === "failed"} onClick={() => setStatus(status === "failed" ? "all" : "failed")} />
         <StatBox
@@ -236,6 +237,15 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
           <p className="text-[11px] text-muted-foreground">Tokens in / out</p>
           <p className="mt-0.5 text-base font-semibold tabular-nums">
             <TokenCount value={sum((t) => t.tokensIn)} /> / <TokenCount value={sum((t) => t.tokensOut)} />
+          </p>
+        </div>
+        <div className="rounded-xl border bg-card px-3 py-2.5">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            Voice characters and cost
+            <InfoTip label="About the voice">The interviewer&apos;s voice and voice samples, charged by the character, before GST. Their key is in Interview settings → Conversation mode.</InfoTip>
+          </p>
+          <p className="mt-0.5 text-base font-semibold tabular-nums">
+            {n(sum((t) => t.chars))} · {rupees(sum((t) => (t.chars ? t.costPaise : 0)))}
           </p>
         </div>
         {KEY_KINDS.map((k) => {
@@ -268,7 +278,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
               <th className="px-3 py-2.5 text-right font-medium">Calls</th>
               <th className="px-3 py-2.5 text-right font-medium">Failed</th>
               <th className="px-3 py-2.5 text-right font-medium">Users</th>
-              <th className="px-3 py-2.5 text-right font-medium">Tokens in / out</th>
+              <th className="px-3 py-2.5 text-right font-medium">Tokens in / out, or characters</th>
               <th className="px-3 py-2.5 text-right font-medium">Est. cost</th>
               <th className="px-3 py-2.5 text-right font-medium">Avg time</th>
             </tr>
@@ -293,7 +303,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
                   <td className={cn("px-3 py-2 text-right tabular-nums", t.failed && "text-destructive")}>{n(t.failed)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{n(t.users)}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                    <TokenCount value={t.tokensIn} /> / <TokenCount value={t.tokensOut} />
+                    {t.chars ? `${n(t.chars)} characters` : <><TokenCount value={t.tokensIn} /> / <TokenCount value={t.tokensOut} /></>}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {rupees(t.costPaise)}
@@ -336,7 +346,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
               <th className="px-3 py-2.5 font-medium">Feature</th>
               <th className="px-3 py-2.5 font-medium">User</th>
               <th className="px-3 py-2.5 font-medium">Model</th>
-              <th className="px-3 py-2.5 text-right font-medium">Tokens in / out</th>
+              <th className="px-3 py-2.5 text-right font-medium">Tokens in / out, or characters</th>
               <th className="px-3 py-2.5 text-right font-medium">Est. cost</th>
               <th className="px-3 py-2.5 text-right font-medium">Took</th>
               <th className="px-3 py-2.5 font-medium">Result</th>
@@ -363,7 +373,7 @@ export function AiUsageClient({ data, range, keepDays }: { data: AiUsageData; ra
                   <span className="block truncate text-xs text-muted-foreground">{c.provider}</span>
                 </td>
                 <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
-                  <TokenCount value={c.tokensIn} /> / <TokenCount value={c.tokensOut} />
+                  {c.chars ? `${n(c.chars)} characters` : <><TokenCount value={c.tokensIn} /> / <TokenCount value={c.tokensOut} /></>}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{c.costPaise === null ? <span className="text-muted-foreground">No price</span> : rupees(c.costPaise)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{seconds(c.durationMs)}</td>

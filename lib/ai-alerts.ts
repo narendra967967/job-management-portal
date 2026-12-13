@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiSettings, user } from "@/db/schema";
+import { aiSettings, user, voiceProviderKeys } from "@/db/schema";
 import { AI_AREA_LABELS, aiReasonText, type AiArea } from "@/lib/central-ai-model";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { siteUrl } from "@/lib/site-url";
@@ -45,23 +45,55 @@ async function raise(area: AiArea, kind: AiAlertKind, reason: string): Promise<v
   }
 }
 
+const adminEmails = async () =>
+  (
+    await db
+      .select({ email: user.email })
+      .from(user)
+      .where(and(eq(user.role, "admin"), eq(user.status, "active")))
+  ).map((a) => a.email);
+
 /** Emails every admin, with the wording set in Engagement → Email templates. */
 async function notifyAdmins(area: AiArea, kind: AiAlertKind, reason: string): Promise<void> {
   console.warn(`[ai-alerts] ${area}: ${kind === "backup" ? "running on the backup key" : "no working AI key"} (${reason})`);
-  const admins = await db
-    .select({ email: user.email })
-    .from(user)
-    .where(and(eq(user.role, "admin"), eq(user.status, "active")));
-  for (const a of admins) {
+  for (const to of await adminEmails()) {
     try {
       await sendTemplateEmail(kind === "backup" ? "ai_backup_used" : "ai_keys_failing", {
-        to: a.email,
+        to,
         values: { area_name: AI_AREA_LABELS[area], reason: aiReasonText(reason) },
         buttonUrl: `${siteUrl()}/jmp-admin/settings?section=ai`,
       });
     } catch (e) {
       console.error("[ai-alerts] couldn't email an admin:", e instanceof Error ? e.message : e);
     }
+  }
+}
+
+/**
+ * The interviewer's voice stopped working (lib/mock-interviews/voice-service.ts).
+ * Kept on the provider's key for the dashboard until it works again; the email
+ * goes out at most once every 6 hours.
+ */
+export async function onVoiceFailing(provider: string, reason: string): Promise<void> {
+  try {
+    const [row] = await db.select().from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
+    if (!row) return;
+    const told = row.alertAt && Date.now() - row.alertAt.getTime() < THROTTLE_MS;
+    await db
+      .update(voiceProviderKeys)
+      .set({ failingReason: reason, failingAt: row.failingAt ?? new Date(), ...(told ? {} : { alertAt: new Date() }) })
+      .where(eq(voiceProviderKeys.provider, provider));
+    if (told) return;
+    console.warn(`[ai-alerts] voice (${provider}) isn't working: ${reason}`);
+    for (const to of await adminEmails()) {
+      try {
+        await sendTemplateEmail("voice_failing", { to, values: { reason: aiReasonText(reason) }, buttonUrl: `${siteUrl()}/jmp-admin/mock-interviews/settings?section=talk` });
+      } catch (e) {
+        console.error("[ai-alerts] couldn't email an admin:", e instanceof Error ? e.message : e);
+      }
+    }
+  } catch (e) {
+    console.error("[ai-alerts] couldn't record a voice alert:", e instanceof Error ? e.message : e);
   }
 }
 

@@ -103,6 +103,7 @@ export function PlanFormDialog({
   plan,
   onSave,
   costPerMTok = DEFAULT_COST_PER_MTOK,
+  interviewCostPaise = 0,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -110,6 +111,8 @@ export function PlanFormDialog({
   onSave: (values: PlanFormValues) => Promise<{ ok: boolean; error?: string }>;
   /** Rupees per million tokens, from recent AI usage (lib/ai-rates.ts). */
   costPerMTok?: number;
+  /** The most one AI interview can cost us, the voice included. */
+  interviewCostPaise?: number;
 }) {
   const editing = !!plan;
   const [name, setName] = useState("");
@@ -499,6 +502,14 @@ export function PlanFormDialog({
                     : "A monthly subscriber gets the first number for each month they pay for; a yearly subscriber gets the second for the whole year. They can be used any time in that term, and unused ones end with it. Interviews beyond this are paid per minute."}
                 </InfoTip>
               </div>
+              {isFree ? (
+                <InterviewsCost count={Number(aiInterviewsIncluded)} price={0} per="per user, once" eachPaise={interviewCostPaise} />
+              ) : (
+                <>
+                  <InterviewsCost count={Number(aiInterviewsIncluded)} price={Number(monthlyPrice)} per="a month" eachPaise={interviewCostPaise} />
+                  <InterviewsCost count={Number(aiInterviewsYearly)} price={Number(yearlyPrice)} per="a year" eachPaise={interviewCostPaise} />
+                </>
+              )}
             </Field>
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <input
@@ -622,6 +633,22 @@ function LimitField({
       </div>
       {hint}
     </Field>
+  );
+}
+
+/** The most a plan's AI interviews can cost: each one the longest, at the dearest level, the voice included. */
+function InterviewsCost({ count, price, per, eachPaise }: { count: number; price: number; per: string; eachPaise: number }) {
+  if (!(count > 0) || !(eachPaise > 0)) return null;
+  const cost = (count * eachPaise) / 100;
+  const fmt = (r: number) => `₹${r.toLocaleString("en-IN", { maximumFractionDigits: r < 10 ? 2 : 0 })}`;
+  // After 18% GST and about 2.36% gateway fee, as for AI tokens below.
+  const net = price / 1.18 - price * 0.0236;
+  const share = net > 0 ? Math.round((cost / net) * 100) : 0;
+  return (
+    <p className={cn("mt-1.5 text-[11px]", share > 30 ? "text-destructive" : "text-muted-foreground")}>
+      {count} {count === 1 ? "interview" : "interviews"} can cost up to {fmt(cost)} {per}
+      {net > 0 ? `, ${share}% of the price after GST and fees` : ""} (the longest ones, with the voice).
+    </p>
   );
 }
 

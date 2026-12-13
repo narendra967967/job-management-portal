@@ -14,7 +14,8 @@ import { toast } from "@/components/admin/ui/toast";
 import { tableSelectCls } from "@/components/admin/ui/data-table";
 import { Field, Toggle } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { CheckNotes, PackageStatusBadge, PriceTrio, ProfitTable, cardCls, levelDiscountNote } from "@/components/admin/mock-interviews/package-bits";
+import { CheckNotes, PackageStatusBadge, PriceTrio, ProfitTable, cardCls, levelDiscountNote, worstCode } from "@/components/admin/mock-interviews/package-bits";
+import type { CodeTerms } from "@/lib/coupons/profit";
 import { savePackageAction, setPackagesStatusAction } from "@/actions/admin-packages";
 import { DIFFICULTIES, aiInterviewQuote, rupees, type Difficulty, type PricingByDifficulty } from "@/lib/mock-interviews/model";
 import {
@@ -32,7 +33,7 @@ import {
   type PackageItem,
   type PackageSettings,
   type PackageStatus,
-  type RealLevelCost,
+  type RealCosts,
 } from "@/lib/mock-interviews/packages-model";
 import { cn } from "@/lib/utils";
 import { PackageCard } from "@/components/mock-interviews/package-card";
@@ -46,13 +47,15 @@ export function PackageEditor({
   durations,
   realCosts,
   settings,
+  codes,
 }: {
   mode: "new" | "copy" | "edit";
   initial: (InterviewPackage & { locked: boolean }) | null;
   pricing: PricingByDifficulty;
   durations: number[];
-  realCosts: Partial<Record<Difficulty, RealLevelCost>>;
+  realCosts: RealCosts;
   settings: PackageSettings;
+  codes: CodeTerms[];
 }) {
   const router = useRouter();
   const status: PackageStatus = mode === "edit" && initial ? initial.status : "draft";
@@ -123,7 +126,7 @@ export function PackageEditor({
     setTried(true);
     if (errors.length) return;
     if (next === "active" && checks.belowCost) {
-      toast.error("Can't make it active", "The price doesn't cover the AI cost and the gateway fee. Raise the price or lower the discount.");
+      toast.error("Can't make it active", "The price doesn't cover the AI, the voice and the gateway fee. Raise the price or lower the discount.");
       return;
     }
     if (next === "active" && checks.lowMargin)
@@ -276,7 +279,7 @@ export function PackageEditor({
             </div>
             <div className="mt-3 space-y-3">
               <PriceTrio prices={prices} discountPercent={Number.isFinite(discountNum) ? discountNum : 0} levelDiscounts={levelDiscountNote(items, pricing)} />
-              <CheckNotes checks={checks} settings={settings} />
+              <CheckNotes checks={checks} settings={settings} codeLoss={items.length ? worstCode(name, prices.package, worst, codes, settings) : null} />
             </div>
           </section>
 

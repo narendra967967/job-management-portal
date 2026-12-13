@@ -1,8 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiInterviewMessages, aiInterviews, voiceProviderKeys } from "@/db/schema";
+import { aiInterviewEvents, aiInterviewMessages, aiInterviews, voiceProviderKeys } from "@/db/schema";
+import { onVoiceFailing } from "@/lib/ai-alerts";
+import { aiReasonText } from "@/lib/central-ai-model";
 import { logAiUsage } from "@/lib/ai-usage";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { bitrateApplies, sampleText, SOUND_DEFAULTS, TOP_STREAM_RATE, VOICE_PROVIDERS, type InterviewerVoice, type SampleKind, type VoiceKeyStatus, type VoiceSound } from "./voices";
@@ -36,6 +38,12 @@ export async function hasVoiceKey(provider: string): Promise<boolean> {
   return !!r?.last4;
 }
 
+/** Whether the voice works, for the dashboard: null while it does. */
+export async function voiceTrouble(provider: string): Promise<{ reason: string | null } | null> {
+  const [r] = await db.select().from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
+  return !r ? { reason: null } : r.failingAt ? { reason: r.failingReason } : null;
+}
+
 async function keyOf(provider: string): Promise<{ key: string; pricePer1kPaise: number } | null> {
   const [r] = await db.select().from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
   return r ? { key: decryptSecret(r.keyCiphertext), pricePer1kPaise: r.pricePer1kPaise } : null;
@@ -61,7 +69,7 @@ export async function saveVoiceKey(provider: string, v: { key?: string; pricePer
             : "Sarvam didn't answer, so the key wasn't saved. Try again in a moment.",
     };
   }
-  const row = { keyCiphertext: encryptSecret(v.key), keyLast4: v.key.slice(-4), pricePer1kPaise: v.pricePer1kPaise, updatedBy: adminId };
+  const row = { keyCiphertext: encryptSecret(v.key), keyLast4: v.key.slice(-4), pricePer1kPaise: v.pricePer1kPaise, updatedBy: adminId, failingReason: null, failingAt: null, alertAt: null };
   await db.insert(voiceProviderKeys).values({ provider, ...row }).onConflictDoUpdate({ target: voiceProviderKeys.provider, set: row });
   samples.clear();
   return { ok: true };
@@ -152,7 +160,7 @@ export function serviceParts(text: string): string[] {
 export async function speakMessage(userId: string, interviewId: string, messageId: string, voice: InterviewerVoice, sound: VoiceSound): Promise<Promise<SpeechPart>[] | null> {
   const service = voice.service;
   const k = await keyOf(voice.provider);
-  if (!k) return null;
+  if (!k) return missed(userId, interviewId, "there's no API key");
   // The goodbye reaches the screen before it has an id of its own.
   const which = messageId === "closing" ? eq(aiInterviewMessages.kind, "closing") : eq(aiInterviewMessages.id, messageId);
   const [m] = await db
@@ -172,12 +180,14 @@ export async function speakMessage(userId: string, interviewId: string, messageI
     .set({ voiceChars: sql`${aiInterviews.voiceChars} + ${letters}` })
     .where(and(eq(aiInterviews.id, interviewId), sql`${aiInterviews.voiceChars} + ${letters} <= ${aiInterviews.durationMin} * ${CHARS_PER_MINUTE}`))
     .returning({ id: aiInterviews.id });
-  if (!within.length) return null;
+  if (!within.length) return missed(userId, interviewId, "this interview has used its share of characters");
 
   const started = Date.now();
   const parts = texts.map((t) => sarvam(k.key, t, service, sound).then((audio): SpeechPart => ({ audio, pause: 0.3 })));
   void Promise.allSettled(parts).then(async (all) => {
     const bad = all.find((x) => x.status === "rejected");
+    const why = bad?.status === "rejected" ? bad.reason : null;
+    if (bad) await missed(userId, interviewId, aiReasonText(errorKind(why)));
     // Only what was made is charged.
     const made = texts.reduce((n, t, i) => n + (all[i].status === "fulfilled" ? t.length : 0), 0);
     const cost = (made / 1000) * k.pricePer1kPaise;
@@ -191,13 +201,44 @@ export async function speakMessage(userId: string, interviewId: string, messageI
       })
       .where(eq(aiInterviews.id, interviewId))
       .catch(() => {});
-    await logVoice({ userId, interviewId, voice, ok: !bad, err: bad?.status === "rejected" ? bad.reason : null, durationMs: Date.now() - started, chars: made, costPaise: cost });
+    await logVoice({ userId, interviewId, voice, ok: !bad, err: why, durationMs: Date.now() - started, chars: made, costPaise: cost });
   });
   return parts;
 }
 
+/** The browser's own voice has to say this one. Counted, and noted in the interview's event log. */
+async function missed(userId: string, interviewId: string, why: string): Promise<null> {
+  try {
+    const [i] = await db
+      .update(aiInterviews)
+      .set({ voiceMissed: sql`${aiInterviews.voiceMissed} + 1` })
+      .where(and(eq(aiInterviews.id, interviewId), eq(aiInterviews.userId, userId)))
+      .returning({ seconds: aiInterviews.activeSeconds });
+    if (i) await db.insert(aiInterviewEvents).values({ interviewId, kind: "voice_missed", detail: `The voice couldn't say a message, so the browser's own voice did: ${why}`.slice(0, 500), clockSeconds: i.seconds });
+  } catch (e) {
+    console.error("[voice] couldn't note a missed message:", e instanceof Error ? e.message : e);
+  }
+  return null;
+}
+
+const errorKind = (err: unknown) => (err instanceof ServiceError ? `http_${err.status}` : err instanceof Error && err.name === "TimeoutError" ? "timeout" : "network");
+
+/** A refused key or an empty account won't fix itself. Anything else counts once it has failed three times in a row. */
+let failuresInARow = 0;
+async function noteHealth(provider: string, ok: boolean, err: unknown) {
+  if (ok) {
+    failuresInARow = 0;
+    await db.update(voiceProviderKeys).set({ failingReason: null, failingAt: null }).where(and(eq(voiceProviderKeys.provider, provider), isNotNull(voiceProviderKeys.failingAt)));
+    return;
+  }
+  failuresInARow++;
+  const kind = errorKind(err);
+  if (["http_401", "http_402", "http_403"].includes(kind) || failuresInARow >= 3) await onVoiceFailing(provider, kind);
+}
+
 /** No interview: it was a sample. */
-function logVoice({ userId = null, interviewId = null, voice, ok, err, durationMs, chars, costPaise }: { userId?: string | null; interviewId?: string | null; voice: InterviewerVoice; ok: boolean; err?: unknown; durationMs: number; chars: number; costPaise: number }) {
+async function logVoice({ userId = null, interviewId = null, voice, ok, err, durationMs, chars, costPaise }: { userId?: string | null; interviewId?: string | null; voice: InterviewerVoice; ok: boolean; err?: unknown; durationMs: number; chars: number; costPaise: number }) {
+  await noteHealth(voice.provider, ok, err).catch((e) => console.error("[voice] couldn't record its health:", e instanceof Error ? e.message : e));
   return logAiUsage({
     feature: interviewId ? "interview_voice" : "interview_voice_sample",
     keyKind: "module",
@@ -210,7 +251,7 @@ function logVoice({ userId = null, interviewId = null, voice, ok, err, durationM
     tokensCached: 0,
     tokensOut: 0,
     ok,
-    error: err ? (err instanceof ServiceError ? `http_${err.status}` : "failed") : null,
+    error: ok ? null : errorKind(err),
     durationMs,
     costPaise,
   });

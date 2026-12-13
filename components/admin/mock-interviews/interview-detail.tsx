@@ -29,6 +29,7 @@ const EVENT_DOT: Record<string, string> = {
   answer: "bg-emerald-500",
   followup: "bg-violet-500",
   disconnect: "bg-amber-500",
+  voice_missed: "bg-amber-500",
   resume: "bg-teal-500",
   wrapup: "bg-amber-400",
   end: "bg-foreground/60",
@@ -57,6 +58,7 @@ export function InterviewDetail({ detail: d }: { detail: AdminSessionDetail }) {
     ...(d.endedAt ? ([["Ended", mounted ? formatDateTime(d.endedAt) : ""]] as [string, string][]) : []),
     ["Time away", d.awaySeconds ? clockLabel(d.awaySeconds) : "None"],
     ["Answers", s.spoken ? "Spoken" : "Typed"],
+    ...(s.voice.missed ? ([["Voice failed", `${s.voice.missed} ${s.voice.missed === 1 ? "message" : "messages"}; the browser's voice said ${s.voice.missed === 1 ? "it" : "them"}`]] as [string, string][]) : []),
     ["Paid by", payText(s) + (d.planName && s.payment.kind === "plan" ? `: ${d.planName}` : "")],
     ["AI model", d.model ?? "–"],
     [
