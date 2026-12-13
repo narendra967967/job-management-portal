@@ -32,6 +32,9 @@ import {
   planMaxTokens,
   planSchema,
   planSystem,
+  repairSchema,
+  repairSystem,
+  repairUser,
   reviewSchema,
   reviewSystem,
   reviewUser,
@@ -42,6 +45,7 @@ import {
   turnNote,
   turnSchema,
   turnSystem,
+  withRepairs,
   type PromptValues,
   type Stage,
   type TurnAction,
@@ -589,6 +593,7 @@ export async function submitAnswer(
   userId: string,
   id: string,
   text: string,
+  spoken = false,
 ): Promise<{ ok: true; messages: NewMessage[]; state: LiveState } | { ok: false; error: string }> {
   const now = new Date();
   // 1. Save the answer (only when the interviewer is waiting for one).
@@ -606,10 +611,10 @@ export async function submitAnswer(
     if (t.closed) return { closedAway: t, row: i };
     const [m] = await tx
       .insert(aiInterviewMessages)
-      .values({ interviewId: id, seq: last.seq + 1, sender: "candidate", kind: "answer", text, clockSeconds: i.activeSeconds })
+      .values({ interviewId: id, seq: last.seq + 1, sender: "candidate", kind: "answer", text, spoken, clockSeconds: i.activeSeconds })
       .returning();
     const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
-    await logEvent(tx, id, "answer", `Answer received (${wordCount} words)`, i.activeSeconds);
+    await logEvent(tx, id, "answer", `Answer received (${wordCount} words, ${spoken ? "spoken" : "typed"})`, i.activeSeconds);
     return { row: i, answer: m };
   });
   if ("error" in saved) return { ok: false, error: saved.error ?? "This interview isn't running." };
@@ -761,9 +766,9 @@ export async function evaluateInterview(id: string): Promise<boolean> {
 
   const msgs = await db.select().from(aiInterviewMessages).where(eq(aiInterviewMessages.interviewId, id)).orderBy(asc(aiInterviewMessages.seq));
   if (!(await answersOf(db, id))) return false;
-  const transcript = transcriptText(msgs);
   const s = await getModuleSettings();
   const values = await promptValuesWithProfile(i, i.questionPlan);
+  const transcript = transcriptText(await repairSpoken(i, values, msgs));
   const system = evaluationSystem(s.prompts.evaluation, values);
   const user = evaluationUser(values, transcript);
 
@@ -803,6 +808,31 @@ export async function evaluateInterview(id: string): Promise<boolean> {
   }
   await logEvent(db, id, "evaluation_failed", `Report couldn't be written: ${aiErrorText(lastErr)}`, i.activeSeconds);
   return false;
+}
+
+/**
+ * Spoken answers as they were said, not as the browser heard them, for the
+ * report only: what the candidate sees and what's stored stay as they were sent.
+ * If it can't be done, the report still allows for misheard words on its own.
+ */
+async function repairSpoken<T extends { sender: string; kind: string; questionNo: number | null; text: string; spoken: boolean }>(i: Row, values: PromptValues, msgs: T[]): Promise<T[]> {
+  const letters = msgs.reduce((n, m) => n + (m.spoken ? m.text.length : 0), 0);
+  if (!letters) return msgs;
+  try {
+    const r = await moduleAiChat(repairSystem(), [{ role: "user", content: repairUser(values, msgs) }], Math.min(16_000, 500 + Math.ceil(letters / 2)), {
+      json: true,
+      ...INTERVIEW_CALLS.repair,
+      feature: "interview_report",
+      userId: i.userId,
+    });
+    await addUsage(db, i.id, r);
+    const fixed = withRepairs(msgs, repairSchema.parse(parseJsonObject(r.text)));
+    await logEvent(db, i.id, "spoken", `Spoken answers corrected for misheard words: ${fixed.kept}${fixed.refused ? `; ${fixed.refused} left as heard` : ""}`, i.activeSeconds);
+    return fixed.msgs;
+  } catch (err) {
+    await logEvent(db, i.id, "spoken", `Spoken answers scored as heard: ${aiErrorText(err)}`, i.activeSeconds);
+    return msgs;
+  }
 }
 
 async function sendReportEmail(i: Row, overall: number) {

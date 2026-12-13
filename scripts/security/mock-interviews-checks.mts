@@ -1157,6 +1157,52 @@ async function main() {
       check("S5", "there's a woman's and a man's voice, and no maker or model name is shown", women > 0 && women < V.INTERVIEWER_VOICES.length && !/microsoft|google|kokoro|goonj/i.test(shown), shown);
     }
 
+    /* ---- M: spoken answers are scored fairly (V12) ---- */
+    {
+      const P = await import("../../lib/mock-interviews/prompts.ts");
+      const heard = "i kept one dependence a map for all three teams and review risk every week";
+      const right = "I kept one dependency map for all three teams and reviewed risk every week.";
+      const tries: [string, boolean][] = [
+        [right, true],
+        [`${right} I also built a forecast model, trained the managers and cut costs by ten percent in a year.`, false],
+        ["A strong leader aligns people early, communicates often and removes blockers before they become delays.", false],
+        ["I kept a map.", false],
+        ["", false],
+      ];
+      const off = tries.filter(([t, ok]) => P.sameAnswer(heard, t) !== ok).map(([t]) => t.slice(0, 30));
+      check("M1", "a spoken answer is only corrected, never extended, rewritten or cut", off.length === 0, off.join(" | "));
+
+      const spokenId = await insertInterview(u.id, MARK, "completed", { started_at: new Date(Date.now() - 20 * 60_000), ended_at: new Date(), active_seconds: 900 });
+      await q(
+        `insert into ai_interview_messages (interview_id, seq, sender, kind, question_no, text, spoken) values
+           ($1, 1, 'ai', 'question', 1, 'How did you manage risk?', false),
+           ($1, 2, 'candidate', 'answer', null, $2, true),
+           ($1, 3, 'ai', 'follow_up', null, 'And then?', false),
+           ($1, 4, 'candidate', 'answer', null, 'I typed this one.', false)`,
+        [spokenId, heard],
+      );
+      const from = aiCalls.length;
+      aiReplies.push(JSON.stringify({ answers: [{ no: 1, text: right }] }), JSON.stringify(good));
+      const scored = await evaluateInterview(spokenId);
+      const [fix, report] = [aiCalls[from]?.body ?? "", aiCalls[from + 1]?.body ?? ""];
+      const [kept] = await q<{ text: string }>("select text from ai_interview_messages where interview_id = $1 and seq = 2", [spokenId]);
+      check(
+        "M2",
+        "the report reads the corrected words, marked as spoken; what the candidate sent stays as it was, and typed answers aren't touched",
+        scored && aiCalls.length - from === 2 && fix.includes("Answer 1 (spoken)") && !fix.includes("Answer 2") && report.includes(`Candidate (spoken): ${right}`) && report.includes("Candidate: I typed this one.") && kept.text === heard,
+      );
+
+      const live = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(), last_active_at: new Date(), question_plan: JSON.stringify([{ no: 1, question: "Q?", tip: "T" }, { no: 2, question: "Q2?", tip: "T" }]), questions_asked: 1 });
+      await q("insert into ai_interview_messages (interview_id, seq, sender, kind, question_no, text) values ($1, 1, 'ai', 'question', 1, 'Q?')", [live]);
+      const next = JSON.stringify({ reaction: "", action: "next_question", message: "Q2?" });
+      aiReplies.push(next);
+      await submitAnswer(u.id, live, "Said out loud.", true);
+      aiReplies.push(JSON.stringify({ reaction: "", action: "close", message: "Any questions?" }));
+      await submitAnswer(u.id, live, "Typed.");
+      const flags = (await q<{ spoken: boolean }>("select spoken from ai_interview_messages where interview_id = $1 and sender = 'candidate' order by seq", [live])).map((x) => x.spoken).join();
+      check("M3", "each answer remembers whether it was spoken or typed", flags === "true,false", flags);
+    }
+
     /* ---- L: practice on the lead side (docs/lead-interview-link/roadmap.md) ---- */
     // Every dashboard page carries the user's leads, and G1 looks for MARK on the
     // Coming soon pages, so these leads carry LEAD_MARK instead (cleanup finds them by it).

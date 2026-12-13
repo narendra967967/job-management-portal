@@ -117,7 +117,7 @@ export async function interviewHeartbeatAction(id: unknown): Promise<LiveState |
 }
 
 /** Send an answer; returns it and the interviewer's reply. */
-export async function answerInterviewAction(id: unknown, text: unknown) {
+export async function answerInterviewAction(id: unknown, text: unknown, spoken?: unknown) {
   const g = await interviewGate(id);
   if ("error" in g) return { ok: false as const, error: g.error };
   const t = z
@@ -127,7 +127,8 @@ export async function answerInterviewAction(id: unknown, text: unknown) {
     .max(MAX_ANSWER, `Keep your answer under ${MAX_ANSWER.toLocaleString("en-US")} characters.`)
     .safeParse(text);
   if (!t.success) return { ok: false as const, error: t.error.issues[0]?.message ?? "Check your answer." };
-  return submitAnswer(g.userId, g.id, t.data);
+  // Only tells the report to allow for misheard words, so the browser's word for it is enough.
+  return submitAnswer(g.userId, g.id, t.data, spoken === true);
 }
 
 /** End the interview early; the answers so far are scored. */

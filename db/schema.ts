@@ -2398,6 +2398,9 @@ export const aiInterviewMessages = pgTable(
     // The planned question a question opens (shown as "Question n").
     questionNo: smallint("question_no"),
     text: text("text").notNull(),
+    // An answer said out loud, all or part of it: the browser turned it into text,
+    // so the report doesn't hold misheard words against them.
+    spoken: boolean("spoken").notNull().default(false),
     // Seconds on the interview clock when sent.
     clockSeconds: integer("clock_seconds").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

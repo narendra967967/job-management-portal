@@ -101,9 +101,17 @@ export function InterviewChat({ session, spoken }: { session: SessionData; /** C
     state === "wrapup" ? Math.max(0, interviewSeconds + wrapSeconds - active) : Math.max(0, interviewSeconds - active);
   const endRef = useRef<HTMLDivElement>(null);
   const ended = state === "ended";
+  // Whether any of this answer was said out loud, so the report can allow for misheard words.
+  const spokenAnswer = useRef(false);
+  useEffect(() => {
+    if (!draft) spokenAnswer.current = false;
+  }, [draft]);
   const dictation = useDictation({
     text: draft,
-    onText: setDraft,
+    onText: (t) => {
+      spokenAnswer.current = true;
+      setDraft(t);
+    },
     max: MAX_ANSWER,
   });
   // Conversation mode: only where it's switched on and the browser can do it.
@@ -302,6 +310,9 @@ export function InterviewChat({ session, spoken }: { session: SessionData; /** C
     thinking,
     draft,
     onDraft: setDraft,
+    onHeard: () => {
+      spokenAnswer.current = true;
+    },
     max: MAX_ANSWER,
     onSend: () => send(),
   });
@@ -322,16 +333,22 @@ export function InterviewChat({ session, spoken }: { session: SessionData; /** C
     const text = draft.trim();
     if (!text || thinking || ended || !waitingForAnswer) return false;
     dictation.stop();
+    const wasSpoken = spokenAnswer.current;
+    // Not sent: their words go back in the box, as spoken as they were.
+    const putBack = () => {
+      setDraft(text);
+      spokenAnswer.current = wasSpoken;
+    };
     const tempId = `pending-${Date.now()}`;
     setMessages((m) => [...m, { id: tempId, from: "you", text, at: elapsed }]);
     setDraft("");
     setThinking(true);
     try {
-      const r = await answerInterviewAction(session.id, text);
+      const r = await answerInterviewAction(session.id, text, wasSpoken);
       if (!r.ok) {
         // Put the answer back so nothing typed is lost.
         setMessages((m) => m.filter((x) => x.id !== tempId));
-        setDraft(text);
+        putBack();
         toast.error("Not sent", r.error);
         return false;
       }
@@ -342,7 +359,7 @@ export function InterviewChat({ session, spoken }: { session: SessionData; /** C
       return true;
     } catch {
       setMessages((m) => m.filter((x) => x.id !== tempId));
-      setDraft(text);
+      putBack();
       toast.error("Not sent", "Check your connection and try again. Your answer is still in the box.");
       return false;
     } finally {

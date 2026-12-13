@@ -40,6 +40,7 @@ export function useTalk({
   thinking,
   draft,
   onDraft,
+  onHeard,
   max,
   onSend,
 }: {
@@ -53,6 +54,8 @@ export function useTalk({
   thinking: boolean;
   draft: string;
   onDraft: (v: string) => void;
+  /** Some of the answer came from their voice. */
+  onHeard: () => void;
   max: number;
   /** Sends the draft. False when it didn't go, with the draft put back. */
   onSend: () => Promise<boolean>;
@@ -81,9 +84,9 @@ export function useTalk({
   const meter = useRef<ReturnType<typeof micMeter> | null>(null);
   /** They've already tapped for sound once; if there's still none, carry on without it. */
   const tapped = useRef(false);
-  const now = useRef({ draft, question, ended, on, onDraft, onSend, max });
+  const now = useRef({ draft, question, ended, on, onDraft, onHeard, onSend, max });
   useEffect(() => {
-    now.current = { draft, question, ended, on, onDraft, onSend, max };
+    now.current = { draft, question, ended, on, onDraft, onHeard, onSend, max };
   });
 
   useEffect(() => {
@@ -124,6 +127,7 @@ export function useTalk({
       }
       now.current.draft = next;
       now.current.onDraft(next);
+      now.current.onHeard();
       if (next.length >= now.current.max) pause("full");
     },
   });
