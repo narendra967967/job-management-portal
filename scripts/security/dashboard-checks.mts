@@ -308,20 +308,24 @@ if (first) {
       ('reminders', now() - interval '3 days', now() - interval '3 days', true, null, 5, now() - interval '3 days', 0),
       ('purge', now() - interval '3 days', now() - interval '3 days', false, 'boom', 5, null, 1)`);
     att = await keys();
-    const failed = att.find((a) => a.key === "jobs-failed");
-    const late = att.find((a) => a.key === "jobs-late");
-    check("D4", "failed jobs are urgent and named", failed?.severity === "critical" && failed.count === 2 && failed.text.includes("Broadcast sender") && failed.text.includes("Daily cleanup"), failed?.text);
-    check("D4", "a job that failed isn't also reported late", late?.count === 1 && late.text.includes("Renewal reminders") && !late.text.includes("Daily cleanup"), late?.text);
-    check("D4", "both open the System block", failed?.href === model.links.systemBlock() && late?.href === model.links.systemBlock());
+    const failed = att.filter((a) => a.key.startsWith("jobs-failed"));
+    const late = att.filter((a) => a.key.startsWith("jobs-late"));
+    check("D4", "each failed job has its own urgent line", failed.length === 2 && failed.every((a) => a.severity === "critical" && a.count === 1) && failed.some((a) => a.text.includes("Broadcast sender")) && failed.some((a) => a.text.includes("Daily cleanup")), failed.map((a) => a.text).join(" | "));
+    check("D4", "a job that failed isn't also reported late", late.length === 1 && late[0].text.includes("Renewal reminders"), late.map((a) => a.text).join(" | "));
+    check("D4", "each line opens that job's own page", failed.find((a) => a.key.endsWith("broadcasts"))?.href === model.links.broadcasts() && late[0]?.href === model.links.renewals({ tab: "reminders" }));
     check("D4", "a healthy job isn't flagged", !att.some((a) => a.text.includes("AI alert reader")));
     await pool.query("delete from job_runs");
     await pool.query(`insert into job_runs values ('prices', now() - interval '3 days', now() - interval '3 days', true, null, 5, now() - interval '3 days', 0)`);
     att = await keys();
-    check("D4", "a late prices job opens AI model prices (Update now)", att.find((a) => a.key === "jobs-late")?.href === model.links.settings("ai-prices"));
+    check("D4", "a late prices job opens AI model prices (Update now)", att.find((a) => a.key === "jobs-late-prices")?.href === model.links.settings("ai-prices"));
     await pool.query("delete from job_runs");
     await pool.query(`insert into job_runs values ('broadcasts', now(), now(), false, 'boom', 5, null, 2)`);
     att = await keys();
-    check("D4", "one failed job reads as a sentence", att.find((a) => a.key === "jobs-failed")?.text === "Broadcast sender failed on its last run");
+    check("D4", "one failed job reads as a sentence", att.find((a) => a.key === "jobs-failed-broadcasts")?.text === "The Broadcast sender job failed on its last run");
+    await pool.query("delete from job_runs");
+    await pool.query(`insert into job_runs select j, now() - interval '3 days', now() - interval '3 days', true, null, 5, now() - interval '3 days', 0 from unnest(array['ai','broadcasts','reminders','prices']) j`);
+    att = (await keys()).filter((a) => a.key.startsWith("jobs-"));
+    check("D4", "more than three late jobs share one line to the System block", att.length === 1 && att[0].count === 4 && att[0].href === model.links.systemBlock(), att[0]?.text);
   } finally {
     await pool.query("delete from job_runs");
     for (const s of before) {

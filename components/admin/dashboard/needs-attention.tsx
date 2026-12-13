@@ -17,6 +17,16 @@ const LOOK: Record<Severity, { icon: typeof Info; tone: string; label: string }>
   info: { icon: Info, tone: "text-primary", label: "For your information" },
 };
 
+/** A line that jumps to a block further down lights it up for a moment, so it's clear which one was meant. */
+function flash(href: string) {
+  const id = href.split("#")[1];
+  if (!id) return;
+  setTimeout(() => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--primary") || "#4f46e5";
+    document.getElementById(id)?.animate([{ boxShadow: `0 0 0 3px ${color}` }, { boxShadow: `0 0 0 3px ${color}`, offset: 0.7 }, { boxShadow: "0 0 0 3px transparent" }], { duration: 2500 });
+  }, 300);
+}
+
 export function NeedsAttention({ items }: { items: AttentionItem[] }) {
   if (items.length === 0) {
     return (
@@ -38,7 +48,7 @@ export function NeedsAttention({ items }: { items: AttentionItem[] }) {
           const { icon: Icon, tone, label } = LOOK[a.severity];
           return (
             <li key={a.key}>
-              <Link href={a.href} className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/60">
+              <Link href={a.href} onClick={() => flash(a.href)} className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/60">
                 <Icon className={cn("size-4 shrink-0", tone)} aria-label={label} />
                 <span className="min-w-0 flex-1">{a.text}</span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

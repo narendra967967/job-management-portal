@@ -498,19 +498,14 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       : "The interviewer's voice has no API key, so candidates hear their browser's voice",
     href: links.voiceSettings(),
   });
-  // A job with its own run button (AI model prices: Update now) opens there;
-  // otherwise the System block, which shows each job's last run and error.
-  const jobsHref = (list: JobRun[]) => (list.length === 1 && list[0].key === "prices" ? links.job("prices") : links.systemBlock());
-  add(failedJobs.length > 0, {
-    key: "jobs-failed",
-    severity: "critical",
-    count: failedJobs.length,
-    text:
-      failedJobs.length === 1
-        ? `${failedJobs[0].label} failed on its last run`
-        : `${failedJobs.length} scheduled jobs failed on their last run: ${names(failedJobs)}`,
-    href: jobsHref(failedJobs),
-  });
+  // Each job has its own line, opening the page where its work shows (AI model
+  // prices has an Update now button there). Many at once usually means the
+  // server's schedule stopped, so those share one line to the System block.
+  const addJobs = (list: JobRun[], key: string, severity: AttentionItem["severity"], one: (label: string) => string, many: (n: number) => string) => {
+    if (list.length > 3) return add(true, { key, severity, count: list.length, text: `${many(list.length)}: ${names(list)}`, href: links.systemBlock() });
+    for (const j of list) add(true, { key: `${key}-${j.key}`, severity, count: 1, text: `${one(j.label)}${j.key === "prices" ? ". Update now runs it" : ""}`, href: links.job(j.key, gmail.enabled === true) });
+  };
+  addJobs(failedJobs, "jobs-failed", "critical", (l) => `The ${l} job failed on its last run`, (n) => `${n} scheduled jobs failed on their last run`);
   add(num(a.tickets_waiting) > 0, {
     key: "tickets-waiting",
     severity: "critical",
@@ -532,16 +527,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     text: "Forwarding is turned off, so no job alerts come in",
     href: links.settings("intake"),
   });
-  add(lateJobs.length > 0, {
-    key: "jobs-late",
-    severity: "warning",
-    count: lateJobs.length,
-    text:
-      lateJobs.length === 1
-        ? `${lateJobs[0].label} hasn't run on schedule`
-        : `${lateJobs.length} scheduled jobs haven't run on schedule: ${names(lateJobs)}`,
-    href: jobsHref(lateJobs),
-  });
+  addJobs(lateJobs, "jobs-late", "warning", (l) => `The ${l} job hasn't run on schedule`, (n) => `${n} scheduled jobs haven't run on schedule`);
   add(num(a.expired_plans) > 0, {
     key: "expired-plans",
     severity: "warning",
