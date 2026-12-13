@@ -15,6 +15,7 @@ import { useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatPaise } from "@/lib/billing-model";
 import { cn } from "@/lib/utils";
+import { usePointed } from "./use-pointed";
 
 export const BLUE = "#257de0";
 export const ORANGE = "#f47230";
@@ -160,7 +161,7 @@ export const showLabel = (i: number, n: number, room = 7) => n <= room || i === 
 
 /** Vertical columns over time, stacked by series. Hover or tap a column for its values. */
 export function Columns({ grid, fmt, ariaLabel }: { grid: Grid; fmt: Fmt; ariaLabel: string }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = usePointed(grid.labels.length);
   const totals = grid.labels.map((_, i) => grid.series.reduce((n, _s, j) => n + grid.values[j][i], 0));
   const max = Math.max(1, ...totals);
   return (
@@ -217,7 +218,7 @@ export function Columns({ grid, fmt, ariaLabel }: { grid: Grid; fmt: Fmt; ariaLa
 
 /** Horizontal bars, one row per item, optionally stacked by series. Value on the right. */
 export function Bars({ items, series, fmt, ariaLabel }: { items: { label: string; values: number[] }[]; series: Series[]; fmt: Fmt; ariaLabel: string }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = usePointed(items.length);
   const max = Math.max(1, ...items.map((it) => it.values.reduce((a, b) => a + b, 0)));
   return (
     <ul className="space-y-2" role="img" aria-label={ariaLabel}>
@@ -250,7 +251,7 @@ export function Bars({ items, series, fmt, ariaLabel }: { items: { label: string
 
 /** One line over time (gaps where there's no value). Hover or tap for the value. */
 export function Line({ labels, values, fmt, ariaLabel, maxValue }: { labels: string[]; values: (number | null)[]; fmt: Fmt; ariaLabel: string; maxValue?: number }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = usePointed(labels.length);
   const max = maxValue ?? Math.max(1, ...values.map((v) => v ?? 0));
   const n = labels.length;
   // Each point sits at the middle of its period, in line with its label below.

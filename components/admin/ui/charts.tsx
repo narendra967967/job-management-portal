@@ -14,6 +14,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { usePointed } from "./use-pointed";
 
 // Validated categorical palette (dataviz reference instance). Light order passes
 // the adjacent CVD/normal-vision gates; dark steps clear >= 3:1 on the dark
@@ -97,7 +98,7 @@ export function AreaChart({
   onSelect?: (index: number) => void;
 }) {
   const gid = useId().replace(/:/g, "");
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = usePointed(data.length);
   const [box, W] = useChartWidth();
   const H = 260;
   const padL = 40;
@@ -273,7 +274,7 @@ export function BarChart({
   /** Tooltip value format, e.g. money. Defaults to "1.2k unit". */
   formatValue?: (n: number) => string;
 }) {
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = usePointed(data.length);
   const [box, W] = useChartWidth();
   const H = 260;
   const padL = 40;
@@ -429,7 +430,7 @@ export function DonutChart({
   /** Where each slice leads; the legend rows become links. */
   hrefs?: (string | undefined)[];
 }) {
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = usePointed(data.length);
   const router = useRouter();
   const total = data.reduce((s, d) => s + d.value, 0);
 
