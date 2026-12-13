@@ -13,7 +13,6 @@ export interface VoiceProvider {
   starts: string[];
   /** The price to begin with, in paise per 1,000 characters, before GST. */
   pricePer1kPaise: number;
-  warning?: string;
 }
 
 export const VOICE_PROVIDERS: VoiceProvider[] = [
@@ -23,8 +22,6 @@ export const VOICE_PROVIDERS: VoiceProvider[] = [
     about: "Paid by the character, about ₹6 to ₹8 for 15 minutes with GST.",
     starts: ["zarina", "shubh"],
     pricePer1kPaise: 200,
-    warning:
-      "Before candidates use these voices, opt out of training in your Sarvam account settings. Otherwise Sarvam may use what the interviewer says to train its models, and questions can mention a resume. Also ask Sarvam to confirm that Bulbul v4 Flash may be used in a paid product: its license page only names v3.",
   },
 ];
 

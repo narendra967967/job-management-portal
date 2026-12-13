@@ -190,6 +190,6 @@ interview checks still pass.
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
 | 8 | Which voice? | First Divya and Sameer (goonj, free), then **Sarvam's Zarina and Shubh** (see 10). Admin sets how they sound for everyone. Candidates only pick the voice, and only ever see a first name. |
-| 10 | A paid voice as well? | **Sarvam, with Zarina and Shubh**, at its normal pace (December 13, 2026). goonj was removed the same day. **Before release:** opt out of training in the Sarvam account, and get its written word that v4 Flash may be used in a paid product. |
+| 10 | A paid voice as well? | **Sarvam, with Zarina and Shubh**, at its normal pace (December 13, 2026). goonj was removed the same day. Opted out of training, and v4 Flash confirmed for a paid product, by the owner the same day. |
 | 9 | "Hmm" and "um" to sound human? | **No.** Tried, and they sound wrong from a made voice. |
 | 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |

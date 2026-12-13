@@ -5,7 +5,7 @@
 // here; the provider, pace and timing are the admin's.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Play, Square, TriangleAlert } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { Input } from "@/components/admin/ui/input";
@@ -108,12 +108,6 @@ export function ConversationSettings({
               </button>
             ))}
           </div>
-          {provider.warning && (
-            <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-              <TriangleAlert className="mt-px size-4 shrink-0" aria-hidden />
-              {provider.warning}
-            </p>
-          )}
 
           {keys[provider.id] && (
             <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
