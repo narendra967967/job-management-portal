@@ -12,6 +12,10 @@ import { requireAdmin } from "@/lib/current-user";
 import { guideTopics } from "@/db/schema";
 import { guideTopicSchema } from "@/lib/guides-schema";
 import { sanitizeGuideHtml } from "@/lib/guide-html";
+import { loadAllGuides } from "@/lib/guides-data";
+import { guidesToXlsx, planImport } from "@/lib/guides-excel";
+import type { GuideImportPreview } from "@/lib/guides-model";
+import { XlsxError } from "@/lib/xlsx";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -136,4 +140,77 @@ export async function moveGuideAction(id: unknown, direction: unknown): Promise<
   });
   revalidate();
   return { ok: true };
+}
+
+/* ---------------- Excel: carry guides between environments ---------------- */
+
+type ExcelFile = { name: string; file: string };
+const excelFile = (what: string, guides: Awaited<ReturnType<typeof loadAllGuides>>): ExcelFile => ({
+  name: `${what}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  file: guidesToXlsx(guides).toString("base64"),
+});
+
+/** Every guide, or only these ones, as an Excel file (base64). */
+export async function exportGuidesAction(ids?: unknown): Promise<({ ok: true } & ExcelFile) | { ok: false; error: string }> {
+  await requireAdmin();
+  const p = z.array(zId).max(500).optional().safeParse(ids);
+  if (!p.success) return { ok: false, error: "Invalid guides." };
+  const guides = (await loadAllGuides()).filter((g) => !p.data || p.data.includes(g.id));
+  if (!guides.length) return { ok: false, error: "There are no guides to export." };
+  return { ok: true, ...excelFile("how-to-guides", guides) };
+}
+
+async function uploaded(form: unknown): Promise<Buffer> {
+  const file = form instanceof FormData ? form.get("file") : null;
+  if (!(file instanceof File) || !file.size) throw new XlsxError("Pick an Excel file.");
+  if (file.size > 5 * 1024 * 1024) throw new XlsxError("That file is over 5 MB.");
+  return Buffer.from(await file.arrayBuffer());
+}
+
+const readError = (e: unknown) => {
+  if (e instanceof XlsxError) return e.message;
+  console.error("[guides] import:", e instanceof Error ? e.message : e);
+  return "That file couldn't be read.";
+};
+
+/** What importing the file would change. Saves nothing. */
+export async function previewGuidesImportAction(form: unknown): Promise<{ ok: true; preview: GuideImportPreview } | { ok: false; error: string }> {
+  await requireAdmin();
+  try {
+    return { ok: true, preview: planImport(await uploaded(form), await loadAllGuides()).preview };
+  } catch (e) {
+    return { ok: false, error: readError(e) };
+  }
+}
+
+/**
+ * Import the file: all of it or nothing. It's read and checked again here,
+ * whatever the preview said. Sends back the versions it replaced, as a file that
+ * can be imported to undo it.
+ */
+export async function importGuidesAction(form: unknown): Promise<{ ok: true; added: number; updated: number; backup: ExcelFile | null } | { ok: false; error: string }> {
+  const adminId = await requireAdmin();
+  try {
+    const existing = await loadAllGuides();
+    const { preview, changes, order } = planImport(await uploaded(form), existing);
+    if (!preview.ready) return { ok: false, error: "Some rows have a problem. Fix them in Excel and choose the file again." };
+    await db.transaction(async (tx) => {
+      for (const { input, id } of changes) {
+        const row = { ...input, updatedBy: adminId };
+        if (id) await tx.update(guideTopics).set(row).where(eq(guideTopics.id, id));
+        else await tx.insert(guideTopics).values(row);
+      }
+      // updated_at is when a guide's own text changed, so moving it keeps the date.
+      const rows = await tx.select({ id: guideTopics.id, slug: guideTopics.slug, at: guideTopics.updatedAt, sortOrder: guideTopics.sortOrder }).from(guideTopics);
+      for (const r of rows) {
+        const place = (order.indexOf(r.slug) + 1 || order.length + 1) * 10;
+        if (place !== r.sortOrder) await tx.update(guideTopics).set({ sortOrder: place, updatedAt: r.at }).where(eq(guideTopics.id, r.id));
+      }
+    });
+    revalidate();
+    const replaced = existing.filter((g) => changes.some((c) => c.id === g.id));
+    return { ok: true, added: changes.filter((c) => !c.id).length, updated: replaced.length, backup: replaced.length ? excelFile("how-to-guides-before-import", replaced) : null };
+  } catch (e) {
+    return { ok: false, error: readError(e) };
+  }
 }

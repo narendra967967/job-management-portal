@@ -25,6 +25,26 @@ export interface GuideTopic {
   updatedAt: string;
 }
 
+/** One guide in an Excel file being imported, and what it would do here. */
+export interface GuideImportRow {
+  /** Its row in the file. */
+  row: number;
+  slug: string;
+  title: string;
+  kind: "new" | "changed" | "same" | "problem";
+  notes: string[];
+  /** Pictures this server doesn't have. */
+  warning?: string;
+}
+export interface GuideImportPreview {
+  rows: GuideImportRow[];
+  /** Guides here that the file doesn't have. They're never touched. */
+  notInFile: string[];
+  orderChanges: boolean;
+  /** No row has a problem. */
+  ready: boolean;
+}
+
 /** The icons an admin can pick for a topic. */
 export const GUIDE_ICON_KEYS = [
   "rocket",

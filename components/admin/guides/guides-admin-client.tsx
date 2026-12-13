@@ -5,12 +5,13 @@
 // multi-select activates, deactivates or deletes (confirmed); the Action menu
 // edits, toggles, opens on the site or deletes; the Order column moves a guide
 // up/down (off while filtered, since moves swap with the neighbour in the full
-// list). Each change goes through a Server Action, then router.refresh().
+// list). Export and Import carry guides to another environment in an Excel file.
+// Each change goes through a Server Action, then router.refresh().
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, ExternalLink, Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, ExternalLink, Pencil, Plus, Power, Search, Trash2, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { Badge } from "@/components/admin/ui/badge";
 import { Input } from "@/components/admin/ui/input";
@@ -29,7 +30,8 @@ import {
   usePagination,
   useRowSelection,
 } from "@/components/admin/ui/data-table";
-import { deleteGuideAction, moveGuideAction, setGuideStatusAction } from "@/actions/admin-guides";
+import { ImportGuidesDialog, saveFile } from "@/components/admin/guides/guides-import";
+import { deleteGuideAction, exportGuidesAction, moveGuideAction, setGuideStatusAction } from "@/actions/admin-guides";
 import type { GuideTopic } from "@/lib/guides-model";
 import { guideIcon } from "@/lib/guide-icons";
 import { useMounted } from "@/lib/use-mounted";
@@ -45,6 +47,7 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
   const mounted = useMounted();
   const [busy, setBusy] = useState<string | null>(null);
   const [deleteTargets, setDeleteTargets] = useState<GuideTopic[] | null>(null);
+  const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
   const [fStatus, setFStatus] = useState<StatusFilter>("all");
   const [fProgress, setFProgress] = useState<ProgressFilter>("all");
@@ -106,6 +109,21 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
     router.refresh();
   }
 
+  /** All guides, or the ticked ones. */
+  async function exportExcel(ids?: string[]) {
+    setBusy("export");
+    try {
+      const r = await exportGuidesAction(ids);
+      if (!r.ok) return toast.error("Not exported", r.error);
+      saveFile(r.name, r.file);
+      toast.success(`Exported ${ids ? ids.length : topics.length} ${(ids ? ids.length : topics.length) === 1 ? "guide" : "guides"}`);
+    } catch {
+      toast.error("Not exported", "Something went wrong. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const live = topics.filter((t) => t.status === "active").length;
   const stats: { label: string; value: number; active: boolean; onClick: () => void }[] = [
     {
@@ -156,7 +174,7 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             value={query}
@@ -176,13 +194,26 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
           <option value="in_progress">In progress</option>
           <option value="complete">Complete</option>
         </select>
-        <Link href="/jmp-admin/guides/new" className={cn(buttonVariants(), "ml-auto px-3")}>
-          <Plus className="size-4" aria-hidden />
-          Add guide
-        </Link>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <Button variant="outline" className="h-11 sm:h-9" disabled={!!busy || !topics.length} onClick={() => void exportExcel()}>
+            <Download className="size-4" aria-hidden />
+            {busy === "export" ? "Exporting…" : "Export"}
+          </Button>
+          <Button variant="outline" className="h-11 sm:h-9" disabled={!!busy} onClick={() => setImporting(true)}>
+            <Upload className="size-4" aria-hidden />
+            Import
+          </Button>
+          <Link href="/jmp-admin/guides/new" className={cn(buttonVariants(), "h-11 px-3 sm:h-9")}>
+            <Plus className="size-4" aria-hidden />
+            Add guide
+          </Link>
+        </div>
       </div>
 
       <BulkBar selection={selection}>
+        <Button variant="outline" size="sm" disabled={!!busy} onClick={() => void exportExcel(chosen.map((t) => t.id))}>
+          <Download className="size-4" /> Export
+        </Button>
         <Button variant="outline" size="sm" disabled={!!busy} onClick={() => bulk(chosen.filter((t) => t.status !== "active"), (t) => setGuideStatusAction(t.id, "active"), "Activated")}>
           <Power className="size-4" /> Activate
         </Button>
@@ -310,6 +341,8 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
       </TableBox>
 
       <TablePagination paging={paging} />
+
+      <ImportGuidesDialog open={importing} onClose={() => setImporting(false)} />
 
       <ConfirmDialog
         open={!!deleteTargets}
