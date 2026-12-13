@@ -1,49 +1,28 @@
 // Who speaks in a spoken AI interview, and the settings admin has for it
 // (Interview settings → Conversation mode). Client-safe.
 //
-// Two kinds of provider. "device": the voice is made in the browser
-// (components/mock-interviews/talk/natural-voice.ts). "service": a paid company
-// makes it and our server fetches it (voice-service.ts). To add another service:
-// an entry here, its voices below, and its call in voice-service.ts.
+// A paid company makes the voice and our server fetches it (voice-service.ts). To
+// add another: an entry here, its voices below, and its call in voice-service.ts.
 
 export interface VoiceProvider {
   id: string;
   /** Only admins see this. Candidates see a first name and nothing else. */
   name: string;
   about: string;
-  where: "device" | "service";
-  /** Device voices: the pace settings as the model's own speeds. A service has VoiceSound instead. */
-  speeds?: Record<PaceId, number>;
   /** The voices ticked when admin switches to it, the first one picked to begin with. */
   starts: string[];
-  /** Services only: the price to begin with, in paise per 1,000 characters, before GST. */
-  pricePer1kPaise?: number;
-  /** It's built. The rest show as "Not connected yet". */
-  ready: boolean;
+  /** The price to begin with, in paise per 1,000 characters, before GST. */
+  pricePer1kPaise: number;
   warning?: string;
 }
 
 export const VOICE_PROVIDERS: VoiceProvider[] = [
   {
-    id: "goonj",
-    name: "goonj",
-    about: "Free. The voice is made on the candidate's own computer, after one download of about 135 MB.",
-    where: "device",
-    speeds: { slower: 1.15, normal: 1.3, faster: 1.45, fastest: 1.6 },
-    starts: ["divya", "sameer"],
-    ready: true,
-    // scripts/voice/README.md
-    warning:
-      "Settle the license before customers hear these voices: the model's maker trained it on audio from ElevenLabs and Fish Audio, whose terms may not allow that in a paid product.",
-  },
-  {
     id: "sarvam",
     name: "Sarvam",
-    about: "Paid by the character, about ₹6 to ₹8 for 15 minutes with GST. Nothing to download, and it answers faster.",
-    where: "service",
+    about: "Paid by the character, about ₹6 to ₹8 for 15 minutes with GST.",
     starts: ["zarina", "shubh"],
     pricePer1kPaise: 200,
-    ready: true,
     warning:
       "Before candidates use these voices, opt out of training in your Sarvam account settings. Otherwise Sarvam may use what the interviewer says to train its models, and questions can mention a resume. Also ask Sarvam to confirm that Bulbul v4 Flash may be used in a paid product: its license page only names v3.",
   },
@@ -54,34 +33,20 @@ export interface InterviewerVoice {
   provider: string;
   name: string;
   who: "woman" | "man";
-  /** Device voices: the voice file in public/voice. */
-  file?: string;
-  /** Service voices: what the service calls it. */
-  service?: { model: string; speaker: string };
+  /** What the service calls it. */
+  service: { model: string; speaker: string };
 }
 
-const goonj = (name: string, who: InterviewerVoice["who"]): InterviewerVoice => ({ id: name.toLowerCase(), provider: "goonj", name, who, file: `${name.toLowerCase()}.bin` });
-
-const sarvam = (name: string, who: InterviewerVoice["who"], style: string, id = name.toLowerCase()): InterviewerVoice => ({
-  id,
+const sarvam = (name: string, who: InterviewerVoice["who"], style: string): InterviewerVoice => ({
+  id: name.toLowerCase(),
   provider: "sarvam",
   name,
   who,
   service: { model: "bulbul:v4-flash", speaker: `${name.toLowerCase()}_en_${style}` },
 });
 
-/** The owner picked by ear: Divya and Sameer (December 12, 2026), Zarina and Shubh (December 13). */
+/** The owner picked Zarina and Shubh by ear (December 13, 2026). */
 export const INTERVIEWER_VOICES: InterviewerVoice[] = [
-  goonj("Divya", "woman"),
-  goonj("Ananya", "woman"),
-  goonj("Nisha", "woman"),
-  goonj("Priya", "woman"),
-  goonj("Tara", "woman"),
-  goonj("Sameer", "man"),
-  goonj("Aman", "man"),
-  goonj("Arjun", "man"),
-  goonj("Dev", "man"),
-  goonj("Kabir", "man"),
   sarvam("Zarina", "woman", "conversation"),
   sarvam("Simran", "woman", "customer"),
   sarvam("Ishita", "woman", "customer"),
@@ -91,7 +56,7 @@ export const INTERVIEWER_VOICES: InterviewerVoice[] = [
   sarvam("Sanchita", "woman", "insurance"),
   sarvam("Aparna", "woman", "companion"),
   sarvam("Shubh", "man", "numbers"),
-  sarvam("Dev", "man", "conversational", "dev-sarvam"),
+  sarvam("Dev", "man", "conversational"),
   sarvam("Deven", "man", "conversation"),
   sarvam("Kalpit", "man", "edtech"),
   sarvam("Rohan", "man", "recovery"),
@@ -108,17 +73,6 @@ export const sampleText = (v: Pick<InterviewerVoice, "name">, kind: SampleKind) 
       ? "If you can hear me clearly, we're ready to start. Shall we?"
       : "Three teams and twenty-two engineers is a lot to keep in step. What would you do differently if you started that project again?"
   }`;
-
-/** How fast a device voice speaks (the speeds themselves are in VOICE_PROVIDERS). */
-export const PACES = [
-  { id: "slower", label: "Slower" },
-  { id: "normal", label: "Normal" },
-  { id: "faster", label: "Faster" },
-  { id: "fastest", label: "Fastest" },
-] as const;
-export type PaceId = (typeof PACES)[number]["id"];
-export const paceOf = (id: string | null | undefined) => PACES.find((p) => p.id === id) ?? PACES[1];
-export const speedOf = (provider: string, pace: string | null | undefined) => VOICE_PROVIDERS.find((p) => p.id === provider)?.speeds?.[paceOf(pace).id] ?? 1;
 
 /** How a service's voices sound: Sarvam's own settings, its ranges, checked against its API on December 13, 2026. */
 export interface VoiceSound {
@@ -183,21 +137,19 @@ export interface TalkSettings {
   voices: string[];
   /** The one picked to begin with. */
   defaultVoice: string;
-  /** For device voices. */
-  pace: PaceId;
-  /** For a service's voices. */
   sound: VoiceSound;
   /** Quiet before the countdown to sending. */
   silenceSec: number;
   countdownSec: number;
 }
 
-export const TALK_DEFAULTS: TalkSettings = { on: false, provider: "goonj", voices: ["divya", "sameer"], defaultVoice: "divya", pace: "normal", sound: SOUND_DEFAULTS, silenceSec: 4, countdownSec: 3 };
+export const TALK_DEFAULTS: TalkSettings = { on: false, provider: "sarvam", voices: ["zarina", "shubh"], defaultVoice: "zarina", sound: SOUND_DEFAULTS, silenceSec: 4, countdownSec: 3 };
 
 /** What a candidate's screens need. Null when interviews are typed. */
 export interface TalkConfig {
   voices: InterviewerVoice[];
   defaultVoice: string;
+  /** For the browser's own voice, when it has to take over. */
   speed: number;
   silenceMs: number;
   countdown: number;
@@ -205,28 +157,13 @@ export interface TalkConfig {
 
 export function talkConfig(t: TalkSettings): TalkConfig | null {
   if (!t.on) return null;
-  const ready = VOICE_PROVIDERS.some((p) => p.id === t.provider && p.ready);
   // With nothing to offer it still talks, in the browser's own voice.
-  const voices = ready ? INTERVIEWER_VOICES.filter((v) => v.provider === t.provider && t.voices.includes(v.id)) : [];
+  const voices = INTERVIEWER_VOICES.filter((v) => v.provider === t.provider && t.voices.includes(v.id));
   return {
     voices,
     defaultVoice: voices.some((v) => v.id === t.defaultVoice) ? t.defaultVoice : (voices[0]?.id ?? ""),
-    speed: voices[0]?.service ? t.sound.pace : speedOf(t.provider, t.pace),
+    speed: t.sound.pace,
     silenceMs: t.silenceSec * 1000,
     countdown: t.countdownSec,
   };
-}
-
-/** Where the files live. The version is in the path, so browsers can keep them for good. */
-export const VOICE_PATH = "/voice/v2";
-export const VOICE_MODEL = `${VOICE_PATH}/model.onnx`;
-/** For the progress shown while it loads the first time. */
-export const VOICE_MODEL_BYTES = 118055640;
-
-/** One sentence ready to be spoken. */
-export interface SpokenSentence {
-  /** The model's sound codes. */
-  tokens: number[];
-  /** Seconds of quiet after it. */
-  pause: number;
 }

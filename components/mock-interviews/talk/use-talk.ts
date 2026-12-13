@@ -65,10 +65,7 @@ export function useTalk({
   const voice = useInterviewerVoice(talk);
   const silence = talk?.silenceMs ?? 4000;
   const countdown = talk?.countdown ?? 3;
-  const { speak, cancel, load } = voice;
-  useEffect(() => {
-    if (on) load();
-  }, [on, load]);
+  const { speak, cancel } = voice;
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [left, setLeft] = useState<number | null>(null);
   const [quiet, setQuiet] = useState(false);

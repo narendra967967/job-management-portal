@@ -25,15 +25,13 @@ const RAZORPAY_FRAMES = "https://api.razorpay.com https://checkout.razorpay.com"
 const RAZORPAY_CONNECT = "https://api.razorpay.com https://lumberjack.razorpay.com";
 const CSP = [
   "default-src 'self'",
-  // 'wasm-unsafe-eval' lets the interviewer's voice run (public/voice-worker.mjs):
-  // WebAssembly only, not eval, and the files are our own.
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${RECAPTCHA_HOSTS} ${RAZORPAY_SCRIPT}`,
+  `script-src 'self' 'unsafe-inline' ${RECAPTCHA_HOSTS} ${RAZORPAY_SCRIPT}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:", // guide images may be any https URL
   "media-src 'self' https:", // guide <video>
   "font-src 'self' data:",
   `connect-src 'self' ${RECAPTCHA_HOSTS} ${RAZORPAY_CONNECT}`, // fetch + support-chat EventSource; AI/Gmail calls are server-side
-  `frame-src 'self' ${GUIDE_FRAME_HOSTS.join(" ")} ${RECAPTCHA_HOSTS} ${RAZORPAY_FRAMES}`,
+  `frame-src ${GUIDE_FRAME_HOSTS.join(" ")} ${RECAPTCHA_HOSTS} ${RAZORPAY_FRAMES}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -73,19 +71,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
-      // The hidden page the interviewer's voice runs in (public/voice-frame.html):
-      // only our own pages may embed it, and it's cut off from other sites so the
-      // voice can use several cores. The files it loads need the same label.
-      {
-        source: "/voice-frame.html",
-        headers: [
-          { key: "Document-Isolation-Policy", value: "isolate-and-require-corp" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          ...(isProd ? [{ key: "Content-Security-Policy", value: CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") }] : []),
-        ],
-      },
-      // The interviewer's voice files: the version is in the path, so keep them for good.
-      { source: "/voice/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Pages with plan checkout: Razorpay opens bank / 3-D Secure pages in a
       // popup that reports back to its window, which "same-origin" would cut
       // off. Listed after the default so it wins for these paths.
@@ -109,8 +94,7 @@ const nextConfig: NextConfig = {
   // Keep Node-only libraries out of the bundle: the résumé text extractors and
   // the email libraries. mailauth bundled spends ~1 minute on a DKIM check that
   // takes 0.4 s unbundled; mailparser goes with it.
-  // phonemizer carries its own WebAssembly (lib/mock-interviews/speech.ts).
-  serverExternalPackages: ["phonemizer", "mammoth", "nodemailer", "mailauth", "mailparser"],
+  serverExternalPackages: ["mammoth", "nodemailer", "mailauth", "mailparser"],
   // Invoice PDFs (lib/invoices/pdf.tsx) load fonts the standalone trace can't
   // see, so they're listed here for the server image: the rupee font (read from
   // disk by path), and pdfkit's built-in Helvetica and friends, which pdfkit
@@ -122,8 +106,6 @@ const nextConfig: NextConfig = {
     "/**": [
       "./node_modules/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-latin-ext-*-normal.woff",
       "./node_modules/pdfkit/js/standard-fonts/**/*.cjs",
-      // The interviewer's word list, read from disk (lib/mock-interviews/speech.ts).
-      "./lib/mock-interviews/data/words-en.tsv.gz",
     ],
   },
   experimental: {

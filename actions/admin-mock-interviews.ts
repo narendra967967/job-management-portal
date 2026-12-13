@@ -6,7 +6,7 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { COUNTDOWN_RANGE, interviewerVoice, PACES, SILENCE_RANGE, VOICE_PROVIDERS, type PaceId, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { COUNTDOWN_RANGE, interviewerVoice, SILENCE_RANGE, VOICE_PROVIDERS, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
 import { soundSchema } from "@/lib/mock-interviews/voice-sound";
 import { hasVoiceKey, removeVoiceKey, saveVoiceKey, voiceKeyStatuses } from "@/lib/mock-interviews/voice-service";
 import { revalidatePath } from "next/cache";
@@ -81,10 +81,9 @@ const sectionSchema = z.discriminatedUnion("section", [
     .object({
       section: z.literal("talk"),
       on: z.boolean(),
-      provider: z.string().refine((id) => VOICE_PROVIDERS.some((p) => p.id === id && p.ready), "That voice provider isn't connected yet."),
+      provider: z.string().refine((id) => VOICE_PROVIDERS.some((p) => p.id === id), "That voice provider isn't connected yet."),
       voices: z.array(z.string().max(40)).min(1, "Offer at least one voice.").max(50),
       defaultVoice: z.string().max(40),
-      pace: z.enum(PACES.map((p) => p.id) as [PaceId, ...PaceId[]]),
       sound: soundSchema,
       silenceSec: whole(SILENCE_RANGE[0], SILENCE_RANGE[1], "Pause before the countdown"),
       countdownSec: whole(COUNTDOWN_RANGE[0], COUNTDOWN_RANGE[1], "Countdown"),
@@ -104,7 +103,7 @@ export async function saveVoiceKeyAction(input: unknown): Promise<{ ok: true; st
   const adminId = await requireAdmin();
   const p = z
     .object({
-      provider: z.string().refine((id) => VOICE_PROVIDERS.some((v) => v.id === id && v.ready && v.where === "service"), "Pick a voice service."),
+      provider: z.string().refine((id) => VOICE_PROVIDERS.some((v) => v.id === id), "Pick a voice service."),
       key: z.string().trim().max(500, "That key is too long.").refine((k) => k === "" || k.length >= 20, "That doesn't look like a full API key."),
       pricePer1kPaise: z.number().int().min(0, "The price can't be below 0.").max(100_000, "That price looks too high."),
     })
@@ -121,7 +120,7 @@ export async function removeVoiceKeyAction(provider: unknown): Promise<Result> {
   const id = z.string().max(40).safeParse(provider);
   if (!id.success) return { ok: false, error: "Pick a voice service." };
   const { talk } = await getModuleSettings();
-  if (talk.on && talk.provider === id.data) return { ok: false, error: "Interviews use this key now. Switch to another provider and save first." };
+  if (talk.on && talk.provider === id.data) return { ok: false, error: "Interviews use this key now. Turn Conversation mode off and save first." };
   await removeVoiceKey(id.data);
   revalidatePath("/jmp-admin/mock-interviews/settings");
   return { ok: true };
@@ -169,8 +168,8 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
       next.weights = v.weights;
       break;
     case "talk":
-      if (v.on && VOICE_PROVIDERS.find((x) => x.id === v.provider)?.where === "service" && !(await hasVoiceKey(v.provider))) return { ok: false, error: "Save the provider's API key first." };
-      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, pace: v.pace, sound: v.sound, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
+      if (v.on && !(await hasVoiceKey(v.provider))) return { ok: false, error: "Save the provider's API key first." };
+      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, sound: v.sound, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
       break;
     case "prompts":
       next.prompts = { questionPlan: v.questionPlan, interviewer: v.interviewer, evaluation: v.evaluation };
@@ -201,7 +200,6 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     voiceProvider: next.talk.provider,
     voices: next.talk.voices,
     defaultVoice: next.talk.defaultVoice,
-    voicePace: next.talk.pace,
     voiceSound: next.talk.sound,
     talkSilenceSec: next.talk.silenceSec,
     talkCountdownSec: next.talk.countdownSec,

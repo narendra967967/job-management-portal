@@ -164,10 +164,10 @@ Each phase ends with a check by the owner.
 | 2. Talking and listening | L | Speaking by sentence, listening, pause and countdown, switching, errors | A full practice interview by voice |
 | 2b. The stage | M | No Talk or Type choice, the moving stage, the quieter side panel, a spoken goodbye when time runs out (done) | The look (approved) and a full interview |
 | 3a. The interviewer | M | A welcome, real reactions, questions from the job and the resume, time managed, a proper close ([how it runs](interviewer-plan.md)) (done) | A real interview |
-| 3c. The voice | M | Divya and Sameer, natural Indian voices made on the candidate's own computer, a choice of pace, no filler sounds ([how it works](../../scripts/voice/README.md)) (done) | The voices (chosen by ear) |
+| 3c. The voice | M | A natural Indian voice and no filler sounds. The first one, goonj, ran free on the candidate's own computer. Removed on December 13, 2026 in favor of Sarvam: its training data was a license risk (done) | The voices (chosen by ear) |
 | 3b. The switch | M | Interview settings → Conversation mode: on or off, provider, voices, pace, timing. Off gives the typed interview as before. Migration 0092 (done) | The settings |
 | 3d. Spoken answers in the report | S | Spoken answers are put right for misheard words before they're scored (V12). Migration 0093 (done) | A real interview and its report |
-| 3e. A paid voice | M | Sarvam as a second provider: its key in admin, Zarina and Shubh, the cost of each interview recorded, a limit per interview. Its own pace, loudness, pitch, sample rate, codec and bitrate in admin. Migrations 0094 and 0095 (done) | The voices (chosen by ear) |
+| 3e. A paid voice | M | Sarvam, now the only provider: its key in admin, Zarina and Shubh, the cost of each interview recorded, a limit per interview. Its own pace, loudness, pitch, sample rate, codec and bitrate in admin. Migrations 0094 to 0096 (done) | The voices (chosen by ear) |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
 
@@ -189,7 +189,7 @@ interview checks still pass.
 | 4 | Offer spoken interviews on phones from the first release? | **Computers first**, phones once they pass on real devices. |
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
-| 8 | Which voice? | **Divya and Sameer**, free, at a pace **admin** sets for everyone. Candidates only pick the voice, and only ever see a first name. **Their license history must be settled before release.** |
-| 10 | A paid voice as well? | **Sarvam, with Zarina and Shubh**, at its normal pace (December 13, 2026). Admin switches between it and goonj at any time. **Before release:** opt out of training in the Sarvam account, and get its written word that v4 Flash may be used in a paid product. |
+| 8 | Which voice? | First Divya and Sameer (goonj, free), then **Sarvam's Zarina and Shubh** (see 10). Admin sets how they sound for everyone. Candidates only pick the voice, and only ever see a first name. |
+| 10 | A paid voice as well? | **Sarvam, with Zarina and Shubh**, at its normal pace (December 13, 2026). goonj was removed the same day. **Before release:** opt out of training in the Sarvam account, and get its written word that v4 Flash may be used in a paid product. |
 | 9 | "Hmm" and "um" to sound human? | **No.** Tried, and they sound wrong from a made voice. |
 | 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |

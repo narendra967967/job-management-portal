@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   if (!userId && !admin) return no(401);
   if (!p.success) return no(400);
   const voice = admin ? interviewerVoice(p.data.voice) : talk?.voices.find((v) => v.id === p.data.voice);
-  if (!voice?.service) return no(404);
+  if (!voice) return no(404);
 
   let parts: Promise<SpeechPart>[] | null;
   if ("sample" in p.data) {

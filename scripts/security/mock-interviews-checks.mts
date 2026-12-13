@@ -1106,10 +1106,9 @@ async function main() {
       check("W6", "no topics → free choice, but only from the job description and the resume", /TOPICS: all/.test(none) && none.includes("always from the job description and the resume") && block.includes(NO_TOPICS));
     }
 
-    /* ---- S: the interviewer's voice (scripts/voice/README.md) ---- */
+    /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */
     {
       const P = await import("../../lib/mock-interviews/prompts.ts");
-      const S = await import("../../lib/mock-interviews/speech.ts");
       const V = await import("../../lib/mock-interviews/voices.ts");
       const said = [
         ["Hmm, three teams.", "Three teams."],
@@ -1119,46 +1118,28 @@ async function main() {
       ];
       check("S1", "filler sounds are taken out of what the interviewer says, real words never are", said.every(([a, b]) => P.withoutFillers(a) === b) && P.turnText({ reaction: "Hmm, a big team", message: "Um, what did you do?" }) === "A big team. What did you do?");
 
-      const sounds: [string, string][] = [["résumé", "ɹˈɛzəmˌA"], ["AWS", "ˌAdˌʌbᵊljuˈɛs"], ["QA", "kjˌuˈA"], ["APIs", "ˌApˌiˈIz"], ["₹12,50,000", "twˈɛlv lˈɑk fˈɪfti"], ["97%", "nˈInti sˈɛvən pəɹsˈɛnt"]];
-      const heard = await Promise.all(sounds.map(async ([t]) => (await S.soundsOf(t)).replace(/ɾ/g, "T")));
-      const off = sounds.flatMap(([t, want], n) => (heard[n].startsWith(want.replace(/ɾ/g, "T")) ? [] : [`${t}: ${heard[n]}`]));
-      check("S2", "interview words, abbreviations and Indian amounts are pronounced right", off.length === 0, off.join("; "));
-
-      const long = "Nine engineers is a big team. From that payments work, what interests you about moving to a bank's core platform role, and what would you want to learn first?";
-      const pieces = S.spokenPieces(long);
-      const speech = await S.toSpeech(long);
-      check("S3", "a question is spoken in short pieces, with every word in them", pieces.map((x) => x.text).join(" ") === long && pieces[0].text.length <= 55 && speech.length === pieces.length && speech.every((x) => x.tokens.length > 0 && x.tokens.length <= 500 && x.tokens.every((n) => Number.isInteger(n) && n > 0 && n < 178)));
-
-      const url = `${APP}/api/mock-interviews/speech`;
-      const send = (headers: Record<string, string>, body: unknown) => realFetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-      // Spoken for these, whatever this database has; the original switch comes back right after.
+      // Spoken, whatever this database has; the original switch comes back right after.
       const [was] = await q<{ talk_on: boolean }>("select talk_on from mock_interview_config where id = 'app'");
-      await q("update mock_interview_config set talk_on = true where id = 'app'");
-      const out = await send({}, { text: "Hi" });
-      const foreign = await send({ cookie: userCookie, origin: "https://evil.example" }, { text: "Hi" });
-      const tooLong = await send({ cookie: userCookie }, { text: "a".repeat(2001) });
-      const fine = await send({ cookie: userCookie }, { text: "Good to meet you." });
-      check("S4", "the speech route refuses signed-out, other-site and oversized requests, and answers the candidate", out.status === 401 && foreign.status === 403 && tooLong.status === 400 && fine.status === 200, `${out.status} / ${foreign.status} / ${tooLong.status} / ${fine.status}`);
+      const hello = async () => (await realFetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { "content-type": "application/json", cookie: userCookie }, body: JSON.stringify({ voice: "zarina", sample: "hello" }) })).status;
       await q("update mock_interview_config set talk_on = false where id = 'app'");
-      const typed = await send({ cookie: userCookie }, { text: "Hi" });
-      const sample = await send({ cookie: adminCookie }, { text: "Hi" });
+      const typed = await hello();
       const { candidateTalk } = await import("../../lib/mock-interviews/config.ts");
       const offConfig = await candidateTalk();
       await q("update mock_interview_config set talk_on = $1 where id = 'app'", [was.talk_on]);
-      check("S6", "Conversation mode off → interviews are typed and candidates get no speech; admins still hear samples", offConfig === null && typed.status === 404 && sample.status === 200, `${typed.status} / ${sample.status}`);
+      check("S6", "Conversation mode off → interviews are typed and candidates get no voice", offConfig === null && typed === 404, String(typed));
 
       const base = { ...V.TALK_DEFAULTS, on: true };
-      const c = V.talkConfig({ ...base, voices: ["sameer", "priya", "nobody"], defaultVoice: "divya", pace: "fastest", silenceSec: 6, countdownSec: 0 });
+      const c = V.talkConfig({ ...base, voices: ["shubh", "simran", "nobody"], defaultVoice: "zarina", sound: { ...V.SOUND_DEFAULTS, pace: 1.3 }, silenceSec: 6, countdownSec: 0 });
       check(
         "S7",
-        "candidates get only the voices, pace and timing admin set, and a provider that isn't connected offers none",
-        c?.voices.map((x) => x.id).join() === "priya,sameer" && c.defaultVoice === "priya" && c.speed === V.speedOf("goonj", "fastest") && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "sarvam" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
+        "candidates get only the voices, pace and timing admin set, and a provider that isn't there offers none",
+        c?.voices.map((x) => x.id).join() === "simran,shubh" && c.defaultVoice === "simran" && c.speed === 1.3 && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "goonj" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
       );
       const save = (x: object) => action("saveModuleSettingsAction", [{ section: "talk", ...base, ...x }], adminCookie);
       const before = JSON.stringify(await q("select * from mock_interview_config where id = 'app'"));
-      const tries = [await save({ voices: [] }), await save({ voices: ["nobody"], defaultVoice: "nobody" }), await save({ provider: "sarvam" }), await save({ defaultVoice: "priya" }), await save({ silenceSec: 0 }), await save({ pace: "warp" }), await action("saveModuleSettingsAction", [{ section: "talk", ...base }], userCookie)];
+      const tries = [await save({ voices: [] }), await save({ voices: ["nobody"], defaultVoice: "nobody" }), await save({ provider: "goonj" }), await save({ defaultVoice: "simran" }), await save({ silenceSec: 0 }), await save({ sound: { ...V.SOUND_DEFAULTS, pace: 9 } }), await action("saveModuleSettingsAction", [{ section: "talk", ...base }], userCookie)];
       const untouched = JSON.stringify(await q("select * from mock_interview_config where id = 'app'")) === before;
-      check("S8", "no voice, an unknown one, an unconnected provider or odd timing is refused, and only an admin can save", tries.every((t) => (t.value as { ok?: boolean })?.ok !== true) && untouched, tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 24)).join(" | "));
+      check("S8", "no voice, an unknown one, an unknown provider, odd timing or an odd sound is refused, and only an admin can save", tries.every((t) => (t.value as { ok?: boolean })?.ok !== true) && untouched, tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 24)).join(" | "));
 
 
       const shown = V.INTERVIEWER_VOICES.map((v) => v.name).join(" ");
@@ -1177,9 +1158,9 @@ async function main() {
       try {
         const asUser = [await action("saveVoiceKeyAction", [{ provider: "sarvam", key: FAKE, pricePer1kPaise: 200 }], userCookie), await action("removeVoiceKeyAction", ["sarvam"], userCookie)];
         const short = await action("saveVoiceKeyAction", [{ provider: "sarvam", key: "too-short", pricePer1kPaise: 200 }], adminCookie);
-        const device = await action("saveVoiceKeyAction", [{ provider: "goonj", key: FAKE, pricePer1kPaise: 200 }], adminCookie);
+        const unknown = await action("saveVoiceKeyAction", [{ provider: "goonj", key: FAKE, pricePer1kPaise: 200 }], adminCookie);
         const same = JSON.stringify(await q("select * from voice_provider_keys")) === JSON.stringify(keysBefore);
-        check("Y1", "only an admin can save or remove a voice key, and an odd one is refused", [...asUser, short, device].every((r) => (r.value as { ok?: boolean })?.ok !== true) && same);
+        check("Y1", "only an admin can save or remove a voice key, and an odd one is refused", [...asUser, short, unknown].every((r) => (r.value as { ok?: boolean })?.ok !== true) && same);
 
         await q("delete from voice_provider_keys");
         voiceStatus = 403;

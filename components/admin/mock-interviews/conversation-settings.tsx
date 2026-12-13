@@ -5,21 +5,19 @@
 // here; the provider, pace and timing are the admin's.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, Play, Square, TriangleAlert } from "lucide-react";
+import { Play, Square, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
 import { Field, SubHead } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
-import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceProgress, voiceState, whenReady } from "@/components/mock-interviews/talk/natural-voice";
+import { sayNaturally, stopVoice } from "@/components/mock-interviews/talk/natural-voice";
 import { removeVoiceKeyAction, saveVoiceKeyAction } from "@/actions/admin-mock-interviews";
 import {
   bitrateApplies,
   COUNTDOWN_RANGE,
   INTERVIEWER_VOICES,
-  PACES,
-  paceOf,
   sampleText,
   SILENCE_RANGE,
   SOUND_BITRATES,
@@ -28,7 +26,6 @@ import {
   SOUND_RANGES,
   SOUND_RATES,
   soundError,
-  speedOf,
   TOP_STREAM_RATE,
   VOICE_PROVIDERS,
   type InterviewerVoice,
@@ -45,7 +42,7 @@ export function talkError(t: TalkSettings, keys: Record<string, VoiceKeyStatus>)
   if (!t.on) return undefined;
   if (keys[t.provider] && !keys[t.provider].last4) return "Save the provider's API key first.";
   if (!t.voices.length) return "Offer at least one voice.";
-  if (keys[t.provider] && soundError(t.sound)) return soundError(t.sound);
+  if (soundError(t.sound)) return soundError(t.sound);
   if (!within(t.silenceSec, SILENCE_RANGE)) return `The pause before sending is ${SILENCE_RANGE[0]} to ${SILENCE_RANGE[1]} seconds.`;
   if (!within(t.countdownSec, COUNTDOWN_RANGE)) return `The countdown is ${COUNTDOWN_RANGE[0]} to ${COUNTDOWN_RANGE[1]} seconds.`;
 }
@@ -90,27 +87,23 @@ export function ConversationSettings({
       {talk.on && (
         <>
           <SubHead>Voice provider</SubHead>
-          <div role="radiogroup" aria-label="Voice provider" className="grid gap-2 sm:grid-cols-2">
+          <div role="radiogroup" aria-label="Voice provider" className={cn("grid gap-2", VOICE_PROVIDERS.length > 1 && "sm:grid-cols-2")}>
             {VOICE_PROVIDERS.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 role="radio"
                 aria-checked={talk.provider === p.id}
-                disabled={!p.ready}
                 onClick={() => {
                   if (p.id === talk.provider) return;
                   patch({ provider: p.id, voices: p.starts, defaultVoice: p.starts[0] ?? "" });
                 }}
                 className={cn(
-                  "rounded-xl border p-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+                  "rounded-xl border p-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   talk.provider === p.id ? "border-primary bg-primary/5" : "hover:bg-muted/50",
                 )}
               >
-                <span className="flex items-center justify-between gap-2 font-medium">
-                  {p.name}
-                  {!p.ready && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Not connected yet</span>}
-                </span>
+                <span className="block font-medium">{p.name}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">{p.about}</span>
               </button>
             ))}
@@ -122,22 +115,15 @@ export function ConversationSettings({
             </p>
           )}
 
-          {provider.where === "service" && keys[provider.id] && (
+          {keys[provider.id] && (
             <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
           )}
 
           {/* Above the voices, so each change can be heard with Listen right below. */}
-          {provider.where === "service" && <SoundSettings sound={talk.sound} onChange={(sound) => patch({ sound })} />}
+          <SoundSettings sound={talk.sound} onChange={(sound) => patch({ sound })} />
 
           <SubHead>Voices candidates can pick</SubHead>
           <VoiceList list={list} talk={talk} onOffer={offer} onDefault={(id) => patch({ defaultVoice: id })} />
-
-          {provider.where === "device" && (
-            <>
-              <SubHead>Pace</SubHead>
-              <Choice label="Pace" value={talk.pace} onChange={(pace) => patch({ pace: paceOf(pace).id })} options={PACES} />
-            </>
-          )}
 
           <SubHead>Sending an answer</SubHead>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -328,10 +314,8 @@ function ServiceKey({ id, name, status, onStatus }: { id: string; name: string; 
 
 function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[]; talk: TalkSettings; onOffer: (id: string, on: boolean) => void; onDefault: (id: string) => void }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const [loading, setLoading] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const turn = useRef(0);
-  useEffect(() => onVoiceChange(() => setLoading(voiceState() === "loading" ? voiceProgress() : null)), []);
   useEffect(
     () => () => {
       turn.current++;
@@ -346,9 +330,7 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
     if (playing === v.id) return setPlaying(null);
     setPlaying(v.id);
     setFailed(false);
-    if (!v.service) loadVoice();
-    const ready = v.service ? true : await whenReady(180_000);
-    const ok = ready && turn.current === mine ? await sayNaturally(sampleText(v, "question"), v, v.service ? talk.sound.pace : speedOf(v.provider, talk.pace), { sample: "question", sound: v.service && talk.sound }, () => {}) : voiceState();
+    const ok = await sayNaturally(sampleText(v, "question"), v, { sample: "question", sound: talk.sound }, () => {});
     if (turn.current !== mine) return;
     setPlaying(null);
     setFailed(ok === "failed");
@@ -386,8 +368,8 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
                   </td>
                   <td className="py-1 pr-3 pl-2 text-right">
                     <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void listen(v)} aria-label={playing === v.id ? `Stop ${v.name}` : `Listen to ${v.name}`}>
-                      {playing === v.id && loading !== null ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : playing === v.id ? <Square className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
-                      {playing === v.id && loading !== null ? `${loading}%` : <span className="max-sm:hidden">{playing === v.id ? "Stop" : "Listen"}</span>}
+                      {playing === v.id ? <Square className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
+                      <span className="max-sm:hidden">{playing === v.id ? "Stop" : "Listen"}</span>
                     </Button>
                   </td>
                 </tr>
@@ -398,10 +380,7 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
       </div>
       {failed && (
         <p role="alert" className="mt-2 text-xs text-destructive">
-          {list[0]?.service
-            ? "The voice didn't play. Check the API key above and the credits in the provider's account."
-            : "The voice didn't load. Check that this server has the voice files (the knowledge base article on AI mock interviews says how)."}{" "}
-          Candidates hear their browser&apos;s own voice until then.
+          The voice didn&apos;t play. Check the API key above and the credits in the provider&apos;s account. Candidates hear their browser&apos;s own voice until then.
         </p>
       )}
     </>

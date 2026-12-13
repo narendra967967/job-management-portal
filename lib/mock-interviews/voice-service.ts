@@ -24,9 +24,9 @@ const CHARS_PER_MINUTE = 500;
 export async function voiceKeyStatuses(): Promise<Record<string, VoiceKeyStatus>> {
   const rows = await db.select().from(voiceProviderKeys);
   return Object.fromEntries(
-    VOICE_PROVIDERS.filter((p) => p.where === "service").map((p) => {
+    VOICE_PROVIDERS.map((p) => {
       const r = rows.find((x) => x.provider === p.id);
-      return [p.id, { last4: r?.keyLast4 ?? null, pricePer1kPaise: r?.pricePer1kPaise ?? p.pricePer1kPaise ?? 0 }];
+      return [p.id, { last4: r?.keyLast4 ?? null, pricePer1kPaise: r?.pricePer1kPaise ?? p.pricePer1kPaise }];
     }),
   );
 }
@@ -150,7 +150,6 @@ export function serviceParts(text: string): string[] {
  * The parts are being made when this returns.
  */
 export async function speakMessage(userId: string, interviewId: string, messageId: string, voice: InterviewerVoice, sound: VoiceSound): Promise<Promise<SpeechPart>[] | null> {
-  if (!voice.service) return null;
   const service = voice.service;
   const k = await keyOf(voice.provider);
   if (!k) return null;
@@ -193,7 +192,7 @@ function logVoice(userId: string | null, voice: InterviewerVoice, ok: boolean, e
     keyKind: "module",
     userId,
     provider: "sarvam",
-    model: voice.service?.model ?? voice.provider,
+    model: voice.service.model,
     tokensIn: 0,
     tokensCached: 0,
     tokensOut: 0,
@@ -208,7 +207,6 @@ function logVoice(userId: string | null, voice: InterviewerVoice, ok: boolean, e
 const samples = new Map<string, Promise<Buffer>>();
 
 export async function speakSample(voice: InterviewerVoice, kind: SampleKind, sound: VoiceSound): Promise<SpeechPart | null> {
-  if (!voice.service) return null;
   const id = `${voice.id}|${kind}|${JSON.stringify(sound)}`;
   let made = samples.get(id);
   if (!made) {

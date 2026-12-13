@@ -1,20 +1,18 @@
 "use client";
 
-// The interviewer's voice in Conversation mode: a natural Indian voice made on
-// the person's own computer (natural-voice.ts). Where that can't run, the
-// browser's own text to speech takes over. No key and no cost either way.
+// The interviewer's voice in Conversation mode: a natural Indian voice from a
+// voice service (natural-voice.ts). When that fails, or an interview has used its
+// share of it, the browser's own text to speech takes over.
 //
 // Of the browser's voices, ones on the person's device come first. Online ones
 // send the question to the browser's maker, and questions can mention a resume,
 // so they're used only when the device has none (rule V14).
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TalkConfig } from "@/lib/mock-interviews/voices";
-import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceLevel, voiceProgress, voiceState, whenReady, type SpokenRef } from "./natural-voice";
+import { sayNaturally, stopVoice, voiceLevel, type SpokenRef } from "./natural-voice";
 
 const VOICE_KEY = "jobtiva:talk-voice";
-/** In the room, how long a question waits for a voice still loading before the browser's one reads it. */
-const WAIT_MS = 12_000;
 
 /** The voice this person picked, if it's still offered, or the one admin puts first. */
 export function savedVoice(talk: TalkConfig): string {
@@ -92,8 +90,6 @@ export type SpeakEnd =
 export function useInterviewerVoice(talk: TalkConfig | null) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [chosen, setChosen] = useState(talk?.defaultVoice ?? "");
-  const natural = useSyncExternalStore(onVoiceChange, voiceState, () => "idle" as const);
-  const progress = useSyncExternalStore(onVoiceChange, voiceProgress, () => 0);
   const pick = useRef(chosen);
   useEffect(() => {
     pick.current = chosen;
@@ -212,13 +208,9 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
   const speak = useCallback(
     (text: string, ref: SpokenRef, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
       const v = config.current?.voices.find((x) => x.id === pick.current);
-      // A service needs nothing loaded first.
-      if (!v || (!v.service && voiceState() === "failed")) return speakPlainly(text, onEnd, onStart);
-      if (!v.service) loadVoice();
+      if (!v) return speakPlainly(text, onEnd, onStart);
       const id = ++run.current;
-      void (v.service ? Promise.resolve(true) : whenReady(WAIT_MS)).then(async (ready) => {
-        if (run.current !== id) return;
-        const how = ready ? await sayNaturally(text, v, config.current?.speed ?? 1, ref, onStart) : "failed";
+      void sayNaturally(text, v, ref, onStart).then((how) => {
         if (run.current !== id || how === "stopped") return;
         if (how === "failed") return speakPlainly(text, onEnd, onStart);
         run.current++;
@@ -246,20 +238,12 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
     return Math.max(0.04, w.size * rise * Math.exp(-ago / (170 + w.size * 190)) * (0.82 + 0.18 * Math.sin(ago / 24)));
   }, []);
 
-  const onDevice = !!talk?.voices.some((v) => !v.service);
-  const load = useCallback(() => {
-    if (onDevice) loadVoice();
-  }, [onDevice]);
-
   return {
     level,
     /** To choose from. Empty when only the browser's own voice works: it picks the best one itself. */
-    voices: onDevice && natural === "failed" ? [] : (talk?.voices ?? []),
+    voices: talk?.voices ?? [],
     voice: chosen,
     setVoice,
-    /** Start loading it, the first time about 118 MB. Nothing to do for a voice service. */
-    load,
-    loading: onDevice && natural === "loading" ? progress : null,
     speak,
     cancel,
   };

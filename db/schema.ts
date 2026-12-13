@@ -2112,11 +2112,10 @@ export const mockInterviewConfig = pgTable(
     packageMinSample: integer("package_min_sample").notNull().default(10),
     // Conversation mode: spoken interviews (lib/mock-interviews/voices.ts TalkSettings).
     talkOn: boolean("talk_on").notNull().default(false),
-    voiceProvider: text("voice_provider").notNull().default("goonj"),
-    voices: text("voices").array().notNull().default(sql`'{divya,sameer}'::text[]`),
-    defaultVoice: text("default_voice").notNull().default("divya"),
-    voicePace: text("voice_pace").notNull().default("normal"),
-    // How a paid service's voices sound (VoiceSound).
+    voiceProvider: text("voice_provider").notNull().default("sarvam"),
+    voices: text("voices").array().notNull().default(sql`'{zarina,shubh}'::text[]`),
+    defaultVoice: text("default_voice").notNull().default("zarina"),
+    // How the voices sound (VoiceSound).
     voiceSound: jsonb("voice_sound")
       .$type<VoiceSound>()
       .notNull()

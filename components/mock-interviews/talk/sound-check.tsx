@@ -40,11 +40,6 @@ export function SoundCheck({ talk }: { talk: TalkConfig }) {
   const words = useRef("");
 
   useEffect(() => setSupported(talkSupported()), []);
-  // Load the voice now, so it's ready when the interview starts.
-  const { load } = voice;
-  useEffect(() => {
-    if (supported) load();
-  }, [supported, load]);
 
   const dictation = useDictation({
     text: heard,
@@ -115,15 +110,13 @@ export function SoundCheck({ talk }: { talk: TalkConfig }) {
       <p className="mt-1 text-sm text-muted-foreground">The interviewer speaks and you answer out loud. Prefer to write? There&apos;s always a box to type in.</p>
       <ol className="mt-4 grid gap-4 sm:grid-cols-2">
         <Step done={played} icon={Volume2} title="Hear the interviewer">
-          <Button variant="outline" className="h-11 sm:h-9" onClick={play} disabled={voice.loading !== null}>
-            {voice.loading !== null ? (
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-            ) : playing ? (
+          <Button variant="outline" className="h-11 sm:h-9" onClick={play}>
+            {playing ? (
               <Square className="size-4" aria-hidden />
             ) : (
               <Play className="size-4" aria-hidden />
             )}
-            {voice.loading !== null ? <span className="tabular-nums">Getting the voice ready… {voice.loading}%</span> : playing ? "Stop" : played ? "Play again" : "Play a sample"}
+            {playing ? "Stop" : played ? "Play again" : "Play a sample"}
           </Button>
           {voice.voices.length > 1 && (
             <select
