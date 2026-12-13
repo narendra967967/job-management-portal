@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { aiInterviewMessages, aiInterviews, voiceProviderKeys } from "@/db/schema";
 import { logAiUsage } from "@/lib/ai-usage";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
-import { sampleText, VOICE_PROVIDERS, type InterviewerVoice, type SampleKind, type VoiceKeyStatus } from "./voices";
+import { bitrateApplies, sampleText, SOUND_DEFAULTS, TOP_STREAM_RATE, VOICE_PROVIDERS, type InterviewerVoice, type SampleKind, type VoiceKeyStatus, type VoiceSound } from "./voices";
 
 // Voices made by a paid service (Sarvam), for spoken AI interviews. The key is
 // admin's, encrypted, and never leaves the server, so the browser asks us for the
@@ -48,7 +48,7 @@ export async function saveVoiceKey(provider: string, v: { key?: string; pricePer
     return done.length ? { ok: true } : { ok: false, error: "Add the API key first." };
   }
   try {
-    await sarvam(v.key, "Good to meet you.", { model: "bulbul:v4-flash", speaker: "zarina_en_conversation" }, 1);
+    await sarvam(v.key, "Good to meet you.", { model: "bulbul:v4-flash", speaker: "zarina_en_conversation" }, SOUND_DEFAULTS);
   } catch (err) {
     const status = err instanceof ServiceError ? err.status : 0;
     return {
@@ -89,10 +89,12 @@ export function forSarvam(text: string): string {
     .replace(/\bCI\/CD\b/g, "CI CD");
 }
 
-async function sarvam(key: string, text: string, voice: { model: string; speaker: string }, pace: number): Promise<Buffer> {
+async function sarvam(key: string, text: string, voice: { model: string; speaker: string }, sound: VoiceSound): Promise<Buffer> {
+  // Only its streaming address sets a bitrate, and only its usual one goes above 24k.
+  const streamed = sound.rate <= TOP_STREAM_RATE;
   for (let attempt = 0; ; attempt++) {
     try {
-      const r = await fetch(SARVAM_URL, {
+      const r = await fetch(streamed ? `${SARVAM_URL}/stream` : SARVAM_URL, {
         method: "POST",
         headers: { "api-subscription-key": key, "content-type": "application/json" },
         body: JSON.stringify({
@@ -100,14 +102,22 @@ async function sarvam(key: string, text: string, voice: { model: string; speaker
           target_language_code: "en-IN",
           model: voice.model,
           speaker: voice.speaker,
-          pace,
-          speech_sample_rate: 24000,
-          output_audio_codec: "mp3",
+          pace: sound.pace,
+          loudness: sound.loudness,
+          pitch: sound.pitch,
+          speech_sample_rate: sound.rate,
+          output_audio_codec: sound.codec,
+          ...(bitrateApplies(sound) && { output_audio_bitrate: sound.bitrate }),
           enable_preprocessing: true,
         }),
         signal: AbortSignal.timeout(12_000),
       });
       if (!r.ok) throw new ServiceError(r.status);
+      if (streamed) {
+        const audio = Buffer.from(await r.arrayBuffer());
+        if (!audio.length) throw new ServiceError(502);
+        return audio;
+      }
       const { audios } = (await r.json()) as { audios?: string[] };
       if (!audios?.[0]) throw new ServiceError(502);
       return Buffer.from(audios[0], "base64");
@@ -139,7 +149,7 @@ export function serviceParts(text: string): string[] {
  * say: not theirs, no such message, no key, or the interview's limit is used up.
  * The parts are being made when this returns.
  */
-export async function speakMessage(userId: string, interviewId: string, messageId: string, voice: InterviewerVoice, pace: number): Promise<Promise<SpeechPart>[] | null> {
+export async function speakMessage(userId: string, interviewId: string, messageId: string, voice: InterviewerVoice, sound: VoiceSound): Promise<Promise<SpeechPart>[] | null> {
   if (!voice.service) return null;
   const service = voice.service;
   const k = await keyOf(voice.provider);
@@ -165,7 +175,7 @@ export async function speakMessage(userId: string, interviewId: string, messageI
 
   const started = Date.now();
   const texts = serviceParts(m.text);
-  const parts = texts.map((t) => sarvam(k.key, t, service, pace).then((audio): SpeechPart => ({ audio, pause: 0.3 })));
+  const parts = texts.map((t) => sarvam(k.key, t, service, sound).then((audio): SpeechPart => ({ audio, pause: 0.3 })));
   void Promise.allSettled(parts).then(async (all) => {
     const bad = all.find((x) => x.status === "rejected");
     // Only what was made is charged.
@@ -194,20 +204,21 @@ function logVoice(userId: string | null, voice: InterviewerVoice, ok: boolean, e
   });
 }
 
-/** Samples are the same for everyone, so each is made once per server start. */
+/** Samples are the same for everyone, so each is made once per server start. The last 60: admin can try many settings. */
 const samples = new Map<string, Promise<Buffer>>();
 
-export async function speakSample(voice: InterviewerVoice, kind: SampleKind, pace: number): Promise<SpeechPart | null> {
+export async function speakSample(voice: InterviewerVoice, kind: SampleKind, sound: VoiceSound): Promise<SpeechPart | null> {
   if (!voice.service) return null;
-  const id = `${voice.id}|${kind}|${pace}`;
+  const id = `${voice.id}|${kind}|${JSON.stringify(sound)}`;
   let made = samples.get(id);
   if (!made) {
     const k = await keyOf(voice.provider);
     if (!k) return null;
     const text = sampleText(voice, kind);
     const started = Date.now();
-    made = sarvam(k.key, text, voice.service, pace);
+    made = sarvam(k.key, text, voice.service, sound);
     samples.set(id, made);
+    if (samples.size > 60) samples.delete(samples.keys().next().value!);
     made.then(
       () => logVoice(null, voice, true, null, Date.now() - started, (text.length / 1000) * k.pricePer1kPaise),
       (err) => {

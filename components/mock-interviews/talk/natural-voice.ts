@@ -3,7 +3,7 @@
 // after another with human pauses. One copy for the whole app, so what the prep
 // page loads is ready when the interview starts. No React here; voice.ts uses it.
 
-import { VOICE_MODEL, VOICE_MODEL_BYTES, VOICE_PATH, type InterviewerVoice, type PaceId, type SampleKind, type SpokenSentence } from "@/lib/mock-interviews/voices";
+import { VOICE_MODEL, VOICE_MODEL_BYTES, VOICE_PATH, type InterviewerVoice, type SampleKind, type SpokenSentence, type VoiceSound } from "@/lib/mock-interviews/voices";
 
 export type VoiceState = "idle" | "loading" | "ready" | "failed";
 
@@ -205,10 +205,11 @@ export function whenReady(ms: number): Promise<boolean> {
 
 /* ---------------- making and keeping sentences ---------------- */
 
-type Piece = { audio: Float32Array; pause: number };
+/** `rate` is samples a second; the device voices' own unless it says otherwise. */
+type Piece = { audio: Float32Array; pause: number; rate?: number };
 
-/** What is being said. A voice service only speaks these, never text from the browser. `pace` is for admin's samples. */
-export type SpokenRef = { interview: string; message: string } | { sample: SampleKind; pace?: PaceId };
+/** What is being said. A voice service only speaks these, never text from the browser. `sound` is for admin's samples. */
+export type SpokenRef = { interview: string; message: string } | { sample: SampleKind; sound?: VoiceSound };
 
 /** The last few things said, so hearing one again is instant. */
 const made = new Map<string, Promise<Piece>[]>();
@@ -220,22 +221,25 @@ function keep(key: string, all: Promise<Piece>[]) {
   return all;
 }
 
-/** Cut the quiet at both ends and bring every voice to the same loudness, as the device voices are. */
+/** Every rate a service offers fits in this one, so nothing is lost. */
+const SERVICE_RATE = 48_000;
+
+/** Cut the quiet at both ends. The loudness is admin's setting, so it's left alone. */
 function tidy(a: Float32Array): Float32Array {
   let peak = 0;
   for (const x of a) peak = Math.max(peak, Math.abs(x));
-  if (peak < 0.02) throw new Error("no sound");
+  if (peak < 0.002) throw new Error("no sound");
   const loud = peak * 0.018;
   let from = 0;
   let to = a.length - 1;
   while (from < to && Math.abs(a[from]) < loud) from++;
   while (to > from && Math.abs(a[to]) < loud) to--;
-  return a.slice(Math.max(0, from - 480), Math.min(a.length, to + 1200)).map((x) => (x * 0.85) / peak);
+  return a.slice(Math.max(0, from - SERVICE_RATE * 0.02), Math.min(a.length, to + SERVICE_RATE * 0.05));
 }
 
 async function decoded(base64: string): Promise<Float32Array> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes.buffer);
+  const sound = await new OfflineAudioContext(1, 1, SERVICE_RATE).decodeAudioData(bytes.buffer);
   return tidy(sound.getChannelData(0));
 }
 
@@ -266,7 +270,7 @@ async function fromService(voice: InterviewerVoice, ref: SpokenRef): Promise<Pro
     all.push(
       raw.then(async (x) => {
         if (!x.audio) throw new Error("voice failed");
-        return { audio: await decoded(x.audio), pause: x.pause ?? 0.3 };
+        return { audio: await decoded(x.audio), pause: x.pause ?? 0.3, rate: SERVICE_RATE };
       }),
     );
   }
@@ -285,7 +289,7 @@ function make(s: SpokenSentence, voice: InterviewerVoice, speed: number) {
 }
 
 async function sentences(text: string, voice: InterviewerVoice, pace: number, ref: SpokenRef) {
-  const key = `${voice.id}|${pace}|${text}`;
+  const key = `${voice.id}|${pace}|${"sound" in ref ? JSON.stringify(ref.sound) : ""}|${text}`;
   const kept = made.get(key);
   if (kept) return kept;
   if (voice.service) return keep(key, await fromService(voice, ref));
@@ -318,9 +322,9 @@ function audio() {
   return ctx;
 }
 
-function play(a: Float32Array, at: number) {
+function play(a: Float32Array, at: number, rate: number) {
   const c = audio();
-  const buffer = c.createBuffer(1, a.length, RATE);
+  const buffer = c.createBuffer(1, a.length, rate);
   buffer.copyToChannel(a as Float32Array<ArrayBuffer>, 0);
   const source = c.createBufferSource();
   source.buffer = buffer;
@@ -377,13 +381,13 @@ export async function sayNaturally(text: string, voice: InterviewerVoice, pace: 
     if (!(await open)) return mine === turn ? "needs-tap" : "stopped";
     let last: AudioBufferSourceNode | null = null;
     for (const next of list) {
-      const { audio: sound, pause } = await next;
+      const { audio: sound, pause, rate = RATE } = await next;
       if (mine !== turn) return "stopped";
       const at = Math.max(c.currentTime + 0.04, busyUntil);
-      last = play(sound, at);
+      last = play(sound, at, rate);
       if (!started) onStart();
       started = true;
-      busyUntil = at + sound.length / RATE + pause;
+      busyUntil = at + sound.length / rate + pause;
     }
     if (!last) return "ended";
     const left = (busyUntil - c.currentTime) * 1000;

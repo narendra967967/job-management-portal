@@ -167,7 +167,7 @@ Each phase ends with a check by the owner.
 | 3c. The voice | M | Divya and Sameer, natural Indian voices made on the candidate's own computer, a choice of pace, no filler sounds ([how it works](../../scripts/voice/README.md)) (done) | The voices (chosen by ear) |
 | 3b. The switch | M | Interview settings → Conversation mode: on or off, provider, voices, pace, timing. Off gives the typed interview as before. Migration 0092 (done) | The settings |
 | 3d. Spoken answers in the report | S | Spoken answers are put right for misheard words before they're scored (V12). Migration 0093 (done) | A real interview and its report |
-| 3e. A paid voice | M | Sarvam as a second provider: its key in admin, Zarina and Shubh, the cost of each interview recorded, a limit per interview. Migration 0094 (done) | The voices (chosen by ear) |
+| 3e. A paid voice | M | Sarvam as a second provider: its key in admin, Zarina and Shubh, the cost of each interview recorded, a limit per interview. Its own pace, loudness, pitch, sample rate, codec and bitrate in admin. Migrations 0094 and 0095 (done) | The voices (chosen by ear) |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
 

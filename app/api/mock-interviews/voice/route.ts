@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getSessionAdminId, getSessionUserId } from "@/lib/current-user";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { speakMessage, speakSample, type SpeechPart } from "@/lib/mock-interviews/voice-service";
-import { interviewerVoice, PACES, speedOf, talkConfig, type PaceId } from "@/lib/mock-interviews/voices";
+import { soundSchema } from "@/lib/mock-interviews/voice-sound";
+import { interviewerVoice, talkConfig } from "@/lib/mock-interviews/voices";
 import { siteUrl } from "@/lib/site-url";
 
 // The interviewer's voice from a paid service (lib/mock-interviews/voice-service.ts).
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 const schema = z.union([
   z.object({ voice: z.string().max(40), interview: z.string().uuid(), message: z.union([z.string().uuid(), z.literal("closing")]) }),
-  z.object({ voice: z.string().max(40), sample: z.enum(["hello", "question"]), pace: z.enum(PACES.map((p) => p.id) as [PaceId, ...PaceId[]]).optional() }),
+  z.object({ voice: z.string().max(40), sample: z.enum(["hello", "question"]), sound: soundSchema.optional() }),
 ]);
 
 const no = (status: number) => new NextResponse(null, { status });
@@ -27,8 +28,8 @@ export async function POST(request: NextRequest) {
   const s = await getModuleSettings();
   const talk = aiInterviewsOpen(s) ? talkConfig(s.talk) : null;
   const userId = await getSessionUserId();
-  // Admins hear any voice's sample at any pace; candidates only what's offered, at the pace admin set.
-  const admin = p.success && "sample" in p.data && p.data.pace !== undefined && !!(await getSessionAdminId());
+  // Admins hear any voice's sample with any settings; candidates only what's offered, with the settings saved.
+  const admin = p.success && "sample" in p.data && p.data.sound !== undefined && !!(await getSessionAdminId());
   if (!userId && !admin) return no(401);
   if (!p.success) return no(400);
   const voice = admin ? interviewerVoice(p.data.voice) : talk?.voices.find((v) => v.id === p.data.voice);
@@ -36,11 +37,10 @@ export async function POST(request: NextRequest) {
 
   let parts: Promise<SpeechPart>[] | null;
   if ("sample" in p.data) {
-    const speed = speedOf(voice.provider, admin ? p.data.pace : s.talk.pace);
-    const one = await speakSample(voice, p.data.sample, speed).catch(() => null);
+    const one = await speakSample(voice, p.data.sample, (admin && p.data.sound) || s.talk.sound).catch(() => null);
     parts = one && [Promise.resolve(one)];
   } else {
-    parts = await speakMessage(userId!, p.data.interview, p.data.message, voice, speedOf(voice.provider, s.talk.pace));
+    parts = await speakMessage(userId!, p.data.interview, p.data.message, voice, s.talk.sound);
   }
   if (!parts) return no(404);
 

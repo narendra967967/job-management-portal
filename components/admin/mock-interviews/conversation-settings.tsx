@@ -14,7 +14,28 @@ import { Field, SubHead } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceProgress, voiceState, whenReady } from "@/components/mock-interviews/talk/natural-voice";
 import { removeVoiceKeyAction, saveVoiceKeyAction } from "@/actions/admin-mock-interviews";
-import { COUNTDOWN_RANGE, INTERVIEWER_VOICES, PACES, SILENCE_RANGE, VOICE_PROVIDERS, paceOf, sampleText, speedOf, type InterviewerVoice, type TalkSettings, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import {
+  bitrateApplies,
+  COUNTDOWN_RANGE,
+  INTERVIEWER_VOICES,
+  PACES,
+  paceOf,
+  sampleText,
+  SILENCE_RANGE,
+  SOUND_BITRATES,
+  SOUND_CODECS,
+  SOUND_DEFAULTS,
+  SOUND_RANGES,
+  SOUND_RATES,
+  soundError,
+  speedOf,
+  TOP_STREAM_RATE,
+  VOICE_PROVIDERS,
+  type InterviewerVoice,
+  type TalkSettings,
+  type VoiceKeyStatus,
+  type VoiceSound,
+} from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 const within = (n: number, [min, max]: readonly [number, number]) => Number.isInteger(n) && n >= min && n <= max;
@@ -24,6 +45,7 @@ export function talkError(t: TalkSettings, keys: Record<string, VoiceKeyStatus>)
   if (!t.on) return undefined;
   if (keys[t.provider] && !keys[t.provider].last4) return "Save the provider's API key first.";
   if (!t.voices.length) return "Offer at least one voice.";
+  if (keys[t.provider] && soundError(t.sound)) return soundError(t.sound);
   if (!within(t.silenceSec, SILENCE_RANGE)) return `The pause before sending is ${SILENCE_RANGE[0]} to ${SILENCE_RANGE[1]} seconds.`;
   if (!within(t.countdownSec, COUNTDOWN_RANGE)) return `The countdown is ${COUNTDOWN_RANGE[0]} to ${COUNTDOWN_RANGE[1]} seconds.`;
 }
@@ -104,11 +126,18 @@ export function ConversationSettings({
             <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
           )}
 
+          {/* Above the voices, so each change can be heard with Listen right below. */}
+          {provider.where === "service" && <SoundSettings sound={talk.sound} onChange={(sound) => patch({ sound })} />}
+
           <SubHead>Voices candidates can pick</SubHead>
           <VoiceList list={list} talk={talk} onOffer={offer} onDefault={(id) => patch({ defaultVoice: id })} />
 
-          <SubHead>Pace</SubHead>
-          <Choice label="Pace" value={talk.pace} onChange={(pace) => patch({ pace: paceOf(pace).id })} options={PACES} />
+          {provider.where === "device" && (
+            <>
+              <SubHead>Pace</SubHead>
+              <Choice label="Pace" value={talk.pace} onChange={(pace) => patch({ pace: paceOf(pace).id })} options={PACES} />
+            </>
+          )}
 
           <SubHead>Sending an answer</SubHead>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -162,6 +191,82 @@ function Seconds({ label, hint, value, range, onChange }: { label: string; hint:
         <span className="text-sm text-muted-foreground">seconds</span>
       </div>
     </Field>
+  );
+}
+
+const selectCls = "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:h-9";
+
+/** How a voice service's voices sound, for every candidate. Listen plays what's set here, saved or not. */
+function SoundSettings({ sound, onChange }: { sound: VoiceSound; onChange: (s: VoiceSound) => void }) {
+  const set = (p: Partial<VoiceSound>) => onChange({ ...sound, ...p });
+  const error = soundError(sound);
+  const usual = JSON.stringify(sound) === JSON.stringify({ ...sound, ...SOUND_DEFAULTS });
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <SubHead>Voice settings</SubHead>
+        {!usual && (
+          <Button variant="ghost" size="sm" className="mt-2 h-11 sm:h-8" onClick={() => onChange(SOUND_DEFAULTS)}>
+            Reset to default
+          </Button>
+        )}
+      </div>
+      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Slider label="Pace" value={sound.pace} range={SOUND_RANGES.pace} show={`${sound.pace.toFixed(2)}x`} ends={["Slower", "Faster"]} onChange={(pace) => set({ pace })} />
+        <Slider label="Loudness" value={sound.loudness} range={SOUND_RANGES.loudness} show={`${sound.loudness.toFixed(1)}x`} ends={["Quieter", "Louder"]} onChange={(loudness) => set({ loudness })} />
+        <Slider label="Pitch" value={sound.pitch} range={SOUND_RANGES.pitch} show={sound.pitch.toFixed(2)} ends={["Deeper", "Sharper"]} onChange={(pitch) => set({ pitch })} />
+      </div>
+      <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Field label="Sample rate (Hz)" hint="Higher is clearer and a larger download.">
+          <select className={selectCls} value={sound.rate} onChange={(e) => set({ rate: Number(e.target.value) })}>
+            {SOUND_RATES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Audio codec" hint={error ? undefined : "MP3 plays in every browser."}>
+          <select className={selectCls} value={sound.codec} onChange={(e) => set({ codec: e.target.value as VoiceSound["codec"] })} aria-invalid={!!error}>
+            {SOUND_CODECS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Audio bitrate" hint={bitrateApplies(sound) ? undefined : sound.rate > TOP_STREAM_RATE ? "Set by the provider above 24k." : "Not used by this codec."}>
+          <select className={selectCls} value={sound.bitrate} disabled={!bitrateApplies(sound)} onChange={(e) => set({ bitrate: e.target.value as VoiceSound["bitrate"] })}>
+            {SOUND_BITRATES.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Slider({ label, value, range, show, ends, onChange }: { label: string; value: number; range: readonly [number, number, number]; show: string; ends: [string, string]; onChange: (n: number) => void }) {
+  return (
+    <label className="block">
+      <span className="flex items-center justify-between text-xs text-muted-foreground">
+        {label}
+        <span className="rounded-md border px-2 py-0.5 font-medium text-foreground tabular-nums">{show}</span>
+      </span>
+      <input type="range" min={range[0]} max={range[1]} step={range[2]} value={value} aria-valuetext={show} onChange={(e) => onChange(Math.round(Number(e.target.value) * 100) / 100)} className="h-11 w-full cursor-pointer accent-primary sm:h-8" />
+      <span className="flex justify-between text-[11px] text-muted-foreground" aria-hidden>
+        <span>{ends[0]}</span>
+        <span>{ends[1]}</span>
+      </span>
+    </label>
   );
 }
 
@@ -243,7 +348,7 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
     setFailed(false);
     if (!v.service) loadVoice();
     const ready = v.service ? true : await whenReady(180_000);
-    const ok = ready && turn.current === mine ? await sayNaturally(sampleText(v, "question"), v, speedOf(v.provider, talk.pace), { sample: "question", pace: talk.pace }, () => {}) : voiceState();
+    const ok = ready && turn.current === mine ? await sayNaturally(sampleText(v, "question"), v, v.service ? talk.sound.pace : speedOf(v.provider, talk.pace), { sample: "question", sound: v.service && talk.sound }, () => {}) : voiceState();
     if (turn.current !== mine) return;
     setPlaying(null);
     setFailed(ok === "failed");

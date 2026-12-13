@@ -1,0 +1,1 @@
+ALTER TABLE "mock_interview_config" ADD COLUMN "voice_sound" jsonb DEFAULT '{"pace": 1, "loudness": 1, "pitch": 0, "rate": 24000, "codec": "mp3", "bitrate": "128k"}'::jsonb NOT NULL;

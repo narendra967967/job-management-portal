@@ -76,7 +76,7 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 const realFetch = globalThis.fetch;
 const aiReplies: string[] = []; // queued AI reply texts; empty = a reply that isn't JSON
 const aiCalls: { url: string; auth: string; body: string }[] = [];
-const voiceCalls: { auth: string; text: string; speaker: string }[] = [];
+const voiceCalls: { url: string; auth: string; text: string; body: Record<string, unknown> }[] = [];
 let voiceStatus = 200;
 const razorpayOrders: { amount: number }[] = [];
 const strayCalls: string[] = [];
@@ -96,9 +96,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     });
   }
   if (host === "api.sarvam.ai") {
-    const body = JSON.parse(String(init?.body ?? "{}")) as { text: string; speaker: string };
-    voiceCalls.push({ auth: headers.get("api-subscription-key") ?? "", text: body.text, speaker: body.speaker });
-    return voiceStatus === 200 ? Response.json({ audios: [Buffer.from("sound").toString("base64")] }) : new Response(null, { status: voiceStatus });
+    const body = JSON.parse(String(init?.body ?? "{}")) as { text: string };
+    voiceCalls.push({ url, body, auth: headers.get("api-subscription-key") ?? "", text: body.text });
+    return voiceStatus !== 200 ? new Response(null, { status: voiceStatus }) : url.endsWith("/stream") ? new Response("sound") : Response.json({ audios: [Buffer.from("sound").toString("base64")] });
   }
   if (host === "api.razorpay.com" && /\/orders$/.test(new URL(url).pathname)) {
     const body = JSON.parse(String(init?.body ?? "{}")) as { amount: number; currency: string };
@@ -1210,12 +1210,12 @@ async function main() {
           await send({ voice: "zarina", interview: mine, message: theirAsk }),
           await send({ voice: "zarina", interview: mine, message: answer }),
           await send({ voice: "simran", interview: mine, message: ask }),
-          await send({ voice: "simran", sample: "question", pace: "fastest" }),
+          await send({ voice: "simran", sample: "question", sound: V.SOUND_DEFAULTS }),
         ];
         check("Y3", "the voice route speaks only the interviewer's words in your own interview, in a voice on offer", got.join() === "401,403,400,404,404,404,404,404", got.join(" / "));
 
         voiceCalls.length = 0;
-        const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, zarina, 1)) ?? [])).length;
+        const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS)) ?? [])).length;
         await sleep(300);
         const [cost] = await q<{ voice_chars: number; ai_cost_paise: number }>("select voice_chars, ai_cost_paise from ai_interviews where id = $1", [mine]);
         const [row] = await q<{ n: number; cost: number }>("select count(*)::int n, sum(cost_paise)::float8 cost from ai_usage_log where feature = 'interview_voice' and provider = 'sarvam' and ok and user_id = $1 and created_at >= $2", [u.id, startedAt]);
@@ -1228,11 +1228,27 @@ async function main() {
           `${cost.voice_chars} characters, ${Number(cost.ai_cost_paise).toFixed(1)} paise`,
         );
 
+        const sound = { pace: 1.2, loudness: 1.5, pitch: -0.2, rate: 24000, codec: "aac", bitrate: "64k" } as const;
+        voiceCalls.length = 0;
+        const low = await VS.speakSample(zarina, "hello", sound);
+        const high = await VS.speakSample(zarina, "hello", { ...sound, rate: 48000 });
+        const [a, b] = voiceCalls;
+        const same48 = a.body.pace === 1.2 && a.body.loudness === 1.5 && a.body.pitch === -0.2 && a.body.output_audio_codec === "aac" && b.body.loudness === 1.5 && b.body.speech_sample_rate === 48000;
+        const tries = [];
+        for (const x of [{ pace: 2.1 }, { loudness: 0 }, { pitch: 0.6 }, { rate: 12345 }, { codec: "mulaw" }, { bitrate: "999k" }, { codec: "opus", rate: 22050 }])
+          tries.push(await action("saveModuleSettingsAction", [{ section: "talk", ...V.TALK_DEFAULTS, on: true, provider: "sarvam", voices: ["zarina"], defaultVoice: "zarina", sound: { ...V.SOUND_DEFAULTS, ...x } }], adminCookie));
+        check(
+          "Y7",
+          "every voice setting reaches the service, bitrate only where it counts, and one it would refuse can't be saved",
+          low?.audio.toString() === "sound" && high?.audio.toString() === "sound" && same48 && a.url.endsWith("/stream") && a.body.output_audio_bitrate === "64k" && !b.url.endsWith("/stream") && b.body.output_audio_bitrate === undefined && tries.every((t) => (t.value as { ok?: boolean })?.ok === false),
+          tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 22)).join(" | "),
+        );
+
         // 15 minutes × 500 characters.
         await q("update ai_interviews set voice_chars = 7490 where id = $1", [mine]);
         voiceCalls.length = 0;
-        const over = await VS.speakMessage(u.id, mine, ask, zarina, 1);
-        const others = await VS.speakMessage(u.id, theirs, theirAsk, zarina, 1);
+        const over = await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS);
+        const others = await VS.speakMessage(u.id, theirs, theirAsk, zarina, V.SOUND_DEFAULTS);
         check("Y5", "an interview can't use more than its share of the voice, and nobody else's is spoken", over === null && others === null && voiceCalls.length === 0);
 
         const leaks: string[] = [];

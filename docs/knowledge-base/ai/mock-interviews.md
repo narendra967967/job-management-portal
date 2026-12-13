@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: conversation mode, spoken interview, voice provider, goonj, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: conversation mode, spoken interview, voice provider, goonj, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, loudness, pitch, sample rate, codec, bitrate, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -73,7 +73,7 @@ Each section has its own **Save changes** button and only saves that section.
 |---|---|
 | Voice provider | Who makes the voice, goonj or Sarvam (compared below). Switching ticks that provider's usual two voices. Candidates never see a provider's name |
 | Voices candidates can pick | Tick the ones to offer. **Listen** plays each at the chosen pace. **Picked first** is the one selected to begin with. With a single voice, candidates see no dropdown |
-| Pace | How fast the interviewer speaks, for everyone |
+| Pace | goonj only: how fast the interviewer speaks, for everyone. Sarvam has Voice settings instead |
 | Pause before the countdown | How long the candidate is quiet before their answer starts to send (2 to 10 seconds, 4 to start). Too short cuts off people who stop to think. A very short answer waits twice as long |
 | Countdown | The last seconds before it sends (0 to 5). Talking again cancels it |
 
@@ -87,6 +87,19 @@ Candidates only choose the voice, under **Check your sound** on the page before 
 | Needs | The voice files on the server | An API key with credits |
 
 **Setting up Sarvam.** Pick it under Voice provider, paste the key from your Sarvam account, check the price per 1,000 characters and choose **Save key and price**. The key is tried first, so a wrong one is never stored, and afterwards you only see its last four characters. Then **Listen** to the voices and **Save changes**. You can't remove the key while interviews use it: switch provider and save first.
+
+**Voice settings.** With Sarvam picked you get its own controls, and they apply to every candidate. **Listen** plays the settings on screen, saved or not, so you can try things freely. **Reset to default** puts them all back.
+
+| Setting | What it changes |
+|---|---|
+| Pace | 0.5 to 2 times the normal speed. Around 1 suits an interview; much faster is hard to follow |
+| Loudness | 0.1 to 2.5. Candidates still have their own volume |
+| Pitch | -0.5 (deeper) to 0.5 (sharper) |
+| Sample rate | How much detail the sound has. 24k is the starting value, 48k is the clearest, and 8k sounds like a phone call |
+| Audio codec | The file type. Stay on MP3 unless you have a reason: it plays in every browser. Opus works only at 8k, 16k, 24k and 48k. Sarvam's phone-system formats aren't listed, because browsers can't play them |
+| Audio bitrate | Less saves the candidate data and sounds rougher. It applies to MP3, AAC and Opus up to 24k; above that Sarvam sets it |
+
+None of these changes the cost. If the voice doesn't play after a change, go back to the defaults first.
 
 **What it costs.** Each thing the interviewer says is added to that interview's AI cost, and it's listed under Monitoring → AI usage as **Interviewer's voice**. Those lines have no tokens, because Sarvam charges by the character, and the price is the one saved beside the key, not the one in AI model prices. Samples count too, though each is made only once until the server restarts. An interview can use at most 500 characters per booked minute, more than twice what one needs. After that, or if Sarvam is down or out of credits, the candidate hears their browser's own voice and the interview carries on.
 

@@ -42,6 +42,7 @@ import type { AiKeyTestResult } from "../lib/central-ai-model";
 import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 import type { PackageItem, PackageSnapshot } from "../lib/mock-interviews/packages-model";
 import type { AiProvider } from "@/lib/types";
+import type { VoiceSound } from "@/lib/mock-interviews/voices";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -2115,6 +2116,11 @@ export const mockInterviewConfig = pgTable(
     voices: text("voices").array().notNull().default(sql`'{divya,sameer}'::text[]`),
     defaultVoice: text("default_voice").notNull().default("divya"),
     voicePace: text("voice_pace").notNull().default("normal"),
+    // How a paid service's voices sound (VoiceSound).
+    voiceSound: jsonb("voice_sound")
+      .$type<VoiceSound>()
+      .notNull()
+      .default(sql`'{"pace": 1, "loudness": 1, "pitch": 0, "rate": 24000, "codec": "mp3", "bitrate": "128k"}'::jsonb`),
     talkSilenceSec: integer("talk_silence_sec").notNull().default(4),
     talkCountdownSec: integer("talk_countdown_sec").notNull().default(3),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),

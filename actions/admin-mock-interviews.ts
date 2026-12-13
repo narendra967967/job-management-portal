@@ -7,6 +7,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { COUNTDOWN_RANGE, interviewerVoice, PACES, SILENCE_RANGE, VOICE_PROVIDERS, type PaceId, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { soundSchema } from "@/lib/mock-interviews/voice-sound";
 import { hasVoiceKey, removeVoiceKey, saveVoiceKey, voiceKeyStatuses } from "@/lib/mock-interviews/voice-service";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -84,6 +85,7 @@ const sectionSchema = z.discriminatedUnion("section", [
       voices: z.array(z.string().max(40)).min(1, "Offer at least one voice.").max(50),
       defaultVoice: z.string().max(40),
       pace: z.enum(PACES.map((p) => p.id) as [PaceId, ...PaceId[]]),
+      sound: soundSchema,
       silenceSec: whole(SILENCE_RANGE[0], SILENCE_RANGE[1], "Pause before the countdown"),
       countdownSec: whole(COUNTDOWN_RANGE[0], COUNTDOWN_RANGE[1], "Countdown"),
     })
@@ -168,7 +170,7 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
       break;
     case "talk":
       if (v.on && VOICE_PROVIDERS.find((x) => x.id === v.provider)?.where === "service" && !(await hasVoiceKey(v.provider))) return { ok: false, error: "Save the provider's API key first." };
-      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, pace: v.pace, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
+      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, pace: v.pace, sound: v.sound, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
       break;
     case "prompts":
       next.prompts = { questionPlan: v.questionPlan, interviewer: v.interviewer, evaluation: v.evaluation };
@@ -200,6 +202,7 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     voices: next.talk.voices,
     defaultVoice: next.talk.defaultVoice,
     voicePace: next.talk.pace,
+    voiceSound: next.talk.sound,
     talkSilenceSec: next.talk.silenceSec,
     talkCountdownSec: next.talk.countdownSec,
     updatedBy: adminId,
