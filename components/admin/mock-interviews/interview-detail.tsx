@@ -14,7 +14,7 @@ import { TokenCount } from "@/components/admin/ui/token-count";
 import { GiveBackDialog, STATUS, canGiveBack, payText, profitTone, scoreFill, scoreTone, whole } from "@/components/admin/mock-interviews/session-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { clockLabel, costOf, exact, profitOf, type AdminSession, type AdminSessionDetail } from "@/lib/mock-interviews/admin-model";
-import { METRICS, scoreBand, type ReportPoint } from "@/lib/mock-interviews/model";
+import { METRICS, scoreBand, type ReportPoint, type ReportWriting } from "@/lib/mock-interviews/model";
 import { VOICE_PROVIDERS } from "@/lib/mock-interviews/voices";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -292,8 +292,7 @@ function Report({ d }: { d: AdminSessionDetail }) {
         <Part title="Strengths" tone="good" items={points(r.writing.strengths)} />
         <Part title="To improve" tone="improve" items={points(r.writing.improvements)} />
       </div>
-      <Part title="Answers that fell short" tone="short" items={r.writing.missed.map((m) => ({ question: m.question, headline: m.headline, text: m.note }))} />
-      <Part title="Better answers" tone="better" items={r.writing.betterAnswers.map((b) => ({ question: b.question, text: b.answer }))} />
+      <AnswersToWorkOn writing={r.writing} />
       <Part title="Next steps" tone="next" items={points(r.writing.nextSteps)} />
     </div>
   );
@@ -304,30 +303,75 @@ const TONE = {
   good: { icon: CheckCircle2, head: "text-emerald-700", badge: "bg-emerald-100 text-emerald-700", card: "border-emerald-200 bg-emerald-50", title: "text-emerald-900" },
   improve: { icon: TrendingUp, head: "text-amber-800", badge: "bg-amber-100 text-amber-700", card: "border-amber-200 bg-amber-50", title: "text-amber-900" },
   short: { icon: TriangleAlert, head: "text-rose-700", badge: "bg-rose-100 text-rose-700", card: "border-rose-200 bg-rose-50", title: "text-rose-800" },
-  better: { icon: Lightbulb, head: "text-emerald-700", badge: "bg-emerald-100 text-emerald-700", card: "border-emerald-200 bg-emerald-50", title: "text-emerald-900" },
   next: { icon: ListChecks, head: "text-sky-700", badge: "bg-sky-100 text-sky-700", card: "border-sky-200 bg-sky-50", title: "text-sky-900" },
 } as const;
 type Tone = keyof typeof TONE;
 
-/** One part of the report. `question` is what was asked, for the parts that go answer by answer. */
-function Part({ title, tone, items }: { title: string; tone: Tone; items: { question?: string; headline?: string; text: string }[] }) {
+function PartHead({ title, tone, count }: { title: string; tone: Tone; count: number }) {
+  const { icon: Icon, head, badge } = TONE[tone];
+  return (
+    <h3 className={cn("mb-2 flex items-center gap-2 text-sm font-semibold", head)}>
+      <span className={cn("flex size-7 items-center justify-center rounded-lg", badge)}>
+        <Icon className="size-4" aria-hidden />
+      </span>
+      {title}
+      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", badge)}>{count}</span>
+    </h3>
+  );
+}
+
+function Part({ title, tone, items }: { title: string; tone: Tone; items: { headline: string; text: string }[] }) {
   if (!items.length) return null;
-  const { icon: Icon, head, badge, card, title: strong } = TONE[tone];
+  const { card, title: strong } = TONE[tone];
   return (
     <section>
-      <h3 className={cn("mb-2 flex items-center gap-2 text-sm font-semibold", head)}>
-        <span className={cn("flex size-7 items-center justify-center rounded-lg", badge)}>
-          <Icon className="size-4" aria-hidden />
-        </span>
-        {title}
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", badge)}>{items.length}</span>
-      </h3>
+      <PartHead title={title} tone={tone} count={items.length} />
       <ul className="space-y-2">
         {items.map((m, n) => (
           <li key={n} className={cn("rounded-xl border p-3 text-sm", card)}>
-            {m.question && <p className="mb-1 text-xs text-foreground/70">{m.question}</p>}
-            {m.headline && <p className={cn("font-medium", strong)}>{m.headline}</p>}
-            <p className="mt-0.5 whitespace-pre-line text-foreground/80">{m.text}</p>
+            <p className={cn("font-medium", strong)}>{m.headline}</p>
+            <p className="mt-0.5 text-foreground/80">{m.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Each question once: what fell short, and a better answer beside it. */
+function AnswersToWorkOn({ writing }: { writing: ReportWriting }) {
+  // Every report pairs them by question. One left without its other half still shows.
+  const items: { question: string; short?: ReportWriting["missed"][number]; better?: string }[] = [
+    ...writing.missed.map((m) => ({ question: m.question, short: m, better: writing.betterAnswers.find((b) => b.question === m.question)?.answer })),
+    ...writing.betterAnswers.filter((b) => !writing.missed.some((m) => m.question === b.question)).map((b) => ({ question: b.question, better: b.answer })),
+  ];
+  if (!items.length) return null;
+  return (
+    <section>
+      <PartHead title="Answers to work on" tone="short" count={items.length} />
+      <ul className="space-y-3">
+        {items.map((m, n) => (
+          <li key={n} className="rounded-xl border bg-card p-3 text-sm">
+            <p className="font-medium">{m.question}</p>
+            <div className="mt-2 grid gap-2 md:grid-cols-2">
+              {m.short && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                    <TriangleAlert className="size-3.5" aria-hidden /> What fell short
+                  </p>
+                  <p className="mt-1.5 font-medium text-rose-900">{m.short.headline}</p>
+                  <p className="mt-0.5 text-foreground/80">{m.short.note}</p>
+                </div>
+              )}
+              {m.better && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                    <Lightbulb className="size-3.5" aria-hidden /> A better answer
+                  </p>
+                  <p className="mt-1.5 whitespace-pre-line text-foreground/80">{m.better}</p>
+                </div>
+              )}
+            </div>
           </li>
         ))}
       </ul>
