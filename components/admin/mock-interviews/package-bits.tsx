@@ -113,7 +113,7 @@ export function CheckNotes({ checks, settings, codeLoss }: { checks: PackageChec
         </p>
       )}
       {codeLoss && !checks.belowCost && (
-        <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
+        <p className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             With the code <span className="font-mono font-semibold">{codeLoss.code.code}</span>, buyers pay {rupees(codeLoss.paidPaise)}

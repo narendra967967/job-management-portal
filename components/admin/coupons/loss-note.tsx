@@ -26,7 +26,7 @@ export function LossNote({ terms }: { terms: CodeTerms[] }) {
   if (!losses.length) return null;
   const commission = losses.some((l) => l.commissionPaise > 0);
   return (
-    <div role="status" className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900">
+    <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
       <p className="flex items-start gap-2 font-medium">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         With this code you&apos;d lose money on {losses.length === 1 ? "one thing" : `${losses.length} things`} you sell
