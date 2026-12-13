@@ -136,6 +136,51 @@ const SENDER_EXCEPTIONS = new Set([
 const sources = ["lib", "actions", "app", "components"].flatMap((d) => filesUnder(d, /\.(ts|tsx)$/));
 const bypass = sources.filter((f) => !SENDER_EXCEPTIONS.has(rel(f)) && /\bsendAppEmail\s*\(|\bsendMail\s*\(/.test(read(f)) && rel(f) !== "lib/mailer.ts");
 check("E6", "nothing sends email around the templates", bypass.length === 0, bypass.map(rel).join(", "));
+
+/* ---------------- E9: carrying wording between environments in Excel ---------------- */
+{
+  const { planTemplatesImport, templatesToXlsx } = await import("../../lib/email-templates-excel.ts");
+  const { readXlsx, writeXlsx } = await import("../../lib/xlsx.ts");
+  type State = Parameters<typeof templatesToXlsx>[0][number];
+  const state = (key: string, edit: Partial<State["content"]> | null = null): State => {
+    const def = EMAIL_TEMPLATES.find((t) => t.key === key)!;
+    return { key: def.key, content: { ...def.defaults, ...(edit ?? {}) }, edited: !!edit, updatedAt: null, updatedBy: null };
+  };
+  const everything = EMAIL_TEMPLATES.map((t) => state(t.key));
+  const plan = (file: Buffer, here = everything) => planTemplatesImport(file, here);
+  const row = (p: ReturnType<typeof plan>, key: string) => p.preview.rows.find((r) => r.id === key)!;
+  const kinds = (p: ReturnType<typeof plan>) => [...new Set(p.preview.rows.map((r) => r.kind))].join();
+
+  const round = plan(templatesToXlsx(everything));
+  check("E9", "every email comes back from Excel the same", round.preview.rows.length === EMAIL_TEMPLATES.length && kinds(round) === "same" && round.changes.length === 0);
+  const mine = plan(templatesToXlsx([state(EMAIL_TEMPLATES[0].key, { subject: "Hello from {{app_name}}" })]));
+  check("E9", "edited wording is imported, and only that email", mine.changes.length === 1 && mine.changes[0].content.subject === "Hello from {{app_name}}" && /New subject/.test(mine.preview.rows[0].notes.join()));
+  const key = EMAIL_TEMPLATES[0].key;
+  const kept = plan(templatesToXlsx(everything), [state(key, { heading: "Written on this site" }), ...everything.slice(1)]);
+  check("E9", "a default in the file never wipes wording edited here", kept.changes.length === 0 && row(kept, key).kind === "skipped" && kept.preview.ready);
+  const both = plan(templatesToXlsx([state(key, { heading: "From the other site" })]), [state(key, { heading: "Written on this site" }), ...everything.slice(1)]);
+  check("E9", "replacing wording edited here is said out loud", both.changes.length === 1 && /Replaces wording edited here/.test(both.preview.rows[0].notes.join()));
+
+  const change = (k: string, col: string, v: string, wording = "Edited") => {
+    const [head, r] = readXlsx(templatesToXlsx([state(k)]), "Email templates");
+    r[head.indexOf("Wording")] = wording;
+    r[head.indexOf(col)] = v;
+    return plan(writeXlsx("Email templates", [head, r], [10]));
+  };
+  const code = EMAIL_TEMPLATES.find((t) => t.key === "sign_in_code")!;
+  const gone = change(code.key, "Message", "<p>Your code is missing</p>");
+  const unknown = change(code.key, "Subject", "Hi {{made_up}}");
+  check("E9", "a missing code or a made-up placeholder stops the import, with the reason", !gone.preview.ready && !unknown.preview.ready && !gone.changes.length && !unknown.changes.length, `${gone.preview.rows[0].notes[0]} | ${unknown.preview.rows[0].notes[0]}`);
+  const unsafe = change(key, "Message", `${EMAIL_TEMPLATES[0].defaults.bodyHtml}<script>x</script><p onclick="x()">Hi</p>`);
+  check("E9", "scripts in the file never get in", unsafe.changes.length === 1 && !/script|onclick/i.test(unsafe.changes[0].content.bodyHtml));
+  const quiet = change(key, "Subject", "Changed but not marked", "Default");
+  check("E9", "text changed without writing Edited is pointed out, not used", quiet.changes.length === 0 && quiet.preview.rows[0].kind === "skipped" && /write Edited/.test(quiet.preview.rows[0].notes[0]));
+  const newer = change(key, "Key", "email_from_the_future");
+  check("E9", "an email this version doesn't send is left out without stopping the rest", newer.preview.ready && newer.preview.rows[0].kind === "skipped" && newer.changes.length === 0);
+  const src = read("actions/admin-email-templates.ts").split(/export async function /).slice(1);
+  const open = src.filter((b) => !b.includes("await requireAdmin()")).map((b) => b.split("(")[0]);
+  check("E9", "every email template action is admin only", open.length === 0 && src.length >= 7, open.join(", ") || `${src.length} actions`);
+}
 // A key counts as sent when a file that calls sendTemplateEmail names it.
 const senderSource = sources
   .filter((f) => !rel(f).startsWith("lib/email-templates") && rel(f) !== "actions/admin-email-templates.ts")
@@ -149,7 +194,7 @@ for (const key of keys) check("E6", `"${key}" has a sender`, senderSource.includ
   check(
     "E6",
     "every Email templates action checks for an admin first",
-    exported.length >= 4 && exported.every((m) => /^\s*const adminId = await requireAdmin\(\);/.test(m[2])),
+    exported.length >= 4 && exported.every((m) => /^\s*(?:const adminId = )?await requireAdmin\(\);/.test(m[2])),
     `${exported.length} actions`,
   );
 }

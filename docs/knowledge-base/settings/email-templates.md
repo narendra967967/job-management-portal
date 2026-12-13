@@ -1,11 +1,11 @@
 ---
-title: Changing the wording of automatic emails (email templates)
+title: Changing the wording of automatic emails (email templates), and moving it with Excel
 category: Settings and data
-summary: Engagement → Email templates holds the wording of all 15 emails the app sends on its own. Edit the subject, heading, message, button label and footer, using placeholders like {{user_name}}. The next email sent uses it.
-keywords: email template, email wording, edit email text, password reset email text, welcome email text, receipt wording, invoice email, placeholder, merge tag, variables, change subject line, automatic emails
+summary: Masters → Email templates holds the wording of every email the app sends on its own. Edit the subject, heading, message, button and footer, with placeholders like {{user_name}}. Export and Import carry it to another site in Excel.
+keywords: email template, email wording, edit email text, password reset email text, welcome email text, receipt wording, invoice email, placeholder, merge tag, variables, change subject line, automatic emails, export email templates, import email templates, excel, copy emails to production
 ---
 
-Every email the app sends by itself lives under **Engagement → Email templates**: sign-in emails, confirmation codes, account notices, plan reminders, payment emails, the invoice copy, the old-leads cleanup notice, support replies, the reactivation request that comes to your own support inbox, and two AI alerts that go to every admin (running on the backup key, and AI not working). There are 21, in eight groups. Whatever you save there is what the next email uses. There's no publish step.
+Every email the app sends by itself lives under **Masters → Email templates**: sign-in emails, confirmation codes, account notices, plan reminders, payment emails, the invoice copy, the old-leads cleanup notice, support replies, the reactivation request that comes to your own support inbox, and the alerts that go to every admin (AI running on the backup key, AI not working, the interviewer's voice not working). Whatever you save there is what the next email uses. There's no publish step.
 
 Two kinds of email aren't here. Broadcasts are written each time you send one, and the two test emails in Settings → Email delivery (SMTP and Amazon SES) are fixed.
 
@@ -43,6 +43,26 @@ Each save keeps the wording it replaced under **Earlier versions**, up to the 5 
 **Reset to default** brings back the built-in wording, from the email's page or for several emails at once from the list. The edited wording goes into history, so a reset can be undone with Restore.
 
 The list's **Edited** and **Using the default** boxes count and filter the emails. Saving wording that matches the built-in text exactly counts as using the default, and it keeps getting any improvements made to the built-in wording later.
+
+## Moving wording to another site with Excel
+
+Each site keeps its own wording, so emails you edit on preprod don't reach production with a deploy. To carry them over:
+
+1. Where the wording is right, choose **Export** on the Email templates page. Tick emails first to take only those.
+2. On the other site, choose **Import** and pick the file.
+3. Read the list, then choose **Import**. It all goes in, or none of it does.
+
+| In the list | Meaning |
+|---|---|
+| Changes | This email gets the wording from the file. "Replaces wording edited here" means someone had already changed it on this site |
+| Left alone | Nothing happens to it, and the line says why |
+| Problem | Something has to be fixed in Excel first, such as a code email without `{{code}}`. Nothing can be imported until then |
+
+Only rows marked **Edited** in the Wording column are used. An email that's on its default in the file is left as it is here, even if this site has its own wording for it, so an import can't undo work done on this site.
+
+You can also write emails in Excel. Change the text, write **Edited** in the Wording column, save it as .xlsx and import it, on the same site if you like. The last column lists the placeholders each email can use, with a star on the needed ones. Don't change the **Key** column: that's how each email is recognized.
+
+After an import, what each email said before is under its **Earlier versions**, as after any other save. Send yourself a test of anything important.
 
 ## If an edited email stops working
 

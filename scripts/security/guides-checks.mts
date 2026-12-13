@@ -74,7 +74,7 @@ const refuses = (f: () => unknown) => {
   const guide = (slug: string, x: Partial<GuideTopic> = {}): GuideTopic => ({ id: slug, slug, title: `Title ${slug}`, summary: "Short", icon: "rocket", sortOrder: 10, status: "active", inProgress: false, contentHtml: `<p>About ${slug}</p>`, updatedAt: new Date().toISOString(), ...x });
   const long = guide("long", { contentHtml: `<p>${"🎯a".repeat(25_000)}</p>` });
   const here = [guide("one"), guide("two"), long];
-  const kinds = (p: ReturnType<typeof planImport>) => p.preview.rows.map((r) => `${r.slug}:${r.kind}`).join();
+  const kinds = (p: ReturnType<typeof planImport>) => p.preview.rows.map((r) => `${r.id}:${r.kind}`).join();
 
   const same = planImport(guidesToXlsx(here), here);
   check("G1", "exporting and importing in the same place changes nothing, long guides included", kinds(same) === "one:same,two:same,long:same" && same.changes.length === 0 && !same.preview.orderChanges);

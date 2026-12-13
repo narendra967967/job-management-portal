@@ -8,7 +8,8 @@ import "server-only";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { sanitizeGuideHtml } from "@/lib/guide-html";
-import { GUIDE_ICON_KEYS, type GuideImportPreview, type GuideImportRow, type GuideTopic } from "@/lib/guides-model";
+import type { ExcelImportPreview, ExcelImportRow } from "@/lib/excel-import-model";
+import { GUIDE_ICON_KEYS, type GuideTopic } from "@/lib/guides-model";
 import { guideTopicSchema, type GuideTopicInput } from "@/lib/guides-schema";
 import { readXlsx, writeXlsx, XlsxError } from "@/lib/xlsx";
 
@@ -106,14 +107,14 @@ const FIELDS: [keyof GuideTopicInput, string][] = [
 ];
 
 /** What importing this file would do here, without doing it. */
-export function planImport(file: Buffer, existing: GuideTopic[]): { preview: GuideImportPreview; changes: { input: GuideTopicInput; id: string | null }[]; order: string[] } {
+export function planImport(file: Buffer, existing: GuideTopic[]): { preview: ExcelImportPreview; changes: { input: GuideTopicInput; id: string | null }[]; order: string[] } {
   const parsed = parse(file);
   const bySlug = new Map(existing.map((g) => [g.slug, g]));
   const same = (a: unknown, b: unknown) => (typeof a === "string" && typeof b === "string" ? a.replace(/\r\n?/g, "\n").trim() === b.replace(/\r\n?/g, "\n").trim() : a === b);
   const changes: { input: GuideTopicInput; id: string | null }[] = [];
 
-  const rows = parsed.map((p): GuideImportRow => {
-    const base = { row: p.row, slug: p.slug, title: p.title || p.slug || "(no title)" };
+  const rows = parsed.map((p): ExcelImportRow => {
+    const base = { row: p.row, id: p.slug, title: p.title || p.slug || "(no title)" };
     if (!p.input) return { ...base, kind: "problem", notes: [p.problem] };
     const now = bySlug.get(p.slug);
     const notes: string[] = [];

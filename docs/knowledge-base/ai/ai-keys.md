@@ -55,7 +55,7 @@ Two things tell you without anyone having to look:
 | Signal | When |
 |---|---|
 | **Needs attention** on the dashboard | App AI has no key (critical); an area isn't working because every key failed and nothing has worked since (critical); an area is running on its backup key (warning). Each clears on its own once a call on the primary works again |
-| An email to every admin | "Running on the backup key" or "AI not working", at most once every 6 hours per area. The wording is in Engagement → Email templates, under System |
+| An email to every admin | "Running on the backup key" or "AI not working", at most once every 6 hours per area. The wording is in Masters → Email templates, under System |
 
 ## Where calls show up
 

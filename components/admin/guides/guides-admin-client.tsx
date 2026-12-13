@@ -30,8 +30,8 @@ import {
   usePagination,
   useRowSelection,
 } from "@/components/admin/ui/data-table";
-import { ImportGuidesDialog, saveFile } from "@/components/admin/guides/guides-import";
-import { deleteGuideAction, exportGuidesAction, moveGuideAction, setGuideStatusAction } from "@/actions/admin-guides";
+import { ExcelImportDialog, saveFile } from "@/components/admin/ui/excel-import";
+import { deleteGuideAction, exportGuidesAction, importGuidesAction, moveGuideAction, previewGuidesImportAction, setGuideStatusAction } from "@/actions/admin-guides";
 import type { GuideTopic } from "@/lib/guides-model";
 import { guideIcon } from "@/lib/guide-icons";
 import { useMounted } from "@/lib/use-mounted";
@@ -342,7 +342,7 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
 
       <TablePagination paging={paging} />
 
-      <ImportGuidesDialog open={importing} onClose={() => setImporting(false)} />
+      <ExcelImportDialog open={importing} onClose={() => setImporting(false)} unit="guide" onPreview={previewGuidesImportAction} onImport={importGuidesAction} />
 
       <ConfirmDialog
         open={!!deleteTargets}

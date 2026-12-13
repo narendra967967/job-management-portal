@@ -22,6 +22,7 @@ import {
   type EmailTemplateContent,
   type EmailTemplateDef,
   type EmailTemplateKey,
+  type TemplateProblem,
   type TemplateState,
   type TemplateVersion,
 } from "@/lib/email-templates-model";
@@ -73,6 +74,25 @@ export async function loadTemplate(key: string): Promise<{ state: TemplateState;
       isDefault: v.isDefault,
     })),
   };
+}
+
+/**
+ * Checks and cleans wording from the editor or an Excel file. The button stays
+ * exactly as the email defines it: a label when it has a button, none when it
+ * doesn't.
+ */
+export function prepareWording(def: EmailTemplateDef, input: unknown): { content: EmailTemplateContent } | { error: string; problems?: TemplateProblem[] } {
+  const p = emailTemplateContentSchema.safeParse(input);
+  if (!p.success) return { error: "Something in the wording is too long." };
+  const raw: EmailTemplateContent = {
+    ...p.data,
+    buttonLabel: def.defaults.buttonLabel === null ? null : (p.data.buttonLabel ?? ""),
+  };
+  // The built-in wording is trusted; anything else is cleaned like guide HTML.
+  const content = sameContent(raw, def.defaults) ? def.defaults : { ...raw, bodyHtml: sanitizeGuideHtml(raw.bodyHtml) };
+  const problems = templateProblems(def, content);
+  if (problems.length) return { error: problems[0].message, problems };
+  return { content };
 }
 
 /**

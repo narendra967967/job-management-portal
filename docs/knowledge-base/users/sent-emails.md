@@ -30,7 +30,7 @@ A broadcast email that fails is retried a few times, and each try gets its own r
 
 | Kind | What it covers |
 |---|---|
-| Automatic email | Everything in Engagement → Email templates, such as Confirm your email or Payment received |
+| Automatic email | Everything in Masters → Email templates, such as Confirm your email or Payment received |
 | Broadcast | A message to everyone, labeled with the broadcast's title |
 | Test email | The SMTP and Amazon SES tests in Settings, the template editor's test, and Send test on a broadcast |
 

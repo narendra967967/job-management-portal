@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, Mail, Pencil, RotateCcw, Search } from "lucide-react";
+import { Download, Eye, Mail, Pencil, RotateCcw, Search, Upload } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { Input } from "@/components/admin/ui/input";
@@ -26,7 +26,14 @@ import {
   useRowSelection,
 } from "@/components/admin/ui/data-table";
 import { TemplatePreview } from "@/components/admin/email-templates/template-preview";
-import { resetEmailTemplatesAction, sendEmailTemplateTestAction } from "@/actions/admin-email-templates";
+import { ExcelImportDialog, saveFile } from "@/components/admin/ui/excel-import";
+import {
+  exportEmailTemplatesAction,
+  importEmailTemplatesAction,
+  previewEmailTemplatesImportAction,
+  resetEmailTemplatesAction,
+  sendEmailTemplateTestAction,
+} from "@/actions/admin-email-templates";
 import {
   EMAIL_TEMPLATES,
   EMAIL_TEMPLATE_GROUPS,
@@ -63,6 +70,24 @@ export function TemplatesList({ appName, states }: { appName: string; states: Te
   const [wording, setWording] = useState<"all" | "edited" | "default">("all");
   const [preview, setPreview] = useState<TemplateRow | null>(null);
   const [resetting, setResetting] = useState<TemplateRow[] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  /** All emails, or the ticked ones. */
+  async function exportExcel(keys?: string[]) {
+    setExporting(true);
+    try {
+      const r = await exportEmailTemplatesAction(keys);
+      if (!r.ok) return void toast.error("Not exported", r.error);
+      saveFile(r.name, r.file);
+      const count = keys ? keys.length : rows.length;
+      toast.success(`Exported ${count} ${count === 1 ? "email" : "emails"}`);
+    } catch {
+      toast.error("Not exported", "Something went wrong. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const list = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -99,7 +124,7 @@ export function TemplatesList({ appName, states }: { appName: string; states: Te
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
+        <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             value={query}
@@ -122,9 +147,20 @@ export function TemplatesList({ appName, states }: { appName: string; states: Te
             </option>
           ))}
         </select>
+        <div className="flex gap-2 sm:ml-auto">
+          <Button variant="outline" className="h-11 sm:h-9" disabled={exporting} onClick={() => void exportExcel()}>
+            <Download className="size-4" aria-hidden /> {exporting ? "Exporting…" : "Export"}
+          </Button>
+          <Button variant="outline" className="h-11 sm:h-9" onClick={() => setImporting(true)}>
+            <Upload className="size-4" aria-hidden /> Import
+          </Button>
+        </div>
       </div>
 
       <BulkBar selection={selection}>
+        <Button variant="outline" size="sm" disabled={exporting} onClick={() => void exportExcel(list.filter((r) => selection.isSelected(r.def.key)).map((r) => r.def.key))}>
+          <Download className="size-4" /> Export
+        </Button>
         <Button variant="outline" size="sm" disabled={chosenEdited.length === 0} onClick={() => setResetting(chosenEdited)}>
           <RotateCcw className="size-4" /> Reset to default{chosenEdited.length ? ` (${chosenEdited.length})` : ""}
         </Button>
@@ -200,6 +236,14 @@ export function TemplatesList({ appName, states }: { appName: string; states: Te
 
       <TablePagination paging={paging} />
 
+      <ExcelImportDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+        unit="email"
+        onPreview={previewEmailTemplatesImportAction}
+        onImport={importEmailTemplatesAction}
+        doneNote="What each one said before is under its Earlier versions, so you can put it back from there."
+      />
       {preview && (
         <TemplatePreview
           open

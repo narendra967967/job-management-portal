@@ -1,24 +1,24 @@
 "use client";
 
-// Import How-to guides from an Excel file exported on another environment. The
-// file is checked first and everything it would change is listed; nothing is
-// saved until Import is pressed. What gets replaced can be downloaded afterwards.
+// The import window for anything that travels between environments in an Excel
+// file (How-to guides, Email templates). The file is checked first and everything
+// it would change is listed; nothing is saved until Import is pressed.
 
 import { useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Download, FileSpreadsheet, Loader2, TriangleAlert, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { importGuidesAction, previewGuidesImportAction } from "@/actions/admin-guides";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
 import { toast } from "@/components/admin/ui/toast";
-import type { GuideImportPreview, GuideImportRow } from "@/lib/guides-model";
+import type { ExcelImportPreview, ExcelImportResult, ExcelImportRow, ExcelPreviewResult } from "@/lib/excel-import-model";
 import { cn } from "@/lib/utils";
 
-const KIND: Record<GuideImportRow["kind"], { label: string; variant: "success" | "warning" | "danger" | "neutral" }> = {
+const KIND: Record<ExcelImportRow["kind"], { label: string; variant: "success" | "warning" | "danger" | "neutral" }> = {
   new: { label: "New", variant: "success" },
   changed: { label: "Changes", variant: "warning" },
   same: { label: "Same", variant: "neutral" },
+  skipped: { label: "Left alone", variant: "neutral" },
   problem: { label: "Problem", variant: "danger" },
 };
 const FILE_MAX = 5 * 1024 * 1024;
@@ -34,19 +34,29 @@ export function saveFile(name: string, base64: string) {
 
 const n = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
 
-export function ImportGuidesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+interface Props {
+  onClose: () => void;
+  /** What's being imported: "guide" or "email". */
+  unit: string;
+  onPreview: (form: FormData) => Promise<ExcelPreviewResult>;
+  onImport: (form: FormData) => Promise<ExcelImportResult>;
+  /** After importing: how to get the old ones back, when there's no file to download for it. */
+  doneNote?: string;
+}
+
+export function ExcelImportDialog({ open, ...props }: Props & { open: boolean }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">{open && <Body onClose={onClose} />}</DialogContent>
+    <Dialog open={open} onOpenChange={(o) => !o && props.onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">{open && <Body {...props} />}</DialogContent>
     </Dialog>
   );
 }
 
-function Body({ onClose }: { onClose: () => void }) {
+function Body({ onClose, unit, onPreview, onImport, doneNote }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<GuideImportPreview | null>(null);
+  const [preview, setPreview] = useState<ExcelImportPreview | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"reading" | "importing" | null>(null);
   const [done, setDone] = useState<{ added: number; updated: number; backup: { name: string; file: string } | null } | null>(null);
@@ -67,7 +77,7 @@ function Body({ onClose }: { onClose: () => void }) {
     if (f.size > FILE_MAX) return setError("That file is over 5 MB.");
     setBusy("reading");
     try {
-      const r = await previewGuidesImportAction(form(f));
+      const r = await onPreview(form(f));
       if (r.ok) setPreview(r.preview);
       else setError(r.error);
     } catch {
@@ -82,10 +92,10 @@ function Body({ onClose }: { onClose: () => void }) {
     setBusy("importing");
     setError("");
     try {
-      const r = await importGuidesAction(form(file));
+      const r = await onImport(form(file));
       if (!r.ok) return setError(r.error);
       setDone(r);
-      toast.success("Guides imported");
+      toast.success(`${unit[0].toUpperCase()}${unit.slice(1)}s imported`);
       router.refresh();
     } catch {
       setError("Nothing was imported. Try again.");
@@ -94,14 +104,16 @@ function Body({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const count = (k: GuideImportRow["kind"]) => preview?.rows.filter((r) => r.kind === k).length ?? 0;
+  const count = (k: ExcelImportRow["kind"]) => preview?.rows.filter((r) => r.kind === k).length ?? 0;
   const changes = count("new") + count("changed");
+  // What's the same goes in one line under the list, so the changes are easy to find.
+  const listed = preview?.rows.filter((r) => r.kind !== "same") ?? [];
   const nothing = !!preview?.ready && changes === 0 && !preview.orderChanges;
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Import guides from Excel</DialogTitle>
+        <DialogTitle>Import {unit}s from Excel</DialogTitle>
       </DialogHeader>
 
       {done ? (
@@ -109,9 +121,10 @@ function Body({ onClose }: { onClose: () => void }) {
           <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-900">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
-              {n(done.added, "guide")} added, {done.updated} updated.
+              {done.added > 0 ? `${n(done.added, unit)} added, ${done.updated} updated.` : `${n(done.updated, unit)} updated.`}
             </span>
           </p>
+          {doneNote && done.updated > 0 && <p>{doneNote}</p>}
           {done.backup && (
             <div className="rounded-xl border px-3 py-2.5">
               <p>Want to keep the versions that were replaced? Importing this file puts them back.</p>
@@ -147,17 +160,22 @@ function Body({ onClose }: { onClose: () => void }) {
           {preview && (
             <>
               <p className="font-medium">
-                {nothing ? "Every guide in this file is already the same here." : `${count("new")} new, ${count("changed")} changed, ${count("same")} the same${count("problem") ? `, ${n(count("problem"), "problem")}` : ""}`}
+                {nothing
+                  ? count("skipped")
+                    ? "There's nothing in this file to import."
+                    : `Every ${unit} in this file is already the same here.`
+                  : [count("new") && `${count("new")} new`, `${count("changed")} changed`, `${count("same")} the same`, count("skipped") && `${count("skipped")} left alone`, count("problem") && n(count("problem"), "problem")].filter(Boolean).join(", ")}
               </p>
               {!preview.ready && <p className="text-destructive">Fix the rows marked Problem in Excel, save, and choose the file again. Nothing can be imported until then.</p>}
+              {listed.length > 0 && (
               <ul className="divide-y rounded-xl border">
-                {preview.rows.map((r) => (
-                  <li key={`${r.row}-${r.slug}`} className="flex items-start gap-3 px-3 py-2.5">
+                {listed.map((r) => (
+                  <li key={`${r.row}-${r.id}`} className="flex items-start gap-3 px-3 py-2.5">
                     <Badge variant={KIND[r.kind].variant} className="mt-0.5 shrink-0">
                       {KIND[r.kind].label}
                     </Badge>
                     <div className="min-w-0 flex-1">
-                      <p className={cn("font-medium break-words", r.kind === "same" && "text-muted-foreground")}>{r.title}</p>
+                      <p className={cn("font-medium break-words", r.kind === "skipped" && "text-muted-foreground")}>{r.title}</p>
                       {r.notes.length > 0 && (
                         <p className={cn("text-xs break-words", r.kind === "problem" ? "text-destructive" : "text-muted-foreground")}>
                           {r.kind === "problem" && `Row ${r.row}: `}
@@ -174,6 +192,8 @@ function Body({ onClose }: { onClose: () => void }) {
                   </li>
                 ))}
               </ul>
+              )}
+              {count("same") > 0 && !nothing && <p className="text-muted-foreground">The same here already: {preview.rows.filter((r) => r.kind === "same").map((r) => r.title).join(", ")}.</p>}
               {preview.orderChanges && <p>The menu will follow the order of the file.</p>}
               {preview.notInFile.length > 0 && (
                 <p className="text-muted-foreground">
@@ -197,7 +217,7 @@ function Body({ onClose }: { onClose: () => void }) {
             </Button>
             <Button className="h-11 sm:h-9" onClick={() => void run()} disabled={!preview?.ready || nothing || !!busy}>
               {busy === "importing" ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Upload className="size-4" aria-hidden />}
-              {busy === "importing" ? "Importing…" : changes ? `Import ${n(changes, "guide")}` : "Import"}
+              {busy === "importing" ? "Importing…" : changes ? `Import ${n(changes, unit)}` : "Import"}
             </Button>
           </>
         )}
