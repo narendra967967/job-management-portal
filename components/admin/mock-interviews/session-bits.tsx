@@ -30,6 +30,10 @@ export const whole = (n: number) => Math.round(n).toLocaleString("en-IN");
 const BAND_TONE: Record<string, string> = { Excellent: "text-emerald-700", Good: "text-emerald-700", Fair: "text-amber-700", "Needs work": "text-rose-700" };
 export const scoreTone = (score: number) => BAND_TONE[scoreBand(score)] ?? "";
 
+const BAND_FILL: Record<string, string> = { Excellent: "bg-emerald-500", Good: "bg-emerald-500", Fair: "bg-amber-500", "Needs work": "bg-rose-500" };
+/** The same for a bar. */
+export const scoreFill = (score: number) => BAND_FILL[scoreBand(score)] ?? "bg-primary";
+
 export const profitTone = (paise: number) => (paise < 0 ? "text-rose-700" : "text-emerald-700");
 
 export function GiveBackDialog({ session: s, onClose, onDone }: { session: AdminSession | null; onClose: () => void; onDone: (s: AdminSession, note: string) => void }) {

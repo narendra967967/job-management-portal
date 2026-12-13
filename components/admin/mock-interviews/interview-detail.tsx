@@ -6,12 +6,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Gift, Mic, User } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Gift, Lightbulb, ListChecks, Mic, TrendingUp, TriangleAlert, User } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { TableBox } from "@/components/admin/ui/data-table";
 import { TokenCount } from "@/components/admin/ui/token-count";
-import { GiveBackDialog, STATUS, canGiveBack, payText, profitTone, scoreTone, whole } from "@/components/admin/mock-interviews/session-bits";
+import { GiveBackDialog, STATUS, canGiveBack, payText, profitTone, scoreFill, scoreTone, whole } from "@/components/admin/mock-interviews/session-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { clockLabel, costOf, exact, profitOf, type AdminSession, type AdminSessionDetail } from "@/lib/mock-interviews/admin-model";
 import { METRICS, scoreBand, type ReportPoint } from "@/lib/mock-interviews/model";
@@ -267,6 +267,7 @@ function Report({ d }: { d: AdminSessionDetail }) {
         {d.session.status === "failed" ? "There were no answers to score, so there's no report." : d.session.reportFailed ? "Every try at writing this report failed." : "The report isn't written yet."}
       </Empty>
     );
+  const points = (list: ReportPoint[]) => list.map((x) => ({ headline: x.headline, text: x.detail }));
   return (
     <div className="space-y-5">
       <section className="rounded-xl border bg-card p-4">
@@ -278,54 +279,55 @@ function Report({ d }: { d: AdminSessionDetail }) {
             <li key={m.key} className="text-sm">
               <span className="flex justify-between gap-3">
                 {m.label}
-                <span className="tabular-nums">{r.scores[m.key]} / 10</span>
+                <span className={cn("font-medium tabular-nums", scoreTone(r.scores[m.key] * 10))}>{r.scores[m.key]} / 10</span>
               </span>
               <span className="mt-1 block h-2 rounded-full bg-muted" aria-hidden>
-                <span className="block h-full rounded-full bg-primary" style={{ width: `${r.scores[m.key] * 10}%` }} />
+                <span className={cn("block h-full rounded-full", scoreFill(r.scores[m.key] * 10))} style={{ width: `${r.scores[m.key] * 10}%` }} />
               </span>
             </li>
           ))}
         </ul>
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Points title="Strengths" points={r.writing.strengths} />
-        <Points title="To improve" points={r.writing.improvements} />
+        <Part title="Strengths" tone="good" items={points(r.writing.strengths)} />
+        <Part title="To improve" tone="improve" items={points(r.writing.improvements)} />
       </div>
-      <Pairs title="Answers that fell short" items={r.writing.missed.map((m) => ({ question: m.question, headline: m.headline, text: m.note }))} />
-      <Pairs title="Better answers" items={r.writing.betterAnswers.map((b) => ({ question: b.question, text: b.answer }))} />
-      <Points title="Next steps" points={r.writing.nextSteps} />
+      <Part title="Answers that fell short" tone="short" items={r.writing.missed.map((m) => ({ question: m.question, headline: m.headline, text: m.note }))} />
+      <Part title="Better answers" tone="better" items={r.writing.betterAnswers.map((b) => ({ question: b.question, text: b.answer }))} />
+      <Part title="Next steps" tone="next" items={points(r.writing.nextSteps)} />
     </div>
   );
 }
 
-function Points({ title, points }: { title: string; points: ReportPoint[] }) {
-  if (!points.length) return null;
-  return (
-    <section>
-      <Head>{title}</Head>
-      <ul className="space-y-2">
-        {points.map((p, i) => (
-          <li key={i} className="rounded-xl border bg-card p-3 text-sm">
-            <p className="font-medium">{p.headline}</p>
-            <p className="mt-0.5 text-muted-foreground">{p.detail}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+/** The candidate's report uses the same colors: green for what went well, amber to work on, red for what fell short, blue for what's next. */
+const TONE = {
+  good: { icon: CheckCircle2, head: "text-emerald-700", badge: "bg-emerald-100 text-emerald-700", card: "border-emerald-200 bg-emerald-50", title: "text-emerald-900" },
+  improve: { icon: TrendingUp, head: "text-amber-800", badge: "bg-amber-100 text-amber-700", card: "border-amber-200 bg-amber-50", title: "text-amber-900" },
+  short: { icon: TriangleAlert, head: "text-rose-700", badge: "bg-rose-100 text-rose-700", card: "border-rose-200 bg-rose-50", title: "text-rose-800" },
+  better: { icon: Lightbulb, head: "text-emerald-700", badge: "bg-emerald-100 text-emerald-700", card: "border-emerald-200 bg-emerald-50", title: "text-emerald-900" },
+  next: { icon: ListChecks, head: "text-sky-700", badge: "bg-sky-100 text-sky-700", card: "border-sky-200 bg-sky-50", title: "text-sky-900" },
+} as const;
+type Tone = keyof typeof TONE;
 
-function Pairs({ title, items }: { title: string; items: { question: string; headline?: string; text: string }[] }) {
+/** One part of the report. `question` is what was asked, for the parts that go answer by answer. */
+function Part({ title, tone, items }: { title: string; tone: Tone; items: { question?: string; headline?: string; text: string }[] }) {
   if (!items.length) return null;
+  const { icon: Icon, head, badge, card, title: strong } = TONE[tone];
   return (
     <section>
-      <Head>{title}</Head>
+      <h3 className={cn("mb-2 flex items-center gap-2 text-sm font-semibold", head)}>
+        <span className={cn("flex size-7 items-center justify-center rounded-lg", badge)}>
+          <Icon className="size-4" aria-hidden />
+        </span>
+        {title}
+        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", badge)}>{items.length}</span>
+      </h3>
       <ul className="space-y-2">
-        {items.map((m, i) => (
-          <li key={i} className="rounded-xl border bg-card p-3 text-sm">
-            <p className="text-muted-foreground">{m.question}</p>
-            {m.headline && <p className="mt-1 font-medium">{m.headline}</p>}
-            <p className="mt-1 whitespace-pre-line">{m.text}</p>
+        {items.map((m, n) => (
+          <li key={n} className={cn("rounded-xl border p-3 text-sm", card)}>
+            {m.question && <p className="mb-1 text-xs text-foreground/70">{m.question}</p>}
+            {m.headline && <p className={cn("font-medium", strong)}>{m.headline}</p>}
+            <p className="mt-0.5 whitespace-pre-line text-foreground/80">{m.text}</p>
           </li>
         ))}
       </ul>
