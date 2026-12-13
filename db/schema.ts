@@ -41,6 +41,7 @@ import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
 import type { AiKeyTestResult } from "../lib/central-ai-model";
 import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 import type { PackageItem, PackageSnapshot } from "../lib/mock-interviews/packages-model";
+import type { AiProvider } from "@/lib/types";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -101,6 +102,8 @@ export const aiProvider = pgEnum("ai_provider", [
   "openai",
   "anthropic",
   "openrouter",
+  // Voices only (ai_usage_log): never an AI key or a model price.
+  "sarvam",
 ]);
 export const resumeFileType = pgEnum("resume_file_type", ["pdf", "doc", "docx"]);
 export const planStatus = pgEnum("plan_status", ["active", "inactive"]);
@@ -1336,7 +1339,7 @@ export const aiUsageLog = pgTable(
     feature: text("feature").notNull(),
     keyKind: text("key_kind").notNull(), // user | admin | module
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-    provider: aiProvider("provider").notNull(),
+    provider: aiProvider("provider").$type<AiProvider | "sarvam">().notNull(),
     model: text("model").notNull(),
     tokensIn: integer("tokens_in").notNull().default(0),
     tokensCached: integer("tokens_cached").notNull().default(0),
@@ -1363,6 +1366,21 @@ export const aiUsageLog = pgTable(
   ],
 );
 
+/** Keys for voice services (Interview settings → Conversation mode), encrypted
+ *  with APP_ENCRYPTION_KEY, with the price their cost is worked out from. */
+export const voiceProviderKeys = pgTable("voice_provider_keys", {
+  provider: text("provider").primaryKey(), // lib/mock-interviews/voices.ts VOICE_PROVIDERS
+  keyCiphertext: text("key_ciphertext").notNull(),
+  keyLast4: text("key_last4").notNull(),
+  // Paise per 1,000 characters, before GST.
+  pricePer1kPaise: integer("price_per_1k_paise").notNull(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
 /** Central AI keys (docs/central-ai/spec.md D2–D9): one row per area (app,
  *  interviews) and slot (primary, backup). The key is encrypted with
  *  APP_ENCRYPTION_KEY and never leaves the server. Models: for App AI, one per
@@ -1373,7 +1391,7 @@ export const aiKeys = pgTable(
   {
     area: text("area").notNull(),
     slot: text("slot").notNull(),
-    provider: aiProvider("provider").notNull().default("openai"),
+    provider: aiProvider("provider").$type<AiProvider>().notNull().default("openai"),
     keyCiphertext: text("key_ciphertext"),
     keyLast4: text("key_last4"),
     models: jsonb("models").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
@@ -1450,7 +1468,7 @@ export const aiActionUses = pgTable(
 export const aiModelPrices = pgTable(
   "ai_model_prices",
   {
-    provider: aiProvider("provider").notNull(),
+    provider: aiProvider("provider").$type<AiProvider>().notNull(),
     model: text("model").notNull(),
     inputPerMTokPaise: integer("input_per_mtok_paise").notNull().default(0),
     cachedPerMTokPaise: integer("cached_per_mtok_paise").notNull().default(0),
@@ -2190,11 +2208,14 @@ export const aiInterviews = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endReason: text("end_reason"),
     // AI use, for admin usage and cost (D56).
-    aiProvider: aiProvider("ai_provider"),
+    aiProvider: aiProvider("ai_provider").$type<AiProvider>(),
     aiModel: text("ai_model"),
     tokensIn: integer("tokens_in").notNull().default(0),
     tokensOut: integer("tokens_out").notNull().default(0),
     aiCostPaise: real("ai_cost_paise").notNull().default(0),
+    // Characters spoken by a paid voice service, capped per interview
+    // (lib/mock-interviews/voice-service.ts). Their cost is in ai_cost_paise.
+    voiceChars: integer("voice_chars").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

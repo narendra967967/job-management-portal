@@ -4,6 +4,7 @@ import { aiInterviewQuote, cheapestInterview, lowestRatePerMinute, plannedQuesti
 import { aiInterviewsOpen, getModuleSettings } from "./config";
 import { db } from "@/lib/db";
 import { aiInterviews } from "@/db/schema";
+import { talkConfig } from "./voices";
 
 // What the public site may say about AI mock interviews: only while admin has
 // switched them to Open (Module settings → Availability), straight from the
@@ -43,6 +44,16 @@ export async function aiInterviewsInPrivacyPolicy(): Promise<boolean> {
     if (aiInterviewsOpen(await getModuleSettings())) return true;
     const [any] = await db.select({ id: aiInterviews.id }).from(aiInterviews).limit(1);
     return !!any;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the interviewer's voice comes from a company we send its words to (Interview settings → Conversation mode). */
+export async function voiceServiceInPrivacyPolicy(): Promise<boolean> {
+  try {
+    const s = await getModuleSettings();
+    return !!talkConfig(s.talk)?.voices.some((v) => v.service);
   } catch {
     return false;
   }

@@ -12,7 +12,7 @@ When the OpenAI or OpenRouter bill is high one month, **Monitoring → AI usage*
 | Key | What uses it |
 |---|---|
 | App key | Every user feature (fit scores, job summaries, outreach drafts, Add with AI, the résumé ATS check, salary insight, interview topic suggestions, the AI reader for forwarded job alerts) and the admin tools, on the App AI keys in Settings → AI |
-| Mock interviews key | The question plan, the interviewer's replies and the report for each AI interview, on the Mock interviews AI keys |
+| Mock interviews key | The question plan, the interviewer's replies and the report for each AI interview, on the Mock interviews AI keys. **Interviewer's voice** is counted here too, though it's paid with the Sarvam key in Interview settings → Conversation mode |
 | User's own key (before central AI) | Calls from before users stopped bringing their own key. Kept for history; nothing new is logged this way |
 
 Each call also records whether the **primary** or **backup** key made it, and why the backup was used. Every call on the App and Mock interviews keys is ours to pay for.

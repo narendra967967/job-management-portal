@@ -1,0 +1,220 @@
+import "server-only";
+
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { aiInterviewMessages, aiInterviews, voiceProviderKeys } from "@/db/schema";
+import { logAiUsage } from "@/lib/ai-usage";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { sampleText, VOICE_PROVIDERS, type InterviewerVoice, type SampleKind, type VoiceKeyStatus } from "./voices";
+
+// Voices made by a paid service (Sarvam), for spoken AI interviews. The key is
+// admin's, encrypted, and never leaves the server, so the browser asks us for the
+// sound and we ask the service.
+//
+// Every character costs money, so nobody can have just any text spoken: only a
+// message of their own interview, up to a limit per interview, or one of our
+// fixed samples, which is made once and kept.
+
+const SARVAM_URL = "https://api.sarvam.ai/text-to-speech";
+/** More than twice what an interviewer says, with room to hear questions again. */
+const CHARS_PER_MINUTE = 500;
+
+/* ---------------- the key and the price ---------------- */
+
+export async function voiceKeyStatuses(): Promise<Record<string, VoiceKeyStatus>> {
+  const rows = await db.select().from(voiceProviderKeys);
+  return Object.fromEntries(
+    VOICE_PROVIDERS.filter((p) => p.where === "service").map((p) => {
+      const r = rows.find((x) => x.provider === p.id);
+      return [p.id, { last4: r?.keyLast4 ?? null, pricePer1kPaise: r?.pricePer1kPaise ?? p.pricePer1kPaise ?? 0 }];
+    }),
+  );
+}
+
+export async function hasVoiceKey(provider: string): Promise<boolean> {
+  const [r] = await db.select({ last4: voiceProviderKeys.keyLast4 }).from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
+  return !!r?.last4;
+}
+
+async function keyOf(provider: string): Promise<{ key: string; pricePer1kPaise: number } | null> {
+  const [r] = await db.select().from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
+  return r ? { key: decryptSecret(r.keyCiphertext), pricePer1kPaise: r.pricePer1kPaise } : null;
+}
+
+/** Save a key, the price, or both. The key is tried first, so a wrong one is never stored. */
+export async function saveVoiceKey(provider: string, v: { key?: string; pricePer1kPaise: number }, adminId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!v.key) {
+    const done = await db.update(voiceProviderKeys).set({ pricePer1kPaise: v.pricePer1kPaise, updatedBy: adminId }).where(eq(voiceProviderKeys.provider, provider)).returning({ p: voiceProviderKeys.provider });
+    return done.length ? { ok: true } : { ok: false, error: "Add the API key first." };
+  }
+  try {
+    await sarvam(v.key, "Good to meet you.", { model: "bulbul:v4-flash", speaker: "zarina_en_conversation" }, 1);
+  } catch (err) {
+    const status = err instanceof ServiceError ? err.status : 0;
+    return {
+      ok: false,
+      error:
+        status === 401 || status === 403
+          ? "Sarvam didn't accept that key. Check it and paste it again."
+          : status === 402
+            ? "Sarvam accepted the key, but the account has no credits left. Add some, then save again."
+            : "Sarvam didn't answer, so the key wasn't saved. Try again in a moment.",
+    };
+  }
+  const row = { keyCiphertext: encryptSecret(v.key), keyLast4: v.key.slice(-4), pricePer1kPaise: v.pricePer1kPaise, updatedBy: adminId };
+  await db.insert(voiceProviderKeys).values({ provider, ...row }).onConflictDoUpdate({ target: voiceProviderKeys.provider, set: row });
+  samples.clear();
+  return { ok: true };
+}
+
+export async function removeVoiceKey(provider: string): Promise<void> {
+  await db.delete(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
+  samples.clear();
+}
+
+/* ---------------- Sarvam ---------------- */
+
+class ServiceError extends Error {
+  constructor(public status: number) {
+    super(`voice service ${status}`);
+  }
+}
+
+/** Words it gets wrong, spelled the way they sound. It reads amounts, dates and abbreviations well by itself.
+ *  Only the accented résumé: without accents it's read right, and it can be the verb. */
+export function forSarvam(text: string): string {
+  return text
+    .replace(/[*_#`]/g, "")
+    .replace(/\br[eé]sumé(s?)(?!\p{L})/giu, "rezumé$1")
+    .replace(/\bCI\/CD\b/g, "CI CD");
+}
+
+async function sarvam(key: string, text: string, voice: { model: string; speaker: string }, pace: number): Promise<Buffer> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetch(SARVAM_URL, {
+        method: "POST",
+        headers: { "api-subscription-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          text: forSarvam(text),
+          target_language_code: "en-IN",
+          model: voice.model,
+          speaker: voice.speaker,
+          pace,
+          speech_sample_rate: 24000,
+          output_audio_codec: "mp3",
+          enable_preprocessing: true,
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!r.ok) throw new ServiceError(r.status);
+      const { audios } = (await r.json()) as { audios?: string[] };
+      if (!audios?.[0]) throw new ServiceError(502);
+      return Buffer.from(audios[0], "base64");
+    } catch (err) {
+      // Busy or a hiccup: once more. A bad key or no credits won't get better.
+      const again = !(err instanceof ServiceError) || err.status === 429 || err.status >= 500;
+      if (attempt > 0 || !again) throw err;
+    }
+  }
+}
+
+/* ---------------- what the browser can ask for ---------------- */
+
+export interface SpeechPart {
+  audio: Buffer;
+  /** Seconds of quiet after it. */
+  pause: number;
+}
+
+/** The first sentence on its own, so the voice starts soon, and the rest in one go, so it flows. */
+export function serviceParts(text: string): string[] {
+  const t = text.trim();
+  const first = /^.{12,}?[.!?…]["')\]]?(?=\s+\S{2,}\s)/.exec(t)?.[0];
+  return first ? [first, t.slice(first.length).trim()] : [t];
+}
+
+/**
+ * One message of the caller's own interview, spoken. Null when there's nothing to
+ * say: not theirs, no such message, no key, or the interview's limit is used up.
+ * The parts are being made when this returns.
+ */
+export async function speakMessage(userId: string, interviewId: string, messageId: string, voice: InterviewerVoice, pace: number): Promise<Promise<SpeechPart>[] | null> {
+  if (!voice.service) return null;
+  const service = voice.service;
+  const k = await keyOf(voice.provider);
+  if (!k) return null;
+  // The goodbye reaches the screen before it has an id of its own.
+  const which = messageId === "closing" ? eq(aiInterviewMessages.kind, "closing") : eq(aiInterviewMessages.id, messageId);
+  const [m] = await db
+    .select({ text: aiInterviewMessages.text })
+    .from(aiInterviewMessages)
+    .innerJoin(aiInterviews, eq(aiInterviews.id, aiInterviewMessages.interviewId))
+    .where(and(eq(aiInterviewMessages.interviewId, interviewId), eq(aiInterviews.userId, userId), eq(aiInterviewMessages.sender, "ai"), which))
+    .orderBy(desc(aiInterviewMessages.seq))
+    .limit(1);
+  if (!m) return null;
+  const letters = m.text.length;
+  // Counted before it's made, in one statement, so asking many times at once can't slip past the limit.
+  const within = await db
+    .update(aiInterviews)
+    .set({ voiceChars: sql`${aiInterviews.voiceChars} + ${letters}` })
+    .where(and(eq(aiInterviews.id, interviewId), sql`${aiInterviews.voiceChars} + ${letters} <= ${aiInterviews.durationMin} * ${CHARS_PER_MINUTE}`))
+    .returning({ id: aiInterviews.id });
+  if (!within.length) return null;
+
+  const started = Date.now();
+  const texts = serviceParts(m.text);
+  const parts = texts.map((t) => sarvam(k.key, t, service, pace).then((audio): SpeechPart => ({ audio, pause: 0.3 })));
+  void Promise.allSettled(parts).then(async (all) => {
+    const bad = all.find((x) => x.status === "rejected");
+    // Only what was made is charged.
+    const made = texts.reduce((n, t, i) => n + (all[i].status === "fulfilled" ? t.length : 0), 0);
+    const cost = (made / 1000) * k.pricePer1kPaise;
+    if (cost) await db.update(aiInterviews).set({ aiCostPaise: sql`${aiInterviews.aiCostPaise} + ${cost}` }).where(eq(aiInterviews.id, interviewId)).catch(() => {});
+    await logVoice(userId, voice, !bad, bad?.status === "rejected" ? bad.reason : null, Date.now() - started, cost);
+  });
+  return parts;
+}
+
+function logVoice(userId: string | null, voice: InterviewerVoice, ok: boolean, err: unknown, durationMs: number, costPaise: number) {
+  return logAiUsage({
+    feature: "interview_voice",
+    keyKind: "module",
+    userId,
+    provider: "sarvam",
+    model: voice.service?.model ?? voice.provider,
+    tokensIn: 0,
+    tokensCached: 0,
+    tokensOut: 0,
+    ok,
+    error: err ? (err instanceof ServiceError ? `http_${err.status}` : "failed") : null,
+    durationMs,
+    costPaise,
+  });
+}
+
+/** Samples are the same for everyone, so each is made once per server start. */
+const samples = new Map<string, Promise<Buffer>>();
+
+export async function speakSample(voice: InterviewerVoice, kind: SampleKind, pace: number): Promise<SpeechPart | null> {
+  if (!voice.service) return null;
+  const id = `${voice.id}|${kind}|${pace}`;
+  let made = samples.get(id);
+  if (!made) {
+    const k = await keyOf(voice.provider);
+    if (!k) return null;
+    const text = sampleText(voice, kind);
+    const started = Date.now();
+    made = sarvam(k.key, text, voice.service, pace);
+    samples.set(id, made);
+    made.then(
+      () => logVoice(null, voice, true, null, Date.now() - started, (text.length / 1000) * k.pricePer1kPaise),
+      (err) => {
+        samples.delete(id);
+        return logVoice(null, voice, false, err, Date.now() - started, 0);
+      },
+    );
+  }
+  return { audio: await made, pause: 0 };
+}

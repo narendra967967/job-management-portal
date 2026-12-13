@@ -76,6 +76,8 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 const realFetch = globalThis.fetch;
 const aiReplies: string[] = []; // queued AI reply texts; empty = a reply that isn't JSON
 const aiCalls: { url: string; auth: string; body: string }[] = [];
+const voiceCalls: { auth: string; text: string; speaker: string }[] = [];
+let voiceStatus = 200;
 const razorpayOrders: { amount: number }[] = [];
 const strayCalls: string[] = [];
 
@@ -92,6 +94,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       content: [{ text }],
       usage: { prompt_tokens: 1000, completion_tokens: 200, input_tokens: 1000, output_tokens: 200 },
     });
+  }
+  if (host === "api.sarvam.ai") {
+    const body = JSON.parse(String(init?.body ?? "{}")) as { text: string; speaker: string };
+    voiceCalls.push({ auth: headers.get("api-subscription-key") ?? "", text: body.text, speaker: body.speaker });
+    return voiceStatus === 200 ? Response.json({ audios: [Buffer.from("sound").toString("base64")] }) : new Response(null, { status: voiceStatus });
   }
   if (host === "api.razorpay.com" && /\/orders$/.test(new URL(url).pathname)) {
     const body = JSON.parse(String(init?.body ?? "{}")) as { amount: number; currency: string };
@@ -383,6 +390,8 @@ async function main() {
       "endInterviewAction",
       "emailMyInvoicesAction",
       "saveModuleSettingsAction",
+      "saveVoiceKeyAction",
+      "removeVoiceKeyAction",
       "saveAiAreaAction",
       "testAiAreaKeyAction",
       "getAiInterviewEventsAction",
@@ -1143,7 +1152,7 @@ async function main() {
       check(
         "S7",
         "candidates get only the voices, pace and timing admin set, and a provider that isn't connected offers none",
-        c?.voices.map((x) => x.id).join() === "priya,sameer" && c.defaultVoice === "priya" && c.speed === V.paceOf("fastest").speed && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "sarvam" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
+        c?.voices.map((x) => x.id).join() === "priya,sameer" && c.defaultVoice === "priya" && c.speed === V.speedOf("goonj", "fastest") && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "sarvam" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
       );
       const save = (x: object) => action("saveModuleSettingsAction", [{ section: "talk", ...base, ...x }], adminCookie);
       const before = JSON.stringify(await q("select * from mock_interview_config where id = 'app'"));
@@ -1154,7 +1163,92 @@ async function main() {
 
       const shown = V.INTERVIEWER_VOICES.map((v) => v.name).join(" ");
       const women = V.INTERVIEWER_VOICES.filter((v) => v.who === "woman").length;
-      check("S5", "there's a woman's and a man's voice, and no maker or model name is shown", women > 0 && women < V.INTERVIEWER_VOICES.length && !/microsoft|google|kokoro|goonj/i.test(shown), shown);
+      check("S5", "there's a woman's and a man's voice, and no maker or model name is shown", women > 0 && women < V.INTERVIEWER_VOICES.length && !/microsoft|google|kokoro|goonj|sarvam|bulbul/i.test(shown) && new Set(V.INTERVIEWER_VOICES.map((v) => v.id)).size === V.INTERVIEWER_VOICES.length && V.VOICE_PROVIDERS.every((p) => p.starts.every((id) => V.interviewerVoice(id)?.provider === p.id)), shown);
+    }
+
+    /* ---- Y: a paid voice service (lib/mock-interviews/voice-service.ts). Never the real one. ---- */
+    {
+      const V = await import("../../lib/mock-interviews/voices.ts");
+      const VS = await import("../../lib/mock-interviews/voice-service.ts");
+      const keysBefore = await q<Row>("select * from voice_provider_keys");
+      const [talkBefore] = await q<Row>("select talk_on, voice_provider, voices, default_voice from mock_interview_config where id = 'app'");
+      const zarina = V.interviewerVoice("zarina")!;
+      const FAKE = "sk_sec_test_voice_key_not_real_7788";
+      try {
+        const asUser = [await action("saveVoiceKeyAction", [{ provider: "sarvam", key: FAKE, pricePer1kPaise: 200 }], userCookie), await action("removeVoiceKeyAction", ["sarvam"], userCookie)];
+        const short = await action("saveVoiceKeyAction", [{ provider: "sarvam", key: "too-short", pricePer1kPaise: 200 }], adminCookie);
+        const device = await action("saveVoiceKeyAction", [{ provider: "goonj", key: FAKE, pricePer1kPaise: 200 }], adminCookie);
+        const same = JSON.stringify(await q("select * from voice_provider_keys")) === JSON.stringify(keysBefore);
+        check("Y1", "only an admin can save or remove a voice key, and an odd one is refused", [...asUser, short, device].every((r) => (r.value as { ok?: boolean })?.ok !== true) && same);
+
+        await q("delete from voice_provider_keys");
+        voiceStatus = 403;
+        const bad = await VS.saveVoiceKey("sarvam", { key: FAKE, pricePer1kPaise: 200 }, u.id);
+        const none = !(await VS.hasVoiceKey("sarvam"));
+        voiceStatus = 200;
+        const good = await VS.saveVoiceKey("sarvam", { key: FAKE, pricePer1kPaise: 200 }, u.id);
+        const [stored] = await q<{ key_ciphertext: string; key_last4: string }>("select key_ciphertext, key_last4 from voice_provider_keys");
+        check("Y2", "a key the service refuses isn't stored; a working one is stored encrypted", !bad.ok && none && good.ok && !stored.key_ciphertext.includes(FAKE) && decryptSecret(stored.key_ciphertext) === FAKE && stored.key_last4 === "7788");
+
+        // Spoken with the service; the route must refuse all of these before asking it for anything.
+        await q("update mock_interview_config set talk_on = true, voice_provider = 'sarvam', voices = '{zarina,shubh}', default_voice = 'zarina' where id = 'app'");
+        const say = async (id: string, seq: number, sender: string, text: string) =>
+          (await q<{ id: string }>("insert into ai_interview_messages (interview_id, seq, sender, kind, text) values ($1, $2, $3, $4, $5) returning id", [id, seq, sender, sender === "ai" ? "question" : "answer", text]))[0].id;
+        const TEXT = "Your résumé mentions a budget of 4 crore. How did you resume the project after the delay?";
+        const mine = await insertInterview(u.id, MARK, "completed");
+        const ask = await say(mine, 1, "ai", TEXT);
+        const answer = await say(mine, 2, "candidate", "My own answer, which is never spoken.");
+        const theirs = await insertInterview(other.id, OTHER_MARK, "completed");
+        const theirAsk = await say(theirs, 1, "ai", TEXT);
+        const send = async (body: object, headers: Record<string, string> = { cookie: userCookie }) =>
+          (await realFetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).status;
+        const got = [
+          await send({ voice: "zarina", interview: mine, message: ask }, {}),
+          await send({ voice: "zarina", interview: mine, message: ask }, { cookie: userCookie, origin: "https://evil.example" }),
+          await send({ voice: "zarina", text: "Say anything I like" }),
+          await send({ voice: "zarina", interview: theirs, message: theirAsk }),
+          await send({ voice: "zarina", interview: mine, message: theirAsk }),
+          await send({ voice: "zarina", interview: mine, message: answer }),
+          await send({ voice: "simran", interview: mine, message: ask }),
+          await send({ voice: "simran", sample: "question", pace: "fastest" }),
+        ];
+        check("Y3", "the voice route speaks only the interviewer's words in your own interview, in a voice on offer", got.join() === "401,403,400,404,404,404,404,404", got.join(" / "));
+
+        voiceCalls.length = 0;
+        const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, zarina, 1)) ?? [])).length;
+        await sleep(300);
+        const [cost] = await q<{ voice_chars: number; ai_cost_paise: number }>("select voice_chars, ai_cost_paise from ai_interviews where id = $1", [mine]);
+        const [row] = await q<{ n: number; cost: number }>("select count(*)::int n, sum(cost_paise)::float8 cost from ai_usage_log where feature = 'interview_voice' and provider = 'sarvam' and ok and user_id = $1 and created_at >= $2", [u.id, startedAt]);
+        const want = (TEXT.length / 1000) * 200;
+        const near = (n: number) => Math.abs(n - want) < 1;
+        check(
+          "Y4",
+          "a question is spoken in two parts, with résumé respelled and the verb left alone, and its cost is recorded",
+          parts === 2 && voiceCalls.map((c) => c.text).join(" ") === TEXT.replace("résumé", "rezumé") && voiceCalls.every((c) => c.auth === FAKE) && cost.voice_chars === TEXT.length && near(cost.ai_cost_paise) && row.n === 1 && near(row.cost),
+          `${cost.voice_chars} characters, ${Number(cost.ai_cost_paise).toFixed(1)} paise`,
+        );
+
+        // 15 minutes × 500 characters.
+        await q("update ai_interviews set voice_chars = 7490 where id = $1", [mine]);
+        voiceCalls.length = 0;
+        const over = await VS.speakMessage(u.id, mine, ask, zarina, 1);
+        const others = await VS.speakMessage(u.id, theirs, theirAsk, zarina, 1);
+        check("Y5", "an interview can't use more than its share of the voice, and nobody else's is spoken", over === null && others === null && voiceCalls.length === 0);
+
+        const leaks: string[] = [];
+        for (const [who, p] of [["admin", "/jmp-admin/mock-interviews/settings?section=talk"], ["user", "/mock-interviews/ai"]] as const) {
+          const r = await page(p, who === "admin" ? adminCookie : userCookie);
+          if (r.html.includes(FAKE) || r.html.includes(stored.key_ciphertext) || (who === "user" && /sarvam|bulbul/i.test(r.html))) leaks.push(p);
+        }
+        const policy = (await page("/privacy", "")).html;
+        check("Y6", "the voice key is in no page, and the Privacy Policy says the interviewer's words go to a voice company", leaks.length === 0 && /company that turns them into speech/.test(policy), leaks.join(", "));
+      } finally {
+        voiceStatus = 200;
+        await q("delete from voice_provider_keys");
+        for (const k of keysBefore)
+          await q(`insert into voice_provider_keys (${Object.keys(k).join(", ")}) values (${Object.keys(k).map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(k));
+        await q("update mock_interview_config set talk_on = $1, voice_provider = $2, voices = $3, default_voice = $4 where id = 'app'", [talkBefore.talk_on, talkBefore.voice_provider, talkBefore.voices, talkBefore.default_voice]);
+      }
     }
 
     /* ---- M: spoken answers are scored fairly (V12) ---- */
@@ -1591,7 +1685,7 @@ async function main() {
       // AI usage log (admin Monitoring → AI usage): every AI call this process
       // made went through the shared AI functions, so each left one row.
       const logged = await q<{ feature: string; key_kind: string; ok: boolean; tokens_in: number }>(
-        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and (user_id is null or user_id in ($2, $3))",
+        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and feature <> 'interview_voice' and (user_id is null or user_id in ($2, $3))",
         [startedAt, u.id, other.id],
       );
       const unknown = logged.filter((r) => !isAiFeature(r.feature));

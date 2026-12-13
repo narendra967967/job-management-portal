@@ -6,7 +6,7 @@ import { getRetentionConfig } from "@/lib/retention";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
-import { aiInterviewsInPrivacyPolicy } from "@/lib/mock-interviews/public";
+import { aiInterviewsInPrivacyPolicy, voiceServiceInPrivacyPolicy } from "@/lib/mock-interviews/public";
 
 // The Gmail / Google Limited Use section shows only while "Connect Gmail" is
 // switched on (admin), the reCAPTCHA line only while the check is on; retention periods come from admin Settings → Data
@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 export default async function PrivacyPage() {
-  const [appName, supportEmail, gmailOn, sites, retention, captchaKey, business, interviews] = await Promise.all([
+  const [appName, supportEmail, gmailOn, sites, retention, captchaKey, business, interviews, voiceService] = await Promise.all([
     getAppName(),
     getSupportEmail(),
     isGmailOAuthEnabled(),
@@ -37,6 +37,7 @@ export default async function PrivacyPage() {
     captchaSiteKey(),
     getPublicBusiness(),
     aiInterviewsInPrivacyPolicy(),
+    voiceServiceInPrivacyPolicy(),
   ]);
   const contact = supportEmail || "our support address";
   return (
@@ -275,6 +276,13 @@ export default async function PrivacyPage() {
             Apple&rsquo;s in Safari), under that company&rsquo;s terms. We only receive the text you send. We
             never receive or keep any audio.
           </p>
+          {voiceService && (
+            <p>
+              <strong>The interviewer&rsquo;s voice:</strong> in a spoken interview, we send the interviewer&rsquo;s
+              words to a company that turns them into speech. A question can mention something from your r&eacute;sum&eacute;
+              or the job description. Your answers aren&rsquo;t sent to it.
+            </p>
+          )}
         </>
       )}
 

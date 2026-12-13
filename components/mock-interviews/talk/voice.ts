@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { TalkConfig } from "@/lib/mock-interviews/voices";
-import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceLevel, voiceProgress, voiceState, whenReady } from "./natural-voice";
+import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceLevel, voiceProgress, voiceState, whenReady, type SpokenRef } from "./natural-voice";
 
 const VOICE_KEY = "jobtiva:talk-voice";
 /** In the room, how long a question waits for a voice still loading before the browser's one reads it. */
@@ -210,14 +210,15 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
   }, []);
 
   const speak = useCallback(
-    (text: string, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
+    (text: string, ref: SpokenRef, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
       const v = config.current?.voices.find((x) => x.id === pick.current);
-      if (!v || voiceState() === "failed") return speakPlainly(text, onEnd, onStart);
-      loadVoice();
+      // A service needs nothing loaded first.
+      if (!v || (!v.service && voiceState() === "failed")) return speakPlainly(text, onEnd, onStart);
+      if (!v.service) loadVoice();
       const id = ++run.current;
-      void whenReady(WAIT_MS).then(async (ready) => {
+      void (v.service ? Promise.resolve(true) : whenReady(WAIT_MS)).then(async (ready) => {
         if (run.current !== id) return;
-        const how = ready ? await sayNaturally(text, v, config.current?.speed ?? 1, onStart) : "failed";
+        const how = ready ? await sayNaturally(text, v, config.current?.speed ?? 1, ref, onStart) : "failed";
         if (run.current !== id || how === "stopped") return;
         if (how === "failed") return speakPlainly(text, onEnd, onStart);
         run.current++;
@@ -245,15 +246,20 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
     return Math.max(0.04, w.size * rise * Math.exp(-ago / (170 + w.size * 190)) * (0.82 + 0.18 * Math.sin(ago / 24)));
   }, []);
 
+  const onDevice = !!talk?.voices.some((v) => !v.service);
+  const load = useCallback(() => {
+    if (onDevice) loadVoice();
+  }, [onDevice]);
+
   return {
     level,
     /** To choose from. Empty when only the browser's own voice works: it picks the best one itself. */
-    voices: natural === "failed" ? [] : (talk?.voices ?? []),
+    voices: onDevice && natural === "failed" ? [] : (talk?.voices ?? []),
     voice: chosen,
     setVoice,
-    /** Start loading it, the first time about 118 MB. */
-    load: loadVoice,
-    loading: natural === "loading" ? progress : null,
+    /** Start loading it, the first time about 118 MB. Nothing to do for a voice service. */
+    load,
+    loading: onDevice && natural === "loading" ? progress : null,
     speak,
     cancel,
   };

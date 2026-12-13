@@ -108,7 +108,7 @@ quieter than in a typed interview: time, pace in two words, progress, topics, an
 | V11 | Questions are written to be heard: about 45 words at most, one thing at a time. Typed interviews too, since December 12, 2026. |
 | V12 | Nobody is marked down for a word the browser misheard or for missing punctuation. Each answer remembers if it was spoken; before scoring, a separate AI call puts misheard words and punctuation right and changes nothing else. Measured on December 13, 2026: the same answers scored 1.3 points lower out of 10 as heard than typed, and telling the report to allow for it barely helped. With the correction the difference is about 0.3, and weak answers score the same. |
 | V13 | We never receive audio, and measuring their volume for the stage records nothing. The server gets the same text it gets today. |
-| V14 | Voices that run on the person's own device are preferred. Online voices send the question to the browser's maker, and questions can mention someone's resume, so they're used only when there's no other, and the Privacy Policy says so. |
+| V14 | Voices that run on the person's own device are preferred. Online voices send the question to the browser's maker, and questions can mention someone's resume, so they're used only when there's no other, and the Privacy Policy says so. A paid voice service gets the interviewer's words too, only when admin picks it, and never the candidate's answers. |
 
 However it ends, the interviewer says goodbye once: after the last answer, or when time runs out between
 answers. Pressing **End interview** ends it quietly.
@@ -167,6 +167,7 @@ Each phase ends with a check by the owner.
 | 3c. The voice | M | Divya and Sameer, natural Indian voices made on the candidate's own computer, a choice of pace, no filler sounds ([how it works](../../scripts/voice/README.md)) (done) | The voices (chosen by ear) |
 | 3b. The switch | M | Interview settings → Conversation mode: on or off, provider, voices, pace, timing. Off gives the typed interview as before. Migration 0092 (done) | The settings |
 | 3d. Spoken answers in the report | S | Spoken answers are put right for misheard words before they're scored (V12). Migration 0093 (done) | A real interview and its report |
+| 3e. A paid voice | M | Sarvam as a second provider: its key in admin, Zarina and Shubh, the cost of each interview recorded, a limit per interview. Migration 0094 (done) | The voices (chosen by ear) |
 | 4. Checks and wording | M | Check script, privacy, guide, landing page, knowledge base | The wording |
 | 5. Voice choice | S | The free voice next to one or two natural AI voices, with the measured cost per 15, 30 and 60 minutes | Which voice goes live |
 
@@ -189,5 +190,6 @@ interview checks still pass.
 | 5 | Same price for spoken and typed interviews? | **Yes for now.** Look again in phase 5 if a paid voice is chosen. |
 | 6 | Let people choose between Talk and Type? | **No** (after trying it). Always spoken, with the box to type in. |
 | 8 | Which voice? | **Divya and Sameer**, free, at a pace **admin** sets for everyone. Candidates only pick the voice, and only ever see a first name. **Their license history must be settled before release.** |
+| 10 | A paid voice as well? | **Sarvam, with Zarina and Shubh**, at its normal pace (December 13, 2026). Admin switches between it and goonj at any time. **Before release:** opt out of training in the Sarvam account, and get its written word that v4 Flash may be used in a paid product. |
 | 9 | "Hmm" and "um" to sound human? | **No.** Tried, and they sound wrong from a made voice. |
 | 7 | What should the interview screen feel like? | **Someone talking**, like a phone assistant: a moving stage on top, the text below. Light, approved after seeing it. |

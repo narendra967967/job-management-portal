@@ -302,6 +302,7 @@ export function InterviewChat({ session, spoken }: { session: SessionData; /** C
   const lastMessage = messages.at(-1);
   const talk = useTalk({
     talk: spoken,
+    interviewId: session.id,
     on: talking && ready,
     // Nothing is said while an interrupted interview is still being resumed, or
     // on opening one that's already over.

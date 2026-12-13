@@ -6,7 +6,8 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { COUNTDOWN_RANGE, interviewerVoice, PACES, SILENCE_RANGE, VOICE_PROVIDERS, type PaceId } from "@/lib/mock-interviews/voices";
+import { COUNTDOWN_RANGE, interviewerVoice, PACES, SILENCE_RANGE, VOICE_PROVIDERS, type PaceId, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { hasVoiceKey, removeVoiceKey, saveVoiceKey, voiceKeyStatuses } from "@/lib/mock-interviews/voice-service";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
@@ -96,6 +97,34 @@ const sectionSchema = z.discriminatedUnion("section", [
   }),
 ]);
 
+/** Save a voice service's key, its price, or both. The key is tried before it's stored and never sent back. */
+export async function saveVoiceKeyAction(input: unknown): Promise<{ ok: true; status: VoiceKeyStatus } | { ok: false; error: string }> {
+  const adminId = await requireAdmin();
+  const p = z
+    .object({
+      provider: z.string().refine((id) => VOICE_PROVIDERS.some((v) => v.id === id && v.ready && v.where === "service"), "Pick a voice service."),
+      key: z.string().trim().max(500, "That key is too long.").refine((k) => k === "" || k.length >= 20, "That doesn't look like a full API key."),
+      pricePer1kPaise: z.number().int().min(0, "The price can't be below 0.").max(100_000, "That price looks too high."),
+    })
+    .safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the key and the price." };
+  const r = await saveVoiceKey(p.data.provider, { key: p.data.key || undefined, pricePer1kPaise: p.data.pricePer1kPaise }, adminId);
+  if (!r.ok) return r;
+  revalidatePath("/jmp-admin/mock-interviews/settings");
+  return { ok: true, status: (await voiceKeyStatuses())[p.data.provider] };
+}
+
+export async function removeVoiceKeyAction(provider: unknown): Promise<Result> {
+  await requireAdmin();
+  const id = z.string().max(40).safeParse(provider);
+  if (!id.success) return { ok: false, error: "Pick a voice service." };
+  const { talk } = await getModuleSettings();
+  if (talk.on && talk.provider === id.data) return { ok: false, error: "Interviews use this key now. Switch to another provider and save first." };
+  await removeVoiceKey(id.data);
+  revalidatePath("/jmp-admin/mock-interviews/settings");
+  return { ok: true };
+}
+
 /** Save one section of Module settings. The other sections stay as they are. */
 export async function saveModuleSettingsAction(input: unknown): Promise<Result> {
   const adminId = await requireAdmin();
@@ -138,6 +167,7 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
       next.weights = v.weights;
       break;
     case "talk":
+      if (v.on && VOICE_PROVIDERS.find((x) => x.id === v.provider)?.where === "service" && !(await hasVoiceKey(v.provider))) return { ok: false, error: "Save the provider's API key first." };
       next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, pace: v.pace, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
       break;
     case "prompts":

@@ -48,6 +48,7 @@ import {
   type ModuleSettings,
   type PartState,
 } from "@/lib/mock-interviews/model";
+import type { VoiceKeyStatus } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 // Admin → Mock interviews → Module settings (docs/interview-prep/spec.md section
@@ -78,17 +79,20 @@ export function ModuleSettingsClient({
   aiArea,
   prices,
   packageSettings,
+  voiceKeys,
 }: {
   initial: ModuleSettings;
   section?: string;
   aiArea: AiAreaSettings;
   prices: AiPricesData;
   packageSettings: PackageSettings;
+  voiceKeys: Record<string, VoiceKeyStatus>;
 }) {
   const router = useRouter();
   const fromUrl = (section ?? null) as SectionId | null;
   const [active, setActive] = useState<SectionId>(SECTIONS.some((s) => s.id === fromUrl) ? (fromUrl as SectionId) : "availability");
   const [s, setS] = useState<ModuleSettings>(initial);
+  const [keys, setKeys] = useState(voiceKeys);
   const set = <K extends keyof ModuleSettings>(k: K, v: ModuleSettings[K]) => setS((cur) => ({ ...cur, [k]: v }));
 
   function pick(id: SectionId) {
@@ -129,7 +133,7 @@ export function ModuleSettingsClient({
           )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "talk" && (
-            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} save={<Save error={talkError(s.talk)} payload={() => ({ section: "talk", ...s.talk })} />} />
+            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} keys={keys} onKeys={setKeys} save={<Save error={talkError(s.talk, keys)} payload={() => ({ section: "talk", ...s.talk })} />} />
           )}
           {active === "pricing" && <Pricing s={s} set={set} />}
           {active === "packages" && <PackagesSettings initial={packageSettings} />}

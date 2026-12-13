@@ -15,7 +15,7 @@ export interface AiUsageEntry {
   feature: AiFeature;
   keyKind: AiKeyKind;
   userId?: string | null;
-  provider: AiProvider;
+  provider: AiProvider | "sarvam";
   model: string;
   tokensIn: number;
   tokensCached: number;
@@ -28,6 +28,8 @@ export interface AiUsageEntry {
   fallbackReason?: string | null;
   /** A counted call by a user on a free plan: also adds to their free total (central AI D11). */
   freePlan?: boolean;
+  /** The cost when it isn't worked out from tokens: voices are charged by the character. */
+  costPaise?: number;
 }
 
 type Price = { inputPerMTok: number; cachedPerMTok: number; outputPerMTok: number };
@@ -61,7 +63,7 @@ export async function estimateCostPaise(e: Pick<AiUsageEntry, "provider" | "mode
 
 export async function logAiUsage(e: AiUsageEntry): Promise<void> {
   try {
-    const costPaise = e.ok || e.tokensIn || e.tokensOut ? await estimateCostPaise(e) : null;
+    const costPaise = e.costPaise !== undefined ? e.costPaise : e.ok || e.tokensIn || e.tokensOut ? await estimateCostPaise(e) : null;
     await db.insert(aiUsageLog).values({
       feature: e.feature,
       keyKind: e.keyKind,

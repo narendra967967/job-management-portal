@@ -7,24 +7,41 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, Play, Square, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/admin/ui/button";
+import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { Input } from "@/components/admin/ui/input";
+import { toast } from "@/components/admin/ui/toast";
 import { Field, SubHead } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { loadVoice, onVoiceChange, sayNaturally, stopVoice, voiceProgress, voiceState, whenReady } from "@/components/mock-interviews/talk/natural-voice";
-import { COUNTDOWN_RANGE, INTERVIEWER_VOICES, PACES, SILENCE_RANGE, VOICE_PROVIDERS, paceOf, type InterviewerVoice, type TalkSettings } from "@/lib/mock-interviews/voices";
+import { removeVoiceKeyAction, saveVoiceKeyAction } from "@/actions/admin-mock-interviews";
+import { COUNTDOWN_RANGE, INTERVIEWER_VOICES, PACES, SILENCE_RANGE, VOICE_PROVIDERS, paceOf, sampleText, speedOf, type InterviewerVoice, type TalkSettings, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 const within = (n: number, [min, max]: readonly [number, number]) => Number.isInteger(n) && n >= min && n <= max;
 
 /** Why it can't be saved yet, if it can't. */
-export function talkError(t: TalkSettings): string | undefined {
+export function talkError(t: TalkSettings, keys: Record<string, VoiceKeyStatus>): string | undefined {
   if (!t.on) return undefined;
+  if (keys[t.provider] && !keys[t.provider].last4) return "Save the provider's API key first.";
   if (!t.voices.length) return "Offer at least one voice.";
   if (!within(t.silenceSec, SILENCE_RANGE)) return `The pause before sending is ${SILENCE_RANGE[0]} to ${SILENCE_RANGE[1]} seconds.`;
   if (!within(t.countdownSec, COUNTDOWN_RANGE)) return `The countdown is ${COUNTDOWN_RANGE[0]} to ${COUNTDOWN_RANGE[1]} seconds.`;
 }
 
-export function ConversationSettings({ talk, onChange, save }: { talk: TalkSettings; onChange: (t: TalkSettings) => void; save: ReactNode }) {
+export function ConversationSettings({
+  talk,
+  onChange,
+  keys,
+  onKeys,
+  save,
+}: {
+  talk: TalkSettings;
+  onChange: (t: TalkSettings) => void;
+  /** Voice services' keys (last 4 characters) and prices, by provider. */
+  keys: Record<string, VoiceKeyStatus>;
+  onKeys: (k: Record<string, VoiceKeyStatus>) => void;
+  save: ReactNode;
+}) {
   const patch = (p: Partial<TalkSettings>) => onChange({ ...talk, ...p });
   const provider = VOICE_PROVIDERS.find((p) => p.id === talk.provider) ?? VOICE_PROVIDERS[0];
   const list = INTERVIEWER_VOICES.filter((v) => v.provider === provider.id);
@@ -61,8 +78,7 @@ export function ConversationSettings({ talk, onChange, save }: { talk: TalkSetti
                 disabled={!p.ready}
                 onClick={() => {
                   if (p.id === talk.provider) return;
-                  const voices = INTERVIEWER_VOICES.filter((v) => v.provider === p.id).map((v) => v.id);
-                  patch({ provider: p.id, voices, defaultVoice: voices[0] ?? "" });
+                  patch({ provider: p.id, voices: p.starts, defaultVoice: p.starts[0] ?? "" });
                 }}
                 className={cn(
                   "rounded-xl border p-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
@@ -82,6 +98,10 @@ export function ConversationSettings({ talk, onChange, save }: { talk: TalkSetti
               <TriangleAlert className="mt-px size-4 shrink-0" aria-hidden />
               {provider.warning}
             </p>
+          )}
+
+          {provider.where === "service" && keys[provider.id] && (
+            <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
           )}
 
           <SubHead>Voices candidates can pick</SubHead>
@@ -145,7 +165,61 @@ function Seconds({ label, hint, value, range, onChange }: { label: string; hint:
   );
 }
 
-const SAMPLE = "It's nice to meet you. Three teams and twenty-two engineers is a lot to keep in step. What would you do differently if you started that project again?";
+/** A voice service's API key and price. Saved on its own, because the voices can't be heard without it. */
+function ServiceKey({ id, name, status, onStatus }: { id: string; name: string; status: VoiceKeyStatus; onStatus: (s: VoiceKeyStatus) => void }) {
+  const [key, setKey] = useState("");
+  const [price, setPrice] = useState(status.pricePer1kPaise / 100);
+  const [busy, setBusy] = useState(false);
+  const [remove, setRemove] = useState(false);
+  const badPrice = !Number.isFinite(price) || price < 0 || price > 1000;
+  const changed = key.trim() !== "" || Math.round(price * 100) !== status.pricePer1kPaise;
+
+  async function saveKey() {
+    setBusy(true);
+    try {
+      const r = await saveVoiceKeyAction({ provider: id, key: key.trim(), pricePer1kPaise: Math.round(price * 100) });
+      if (!r.ok) return toast.error("Not saved", r.error);
+      onStatus(r.status);
+      setKey("");
+      toast.success(key.trim() ? "Key saved and working" : "Price saved");
+    } catch {
+      toast.error("Not saved", "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function drop() {
+    setRemove(false);
+    const r = await removeVoiceKeyAction(id).catch(() => null);
+    if (!r?.ok) return toast.error("Not removed", r?.error ?? "Something went wrong. Try again.");
+    onStatus({ ...status, last4: null });
+    toast.success("Key removed");
+  }
+
+  return (
+    <div className="mt-3 rounded-xl border p-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={`${name} API key`} hint={status.last4 ? `Saved, ending in ${status.last4}. Paste a new one to replace it.` : "From your account's API keys page. It's tried before it's saved."}>
+          <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={status.last4 ? `••••••••${status.last4}` : "Paste the key"} className="h-11 sm:h-9" />
+        </Field>
+        <Field label="Price per 1,000 characters (₹)" hint={badPrice ? "Between 0 and 1,000" : "Before GST. Used to work out each interview's cost."}>
+          <Input type="number" min={0} max={1000} step={0.05} value={Number.isFinite(price) ? price : ""} onChange={(e) => setPrice(e.target.value === "" ? NaN : Number(e.target.value))} aria-invalid={badPrice} className="h-11 w-28 sm:h-9" />
+        </Field>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" className="h-11 sm:h-8" onClick={() => void saveKey()} disabled={busy || badPrice || !changed || (!key.trim() && !status.last4)}>
+          {busy ? "Checking the key…" : "Save key and price"}
+        </Button>
+        {status.last4 && (
+          <Button size="sm" variant="outline" className="h-11 sm:h-8" onClick={() => setRemove(true)} disabled={busy}>
+            Remove key
+          </Button>
+        )}
+      </div>
+      <ConfirmDialog open={remove} onOpenChange={setRemove} title={`Remove the ${name} key?`} description={`Its voices stop working until you add a key again.`} confirmLabel="Remove key" onConfirm={() => void drop()} />
+    </div>
+  );
+}
 
 function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[]; talk: TalkSettings; onOffer: (id: string, on: boolean) => void; onDefault: (id: string) => void }) {
   const [playing, setPlaying] = useState<string | null>(null);
@@ -167,8 +241,9 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
     if (playing === v.id) return setPlaying(null);
     setPlaying(v.id);
     setFailed(false);
-    loadVoice();
-    const ok = (await whenReady(180_000)) && turn.current === mine ? await sayNaturally(`Hi, I'm ${v.name}. ${SAMPLE}`, v, paceOf(talk.pace).speed, () => {}) : voiceState();
+    if (!v.service) loadVoice();
+    const ready = v.service ? true : await whenReady(180_000);
+    const ok = ready && turn.current === mine ? await sayNaturally(sampleText(v, "question"), v, speedOf(v.provider, talk.pace), { sample: "question", pace: talk.pace }, () => {}) : voiceState();
     if (turn.current !== mine) return;
     setPlaying(null);
     setFailed(ok === "failed");
@@ -218,7 +293,10 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
       </div>
       {failed && (
         <p role="alert" className="mt-2 text-xs text-destructive">
-          The voice didn&apos;t load. Check that this server has the voice files (the knowledge base article on AI mock interviews says how). Candidates hear their browser&apos;s own voice until then.
+          {list[0]?.service
+            ? "The voice didn't play. Check the API key above and the credits in the provider's account."
+            : "The voice didn't load. Check that this server has the voice files (the knowledge base article on AI mock interviews says how)."}{" "}
+          Candidates hear their browser&apos;s own voice until then.
         </p>
       )}
     </>

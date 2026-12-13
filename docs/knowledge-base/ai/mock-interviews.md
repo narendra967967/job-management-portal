@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: conversation mode, spoken interview, voice provider, goonj, sarvam, interviewer voice, pace, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: conversation mode, spoken interview, voice provider, goonj, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -71,7 +71,7 @@ Each section has its own **Save changes** button and only saves that section.
 
 | Setting | What it does |
 |---|---|
-| Voice provider | Who makes the voice. Only goonj is connected: it's free and runs on the candidate's own computer. Sarvam is listed for later. Candidates never see a provider's name |
+| Voice provider | Who makes the voice, goonj or Sarvam (compared below). Switching ticks that provider's usual two voices. Candidates never see a provider's name |
 | Voices candidates can pick | Tick the ones to offer. **Listen** plays each at the chosen pace. **Picked first** is the one selected to begin with. With a single voice, candidates see no dropdown |
 | Pace | How fast the interviewer speaks, for everyone |
 | Pause before the countdown | How long the candidate is quiet before their answer starts to send (2 to 10 seconds, 4 to start). Too short cuts off people who stop to think. A very short answer waits twice as long |
@@ -79,7 +79,20 @@ Each section has its own **Save changes** button and only saves that section.
 
 Candidates only choose the voice, under **Check your sound** on the page before the interview, where they can also test their microphone.
 
-**The goonj voices aren't cleared for customers yet.** Their maker trained the model on audio from ElevenLabs and Fish Audio, whose terms may not allow that in a paid product. Keep Conversation mode off in prod until that's settled. The voice files aren't part of the code either: `npm run voice` makes them, and a server without them falls back to each browser's own voice.
+| | goonj | Sarvam |
+|---|---|---|
+| Cost | Free | About ₹6 to ₹8 for 15 minutes, with GST |
+| Usual voices | Divya and Sameer | Zarina and Shubh |
+| Where it's made | On the candidate's computer, after one download of about 135 MB | By Sarvam, through our server. Nothing to download |
+| Needs | The voice files on the server | An API key with credits |
+
+**Setting up Sarvam.** Pick it under Voice provider, paste the key from your Sarvam account, check the price per 1,000 characters and choose **Save key and price**. The key is tried first, so a wrong one is never stored, and afterwards you only see its last four characters. Then **Listen** to the voices and **Save changes**. You can't remove the key while interviews use it: switch provider and save first.
+
+**What it costs.** Each thing the interviewer says is added to that interview's AI cost, and it's listed under Monitoring → AI usage as **Interviewer's voice**. Those lines have no tokens, because Sarvam charges by the character, and the price is the one saved beside the key, not the one in AI model prices. Samples count too, though each is made only once until the server restarts. An interview can use at most 500 characters per booked minute, more than twice what one needs. After that, or if Sarvam is down or out of credits, the candidate hears their browser's own voice and the interview carries on.
+
+**Before candidates use Sarvam,** opt out of training in the Sarvam account settings. Otherwise it may train on what the interviewer says, and a question can mention someone's resume. Candidates' answers are never sent. Also get Sarvam's written word that Bulbul v4 Flash may be used in a paid product, because its license page only names v3. While a Sarvam voice is on offer and AI interviews are open, the Privacy Policy says by itself that the interviewer's words go to a company that turns them into speech.
+
+**The goonj voices aren't cleared for customers yet.** Their maker trained the model on audio from ElevenLabs and Fish Audio, whose terms may not allow that in a paid product. Don't offer them in prod until that's settled. The voice files aren't part of the code either: `npm run voice` makes them, and a server without them falls back to each browser's own voice.
 
 ### Comparing an interview prompt with the built-in one
 

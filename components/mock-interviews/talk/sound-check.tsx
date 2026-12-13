@@ -11,7 +11,7 @@ import { CheckCircle2, CircleAlert, Headphones, Loader2, Mic, Play, Square, Volu
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/components/mock-interviews/dictation";
 import { talkSupported, useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
-import type { TalkConfig } from "@/lib/mock-interviews/voices";
+import { sampleText, type TalkConfig } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 type MicCheck = "off" | "on" | "ok" | "blocked" | "no-mic" | "silent";
@@ -85,7 +85,7 @@ export function SoundCheck({ talk }: { talk: TalkConfig }) {
     if (mic === "on") setMic("off");
     setPlaying(true);
     const name = voice.voices.find((v) => v.id === voice.voice)?.name;
-    voice.speak(`${name ? `Hi, I'm ${name}. ` : ""}${SAMPLE}`, (how) => {
+    voice.speak(name ? sampleText({ name }, "hello") : SAMPLE, { sample: "hello" }, (how) => {
       setPlaying(false);
       if (how === "ended") setPlayed(true);
     });

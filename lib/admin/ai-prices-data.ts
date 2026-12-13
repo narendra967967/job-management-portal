@@ -70,6 +70,8 @@ export async function loadAiPrices(): Promise<AiPricesData> {
   const priced = new Set(rows.map((r) => `${r.provider}:${r.model}`));
   const unpriced = new Map<string, UnpricedModel>();
   for (const u of used) {
+    // Voices are charged by the character, with their price in Interview settings → Conversation mode.
+    if (u.provider === "sarvam") continue;
     const k = `${u.provider}:${u.model}`;
     if (!priced.has(k)) unpriced.set(k, { provider: u.provider, model: u.model, calls: u.calls });
   }

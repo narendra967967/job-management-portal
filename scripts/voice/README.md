@@ -1,5 +1,9 @@
 # The interviewer's voice
 
+This page is about goonj, the free voice made on the candidate's computer. The other provider, Sarvam, is a paid
+service: its key and price are in Interview settings → Conversation mode, and the code is
+`lib/mock-interviews/voice-service.ts`.
+
 goonj's ten Indian English voices. The owner chose Divya and Sameer by ear on December 12, 2026, after hearing 14
 free ones; admin decides which are offered (Interview settings → Conversation mode).
 
@@ -10,7 +14,7 @@ which says it's Apache 2.0. Its page also says it was trained on audio made with
 terms may not allow that audio to train a voice model, or allow that model in a paid product. The author's
 license can't settle it. The choices are: written confirmation, a lawyer's view, or a voice with a clean history.
 
-Until then keep Conversation mode off in prod. The settings page says so too.
+Until then don't offer these voices in prod. The settings page says so too.
 
 ## How it works
 

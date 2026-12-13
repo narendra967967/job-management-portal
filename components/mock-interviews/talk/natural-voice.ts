@@ -3,7 +3,7 @@
 // after another with human pauses. One copy for the whole app, so what the prep
 // page loads is ready when the interview starts. No React here; voice.ts uses it.
 
-import { VOICE_MODEL, VOICE_MODEL_BYTES, VOICE_PATH, type InterviewerVoice, type SpokenSentence } from "@/lib/mock-interviews/voices";
+import { VOICE_MODEL, VOICE_MODEL_BYTES, VOICE_PATH, type InterviewerVoice, type PaceId, type SampleKind, type SpokenSentence } from "@/lib/mock-interviews/voices";
 
 export type VoiceState = "idle" | "loading" | "ready" | "failed";
 
@@ -205,8 +205,73 @@ export function whenReady(ms: number): Promise<boolean> {
 
 /* ---------------- making and keeping sentences ---------------- */
 
+type Piece = { audio: Float32Array; pause: number };
+
+/** What is being said. A voice service only speaks these, never text from the browser. `pace` is for admin's samples. */
+export type SpokenRef = { interview: string; message: string } | { sample: SampleKind; pace?: PaceId };
+
 /** The last few things said, so hearing one again is instant. */
-const made = new Map<string, Promise<{ audio: Float32Array; pause: number }>[]>();
+const made = new Map<string, Promise<Piece>[]>();
+
+function keep(key: string, all: Promise<Piece>[]) {
+  all.forEach((p) => p.catch(() => made.delete(key)));
+  made.set(key, all);
+  if (made.size > 12) made.delete(made.keys().next().value!);
+  return all;
+}
+
+/** Cut the quiet at both ends and bring every voice to the same loudness, as the device voices are. */
+function tidy(a: Float32Array): Float32Array {
+  let peak = 0;
+  for (const x of a) peak = Math.max(peak, Math.abs(x));
+  if (peak < 0.02) throw new Error("no sound");
+  const loud = peak * 0.018;
+  let from = 0;
+  let to = a.length - 1;
+  while (from < to && Math.abs(a[from]) < loud) from++;
+  while (to > from && Math.abs(a[to]) < loud) to--;
+  return a.slice(Math.max(0, from - 480), Math.min(a.length, to + 1200)).map((x) => (x * 0.85) / peak);
+}
+
+async function decoded(base64: string): Promise<Float32Array> {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes.buffer);
+  return tidy(sound.getChannelData(0));
+}
+
+/** The parts of a message as the server sends them, one JSON line each, so the first can play while the next is on its way. */
+async function fromService(voice: InterviewerVoice, ref: SpokenRef): Promise<Promise<Piece>[]> {
+  const r = await fetch("/api/mock-interviews/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice: voice.id, ...ref }) });
+  if (!r.ok || !r.body) throw new Error(`voice ${r.status}`);
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  const line = async (): Promise<{ parts?: number; audio?: string; pause?: number }> => {
+    for (;;) {
+      const end = rest.indexOf("\n");
+      if (end >= 0) {
+        const one = rest.slice(0, end);
+        rest = rest.slice(end + 1);
+        return JSON.parse(one);
+      }
+      const { done, value } = await reader.read();
+      if (done) throw new Error("voice cut short");
+      rest += value;
+    }
+  };
+  const count = (await line()).parts ?? 0;
+  const all: Promise<Piece>[] = [];
+  for (let n = 0, before: Promise<unknown> = Promise.resolve(); n < count; n++) {
+    const raw = before.then(line);
+    before = raw;
+    all.push(
+      raw.then(async (x) => {
+        if (!x.audio) throw new Error("voice failed");
+        return { audio: await decoded(x.audio), pause: x.pause ?? 0.3 };
+      }),
+    );
+  }
+  return all;
+}
 
 function make(s: SpokenSentence, voice: InterviewerVoice, speed: number) {
   return new Promise<{ audio: Float32Array; pause: number }>((resolve, reject) => {
@@ -219,19 +284,17 @@ function make(s: SpokenSentence, voice: InterviewerVoice, speed: number) {
   });
 }
 
-async function sentences(text: string, voice: InterviewerVoice, pace: number) {
+async function sentences(text: string, voice: InterviewerVoice, pace: number, ref: SpokenRef) {
   const key = `${voice.id}|${pace}|${text}`;
   const kept = made.get(key);
   if (kept) return kept;
+  if (voice.service) return keep(key, await fromService(voice, ref));
   const r = await fetch("/api/mock-interviews/speech", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
   if (!r.ok) throw new Error(`speech ${r.status}`);
   const { sentences: list } = (await r.json()) as { sentences: SpokenSentence[] };
   // Nobody speaks at one exact pace, and someone speaking faster pauses less too.
   const all = list.map((s, n) => make({ ...s, pause: s.pause / pace }, voice, pace + [0, 0.03, -0.02, 0.02][n % 4]));
-  all.forEach((p) => p.catch(() => made.delete(key)));
-  made.set(key, all);
-  if (made.size > 12) made.delete(made.keys().next().value!);
-  return all;
+  return keep(key, all);
 }
 
 /* ---------------- playing ---------------- */
@@ -302,15 +365,15 @@ async function allowed(c: AudioContext): Promise<boolean> {
 
 export type NaturalEnd = "ended" | "needs-tap" | "failed" | "stopped";
 
-/** Say it. The one place a voice provider matters: another one gets its sentences here. Starts as soon as the first piece is made and makes the rest meanwhile. */
-export async function sayNaturally(text: string, voice: InterviewerVoice, pace: number, onStart: () => void): Promise<NaturalEnd> {
+/** Say it. Starts as soon as the first piece is made and makes the rest meanwhile. */
+export async function sayNaturally(text: string, voice: InterviewerVoice, pace: number, ref: SpokenRef, onStart: () => void): Promise<NaturalEnd> {
   stopVoice();
   const mine = turn;
   const c = audio();
   const open = allowed(c);
   let started = false;
   try {
-    const list = await sentences(text, voice, pace);
+    const list = await sentences(text, voice, pace, ref);
     if (!(await open)) return mine === turn ? "needs-tap" : "stopped";
     let last: AudioBufferSourceNode | null = null;
     for (const next of list) {

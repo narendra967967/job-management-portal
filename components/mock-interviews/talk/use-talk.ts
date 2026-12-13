@@ -33,6 +33,7 @@ export interface TalkMessage {
 }
 
 export function useTalk({
+  interviewId,
   talk,
   on,
   question,
@@ -46,6 +47,7 @@ export function useTalk({
 }: {
   /** Interview settings → Conversation mode; null when it's off. */
   talk: TalkConfig | null;
+  interviewId: string;
   /** Talking, not typing. */
   on: boolean;
   /** The interviewer's message waiting for an answer, or their goodbye. Null while there's none. */
@@ -155,7 +157,7 @@ export function useTalk({
     setLeft(null);
     setPhase({ kind: "preparing" });
     const heard = () => setPhase((p) => (p.kind === "preparing" ? { kind: "speaking" } : p));
-    speak(q.text, (how) => {
+    speak(q.text, { interview: interviewId, message: q.id }, (how) => {
       if (how === "needs-tap" && !tapped.current) {
         tapped.current = true;
         return setPhase({ kind: "tap" });
@@ -165,7 +167,7 @@ export function useTalk({
       if (typing.current) return setPhase({ kind: "paused", reason: "edit" });
       listen();
     }, heard);
-  }, [speak, listen]);
+  }, [speak, listen, interviewId]);
 
   // A new message from the interviewer: say it.
   const id = question?.id ?? null;
