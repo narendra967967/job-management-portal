@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Rocket,
+  ScanSearch,
   Send,
   ChevronDown,
   Lock,
@@ -42,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLimitedMode } from "@/lib/access-mode";
 import { freshNavigation } from "@/lib/nav-reset";
+import { ATS_REPORTS_ON, ATS_REPORTS_PATH } from "@/lib/ats-reports/model";
 
 function initials(name: string) {
   return name
@@ -85,6 +87,8 @@ const LEAD_GROUPS: NavGroupDef[] = [
       { href: "/outreach", label: "Outreach", icon: MessageSquare },
     ],
   },
+  // Sample data until the report engine is built, so local development only.
+  ...(ATS_REPORTS_ON ? [{ label: "Resume", items: [{ href: ATS_REPORTS_PATH, label: "ATS reports", icon: ScanSearch }] }] : []),
 ];
 
 // Mock interviews: the Interview Preparation module (docs/interview-prep/spec.md).

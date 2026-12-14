@@ -12,7 +12,7 @@ export const LEADS_HOME = "/leads";
 /** Every Mock interviews page lives under this path. */
 export const MOCK_INTERVIEWS_ROOT = "/mock-interviews";
 
-const LEAD_PATHS = ["/leads", "/ready", "/outreached", "/archive", "/todo", "/reminders", "/contacts", "/outreach"];
+const LEAD_PATHS = ["/leads", "/ready", "/outreached", "/archive", "/todo", "/reminders", "/contacts", "/outreach", "/ats-reports"];
 
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(`${p}/`);
 
