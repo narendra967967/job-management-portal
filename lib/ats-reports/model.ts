@@ -13,6 +13,8 @@ import type { AtsPart, AtsPartKey } from "@/lib/ats-model";
 export const ATS_REPORTS_ON = process.env.NODE_ENV !== "production";
 
 export const ATS_REPORTS_PATH = "/ats-reports";
+/** The menu item and the page's heading (owner, December 14, 2026). */
+export const ATS_REPORTS_TITLE = "ATS Check and Report";
 
 export const ATS_FORM_LIMITS = { fileMb: 5, role: 100, minText: 400, minJd: 100, paste: 20_000 } as const;
 

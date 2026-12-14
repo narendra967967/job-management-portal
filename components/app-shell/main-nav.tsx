@@ -43,7 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLimitedMode } from "@/lib/access-mode";
 import { freshNavigation } from "@/lib/nav-reset";
-import { ATS_REPORTS_ON, ATS_REPORTS_PATH } from "@/lib/ats-reports/model";
+import { ATS_REPORTS_ON, ATS_REPORTS_PATH, ATS_REPORTS_TITLE } from "@/lib/ats-reports/model";
 
 function initials(name: string) {
   return name
@@ -59,7 +59,8 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-type NavGroupDef = { label: string; items: NavItem[] };
+/** `direct`: no heading to open, its items are always in view. */
+type NavGroupDef = { label: string; items: NavItem[]; direct?: boolean };
 
 // Two main menus (lib/nav-area.ts), each organised into collapsible groups.
 // Lead management: the job tracker.
@@ -88,7 +89,7 @@ const LEAD_GROUPS: NavGroupDef[] = [
     ],
   },
   // Sample data until the report engine is built, so local development only.
-  ...(ATS_REPORTS_ON ? [{ label: "Resume", items: [{ href: ATS_REPORTS_PATH, label: "ATS reports", icon: ScanSearch }] }] : []),
+  ...(ATS_REPORTS_ON ? [{ label: "Resume", direct: true, items: [{ href: ATS_REPORTS_PATH, label: ATS_REPORTS_TITLE, icon: ScanSearch }] }] : []),
 ];
 
 // Mock interviews: the Interview Preparation module (docs/interview-prep/spec.md).
@@ -372,17 +373,23 @@ function AreaGroups({ groups, locked }: { groups: NavGroupDef[]; locked: boolean
 
   return (
     <>
-      {groups.map((g, i) => (
-        <NavGroup
-          key={g.label}
-          label={g.label}
-          items={g.items}
-          pathname={pathname}
-          open={openIdx === i}
-          onToggle={() => setOpenIdx((cur) => (cur === i ? null : i))}
-          locked={locked}
-        />
-      ))}
+      {groups.map((g, i) =>
+        g.direct ? (
+          <div key={g.label} className="space-y-1">
+            {g.items.map((item) => (locked ? <LockedNavLink key={item.href} {...item} /> : <NavLink key={item.href} {...item} pathname={pathname} />))}
+          </div>
+        ) : (
+          <NavGroup
+            key={g.label}
+            label={g.label}
+            items={g.items}
+            pathname={pathname}
+            open={openIdx === i}
+            onToggle={() => setOpenIdx((cur) => (cur === i ? null : i))}
+            locked={locked}
+          />
+        ),
+      )}
     </>
   );
 }

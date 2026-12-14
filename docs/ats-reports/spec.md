@@ -9,7 +9,8 @@ local development (`ATS_REPORTS_ON` in `lib/ats-reports/model.ts`), so preprod a
 ## What the owner asked for (December 14, 2026)
 
 1. A public page where anyone can have a resume checked. The report is made, but seeing it needs a sign-up.
-2. A new page, **ATS reports**, last in the Lead management menu, to upload a resume and check it.
+2. A new page, **ATS Check and Report**, last in the Lead management menu, to upload a resume and check it. It's a
+   direct menu item, not inside a group that opens and closes.
 3. A properly designed report page.
 4. The app's own menu and pages come first, then the public page.
 5. Jobtiva is for anyone looking for a job, whatever their experience.
@@ -23,7 +24,7 @@ only the latest result per resume. It stays as it is until step 3, which moves i
 
 | # | Point |
 |---|---|
-| A1 | **ATS reports page:** the check at the top, past reports below in a table (score boxes as filters, search, bulk export and delete). |
+| A1 | **The page:** the check at the top, past reports below in a table (score boxes as filters, search, bulk export and delete). |
 | A2 | **The check:** a resume (saved, uploaded or pasted) against a job (a pasted job description, one of the person's leads, or just a role). No career profile is needed, because a visitor from the public page doesn't have one. |
 | A3 | **The report:** score and change since last time, what to fix first, points by part, the job's keywords (asked for, nice to have), what a system can read, and weak lines with stronger versions. |
 | A4 | **The score** keeps the six parts and weights of today's check (`lib/ats-model.ts`) and its bands: 80 and up is strong, 60 to 79 decent, below 60 needs work. |

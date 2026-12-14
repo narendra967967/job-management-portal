@@ -11,7 +11,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { toast } from "@/components/ui/toast";
 import { AtsRing } from "@/components/ats/ats-ring";
 import { ATS_WEIGHTS } from "@/lib/ats-model";
-import { atsBand, ATS_REPORTS_PATH, type AtsFix, type AtsKeyword, type AtsReport } from "@/lib/ats-reports/model";
+import { atsBand, ATS_REPORTS_PATH, ATS_REPORTS_TITLE, type AtsFix, type AtsKeyword, type AtsReport } from "@/lib/ats-reports/model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export function AtsReportView({ report: r }: { report: AtsReport }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Link href={ATS_REPORTS_PATH} title="Back to ATS reports" aria-label="Back to ATS reports" className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0">
+      <Link href={ATS_REPORTS_PATH} title={`Back to ${ATS_REPORTS_TITLE}`} aria-label={`Back to ${ATS_REPORTS_TITLE}`} className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0">
         <ArrowLeft className="size-3.5" aria-hidden /> Back
       </Link>
 

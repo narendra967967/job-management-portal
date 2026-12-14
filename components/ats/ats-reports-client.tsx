@@ -15,7 +15,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toast";
 import { AtsCheckForm } from "@/components/ats/ats-check-form";
 import { AtsRing } from "@/components/ats/ats-ring";
-import { atsBand, atsBandKey, ATS_REPORTS_PATH, TARGET_LABELS, type AtsBandKey, type AtsReportSummary, type AtsTargetKind } from "@/lib/ats-reports/model";
+import { atsBand, atsBandKey, ATS_REPORTS_PATH, ATS_REPORTS_TITLE, TARGET_LABELS, type AtsBandKey, type AtsReportSummary, type AtsTargetKind } from "@/lib/ats-reports/model";
 import { downloadCsv } from "@/lib/csv";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -63,7 +63,7 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
             <ScanSearch className="size-6" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">ATS reports</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{ATS_REPORTS_TITLE}</h1>
             <p className="text-sm text-muted-foreground">See how your resume reads to an employer&apos;s system, for one job at a time.</p>
           </div>
         </div>
