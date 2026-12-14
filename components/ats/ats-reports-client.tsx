@@ -6,11 +6,11 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Briefcase, Download, FileText, ScanSearch, Search, Trash2 } from "lucide-react";
+import { Briefcase, CircleCheck, CircleDashed, Download, FileText, ScanSearch, Search, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { BulkBar, RowActions, RowCheckbox, SelectAllCheckbox, StatBox, TableBox, TablePagination, tableSelectCls, usePagination, useRowSelection } from "@/components/ui/data-table";
+import { BulkBar, RowActions, RowCheckbox, SelectAllCheckbox, TableBox, TablePagination, tableSelectCls, usePagination, useRowSelection } from "@/components/ui/data-table";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toast";
 import { AtsCheckForm } from "@/components/ats/ats-check-form";
@@ -40,7 +40,6 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
   const selection = useRowSelection(rows.map((r) => r.id));
   const paging = usePagination(rows, `${query}|${band}|${kind}`);
   const count = (b: AtsBandKey) => reports.filter((r) => atsBandKey(r.score) === b).length;
-  const toggle = (b: AtsBandKey) => setBand(band === b ? "all" : b);
 
   async function remove(ids: string[]) {
     const n = ids.length;
@@ -71,9 +70,9 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
       </section>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <StatBox label="Strong, 80+" value={String(count("strong"))} active={band === "strong"} onClick={() => toggle("strong")} />
-        <StatBox label="Decent, 60–79" value={String(count("decent"))} active={band === "decent"} onClick={() => toggle("decent")} />
-        <StatBox label="Needs work" value={String(count("weak"))} active={band === "weak"} onClick={() => toggle("weak")} />
+        {(Object.keys(BAND_TILES) as AtsBandKey[]).map((b) => (
+          <BandTile key={b} band={b} value={count(b)} active={band === b} onClick={() => setBand(band === b ? "all" : b)} />
+        ))}
       </div>
 
       <section className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm md:p-5">
@@ -184,5 +183,41 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
       </section>
       {dialog}
     </div>
+  );
+}
+
+/* ---------------- score tiles ---------------- */
+
+// The score rings' colors: green, amber, red. Each tile also has its word and an icon.
+const BAND_TILES: Record<AtsBandKey, { label: string; range: string; icon: LucideIcon; box: string; on: string; badge: string; text: string; bar: string }> = {
+  strong: { label: "Strong", range: "80 and up", icon: CircleCheck, box: "border-emerald-200 from-emerald-100/80", on: "border-emerald-500 ring-2 ring-emerald-200", badge: "bg-emerald-100 text-emerald-700", text: "text-emerald-800", bar: "bg-emerald-500" },
+  decent: { label: "Decent", range: "60 to 79", icon: CircleDashed, box: "border-amber-200 from-amber-100/80", on: "border-amber-500 ring-2 ring-amber-200", badge: "bg-amber-100 text-amber-700", text: "text-amber-800", bar: "bg-amber-500" },
+  weak: { label: "Needs work", range: "Below 60", icon: TriangleAlert, box: "border-rose-200 from-rose-100/80", on: "border-rose-500 ring-2 ring-rose-200", badge: "bg-rose-100 text-rose-700", text: "text-rose-800", bar: "bg-rose-500" },
+};
+
+/** How many reports are in a band. Tap to show only those; tap again for all. */
+function BandTile({ band, value, active, onClick }: { band: AtsBandKey; value: number; active: boolean; onClick: () => void }) {
+  const t = BAND_TILES[band];
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "relative flex min-h-16 items-center justify-between gap-2 overflow-hidden rounded-xl border bg-card bg-gradient-to-r to-transparent py-3 pr-2 pl-3.5 text-left shadow-sm transition-all hover:-translate-y-px hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:pr-4 sm:pl-5",
+        t.box,
+        active && t.on,
+      )}
+    >
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", t.bar)} />
+      <span className="min-w-0">
+        <span className={cn("block text-2xl leading-none font-semibold tabular-nums", t.text)}>{value}</span>
+        <span className={cn("mt-1.5 block text-xs leading-tight font-semibold", t.text)}>{t.label}</span>
+        <span className="block text-[11px] text-muted-foreground">{t.range}</span>
+      </span>
+      <span className={cn("hidden size-10 shrink-0 items-center justify-center rounded-xl sm:flex", t.badge)}>
+        <t.icon className="size-5" aria-hidden />
+      </span>
+    </button>
   );
 }
