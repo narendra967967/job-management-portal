@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { Briefcase, Check, CheckCircle2, ClipboardPaste, FileText, FileUp, Loader2, ScanSearch, Target, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { MarkdownEditor } from "@/components/ui/markdown-editor";
 import { SearchSelect } from "@/components/ui/search-select";
 import { LeadPicker } from "@/components/mock-interviews/lead-picker";
 import { useLeads, useResumes } from "@/lib/mock-store";
@@ -131,7 +131,7 @@ export function AtsCheckForm() {
               </button>
             </>
           )}
-          {mode === "paste" && <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={L.paste} placeholder="Paste the text of your resume" aria-label="Resume text" aria-invalid={!!errors.resume} className="min-h-36 bg-white/50" />}
+          {mode === "paste" && <MarkdownEditor rich value={text} onChange={(v) => setText(v.slice(0, L.paste))} maxLength={L.paste} placeholder="Paste the text of your resume" ariaLabel="Resume text" invalid={!!errors.resume} className="max-h-80 min-h-40" />}
           <Problem text={errors.resume} />
         </fieldset>
 
@@ -158,7 +158,7 @@ export function AtsCheckForm() {
           ) : (
             <Input value={role} onChange={(e) => setRole(e.target.value)} maxLength={L.role} placeholder="Job title" aria-label="Job title" aria-invalid={!!errors.job && !role.trim()} className="h-11 bg-white/50 sm:h-9" />
           )}
-          {kind === "jd" && <Textarea value={jd} onChange={(e) => setJd(e.target.value)} maxLength={L.paste} placeholder="Paste the job description" aria-label="Job description" aria-invalid={!!errors.job && !!role.trim()} className="max-h-72 min-h-24 bg-white/50" />}
+          {kind === "jd" && <MarkdownEditor rich value={jd} onChange={(v) => setJd(v.slice(0, L.paste))} maxLength={L.paste} placeholder="Paste the job description" ariaLabel="Job description" invalid={!!errors.job && !!role.trim()} className="max-h-80 min-h-40" />}
           {kind === "role" && <p className="text-xs text-muted-foreground">We&apos;ll use what employers usually ask for in this role. A job description gives a sharper report.</p>}
           <Problem text={errors.job} />
         </fieldset>
