@@ -1,5 +1,6 @@
 "use client";
 
+import { atsLimitText } from "@/lib/ats-reports/limits";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileText,
@@ -73,7 +74,7 @@ import { EmailLogCard } from "@/components/forwarding/email-log-card";
 import { BillingDetailsSection } from "@/components/billing/billing-details-card";
 import { DangerZoneCard } from "@/components/account/danger-zone";
 import { CareerProfileTab } from "@/components/career/career-profile-tab";
-import { ResumeAtsStrip, useAtsOverview } from "@/components/career/resume-ats";
+import { ResumeAtsStrip, useLatestAtsScores } from "@/components/ats/resume-ats-strip";
 import {
   COUNTRY_CODES,
   isValidEmail,
@@ -641,7 +642,7 @@ function PlanDetailsCard() {
                 ["AI reads alerts from more job sites", plan.allowAiEmailReading],
                 ["Personal notes", plan.allowNotes],
                 ["Salary insight", plan.allowSalaryInsight],
-                ["Résumé ATS check", plan.allowAtsCheck],
+                [atsLimitText({ limit: plan.atsReportsLimit, period: plan.atsReportsPeriod }) ?? "ATS reports", plan.atsReportsLimit !== 0],
                 ["Custom AI prompts", plan.allowCustomPrompts],
                 ["Priority support", plan.prioritySupport],
               ] as const
@@ -1643,9 +1644,7 @@ interface PendingFile {
 function ResumesCard() {
   const resumes = useResumes();
   // ATS state per résumé; reloads when résumés are added/removed or get text.
-  const { overview, setOverview } = useAtsOverview(
-    resumes.map((r) => `${r.id}:${r.hasText ? 1 : 0}`).join(","),
-  );
+  const atsScores = useLatestAtsScores();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [defaultResumeId, setDefaultResumeId] = useDefaultResumeId();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1903,15 +1902,7 @@ function ResumesCard() {
               </div>
             )}
             {editingId !== r.id && (
-              <ResumeAtsStrip
-                resumeId={r.id}
-                resumeLabel={r.label}
-                hasText={!!r.hasText}
-                overview={overview}
-                onChecked={(id, check) =>
-                  setOverview((o) => (o ? { ...o, checks: { ...o.checks, [id]: check } } : o))
-                }
-              />
+              <ResumeAtsStrip resumeId={r.id} hasText={!!r.hasText} scores={atsScores} />
             )}
           </li>
         ))}

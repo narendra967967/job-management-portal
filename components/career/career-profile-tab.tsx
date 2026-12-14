@@ -636,7 +636,7 @@ function SkillsSection({ profile, onSaved }: SectionProps) {
   const s = useSection("skills", { skills: profile.skills, tools: profile.tools }, onSaved);
   return (
     <SectionCard id="skills" title="Skills & tools" required dirty={s.dirty} busy={s.busy} error={s.error} onSave={s.save}>
-      <Field label={`Key skills (at least ${MIN_SKILLS})`} required tip="The skills you'd want a recruiter to search you by. The ATS check matches these against your résumé.">
+      <Field label={`Key skills (at least ${MIN_SKILLS})`} required tip="The skills you'd want a recruiter to search you by. Fit scores and drafts use them too.">
         <ChipInput ariaLabel="Key skills" value={s.v.skills} onChange={(v) => s.patch({ skills: v })} suggestions={SKILL_SUGGESTIONS} max={LIMITS.skills} />
       </Field>
       <Field label="Tools & technologies">
@@ -1020,7 +1020,7 @@ function PreferencesSection({ profile, onSaved }: SectionProps) {
   );
   return (
     <SectionCard id="preferences" title="Job preferences" required dirty={s.dirty} busy={s.busy} error={s.error} onSave={s.save}>
-      <Field label="Target roles" required tip="The job titles you're aiming for. The ATS check and fit score use these.">
+      <Field label="Target roles" required tip="The job titles you're aiming for. Your fit scores use these.">
         <ChipInput ariaLabel="Target roles" value={s.v.targetRoles} onChange={(v) => s.patch({ targetRoles: v })} suggestions={ROLE_SUGGESTIONS} max={LIMITS.roles} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">

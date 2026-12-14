@@ -4,6 +4,7 @@
 // the chosen status (draft vs active). Recommended is NOT set here — it's toggled
 // from the card. Code is an auto slug of the name (locked once the plan exists).
 
+import { ATS_LIMIT_MAX, ATS_PERIOD_LABELS, ATS_PERIODS, type AtsPeriod } from "@/lib/ats-reports/limits";
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import {
@@ -45,7 +46,8 @@ export interface PlanFormValues {
   allowCustomPrompts: boolean;
   allowNotes: boolean;
   allowSalaryInsight: boolean;
-  allowAtsCheck: boolean;
+  atsReportsLimit: number | null;
+  atsReportsPeriod: AtsPeriod;
   aiInterviewsIncluded: number;
   aiInterviewsIncludedYearly: number;
   limitActiveLeads: number | null;
@@ -132,7 +134,10 @@ export function PlanFormDialog({
   const [allowCustomPrompts, setAllowCustomPrompts] = useState(false);
   const [allowNotes, setAllowNotes] = useState(false);
   const [allowSalaryInsight, setAllowSalaryInsight] = useState(false);
-  const [allowAtsCheck, setAllowAtsCheck] = useState(false);
+  // ATS reports: a number, what it counts over, or unlimited.
+  const [atsUnlimited, setAtsUnlimited] = useState(false);
+  const [atsLimit, setAtsLimit] = useState("10");
+  const [atsPeriod, setAtsPeriod] = useState<AtsPeriod>("day");
   const [leadsUnlimited, setLeadsUnlimited] = useState(true);
   const [limitActiveLeads, setLimitActiveLeads] = useState("50");
   // Central AI phase 1 (docs/central-ai/spec.md D11, D13): shown, not saved yet.
@@ -167,7 +172,9 @@ export function PlanFormDialog({
     setAllowCustomPrompts(plan?.allowCustomPrompts ?? false);
     setAllowNotes(plan?.allowNotes ?? false);
     setAllowSalaryInsight(plan?.allowSalaryInsight ?? false);
-    setAllowAtsCheck(plan?.allowAtsCheck ?? false);
+    setAtsUnlimited(plan ? plan.atsReportsLimit === null : false);
+    setAtsLimit(String(plan?.atsReportsLimit ?? 10));
+    setAtsPeriod(plan?.atsReportsPeriod ?? "day");
     setAiInterviewsIncluded(String(plan?.aiInterviewsIncluded ?? 0));
     setAiInterviewsYearly(String(plan?.aiInterviewsIncludedYearly ?? 0));
     setLeadsUnlimited(plan ? plan.limitActiveLeads === null : true);
@@ -236,6 +243,9 @@ export function PlanFormDialog({
     const aiMonthly = parseLimit(aiTokensUnlimited, limitAiTokens);
     if (aiMonthly === "bad" || (aiMonthly ?? 0) > AI_TOKENS_MAX)
       return setError(isFree ? "Enter the AI tokens in total as a whole number, or check Unlimited." : "Enter the AI tokens per month as a whole number, or check Unlimited.");
+    const atsReports = atsUnlimited ? null : Number(atsLimit);
+    if (atsReports !== null && (atsLimit.trim() === "" || !Number.isInteger(atsReports) || atsReports < 0 || atsReports > ATS_LIMIT_MAX))
+      return setError("Enter the ATS reports from 0 to 1,000 (0 leaves them out), or check Unlimited.");
     const aiInterviews = Number(aiInterviewsIncluded);
     if (aiInterviewsIncluded.trim() === "" || !Number.isInteger(aiInterviews) || aiInterviews < 0 || aiInterviews > 100)
       return setError(isFree ? "Enter the AI mock interviews included, from 0 to 100." : "Enter the AI mock interviews a month, from 0 to 100.");
@@ -260,7 +270,8 @@ export function PlanFormDialog({
       allowCustomPrompts,
       allowNotes,
       allowSalaryInsight,
-      allowAtsCheck,
+      atsReportsLimit: atsReports,
+      atsReportsPeriod: atsPeriod,
       aiInterviewsIncluded: aiInterviews,
       aiInterviewsIncludedYearly: aiInterviewsYear,
       limitActiveLeads: leadsLimit,
@@ -466,6 +477,41 @@ export function PlanFormDialog({
                 </label>
               </div>
             </Field>
+            <Field label="ATS reports">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Input
+                  type="number"
+                  min={0}
+                  max={ATS_LIMIT_MAX}
+                  step={1}
+                  value={atsLimit}
+                  onChange={(e) => setAtsLimit(e.target.value)}
+                  disabled={atsUnlimited}
+                  aria-label="ATS reports"
+                  className="w-24"
+                />
+                <select
+                  value={atsPeriod}
+                  onChange={(e) => setAtsPeriod(e.target.value as AtsPeriod)}
+                  disabled={atsUnlimited}
+                  aria-label="ATS reports counted"
+                  className="h-9 min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                >
+                  {ATS_PERIODS.map((p) => (
+                    <option key={p} value={p}>
+                      {ATS_PERIOD_LABELS[p]}
+                    </option>
+                  ))}
+                </select>
+                <PlanSwitch checked={atsUnlimited} onChange={setAtsUnlimited} label="Unlimited" />
+                <InfoTip label="About ATS reports">
+                  How many resumes someone on this plan can check, shown to buyers everywhere the plan is listed. 0 leaves
+                  ATS reports out.{" "}
+                  {isFree ? "In total means once ever, for the whole free access." : "In total counts within one paid term and starts again when they renew."}{" "}
+                  Days and months follow Indian time. A change applies right away to everyone on the plan.
+                </InfoTip>
+              </div>
+            </Field>
             <Field label="AI mock interviews included">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <label className="flex items-center gap-2">
@@ -537,15 +583,6 @@ export function PlanFormDialog({
                 className="size-4 cursor-pointer rounded border-input accent-primary"
               />
               AI salary insight on jobs
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={allowAtsCheck}
-                onChange={(e) => setAllowAtsCheck(e.target.checked)}
-                className="size-4 cursor-pointer rounded border-input accent-primary"
-              />
-              Résumé ATS score check
             </label>
             <PlanSwitch checked={allowAiDrafts} onChange={setAllowAiDrafts} label="AI outreach drafts" />
             <PlanSwitch checked={allowAiEmailReading} onChange={setAllowAiEmailReading} label="AI reads alerts from sites without a built-in reader" />

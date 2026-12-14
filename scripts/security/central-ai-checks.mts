@@ -117,9 +117,9 @@ const SRC = ["app", "components", "lib", "actions", "docs"].flatMap((d) => walk(
 
   const adminGroup = cm.AI_MODEL_GROUPS.find((g) => g.key === "admin")!.features;
   const wrong = Object.keys(AI_FEATURES).filter(
-    (f) => cm.countsTowardPlan(f as never) === adminGroup.includes(f as never) && grouped.includes(f),
+    (f) => cm.countsTowardPlan(f as never) === (adminGroup.includes(f as never) || cm.OWN_LIMIT.has(f as never)) && grouped.includes(f),
   );
-  check("S2", "only the Admin group's features skip the plan allowance", !wrong.length, wrong.join(", "));
+  check("S2", "only the Admin group and features with a plan limit of their own skip the plan allowance", !wrong.length, wrong.join(", "));
 
   const used = new Set<string>();
   for (const f of SRC.filter((f) => /\.(tsx?)$/.test(f))) for (const m of read(f).matchAll(/feature: "([a-z_]+)"/g)) used.add(m[1]);
@@ -437,7 +437,7 @@ try {
     const bad = async () => ({ ok: false as const, error: "provider failed" });
 
     const d = al.DEFAULT_ACTION_LIMITS.paid;
-    check("B1", "defaults are the agreed numbers", d.prompt_test === 5 && d.ats_check === 3 && d.salary_insight === 7 && d.outreach_draft === 7 && d.fit_score === 7 && d.add_with_ai === 50);
+    check("B1", "defaults are the agreed numbers", d.prompt_test === 5 && d.salary_insight === 7 && d.outreach_draft === 7 && d.fit_score === 7 && d.add_with_ai === 50);
 
     await withAiActionLimit(tuser.id, "fit_score", jobA, bad);
     const t0 = await aiTriesLeft(tuser.id, "fit_score", jobA);
@@ -471,12 +471,12 @@ try {
     const adminLeft = await aiTriesLeft(admin.id, "prompt_test");
     check("B8", "admins aren't limited", adminLeft === null);
 
-    await saveActionLimits({ free: al.DEFAULT_ACTION_LIMITS.free, paid: { ...al.DEFAULT_ACTION_LIMITS.paid, ats_check: null } });
+    await saveActionLimits({ free: al.DEFAULT_ACTION_LIMITS.free, paid: { ...al.DEFAULT_ACTION_LIMITS.paid, prompt_test: null } });
     await setUserLimits(null, null, paidPlanId);
-    const blank = await aiTriesLeft(tuser.id, "ats_check");
-    check("B9", "a blank box means no limit", blank === null && (await getActionLimits()).paid.ats_check === null);
+    const blank = await aiTriesLeft(tuser.id, "prompt_test");
+    check("B9", "a blank box means no limit", blank === null && (await getActionLimits()).paid.prompt_test === null);
 
-    const src = read("actions/ai.ts") + read("actions/salary.ts") + read("actions/ats.ts");
+    const src = read("actions/ai.ts") + read("actions/salary.ts");
     const wrapped = al.AI_ACTION_KEYS.filter((k) => !src.includes(`withAiActionLimit(userId, "${k}"`));
     check("B10", "every limited button is wrapped on the server", !wrapped.length, wrapped.join(", "));
     const compareSrc = read("actions/ai.ts").split("export async function comparePromptAction")[1] ?? "";

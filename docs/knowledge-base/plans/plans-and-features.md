@@ -23,7 +23,7 @@ A plan someone is on can't be deactivated, the default plan can't be deleted, an
 | Allow custom AI prompts on this plan | Users can write their own AI prompts in Settings → AI prompts |
 | Notes (personal notepad) | The Notes tab on the right edge (computers) or the notebook button in the top bar (phones and tablets) |
 | AI salary insight on jobs | **Estimate my salary** on a lead |
-| Résumé ATS score check | The ATS check on each résumé |
+| ATS reports | How many resumes they can check against a job: a number per day, per month or in total, 0 for none, or Unlimited. See the ATS reports article |
 | AI outreach drafts | AI-written outreach messages |
 | AI reads alerts from sites without a built-in reader | AI reading of forwarded alerts |
 | Priority support | Marks the plan for priority support |

@@ -12,6 +12,7 @@ import { plans, user } from "@/db/schema";
 import { ACCENT_KEYS, type AccentKey, type Currency } from "@/lib/admin/plans-model";
 import { aiActionsEstimate, DEFAULT_TOKENS_PER_ACTION } from "@/lib/central-ai-model";
 import { getAiRates } from "@/lib/ai-rates";
+import { atsPeriodOf, type AtsPeriod } from "@/lib/ats-reports/limits";
 
 export interface PublicPlan {
   id: string;
@@ -39,7 +40,9 @@ export interface PublicPlan {
   allowAiEmailReading: boolean;
   allowNotes: boolean;
   allowSalaryInsight: boolean;
-  allowAtsCheck: boolean;
+  /** ATS reports: null = unlimited, 0 = not included. */
+  atsReportsLimit: number | null;
+  atsReportsPeriod: AtsPeriod;
   allowCustomPrompts: boolean;
   prioritySupport: boolean;
   /** AI mock interviews included: once ever on the Free plan; on a paid plan, for each monthly term. */
@@ -83,7 +86,8 @@ export function toPublicPlan(r: typeof plans.$inferSelect, tokensPerAction = DEF
     allowAiEmailReading: r.allowAiEmailReading,
     allowNotes: r.allowNotes,
     allowSalaryInsight: r.allowSalaryInsight,
-    allowAtsCheck: r.allowAtsCheck,
+    atsReportsLimit: r.atsReportsLimit,
+    atsReportsPeriod: atsPeriodOf(r.atsReportsPeriod),
     allowCustomPrompts: r.allowCustomPrompts,
     prioritySupport: r.prioritySupport,
     aiInterviewsIncluded: r.aiInterviewsIncluded,

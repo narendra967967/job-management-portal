@@ -1,8 +1,6 @@
-// Résumé ATS check — shared model (client + server).
-//
-// Hybrid score out of 100: code checks on the résumé text (sections, contact
-// details, measurable impact, length) plus an AI match of the résumé against
-// the user's career profile (keywords & skills, role alignment). Weights below.
+// The parts of an ATS score and what each is worth (docs/ats-reports/spec.md A4).
+// Client-safe. Four are plain checks on the resume's text (lib/ats-reports/
+// basic-checks.ts); "ai" ones come from comparing it with the job (engine.ts).
 
 export type AtsPartKey = "keywords" | "role" | "sections" | "impact" | "contact" | "length";
 
@@ -17,15 +15,6 @@ export interface AtsPart {
   source: "ai" | "code";
 }
 
-export interface AtsResult {
-  score: number;
-  parts: AtsPart[];
-  matchedSkills: string[];
-  missingSkills: string[];
-  /** Short, specific improvements, most important first. */
-  fixes: string[];
-}
-
 export const ATS_WEIGHTS: Record<AtsPartKey, { label: string; weight: number; source: "ai" | "code" }> = {
   keywords: { label: "Keywords & skills", weight: 35, source: "ai" },
   role: { label: "Role alignment", weight: 20, source: "ai" },
@@ -35,25 +24,3 @@ export const ATS_WEIGHTS: Record<AtsPartKey, { label: string; weight: number; so
   length: { label: "Length", weight: 5, source: "code" },
 };
 
-export interface AtsCheckView {
-  checkedAt: string;
-  result: AtsResult;
-  /** The résumé text or the relevant profile fields changed since the check. */
-  outdated: boolean;
-}
-
-/** Everything the Resumes card needs to show each row's ATS state. */
-export interface AtsOverview {
-  /** The user's plan includes the ATS check. */
-  allowed: boolean;
-  /** App AI has a key (central AI); false only when admin hasn't set one up. */
-  aiReady: boolean;
-  profilePercent: number;
-  profileComplete: boolean;
-  /** Latest check per résumé id (absent = never checked). */
-  checks: Record<string, AtsCheckView>;
-}
-
-export function atsTone(score: number): "good" | "fair" | "poor" {
-  return score >= 80 ? "good" : score >= 60 ? "fair" : "poor";
-}

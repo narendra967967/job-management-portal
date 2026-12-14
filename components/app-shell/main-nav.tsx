@@ -43,7 +43,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useLimitedMode } from "@/lib/access-mode";
 import { freshNavigation } from "@/lib/nav-reset";
-import { ATS_REPORTS_ON, ATS_REPORTS_PATH, ATS_REPORTS_TITLE } from "@/lib/ats-reports/model";
+import { useAtsUnseen } from "@/components/ats/use-ats-menu";
+import { ATS_REPORTS_PATH, ATS_REPORTS_TITLE } from "@/lib/ats-reports/model";
 
 function initials(name: string) {
   return name
@@ -88,8 +89,7 @@ const LEAD_GROUPS: NavGroupDef[] = [
       { href: "/outreach", label: "Outreach", icon: MessageSquare },
     ],
   },
-  // Sample data until the report engine is built, so local development only.
-  ...(ATS_REPORTS_ON ? [{ label: "Resume", direct: true, items: [{ href: ATS_REPORTS_PATH, label: ATS_REPORTS_TITLE, icon: ScanSearch }] }] : []),
+  { label: "Resume", direct: true, items: [{ href: ATS_REPORTS_PATH, label: ATS_REPORTS_TITLE, icon: ScanSearch }] },
 ];
 
 // Mock interviews: the Interview Preparation module (docs/interview-prep/spec.md).
@@ -143,7 +143,8 @@ function NavLink({
   label,
   icon: Icon,
   pathname,
-}: NavItem & { pathname: string }) {
+  badge = 0,
+}: NavItem & { pathname: string; badge?: number }) {
   const active = isActive(pathname, href);
   return (
     <Link
@@ -159,6 +160,12 @@ function NavLink({
     >
       <Icon className="size-5 shrink-0" aria-hidden />
       {label}
+      {badge > 0 && (
+        <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
+          {badge}
+          <span className="sr-only"> new</span>
+        </span>
+      )}
     </Link>
   );
 }
@@ -363,6 +370,7 @@ function MainMenu({ area }: { area: NavArea }) {
  *  at a time, and the one holding the current page opens itself. */
 function AreaGroups({ groups, locked }: { groups: NavGroupDef[]; locked: boolean }) {
   const pathname = usePathname();
+  const unseen = useAtsUnseen(!locked && groups.some((g) => g.items.some((i) => i.href === ATS_REPORTS_PATH)));
   const activeIdx = activeGroupIndex(groups, pathname);
   const [openIdx, setOpenIdx] = useState<number | null>(activeIdx >= 0 ? activeIdx : 0);
 
@@ -376,7 +384,7 @@ function AreaGroups({ groups, locked }: { groups: NavGroupDef[]; locked: boolean
       {groups.map((g, i) =>
         g.direct ? (
           <div key={g.label} className="space-y-1">
-            {g.items.map((item) => (locked ? <LockedNavLink key={item.href} {...item} /> : <NavLink key={item.href} {...item} pathname={pathname} />))}
+            {g.items.map((item) => (locked ? <LockedNavLink key={item.href} {...item} /> : <NavLink key={item.href} {...item} pathname={pathname} badge={item.href === ATS_REPORTS_PATH ? unseen : 0} />))}
           </div>
         ) : (
           <NavGroup

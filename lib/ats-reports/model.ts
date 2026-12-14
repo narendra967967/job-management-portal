@@ -1,16 +1,8 @@
 // ATS reports (docs/ats-reports/spec.md): a resume checked against one job, kept
-// as a report. Client-safe. The older check in Settings → Resumes
-// (lib/ats-model.ts) keeps one score per resume against the career profile; its
-// parts and weights are used here too, so both score the same way.
+// as a report. Client-safe. The parts of the score and their weights are in
+// lib/ats-model.ts.
 
 import type { AtsPart, AtsPartKey } from "@/lib/ats-model";
-
-/**
- * The screens run on sample data until the report engine is built (step 3), so
- * they're on only in local development. Builds for preprod and production hide
- * the menu item and answer 404.
- */
-export const ATS_REPORTS_ON = process.env.NODE_ENV !== "production";
 
 export const ATS_REPORTS_PATH = "/ats-reports";
 /** The menu item and the page's heading (owner, December 14, 2026). */
@@ -31,7 +23,12 @@ export interface AtsReportSummary {
   id: string;
   /** ISO date and time. */
   date: string;
+  /** failed: the check didn't finish, and didn't count toward the plan. */
+  status: "running" | "ready" | "failed";
+  /** Ready, and not opened yet. */
+  isNew: boolean;
   resumeLabel: string;
+  resumeId?: string;
   kind: AtsTargetKind;
   /** The role it was checked for. */
   role: string;
@@ -69,10 +66,9 @@ export interface AtsReadItem {
   value: string | null;
 }
 
-export interface AtsReport extends AtsReportSummary {
+/** What a check finds, stored with the report. */
+export interface AtsResultData {
   parts: AtsPart[];
-  /** The last report for the same resume and role, for the comparison. */
-  previous: { score: number; parts: Partial<Record<AtsPartKey, number>> } | null;
   fixes: AtsFix[];
   keywords: AtsKeyword[];
   contact: AtsReadItem[];
@@ -81,7 +77,12 @@ export interface AtsReport extends AtsReportSummary {
   rewrites: AtsRewrite[];
 }
 
-/** Score bands, the same cut-offs as the check in Settings → Resumes (80 and 60). */
+export interface AtsReport extends AtsReportSummary, AtsResultData {
+  /** The last report for the same job, for the comparison. */
+  previous: { score: number; parts: Partial<Record<AtsPartKey, number>> } | null;
+}
+
+/** Score bands: 80 and up, 60 to 79, below 60. */
 export function atsBand(score: number) {
   if (score >= 80) return { word: "Strong", ring: "stroke-emerald-500", text: "text-emerald-700", fill: "bg-emerald-500", chip: "border-emerald-200 bg-emerald-50 text-emerald-800" };
   if (score >= 60) return { word: "Decent", ring: "stroke-amber-500", text: "text-amber-700", fill: "bg-amber-500", chip: "border-amber-200 bg-amber-50 text-amber-800" };

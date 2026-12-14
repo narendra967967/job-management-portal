@@ -43,8 +43,11 @@ export function featureGroup(feature: AiFeature): AiModelGroup {
 /** Whether a feature's tokens count against the user's plan (D15): every App AI
  *  feature except the Admin group (knowledge base, price lookup, key tests). */
 export function countsTowardPlan(feature: AiFeature): boolean {
-  return featureGroup(feature) !== "admin";
+  return featureGroup(feature) !== "admin" && !OWN_LIMIT.has(feature);
 }
+
+/** Features each plan counts on their own (a number of ATS reports), so they never use up AI tokens. */
+export const OWN_LIMIT: ReadonlySet<AiFeature> = new Set<AiFeature>(["ats_check"]);
 
 /* ---------------- token limits (D11, D14, D20) ---------------- */
 

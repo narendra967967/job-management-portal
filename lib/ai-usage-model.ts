@@ -35,7 +35,7 @@ export const AI_FEATURES = {
   add_with_ai_image: { label: "Add with AI (screenshot)", section: "leads", key: "admin" },
   salary_insight: { label: "Salary insight", section: "leads", key: "admin" },
   alert_reader: { label: "AI reads forwarded alerts", section: "intake", key: "admin" },
-  ats_check: { label: "Résumé ATS check", section: "resumes", key: "admin" },
+  ats_check: { label: "ATS report", section: "resumes", key: "admin" },
   topic_suggest: { label: "Interview topic suggestions", section: "interviews", key: "admin" },
   interview_plan: { label: "Interview question plan", section: "interviews", key: "module" },
   interview_turn: { label: "Interviewer replies", section: "interviews", key: "module" },

@@ -1,8 +1,8 @@
 ---
 title: Limits on AI buttons, such as tests per day and fit scores per job
 category: AI
-summary: Six AI buttons have their own limits, separate from plan AI tokens, set for Free and paid users in Settings → AI → Button limits. Per day, or per job per week. Only tries that work count.
-keywords: no tries left, ai button limit, used today's, reset on monday, rescore limit, prompt test limit, ats check limit, salary estimate limit, draft limit, add with ai limit, misuse, daily limit, weekly limit
+summary: Five AI buttons have their own limits, separate from plan AI tokens, set for Free and paid users in Settings → AI → Button limits. Per day, or per job per week. Only tries that work count.
+keywords: no tries left, ai button limit, used today's, reset on monday, rescore limit, prompt test limit, salary estimate limit, draft limit, add with ai limit, misuse, daily limit, weekly limit
 ---
 
 These stop someone clicking the same AI button over and over. They're on top of the plan's AI token limits, and the admin sets them in **Settings → AI → Button limits**, with one column for Free plans and one for paid plans. A blank box means no limit.
@@ -10,7 +10,6 @@ These stop someone clicking the same AI button over and over. They're on top of 
 | Button | Period | Starting number |
 |---|---|---|
 | AI prompts → Compare | per day | 5 |
-| Résumé ATS check | per day | 3 |
 | Salary insight | per job, per week | 7 |
 | Outreach draft | per job, per week | 7 |
 | Fit score and rescore | per job, per week | 7, whichever résumé is picked |

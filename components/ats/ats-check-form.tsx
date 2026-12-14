@@ -1,10 +1,11 @@
 "use client";
 
 // "Check a resume" (docs/ats-reports/spec.md A2): a resume on one side, the job
-// on the other. Saved resumes and leads are the person's own; the result is the
-// sample report until the engine is built.
+// on the other. The check runs on the server in the background, so leaving the
+// page doesn't stop it; the report then waits in the menu.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Check, CheckCircle2, ClipboardPaste, FileText, FileUp, Loader2, ScanSearch, Target, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,30 +15,46 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { LeadPicker } from "@/components/mock-interviews/lead-picker";
 import { useLeads, useResumes } from "@/lib/mock-store";
 import { ATS_FORM_LIMITS as L, ATS_REPORTS_PATH, type AtsTargetKind } from "@/lib/ats-reports/model";
-import { SAMPLE_REPORT } from "@/lib/ats-reports/sample";
+import { atsLeftText, atsUsedUpText, type AtsUsage } from "@/lib/ats-reports/limits";
+import { readJobFileAction, startAtsReportAction } from "@/actions/ats-reports";
+import { atsChanged, fetchAtsStatus } from "@/components/ats/use-ats-menu";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 type ResumeMode = "saved" | "upload" | "paste";
 type Errors = { resume?: string; job?: string };
 
-const STEPS = ["Reading your resume", "Checking sections and contact details", "Matching it with the job", "Writing what to fix"];
+/** What the form starts with: a job from a past report, or a resume from Settings. */
+export interface AtsFormStart {
+  resumeId?: string;
+  kind?: AtsTargetKind;
+  role?: string;
+  company?: string;
+  jobText?: string;
+  leadId?: string;
+}
 
-export function AtsCheckForm() {
+export function AtsCheckForm({ usage, start = {} }: { usage: AtsUsage; start?: AtsFormStart }) {
   const router = useRouter();
   const resumes = useResumes();
   const leads = useLeads();
   const [mode, setMode] = useState<ResumeMode>(resumes.length ? "saved" : "upload");
-  const [resumeId, setResumeId] = useState(resumes.find((r) => r.isDefault)?.id ?? resumes[0]?.id ?? "");
+  const [resumeId, setResumeId] = useState((resumes.find((r) => r.id === start.resumeId) ?? resumes.find((r) => r.isDefault) ?? resumes[0])?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
-  const [kind, setKind] = useState<AtsTargetKind>("jd");
-  const [role, setRole] = useState("");
-  const [jd, setJd] = useState("");
-  const [leadId, setLeadId] = useState("");
+  const [kind, setKind] = useState<AtsTargetKind>(start.kind ?? "jd");
+  const [role, setRole] = useState(start.kind === "lead" ? "" : (start.role ?? ""));
+  const [jd, setJd] = useState(start.kind === "lead" ? "" : (start.jobText ?? ""));
+  const [leadId, setLeadId] = useState(leads.some((l) => l.id === start.leadId) ? start.leadId! : "");
   const [errors, setErrors] = useState<Errors>({});
-  const [step, setStep] = useState<number | null>(null);
+  const [failure, setFailure] = useState("");
+  const [sending, setSending] = useState(false);
+  const [reading, setReading] = useState(false);
+  /** The check under way. */
+  const [running, setRunning] = useState<{ id: string; findings: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const busy = step !== null;
+  const jobFileRef = useRef<HTMLInputElement>(null);
+  const usedUp = usage.left === 0;
 
   const resumeOptions = useMemo(() => resumes.map((r) => ({ value: r.id, label: r.isDefault ? `${r.label} (default)` : r.label })), [resumes]);
 
@@ -66,25 +83,85 @@ export function AtsCheckForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, resumeId, file, text, kind, role, jd, leadId]);
 
-  // Sample: walk through the steps, then open the sample report.
+  // Ask how the check is doing until it's ready, then open the report.
   useEffect(() => {
-    if (step === null) return;
-    const t = setTimeout(() => (step < STEPS.length - 1 ? setStep(step + 1) : router.push(`${ATS_REPORTS_PATH}/${SAMPLE_REPORT.id}`)), 700);
-    return () => clearTimeout(t);
-  }, [step, router]);
+    if (!running) return;
+    let live = true;
+    const t = setInterval(async () => {
+      const s = await fetchAtsStatus(running.id);
+      if (!live || !s) return;
+      if (s.status === "ready") {
+        clearInterval(t);
+        router.push(`${ATS_REPORTS_PATH}/${running.id}`);
+      } else if (s.status !== "running") {
+        clearInterval(t);
+        setRunning(null);
+        setFailure("The check couldn't finish, and it didn't count toward your plan. Try again in a few minutes.");
+        router.refresh();
+      }
+    }, 1500);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [running, router]);
 
-  function submit(ev: React.FormEvent) {
+  /** Puts an uploaded job description's text in the box, to read before checking. */
+  async function readJobFile(f: File | undefined) {
+    if (!f) return;
+    setReading(true);
+    const data = new FormData();
+    data.set("file", f);
+    try {
+      const r = await readJobFileAction(data);
+      if (r.ok) setJd(r.text);
+      else toast.error("Couldn't use that file", r.error);
+    } catch {
+      toast.error("Couldn't use that file", "Try another one, or paste the text.");
+    } finally {
+      setReading(false);
+      if (jobFileRef.current) jobFileRef.current.value = "";
+    }
+  }
+
+  async function submit(ev: React.FormEvent) {
     ev.preventDefault();
+    setFailure("");
     const e = problems();
     setErrors(e);
     if (e.resume || e.job) {
       document.getElementById(e.resume ? "ats-resume" : "ats-job")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    setStep(0);
+    const data = new FormData();
+    data.set("resumeMode", mode);
+    if (mode === "saved") data.set("resumeId", resumeId);
+    if (mode === "upload" && file) data.set("file", file);
+    if (mode === "paste") data.set("resumeText", text);
+    data.set("kind", kind);
+    if (kind === "lead") data.set("leadId", leadId);
+    else {
+      data.set("role", role.trim());
+      // A job taken from a past report keeps its company.
+      if (start.company && role.trim() === start.role) data.set("company", start.company);
+      if (kind === "jd") data.set("jobText", jd);
+    }
+    setSending(true);
+    try {
+      const r = await startAtsReportAction(data);
+      if (r.ok) {
+        setRunning({ id: r.id, findings: r.findings });
+        atsChanged();
+      } else if (r.field) setErrors({ [r.field]: r.error });
+      else setFailure(r.error);
+    } catch {
+      setFailure("Something went wrong. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
   }
 
-  if (busy) return <Working step={step} />;
+  if (sending || running) return <Working findings={running?.findings ?? null} />;
 
   return (
     <form onSubmit={submit} className="space-y-5 p-4 md:p-5">
@@ -159,13 +236,37 @@ export function AtsCheckForm() {
             <Input value={role} onChange={(e) => setRole(e.target.value)} maxLength={L.role} placeholder="Job title" aria-label="Job title" aria-invalid={!!errors.job && !role.trim()} className="h-11 bg-white/50 sm:h-9" />
           )}
           {kind === "jd" && <MarkdownEditor rich value={jd} onChange={(v) => setJd(v.slice(0, L.paste))} maxLength={L.paste} placeholder="Paste the job description" ariaLabel="Job description" invalid={!!errors.job && !!role.trim()} className="max-h-80 min-h-40" />}
+          {kind === "jd" && (
+            <>
+              <input ref={jobFileRef} type="file" accept=".pdf,.docx" className="sr-only" aria-label="Job description file" onChange={(e) => void readJobFile(e.target.files?.[0])} />
+              <Button type="button" variant="outline" size="sm" disabled={reading} onClick={() => jobFileRef.current?.click()}>
+                {reading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileUp className="size-3.5" aria-hidden />}
+                {reading ? "Reading the file…" : "Upload a PDF or Word file instead"}
+              </Button>
+            </>
+          )}
           {kind === "role" && <p className="text-xs text-muted-foreground">We&apos;ll use what employers usually ask for in this role. A job description gives a sharper report.</p>}
           <Problem text={errors.job} />
         </fieldset>
       </div>
 
-      <div className="flex justify-end">
-        <Button type="submit" variant="action" size="lg" className="w-full sm:w-auto">
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+        {failure && (
+          <p role="alert" className="text-sm text-destructive sm:mr-auto">
+            {failure}
+          </p>
+        )}
+        {usedUp ? (
+          <p className="text-sm text-muted-foreground">
+            {atsUsedUpText(usage)}{" "}
+            <Link href="/upgrade" className="font-medium text-primary hover:underline">
+              See plans
+            </Link>
+          </p>
+        ) : (
+          atsLeftText(usage) && <p className="text-center text-xs text-muted-foreground">{atsLeftText(usage)}</p>
+        )}
+        <Button type="submit" variant="action" size="lg" disabled={usedUp} className="w-full sm:w-auto">
           <ScanSearch className="size-4" aria-hidden /> Check my resume
         </Button>
       </div>
@@ -181,19 +282,27 @@ function Problem({ text }: { text?: string }) {
   ) : null;
 }
 
-function Working({ step }: { step: number }) {
+/** The first two steps are done when the server answers (no AI needed); the last one is the AI's. */
+function Working({ findings }: { findings: number | null }) {
+  const read = findings !== null;
+  const steps = [
+    { text: "Reading your resume", done: read, now: !read },
+    { text: read && findings > 0 ? `Basic checks done: ${findings} ${findings === 1 ? "thing" : "things"} to fix so far` : "Checking sections and contact details", done: read, now: false },
+    { text: "Matching it with the job and writing your report", done: false, now: read },
+  ];
   return (
-    <div className="flex min-h-64 items-center justify-center p-5" role="status" aria-live="polite">
+    <div className="flex min-h-64 flex-col items-center justify-center gap-5 p-5" role="status" aria-live="polite">
       <ol className="space-y-3">
-        {STEPS.map((s, i) => (
-          <li key={s} className={cn("flex items-center gap-3 text-sm", i > step ? "text-muted-foreground" : "font-medium")}>
-            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", i < step ? "bg-emerald-100 text-emerald-700" : i === step ? "bg-primary/10 text-primary" : "bg-muted")}>
-              {i < step ? <Check className="size-4" aria-hidden /> : i === step ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+        {steps.map((s) => (
+          <li key={s.text} className={cn("flex items-center gap-3 text-sm", s.done || s.now ? "font-medium" : "text-muted-foreground")}>
+            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", s.done ? "bg-emerald-100 text-emerald-700" : s.now ? "bg-primary/10 text-primary" : "bg-muted")}>
+              {s.done ? <Check className="size-4" aria-hidden /> : s.now ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             </span>
-            {s}
+            {s.text}
           </li>
         ))}
       </ol>
+      {read && <p className="max-w-sm text-center text-xs text-muted-foreground">You can leave this page. The report will be waiting in the menu.</p>}
     </div>
   );
 }

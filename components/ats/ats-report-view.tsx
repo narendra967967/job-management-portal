@@ -4,6 +4,7 @@
 // where the points are, the job's keywords, what a system could read, and
 // weak lines with stronger versions.
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, Copy, FileText, ListChecks, Minus, PenLine, RotateCcw, ScanText, Tags, Target, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { AtsRing } from "@/components/ats/ats-ring";
 import { ATS_WEIGHTS } from "@/lib/ats-model";
 import { atsBand, ATS_REPORTS_PATH, ATS_REPORTS_TITLE, type AtsFix, type AtsKeyword, type AtsReport } from "@/lib/ats-reports/model";
+import { atsChanged } from "@/components/ats/use-ats-menu";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -25,6 +27,10 @@ const card = "rounded-2xl border bg-card p-4 shadow-sm md:p-5";
 
 export function AtsReportView({ report: r }: { report: AtsReport }) {
   const mounted = useMounted();
+  // Opening it took it off the menu's count.
+  useEffect(() => {
+    atsChanged();
+  }, [r.id]);
   const band = atsBand(r.score);
   const delta = r.previous ? r.score - r.previous.score : null;
   const ranked = [...r.parts].sort((a, b) => b.score - a.score);
@@ -64,7 +70,7 @@ export function AtsReportView({ report: r }: { report: AtsReport }) {
             ) : (
               <span className={cn("inline-flex items-center gap-1", delta > 0 ? "text-emerald-700" : delta < 0 ? "text-rose-700" : "text-muted-foreground")}>
                 {delta > 0 ? <ArrowUpRight className="size-4" aria-hidden /> : delta < 0 ? <ArrowDownRight className="size-4" aria-hidden /> : <Minus className="size-4" aria-hidden />}
-                {delta > 0 ? `+${delta}` : delta} points
+                {delta > 0 ? `+${delta}` : delta} {Math.abs(delta) === 1 ? "point" : "points"}
               </span>
             )}
           </Fact>
@@ -214,7 +220,7 @@ export function AtsReportView({ report: r }: { report: AtsReport }) {
         </section>
       )}
 
-      <Link href={ATS_REPORTS_PATH} className={cn(buttonVariants({ variant: "action", size: "lg" }), "w-full sm:w-auto")}>
+      <Link href={`${ATS_REPORTS_PATH}?again=${r.id}`} className={cn(buttonVariants({ variant: "action", size: "lg" }), "w-full sm:w-auto")}>
         <RotateCcw className="size-4" aria-hidden /> Check an updated resume
       </Link>
     </div>

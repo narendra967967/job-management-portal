@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { plans as plansT, user as userT } from "@/db/schema";
 import { ACCENT_KEYS, type AccentKey, type Currency, type Plan } from "@/lib/admin/plans-model";
 import { sanitizeRichText } from "@/lib/sanitize";
+import { atsPeriodOf } from "@/lib/ats-reports/limits";
 
 export async function loadPlans(): Promise<Plan[]> {
   const [rows, subCounts] = await Promise.all([
@@ -40,7 +41,8 @@ export async function loadPlans(): Promise<Plan[]> {
     allowCustomPrompts: r.allowCustomPrompts,
     allowNotes: r.allowNotes,
     allowSalaryInsight: r.allowSalaryInsight,
-    allowAtsCheck: r.allowAtsCheck,
+    atsReportsLimit: r.atsReportsLimit,
+    atsReportsPeriod: atsPeriodOf(r.atsReportsPeriod),
     aiInterviewsIncluded: r.aiInterviewsIncluded,
     aiInterviewsIncludedYearly: r.aiInterviewsIncludedYearly,
     limitActiveLeads: r.limitActiveLeads,

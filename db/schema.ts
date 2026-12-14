@@ -545,8 +545,14 @@ export const plans = pgTable("plans", {
   // Premium feature switches.
   allowNotes: boolean("allow_notes").notNull().default(false),
   allowSalaryInsight: boolean("allow_salary_insight").notNull().default(false),
-  // Résumé ATS score checker (Settings → Resumes). Off by default on every plan.
+  // Replaced by the ATS report limit below; still written (limit above 0) so the
+  // previous version of the app keeps working if a deploy rolls back.
   allowAtsCheck: boolean("allow_ats_check").notNull().default(false),
+  // ATS reports (docs/ats-reports/spec.md): how many, null = unlimited, 0 = not
+  // included; and per what: a day, a calendar month (both IST) or in total for
+  // the plan term (on a free plan, once ever).
+  atsReportsLimit: integer("ats_reports_limit").default(0),
+  atsReportsPeriod: text("ats_reports_period").notNull().default("day"),
   // AI mock interviews included each plan term, no carry-over (spec D5): this
   // one for a monthly term (and the Free plan, where it's once ever), the next
   // for a yearly term. Either way they can be used any time in the term and
@@ -583,6 +589,7 @@ export const plans = pgTable("plans", {
   // At most one default sign-up plan across all plans.
   uniqueIndex("plans_one_default_uq").on(t.isDefault).where(sql`${t.isDefault}`),
   check("plans_ai_tokens_ck", sql`${t.aiTokensMonthly} is null or ${t.aiTokensMonthly} >= 0`),
+  check("plans_ats_reports_ck", sql`(${t.atsReportsLimit} is null or ${t.atsReportsLimit} between 0 and 1000) and ${t.atsReportsPeriod} in ('day', 'month', 'total')`),
   check("plans_ai_tokens_daily_ck", sql`${t.aiTokensDaily} is null or ${t.aiTokensDaily} >= 0`),
 ]);
 
@@ -2959,5 +2966,115 @@ export const couponConfig = pgTable(
       "coupon_config_ck",
       sql`${t.maxPercent} between 1 and 99 and (${t.maxOffPaise} is null or ${t.maxOffPaise} between 100 and 10000000) and ${t.linkDays} between 1 and 30 and ${t.holdMinutes} between 10 and 120 and ${t.wrongTriesPerHour} between 3 and 50 and ${t.targets} <@ array['plans', 'ai_interviews', 'packages']::text[]`,
     ),
+  ],
+);
+
+/* ---------------- ATS reports (docs/ats-reports/spec.md) ---------------- */
+
+/**
+ * One resume checked against one job. The text it was based on is kept with it,
+ * so a failed check can be tried again and the next one can start from the same
+ * job. Result shape: AtsResultData in lib/ats-reports/model.ts.
+ */
+export const atsReports = pgTable(
+  "ats_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // waiting (made from the public page, runs at the first sign-in) | running | ready | failed
+    status: text("status").notNull().default("running"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    // app | public
+    origin: text("origin").notNull().default("app"),
+    resumeId: uuid("resume_id").references(() => resumes.id, { onDelete: "set null" }),
+    resumeLabel: text("resume_label").notNull(),
+    resumeText: text("resume_text").notNull(),
+    // role | jd | lead
+    kind: text("kind").notNull(),
+    role: text("role").notNull(),
+    company: text("company").notNull().default(""),
+    leadId: uuid("lead_id").references(() => jobLeads.id, { onDelete: "set null" }),
+    jobText: text("job_text").notNull().default(""),
+    score: integer("score"),
+    result: jsonb("result"),
+    // Opened by its owner; a ready report nobody opened shows as a count in the menu.
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("ats_reports_user_idx").on(t.userId, t.createdAt.desc()),
+    check("ats_reports_values_ck", sql`${t.status} in ('waiting', 'running', 'ready', 'failed') and ${t.origin} in ('app', 'public') and ${t.kind} in ('role', 'jd', 'lead')`),
+    check("ats_reports_ready_ck", sql`${t.status} <> 'ready' or (${t.score} between 0 and 100 and ${t.result} is not null)`),
+  ],
+);
+
+/**
+ * One row per report that counts toward the plan's limit. Separate from the
+ * reports, so deleting a report doesn't give the check back. Removed when a
+ * check fails.
+ */
+export const atsReportUses = pgTable(
+  "ats_report_uses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // No foreign key on purpose: it outlives the report.
+    reportId: uuid("report_id").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+    // When the plan term it was used in ends, for a limit "in total" per term.
+    planEndsAt: timestamp("plan_ends_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("ats_report_uses_report_uq").on(t.reportId), index("ats_report_uses_user_idx").on(t.userId, t.usedAt)],
+);
+
+/** Admin Settings → ATS reports: how long the public page's uploads are kept (single "app" row). */
+export const atsConfig = pgTable(
+  "ats_config",
+  {
+    id: text("id").primaryKey().default("app"),
+    // Nobody signed up: from the upload.
+    holdMinutes: integer("hold_minutes").notNull().default(180),
+    // Signed up, email not confirmed yet: from the sign-up.
+    confirmMinutes: integer("confirm_minutes").notNull().default(10080),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("ats_config_ck", sql`${t.holdMinutes} between 5 and 10080 and ${t.confirmMinutes} between 60 and 43200`)],
+);
+
+/**
+ * A resume and job left on the public page, before there's an account. Only the
+ * visitor's browser holds the token; a hash of it is kept here. Signing up ties
+ * it to the account, the first sign-in turns it into a resume and a report, and
+ * whatever nobody claims or confirms is deleted (times in ats_config).
+ */
+export const atsPublicChecks = pgTable(
+  "ats_public_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // Set at sign-up; the email isn't confirmed yet.
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull().default(""),
+    // pdf | docx, or null when the text was pasted.
+    fileExt: text("file_ext"),
+    file: bytea("file"),
+    resumeText: text("resume_text").notNull(),
+    kind: text("kind").notNull(),
+    role: text("role").notNull(),
+    jobText: text("job_text").notNull().default(""),
+    // What the free checks found, as shown to the visitor.
+    findings: integer("findings").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("ats_public_checks_token_uq").on(t.tokenHash),
+    index("ats_public_checks_expires_idx").on(t.expiresAt),
+    index("ats_public_checks_user_idx").on(t.userId),
   ],
 );

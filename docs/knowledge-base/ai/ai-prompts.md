@@ -13,7 +13,7 @@ Three AI features use a prompt that can be changed: **summarizing a job descript
 
 Users without custom prompts on their plan can't save their own. They still benefit from the admin defaults.
 
-The other AI features, such as reading alerts, structuring contacts, Add with AI, salary insight and the ATS check, use fixed prompts in the code.
+The other AI features, such as reading alerts, structuring contacts, Add with AI, salary insight and ATS reports, use fixed prompts in the code.
 
 ## How users check their own prompt
 

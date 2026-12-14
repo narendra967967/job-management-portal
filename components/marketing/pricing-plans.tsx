@@ -13,6 +13,7 @@ import { ArrowRight, Check, Minus } from "lucide-react";
 import { ACCENTS, formatMoney } from "@/lib/admin/plans-model";
 import type { PublicPlan } from "@/lib/pricing";
 import { planHighlights } from "@/lib/plan-highlights";
+import { atsLimitShort } from "@/lib/ats-reports/limits";
 import { cn } from "@/lib/utils";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
@@ -43,7 +44,7 @@ const ROWS: { label: string; value: (p: PublicPlan) => string | boolean }[] = [
   { label: "AI reading of alerts from more job sites", value: (p) => p.allowAiEmailReading },
   { label: "Personal notes", value: (p) => p.allowNotes },
   { label: "Salary insight", value: (p) => p.allowSalaryInsight },
-  { label: "Résumé ATS check", value: (p) => p.allowAtsCheck },
+  { label: "ATS reports", value: (p) => atsLimitShort({ limit: p.atsReportsLimit, period: p.atsReportsPeriod }) ?? false },
   { label: "Custom AI prompts", value: (p) => p.allowCustomPrompts },
   { label: "Priority support", value: (p) => p.prioritySupport },
 ];

@@ -5,6 +5,7 @@
 // exists. "Higher value" is compared on the monthly price (the default basis;
 // a per-user billing interval isn't tracked yet).
 
+import { atsPeriodOf, type AtsPeriod } from "@/lib/ats-reports/limits";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/current-user";
@@ -30,7 +31,8 @@ export interface MyPlanDetails {
   allowCustomPrompts: boolean;
   allowNotes: boolean;
   allowSalaryInsight: boolean;
-  allowAtsCheck: boolean;
+  atsReportsLimit: number | null;
+  atsReportsPeriod: AtsPeriod;
   limitActiveLeads: number | null;
   allowAiDrafts: boolean;
   allowAiEmailReading: boolean;
@@ -78,7 +80,8 @@ export async function getMyPlanAction(): Promise<MyPlanDetails | null> {
     allowCustomPrompts: pl.allowCustomPrompts,
     allowNotes: pl.allowNotes,
     allowSalaryInsight: pl.allowSalaryInsight,
-    allowAtsCheck: pl.allowAtsCheck,
+    atsReportsLimit: pl.atsReportsLimit,
+    atsReportsPeriod: atsPeriodOf(pl.atsReportsPeriod),
     limitActiveLeads: pl.limitActiveLeads,
     allowAiDrafts: pl.allowAiDrafts,
     allowAiEmailReading: pl.allowAiEmailReading,

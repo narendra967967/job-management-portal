@@ -3,6 +3,7 @@
 // what lib/entitlements.ts enforces. Pure functions: safe on server and client.
 
 import type { PublicPlan } from "@/lib/pricing";
+import { atsLimitText, compareAtsLimits } from "@/lib/ats-reports/limits";
 
 type Caps = Pick<
   PublicPlan,
@@ -15,7 +16,8 @@ type Caps = Pick<
   | "allowAiEmailReading"
   | "allowNotes"
   | "allowSalaryInsight"
-  | "allowAtsCheck"
+  | "atsReportsLimit"
+  | "atsReportsPeriod"
   | "allowCustomPrompts"
   | "prioritySupport"
 >;
@@ -28,6 +30,7 @@ interface Capability {
 }
 
 const n = (v: number) => v.toLocaleString("en-IN");
+const atsOf = (p: Caps) => ({ limit: p.atsReportsLimit, period: p.atsReportsPeriod });
 /** null = unlimited, which beats any number. */
 const cmpLimit = (a: number | null, b: number | null) =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : Math.sign(a - b);
@@ -61,7 +64,10 @@ const CAPABILITIES: Capability[] = [
   flag((p) => p.allowAiEmailReading, "AI reading of alerts from more job sites"),
   flag((p) => p.allowNotes, "Personal notes"),
   flag((p) => p.allowSalaryInsight, "Salary insight for every job"),
-  flag((p) => p.allowAtsCheck, "Résumé ATS check"),
+  {
+    bullet: (p) => atsLimitText(atsOf(p)),
+    compare: (a, b) => compareAtsLimits(atsOf(a), atsOf(b)),
+  },
   flag((p) => p.allowCustomPrompts, "Custom AI prompts"),
   flag((p) => p.prioritySupport, "Priority support"),
 ];

@@ -3,55 +3,68 @@
 // ATS reports (docs/ats-reports/spec.md A1): check a resume at the top, every
 // past report below as a table.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Briefcase, CircleCheck, CircleDashed, Download, FileText, ScanSearch, Search, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Briefcase, CircleCheck, CircleDashed, Download, FileText, Loader2, Lock, RotateCcw, ScanSearch, Search, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { BulkBar, RowActions, RowCheckbox, SelectAllCheckbox, TableBox, TablePagination, tableSelectCls, usePagination, useRowSelection } from "@/components/ui/data-table";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "@/components/ui/toast";
-import { AtsCheckForm } from "@/components/ats/ats-check-form";
+import { AtsCheckForm, type AtsFormStart } from "@/components/ats/ats-check-form";
+import { atsChanged } from "@/components/ats/use-ats-menu";
+import { deleteAtsReportsAction } from "@/actions/ats-reports";
+import type { AtsUsage } from "@/lib/ats-reports/limits";
 import { AtsRing } from "@/components/ats/ats-ring";
 import { atsBand, atsBandKey, ATS_REPORTS_PATH, ATS_REPORTS_TITLE, TARGET_LABELS, type AtsBandKey, type AtsReportSummary, type AtsTargetKind } from "@/lib/ats-reports/model";
 import { downloadCsv } from "@/lib/csv";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
-export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
+export function AtsReportsClient({ reports, usage, start }: { reports: AtsReportSummary[]; usage: AtsUsage; start?: AtsFormStart }) {
   const router = useRouter();
   const mounted = useMounted();
   const { confirm, dialog } = useConfirm();
-  const [reports, setReports] = useState(initial);
   const [query, setQuery] = useState("");
   const [band, setBand] = useState<AtsBandKey | "all">("all");
   const [kind, setKind] = useState<AtsTargetKind | "all">("all");
+
+  // A check under way (or left running from before): read the list again until it's done.
+  const working = reports.some((r) => r.status === "running");
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(t);
+  }, [working, router]);
 
   const rows = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return reports.filter((r) => {
       const hay = `${r.role} ${r.company ?? ""} ${r.resumeLabel}`.toLowerCase();
-      return (band === "all" || atsBandKey(r.score) === band) && (kind === "all" || r.kind === kind) && words.every((w) => hay.includes(w));
+      return (band === "all" || (r.status === "ready" && atsBandKey(r.score) === band)) && (kind === "all" || r.kind === kind) && words.every((w) => hay.includes(w));
     });
   }, [reports, query, band, kind]);
 
   const selection = useRowSelection(rows.map((r) => r.id));
   const paging = usePagination(rows, `${query}|${band}|${kind}`);
-  const count = (b: AtsBandKey) => reports.filter((r) => atsBandKey(r.score) === b).length;
+  const count = (b: AtsBandKey) => reports.filter((r) => r.status === "ready" && atsBandKey(r.score) === b).length;
 
   async function remove(ids: string[]) {
     const n = ids.length;
-    if (!(await confirm({ title: n === 1 ? "Delete this report?" : `Delete ${n} reports?`, description: "Your resume stays saved. A deleted report can't be brought back.", confirmLabel: "Delete", destructive: true }))) return;
-    setReports((all) => all.filter((r) => !ids.includes(r.id)));
+    if (!(await confirm({ title: n === 1 ? "Delete this report?" : `Delete ${n} reports?`, description: "Your resume stays saved. A deleted report can't be brought back, and deleting one doesn't give you another check.", confirmLabel: "Delete", destructive: true }))) return;
+    const res = await deleteAtsReportsAction(ids).catch(() => null);
+    if (!res?.ok) return void toast.error("Not deleted", res?.error ?? "Something went wrong. Try again.");
     selection.clear();
+    atsChanged();
+    router.refresh();
     toast.success(n === 1 ? "Report deleted" : `${n} reports deleted`);
   }
 
   function exportCsv() {
     const chosen = rows.filter((r) => selection.isSelected(r.id));
-    downloadCsv("ats-reports", ["Date", "Role", "Company", "Resume", "Checked against", "Score", "Keywords found", "Keywords missing"], chosen.map((r) => [r.date, r.role, r.company ?? "", r.resumeLabel, TARGET_LABELS[r.kind], String(r.score), String(r.found), String(r.missing)]));
+    downloadCsv("ats-reports", ["Date", "Role", "Company", "Resume", "Checked against", "Score", "Keywords found", "Keywords missing"], chosen.map((r) => [r.date, r.role, r.company ?? "", r.resumeLabel, TARGET_LABELS[r.kind], r.status === "ready" ? String(r.score) : "", String(r.found), String(r.missing)]));
   }
 
   return (
@@ -66,7 +79,7 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
             <p className="text-sm text-muted-foreground">See how your resume reads to an employer&apos;s system, for one job at a time.</p>
           </div>
         </div>
-        <AtsCheckForm />
+        {usage.limit === 0 ? <NotIncluded /> : <AtsCheckForm key={start?.role ?? start?.resumeId ?? ""} usage={usage} start={start} />}
       </section>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -134,34 +147,64 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
                       <RowCheckbox selection={selection} id={r.id} label={`${r.role}, ${r.resumeLabel}`} />
                     </td>
                     <td className="px-3 py-2">
-                      <Link href={href} className={cn(buttonVariants({ variant: "outline" }), "whitespace-nowrap")}>
-                        <FileText className="size-4" aria-hidden /> View report
-                      </Link>
+                      {r.status === "ready" ? (
+                        <Link href={href} className={cn(buttonVariants({ variant: r.isNew ? "default" : "outline" }), "whitespace-nowrap")}>
+                          <FileText className="size-4" aria-hidden /> View report
+                        </Link>
+                      ) : r.status === "running" ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Checking…
+                        </span>
+                      ) : (
+                        <Link href={again(r.id)} className={cn(buttonVariants({ variant: "outline" }), "whitespace-nowrap")}>
+                          <RotateCcw className="size-4" aria-hidden /> Try again
+                        </Link>
+                      )}
                     </td>
                     <td className="px-3 py-2">
-                      <span className="inline-flex items-center gap-2">
-                        <AtsRing value={r.score} size={38} />
-                        <span className={cn("text-xs font-semibold whitespace-nowrap", t.text)}>{t.word}</span>
-                      </span>
+                      {r.status === "ready" ? (
+                        <span className="inline-flex items-center gap-2">
+                          <AtsRing value={r.score} size={38} />
+                          <span className={cn("text-xs font-semibold whitespace-nowrap", t.text)}>{t.word}</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">{r.status === "failed" ? "Didn't finish" : ""}</span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
-                      <Link href={href} className="font-medium hover:text-primary">
-                        {r.role}
-                      </Link>
+                      {r.status === "ready" ? (
+                        <Link href={href} className="font-medium hover:text-primary">
+                          {r.role}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{r.role}</span>
+                      )}
+                      {r.isNew && <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">New</span>}
                       <p className="text-xs text-muted-foreground">{[r.company, TARGET_LABELS[r.kind]].filter(Boolean).join(" · ")}</p>
                     </td>
                     <td className="min-w-32 px-3 py-2 text-xs text-muted-foreground">{r.resumeLabel}</td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap">
-                      <span className="font-medium text-emerald-700">{r.found} found</span>
-                      <span className="text-muted-foreground"> · </span>
-                      <span className="font-medium text-amber-700">{r.missing} missing</span>
+                      {r.status === "ready" && (
+                        <>
+                          <span className="font-medium text-emerald-700">{r.found} found</span>
+                          <span className="text-muted-foreground"> · </span>
+                          <span className="font-medium text-amber-700">{r.missing} missing</span>
+                        </>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(r.date) : ""}</td>
                     <td className="px-3 py-1 text-right">
                       <RowActions label={r.role}>
-                        <DropdownMenuItem onClick={() => router.push(href)}>
-                          <FileText className="size-4" aria-hidden /> View report
-                        </DropdownMenuItem>
+                        {r.status === "ready" && (
+                          <DropdownMenuItem onClick={() => router.push(href)}>
+                            <FileText className="size-4" aria-hidden /> View report
+                          </DropdownMenuItem>
+                        )}
+                        {r.status !== "running" && (
+                          <DropdownMenuItem onClick={() => router.push(again(r.id))}>
+                            <RotateCcw className="size-4" aria-hidden /> Check again for this job
+                          </DropdownMenuItem>
+                        )}
                         {r.leadId && (
                           <DropdownMenuItem onClick={() => router.push(`/leads/${r.leadId}`)}>
                             <Briefcase className="size-4" aria-hidden /> Open lead
@@ -182,6 +225,26 @@ export function AtsReportsClient({ initial }: { initial: AtsReportSummary[] }) {
         <TablePagination paging={paging} />
       </section>
       {dialog}
+    </div>
+  );
+}
+
+/** The form with a past report's job already filled in. */
+const again = (id: string) => `${ATS_REPORTS_PATH}?again=${id}`;
+
+/** A plan without ATS reports: past ones stay readable below. */
+function NotIncluded() {
+  return (
+    <div className="flex flex-col items-center gap-3 p-6 text-center sm:p-10">
+      <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <Lock className="size-5" aria-hidden />
+      </span>
+      <p className="max-w-md text-sm text-muted-foreground">
+        ATS reports aren&apos;t included in your plan. With them you can check a resume against any job and see its score, the keywords it&apos;s missing and what to fix first.
+      </p>
+      <Link href="/upgrade" className={buttonVariants({ variant: "action", size: "lg" })}>
+        See plans
+      </Link>
     </div>
   );
 }

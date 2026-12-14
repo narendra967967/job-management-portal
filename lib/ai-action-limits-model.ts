@@ -5,7 +5,6 @@
 
 export const AI_ACTIONS = {
   prompt_test: { label: "AI prompts: Compare", period: "day", perJob: false, noun: "prompt comparisons" },
-  ats_check: { label: "Résumé ATS check", period: "day", perJob: false, noun: "ATS checks" },
   salary_insight: { label: "Salary insight", period: "week", perJob: true, noun: "salary estimates" },
   outreach_draft: { label: "Outreach draft", period: "week", perJob: true, noun: "drafts" },
   fit_score: { label: "Fit score and rescore", period: "week", perJob: true, noun: "fit scores" },
@@ -23,7 +22,6 @@ export const ACTION_LIMIT_MAX = 1000;
 
 const DEFAULTS: Record<AiAction, number> = {
   prompt_test: 5,
-  ats_check: 3,
   salary_insight: 7,
   outreach_draft: 7,
   fit_score: 7,

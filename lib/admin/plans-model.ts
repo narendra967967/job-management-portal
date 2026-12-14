@@ -10,6 +10,8 @@
 // - `accent` picks the card's header colour. `popular` (Recommended) is single-winner.
 // - description is rich-text HTML.
 
+import type { AtsPeriod } from "@/lib/ats-reports/limits";
+
 export type PlanStatus = "active" | "inactive";
 export type Currency = "INR" | "USD";
 
@@ -55,7 +57,9 @@ export interface Plan {
   allowNotes: boolean;
   /** Premium: AI salary insight per job. */
   allowSalaryInsight: boolean;
-  allowAtsCheck: boolean;
+  /** ATS reports: null = unlimited, 0 = not included. */
+  atsReportsLimit: number | null;
+  atsReportsPeriod: AtsPeriod;
   /** AI mock interviews for a monthly term (Free: once ever). */
   aiInterviewsIncluded: number;
   /** AI mock interviews for a yearly term (paid plans only). */

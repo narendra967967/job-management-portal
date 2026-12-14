@@ -14,6 +14,7 @@ import { plans, user } from "@/db/schema";
 import { ACCENT_KEYS } from "@/lib/admin/plans-model";
 import { AI_TOKENS_MAX } from "@/lib/central-ai-model";
 import { sanitizeRichText } from "@/lib/sanitize";
+import { ATS_LIMIT_MAX, ATS_PERIODS } from "@/lib/ats-reports/limits";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -45,7 +46,8 @@ const planSchema = z.object({
   allowCustomPrompts: z.boolean(),
   allowNotes: z.boolean().optional().default(false),
   allowSalaryInsight: z.boolean().optional().default(false),
-  allowAtsCheck: z.boolean().optional().default(false),
+  atsReportsLimit: z.coerce.number().int("Whole reports only.").min(0).max(ATS_LIMIT_MAX, "At most 1,000 ATS reports. Choose Unlimited for more.").nullable(),
+  atsReportsPeriod: z.enum(ATS_PERIODS),
   aiInterviewsIncluded: z.coerce.number().int("Whole interviews only.").min(0).max(100, "At most 100 a month.").optional().default(0),
   aiInterviewsIncludedYearly: z.coerce.number().int("Whole interviews only.").min(0).max(1000, "At most 1,000 a year.").optional().default(0),
   limitActiveLeads: z.coerce.number().int().min(0).max(1_000_000).nullable().optional().default(null),
@@ -79,7 +81,9 @@ function clean(v: PlanData) {
     allowCustomPrompts: v.allowCustomPrompts,
     allowNotes: v.allowNotes,
     allowSalaryInsight: v.allowSalaryInsight,
-    allowAtsCheck: v.allowAtsCheck,
+    atsReportsLimit: v.atsReportsLimit,
+    atsReportsPeriod: v.atsReportsPeriod,
+    allowAtsCheck: v.atsReportsLimit !== 0,
     aiInterviewsIncluded: v.aiInterviewsIncluded,
     // A Free plan has no yearly term.
     aiInterviewsIncludedYearly: v.isFree ? 0 : v.aiInterviewsIncludedYearly,

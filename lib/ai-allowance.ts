@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiFreeUsage } from "@/db/schema";
 import { getAiPlanLimits } from "@/lib/entitlements";
-import { AI_LIMIT_REACHED, AI_MODEL_GROUPS, type AiLimitKind } from "@/lib/central-ai-model";
+import { AI_LIMIT_REACHED, AI_MODEL_GROUPS, countsTowardPlan, type AiLimitKind } from "@/lib/central-ai-model";
 
 // Each user's AI token limits (docs/central-ai/spec.md D11): tokens per day
 // (from midnight IST) and per month (from the 1st, IST), or on a free plan the
@@ -30,7 +30,7 @@ export interface AiAllowance {
   blocked: AiLimitKind | null;
 }
 
-const COUNTED = AI_MODEL_GROUPS.filter((g) => g.key !== "admin").flatMap((g) => g.features);
+const COUNTED = AI_MODEL_GROUPS.filter((g) => g.key !== "admin").flatMap((g) => g.features).filter(countsTowardPlan);
 const counted = sql.raw(`array[${COUNTED.map((f) => `'${f}'`).join(",")}]`);
 
 /** Tokens a user's counted calls used since midnight IST and since the 1st (IST). */

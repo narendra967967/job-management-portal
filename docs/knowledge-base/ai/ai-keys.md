@@ -36,7 +36,7 @@ App AI lets each group of features use its own model, for the primary key and th
 | Group | Features |
 |---|---|
 | Quick | Job summary, fit score, interview topic suggestions, contact from pasted text |
-| Writing | Outreach draft, salary insight, résumé ATS check, custom prompt test |
+| Writing | Outreach draft, salary insight, ATS report, custom prompt test |
 | Reading | Reading forwarded alerts, Add with AI from text and from a screenshot |
 | Admin | Knowledge base assistant, model price lookup, key tests |
 

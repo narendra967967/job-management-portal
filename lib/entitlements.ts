@@ -11,6 +11,7 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { jobLeads, plans, user } from "@/db/schema";
 import { OPEN_LEAD_STATUSES } from "@/lib/types";
+import { atsPeriodOf, type AtsPlanLimit } from "@/lib/ats-reports/limits";
 
 export interface FeatureAccess {
   notes: boolean;
@@ -59,7 +60,7 @@ async function loadPlan(userId: string) {
   const ai = u.aiLimitsSet
     ? { daily: u.aiTokensDaily, monthly: u.aiTokensMonthly }
     : { daily: pl?.aiTokensDaily ?? null, monthly: pl?.aiTokensMonthly ?? null };
-  return { isAdmin: u.role === "admin", expired, plan: pl ?? null, ai };
+  return { isAdmin: u.role === "admin", expired, plan: pl ?? null, ai, planEndsAt: u.planExpiresAt };
 }
 
 export async function getFeatureAccess(userId: string): Promise<FeatureAccess> {
@@ -69,7 +70,7 @@ export async function getFeatureAccess(userId: string): Promise<FeatureAccess> {
   return {
     notes: p.isAdmin || !!pl?.allowNotes,
     salaryInsight: !!pl?.allowSalaryInsight,
-    atsCheck: !!pl?.allowAtsCheck,
+    atsCheck: !!pl && pl.atsReportsLimit !== 0,
     customPrompts: !!pl?.allowCustomPrompts,
     aiDrafts: !!pl?.allowAiDrafts,
     aiEmailReading: !!pl?.allowAiEmailReading,
@@ -96,6 +97,17 @@ export async function getAiPlanLimits(userId: string): Promise<{ exempt: boolean
   const p = await loadPlan(userId);
   if (!p || p.isAdmin || !p.plan) return { exempt: true, isFree: false, daily: null, monthly: null };
   return { exempt: false, isFree: p.plan.isFree, daily: p.ai.daily, monthly: p.ai.monthly };
+}
+
+/**
+ * A user's ATS report limit, read from their plan as it is now, and when their
+ * plan term ends (a limit in total counts within one term). Admins and users
+ * without a plan aren't limited.
+ */
+export async function getAtsPlanLimit(userId: string): Promise<AtsPlanLimit & { isFree: boolean; planEndsAt: Date | null }> {
+  const p = await loadPlan(userId);
+  if (!p || p.isAdmin || !p.plan) return { limit: null, period: "day", isFree: false, planEndsAt: null };
+  return { limit: p.expired ? 0 : p.plan.atsReportsLimit, period: atsPeriodOf(p.plan.atsReportsPeriod), isFree: p.plan.isFree, planEndsAt: p.planEndsAt };
 }
 
 /** Message shown when a premium action is attempted without access. */

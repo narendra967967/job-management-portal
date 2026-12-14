@@ -41,7 +41,7 @@ export default async function PrivacyPage() {
   ]);
   const contact = supportEmail || "our support address";
   return (
-    <LegalLayout title="Privacy policy" updated="December 10, 2026">
+    <LegalLayout title="Privacy policy" updated="December 14, 2026">
       <p>
         This Privacy Policy explains what information {appName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects
         when you use our job search tracker (the &ldquo;Service&rdquo;), how we use it and how we keep it
@@ -237,9 +237,8 @@ export default async function PrivacyPage() {
         </li>
         <li><strong>Salary insights:</strong> the job&rsquo;s title, company, location and description, your résumé text, and the country in your profile.</li>
         <li>
-          <strong>Résumé ATS check:</strong> the résumé&rsquo;s text and the matching parts of your career
-          profile (target roles, skills and tools, current title, years of experience, seniority and
-          industries).
+          <strong>ATS reports:</strong> the résumé&rsquo;s text, the job title and company, and the job
+          description you give it. We keep them with the report until you delete it.
         </li>
         <li><strong>Add with AI:</strong> the job post text or screenshot you paste.</li>
         <li><strong>Structure with AI:</strong> the hiring-team or referral text you paste to add a contact.</li>

@@ -5,6 +5,7 @@
 // then router.refresh re-reads. Colored card-per-row with activate/deactivate,
 // edit, add, delete, and a single-winner "Recommended" toggle.
 
+import { atsLimitShort } from "@/lib/ats-reports/limits";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, Check, Users, Star, FileText, Sparkles } from "lucide-react";
@@ -278,7 +279,7 @@ function PlanCard({
             Salary insight: <span className="font-medium text-foreground">{plan.allowSalaryInsight ? "Yes" : "No"}</span>
           </span>
           <span>
-            ATS check: <span className="font-medium text-foreground">{plan.allowAtsCheck ? "Yes" : "No"}</span>
+            ATS reports: <span className="font-medium text-foreground">{atsLimitShort({ limit: plan.atsReportsLimit, period: plan.atsReportsPeriod }) ?? "No"}</span>
           </span>
           <span>
             AI interviews:{" "}
