@@ -11,6 +11,7 @@ import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome
 import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { Phrases } from "@/components/marketing/phrases";
+import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { HomeHeroVisual } from "@/components/marketing/home-hero-visual";
@@ -232,7 +233,7 @@ export default async function HomePage() {
                   </div>
                   <p className="mt-4 flex-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
                   {link && (
-                    <Link href={link.href} className="mt-5 inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline">
+                    <Link href={link.href} className={cn(SOFT_BUTTON, "mt-5 self-start")}>
                       {link.label} <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   )}

@@ -13,6 +13,7 @@ import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { Phrases } from "@/components/marketing/phrases";
+import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { AlertsMock, FitMock, FollowUpMock, StaleMock, TrackerBoardMock } from "@/components/marketing/job-tracker-visuals";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName } from "@/lib/branding";
@@ -260,17 +261,7 @@ export default async function JobTrackerPage() {
               Paste a job description and get the role in a few plain lines. Then see how well your resume matches it with a fit score, before you spend an evening on the application.
             </p>
             <ul className="mt-6 space-y-3">
-              <Tick>
-                See the skills and keywords the job asks for that your resume doesn&apos;t show yet
-                {ats && (
-                  <>
-                    {" "}
-                    <Link href="/resume-ats-checker" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
-                      Try the resume check
-                    </Link>
-                  </>
-                )}
-              </Tick>
+              <Tick>See the skills and keywords the job asks for that your resume doesn&apos;t show yet</Tick>
               {salary !== null && (
                 <Tick>
                   Estimate the salary for the role
@@ -279,6 +270,11 @@ export default async function JobTrackerPage() {
               )}
               <Tick>Keep the resume you used for each job with it, so you know what they saw</Tick>
             </ul>
+            {ats && (
+              <Link href="/resume-ats-checker" className={cn(SOFT_BUTTON, "mt-6")}>
+                Try the resume check <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            )}
           </div>
         </section>
 
