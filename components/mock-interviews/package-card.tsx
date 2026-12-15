@@ -26,7 +26,24 @@ export interface PackageCardData {
   validityDays: number;
 }
 
-export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCardData; action?: React.ReactNode; className?: string; glass?: boolean }) {
+/**
+ * `marketing` is for the public AI mock interviews page: it calls the package a
+ * mock interview package and shows the price per interview. The app and the
+ * admin preview keep the in-app names.
+ */
+export function PackageCard({
+  pkg,
+  action,
+  className,
+  glass,
+  marketing,
+}: {
+  pkg: PackageCardData;
+  action?: React.ReactNode;
+  className?: string;
+  glass?: boolean;
+  marketing?: boolean;
+}) {
   const save = savingPercent({ actual: pkg.actual, package: pkg.price });
   const items = sortItems(pkg.items);
   const n = interviewCount(items);
@@ -41,7 +58,7 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-wide text-primary uppercase">AI mock interviews</p>
+          <p className="text-[11px] font-semibold tracking-wide text-primary uppercase">{marketing ? "Mock interview package" : "AI mock interviews"}</p>
           <h3 className="mt-0.5 text-lg font-semibold break-words">{pkg.name.trim() || "Package name"}</h3>
         </div>
         {pkg.popular && (
@@ -58,7 +75,8 @@ export function PackageCard({ pkg, action, className, glass }: { pkg: PackageCar
         {save > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">Save {save}%</span>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {n} AI {n === 1 ? "interview" : "interviews"}
+        {n} {marketing ? "mock" : "AI"} {n === 1 ? "interview" : "interviews"}
+        {marketing && n > 1 && <> · about {rupees(Math.round(pkg.price / n / 100) * 100)} each</>}
       </p>
 
       {/* The count sits right before what it counts ("2× Easy 15 min"), so it reads as one line. */}

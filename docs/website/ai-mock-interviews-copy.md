@@ -122,8 +122,20 @@ Four short promises under the cards:
 - **Change it until you start.** Everything except the level and length.
 - **Included in some plans.** {Pro} includes interviews every billing period. *(Shown only when a plan includes them.)*
 
-**Packages** *(only when one is marked Popular)*:
-> Practicing for several interviews? Buy a few together and pay less than booking them one by one.
+**Mock interview packages** *(only when one is marked Popular; revised December 15, 2026 at the owner's request)*:
+
+Label: Mock interview packages
+
+**Heading:**
+> Practicing for several interviews? Get a package
+
+> One practice run rarely fixes everything. A package gives you a few interviews together, so you can practice, read your report, and go again.
+
+- Pay less than booking each interview on its own
+- Use each one on any kind of interview
+- Book them whenever you're ready, within the days shown
+
+Each card says "Mock interview package" and shows the price per interview: {4 mock interviews · about ₹34 each}.
 
 ---
 

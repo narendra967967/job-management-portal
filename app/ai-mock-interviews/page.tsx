@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowRight, BarChart3, Briefcase, CalendarClock, Check, Clock, Crown, Flame, Gift, MessagesSquare, Mic, PencilLine, ReceiptText, ShieldCheck, Volume2 } from "lucide-react";
+import { ArrowRight, BarChart3, Briefcase, CalendarClock, Check, Clock, Crown, Flame, Gift, MessagesSquare, Mic, Package, PencilLine, ReceiptText, ShieldCheck, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { FaqCards } from "@/components/marketing/faq-cards";
@@ -417,21 +417,35 @@ export default async function AiMockInterviewsPage() {
           </div>
         </section>
 
-        {/* AI interview packages: Popular ones only; buying happens inside the app (P6a). */}
+        {/* Mock interview packages: Popular ones only; buying happens inside the app (P6a). */}
         {popularPackages.length > 0 && (
           <section id="packages" className="scroll-mt-24">
-            <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-              <div className="mx-auto max-w-2xl text-center">
-                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Practicing for several interviews?</h2>
-                <p className="mt-4 text-base text-muted-foreground">
-                  Buy a few together and pay less than booking them one by one. Each one is for the level and length shown.
+            <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:pb-24">
+              <div>
+                <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
+                  <Package className="size-3.5" aria-hidden /> Mock interview packages
+                </span>
+                <h2 className={cn(heading, "mt-4")}>Practicing for several interviews? Get a package</h2>
+                <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                  One practice run rarely fixes everything. A package gives you a few interviews together, so you can practice, read your report, and go again.
                 </p>
+                <ul className="mt-6 space-y-3">
+                  {["Pay less than booking each interview on its own", "Use each one on any kind of interview", "Book them whenever you're ready, within the days shown"].map((t) => (
+                    <li key={t} className="flex items-start gap-2.5 text-sm">
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Check className="size-3.5" aria-hidden />
+                      </span>
+                      {t}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div className="mx-auto mt-10 grid max-w-md gap-5 sm:max-w-none sm:grid-cols-2 lg:mx-auto lg:max-w-4xl">
+              <div className={cn("grid content-start gap-5", popularPackages.length > 1 && "sm:grid-cols-2")}>
                 {popularPackages.map((p) => (
                   <PackageCard
                     key={p.id}
                     glass
+                    marketing
                     pkg={p}
                     action={
                       <Link
