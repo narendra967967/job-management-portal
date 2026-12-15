@@ -167,9 +167,6 @@ Button: `See the job tracker` *(once that page exists; until then, `Start free t
 **Who sees my practice?**
 > You do. Your interviews and reports stay in your account and are never shared with employers.
 
-**What if something goes wrong on your side?**
-> If an interview stops because of a problem on our side, we set it up again for you at no charge.
-
 ---
 
 ## 10. Last call

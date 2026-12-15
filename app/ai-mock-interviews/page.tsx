@@ -146,7 +146,6 @@ export default async function AiMockInterviewsPage() {
     { q: "What if my internet drops halfway?", a: `You carry on from the same question with the time you had left. You can be away for up to ${ai.resumeWindowMinutes} minutes in total.` },
     { q: "Can I stop early?", a: "Yes. The answers you've already given are still in your report." },
     { q: "Who sees my practice?", a: "You do. Your interviews and reports stay in your account and are never shared with employers." },
-    { q: "What if something goes wrong on your side?", a: "If an interview stops because of a problem on our side, we set it up again for you at no charge." },
   ];
 
   const url = siteUrl();
