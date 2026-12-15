@@ -160,24 +160,105 @@ export function FollowUpMock() {
   );
 }
 
-/** A quiet job warning before it moves to the Archive. */
-export function StaleMock() {
+/** One job's story when it goes quiet: active, a warning, then the Archive, and back. */
+export function QuietJobStory() {
+  const steps = [
+    { label: "Active", card: "glass-strong", chip: null as React.ReactNode, note: "Shortlisted 10 days ago" },
+    {
+      label: "Gone quiet",
+      card: "border-2 border-slate-300 bg-white/70",
+      chip: (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+          <CalendarClock className="size-3" /> Stale in 3 days
+        </span>
+      ),
+      note: "Its card warns you first",
+    },
+    {
+      label: "In your Archive",
+      card: "border border-dashed border-slate-300 bg-white/40 opacity-80",
+      chip: (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+          <Check className="size-3" /> Nothing deleted
+        </span>
+      ),
+      note: "Do anything on it and it's back",
+    },
+  ];
+  return (
+    <ol className="relative space-y-4" aria-hidden>
+      <span className="absolute top-6 bottom-6 left-[0.6rem] w-px border-l-2 border-dotted border-primary/25" />
+      {steps.map((s) => (
+        <li key={s.label} className="relative flex gap-4">
+          <span className="relative z-10 mt-5 size-5 shrink-0 rounded-full border-4 border-white bg-primary/60 shadow-sm" />
+          <div className="min-w-0 flex-1">
+            <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{s.label}</p>
+            <div className={cn("rounded-2xl p-3.5", s.card)}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">Data Analyst</span>
+                  <span className="block text-xs text-muted-foreground">Brightline · {s.note}</span>
+                </span>
+                {s.chip}
+              </div>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A job at the Interview stage: its date, the practice to-do and the practice score. */
+export function InterviewTileVisual() {
   return (
     <div className="space-y-2.5" aria-hidden>
-      <div className="glass-strong rounded-2xl p-3.5">
-        <p className="text-sm font-medium">Growth Marketer</p>
-        <p className="text-xs text-muted-foreground">Nimbus · Applied</p>
-      </div>
-      <div className="rounded-2xl border-2 border-slate-300 bg-white/70 p-3.5">
+      <div className="rounded-2xl bg-white/80 p-3.5 shadow-sm ring-1 ring-white/80">
         <div className="flex items-start justify-between gap-2">
           <span className="min-w-0">
-            <span className="block text-sm font-medium">Data Analyst</span>
-            <span className="block text-xs text-muted-foreground">Brightline · Shortlisted</span>
+            <span className="block text-sm font-semibold">Backend Engineer</span>
+            <span className="block text-xs text-muted-foreground">Flowbase</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-            <CalendarClock className="size-3" /> Stale in 3 days
+          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">Interview</span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+            <CalendarClock className="size-3" /> Friday, 11:00 AM
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[oklch(0.93_0.045_192)] px-2 py-0.5 text-[11px] font-semibold text-[oklch(0.42_0.11_192)]">
+            Practiced · 78 ↑ 12%
           </span>
         </div>
+      </div>
+      <div className="flex items-center gap-2.5 rounded-xl bg-white/60 px-3 py-2 text-xs">
+        <BellRing className="size-3.5 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate">Practice for Backend Engineer</span>
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Thursday</span>
+      </div>
+    </div>
+  );
+}
+
+/** The notepad open beside a job post. */
+export function NotesVisual() {
+  return (
+    <div className="relative h-40" aria-hidden>
+      <div className="absolute inset-y-0 left-0 w-[70%] rounded-2xl bg-white/60 p-3 ring-1 ring-white/80">
+        <span className="block h-2.5 w-2/3 rounded-full bg-slate-300/80" />
+        <span className="mt-2 block h-2 w-1/3 rounded-full bg-slate-200" />
+        {[90, 75, 85, 60, 80].map((w, i) => (
+          <span key={i} className="mt-2.5 block h-1.5 rounded-full bg-slate-200" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+      <div className="absolute top-4 right-0 w-[55%] rounded-2xl bg-white p-3 shadow-lg shadow-primary/10 ring-1 ring-primary/15">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold">
+          <span className="size-1.5 rounded-full bg-primary" /> My notes
+        </p>
+        <ul className="mt-2 space-y-1 text-[11px] leading-snug text-muted-foreground">
+          <li>Ask about the team size</li>
+          <li>Mention the payments project</li>
+          <li>Salary range: check first</li>
+        </ul>
       </div>
     </div>
   );

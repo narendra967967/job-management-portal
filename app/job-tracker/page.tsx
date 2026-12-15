@@ -14,7 +14,7 @@ import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { Phrases } from "@/components/marketing/phrases";
 import { SOFT_BUTTON } from "@/components/marketing/button-styles";
-import { AlertsMock, FitMock, FollowUpMock, StaleMock, TrackerBoardMock } from "@/components/marketing/job-tracker-visuals";
+import { AlertsMock, FitMock, FollowUpMock, InterviewTileVisual, NotesVisual, QuietJobStory, TrackerBoardMock } from "@/components/marketing/job-tracker-visuals";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
@@ -306,8 +306,8 @@ export default async function JobTrackerPage() {
           <FollowUpMock />
         </section>
 
-        {/* 7. Nothing slips */}
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:gap-12 lg:pb-24">
+        {/* 7. Nothing slips: one job's story, from active to the Archive and back */}
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:pb-24">
           <div>
             <h2 className={heading}>
               <Phrases text="Quiet jobs don't | just disappear" />
@@ -315,71 +315,109 @@ export default async function JobTrackerPage() {
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
               If a job you&apos;re still going for goes quiet, its card warns you before it moves to your Archive. Nothing is deleted. Do anything on it and it&apos;s back in your list.
             </p>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">Ready to action shows the jobs you&apos;ve shortlisted or applied to, so you always know what to do next.</p>
+            <div className="mt-6 flex items-start gap-3 rounded-2xl bg-primary/5 p-4 ring-1 ring-primary/10">
+              <ListChecks className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+              <p className="text-sm leading-relaxed">
+                <span className="font-semibold">Ready to action</span> shows the jobs you&apos;ve shortlisted or applied to, so you always know what to do next.
+              </p>
+            </div>
           </div>
-          <StaleMock />
+          <QuietJobStory />
         </section>
 
-        {/* 8. Got the interview? (only while AI mock interviews are open) */}
-        {interviews && (
+        {/* 8 and 9. Interview practice and Notes, side by side, each with its own picture */}
+        {(interviews || notes !== null) && (
           <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <div className="glass grid items-center gap-6 rounded-3xl p-6 sm:p-10 lg:grid-cols-[auto_1fr_auto]">
-              <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm shadow-primary/20">
-                <Bot className="size-6" aria-hidden />
-              </span>
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-                  <Phrases text="Got the call? | Practice that interview" />
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Move a job to Interview, add the date, and practice that exact interview with an AI interviewer that has read the job description. A to-do reminds you to practice the day before.
-                </p>
-              </div>
-              <Link href="/ai-mock-interviews" className={cn(secondary, "shrink-0")}>
-                See AI mock interviews <ArrowRight className="size-4" aria-hidden />
-              </Link>
+            <div className={cn("grid gap-5", interviews && notes !== null && "lg:grid-cols-5")}>
+              {interviews && (
+                <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary/12 via-white/70 to-violet-500/10 p-6 ring-1 ring-primary/15 sm:p-8 lg:col-span-3">
+                  <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-primary/10 blur-2xl" />
+                  <div className="relative grid items-center gap-6 sm:grid-cols-[1.1fr_1fr]">
+                    <div>
+                      <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm shadow-primary/20">
+                        <Bot className="size-5" aria-hidden />
+                      </span>
+                      <h2 className="mt-4 text-2xl font-semibold tracking-tight text-balance">
+                        <Phrases text="Got the call? | Practice that interview" />
+                      </h2>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        Move a job to Interview, add the date, and practice that exact interview with an AI interviewer that has read the job description. A to-do reminds you to practice the day before.
+                      </p>
+                      <Link href="/ai-mock-interviews" className={cn(SOFT_BUTTON, "mt-5")}>
+                        See AI mock interviews <ArrowRight className="size-4" aria-hidden />
+                      </Link>
+                    </div>
+                    <InterviewTileVisual />
+                  </div>
+                </article>
+              )}
+              {notes !== null && (
+                <article className="glass flex flex-col rounded-3xl p-6 sm:p-8 lg:col-span-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <NotebookPen className="size-5" aria-hidden />
+                    </span>
+                    <PlanChip names={notes} />
+                  </div>
+                  <h2 className="mt-4 text-2xl font-semibold tracking-tight text-balance">
+                    <Phrases text="A notepad that sits | beside the job post" />
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">On a computer, keep one private notepad open beside a job site, an email or a video call. It saves as you type.</p>
+                  <div className="mt-6 lg:mt-auto lg:pt-6">
+                    <NotesVisual />
+                  </div>
+                </article>
+              )}
             </div>
           </section>
         )}
 
-        {/* 9. Notes (only while a plan includes them) */}
-        {notes !== null && (
-          <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <NotebookPen className="size-6" aria-hidden />
-              </span>
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-                  <Phrases text="A notepad that sits | beside the job post" />
-                  <PlanChip names={notes} />
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  On a computer, keep one private notepad open beside a job site, an email or a video call. It saves as you type.
-                </p>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* 10. Plans */}
+        {/* 10. Plans: the free start and the first paid plan as two tickets */}
         {(free || unlimited) && (
           <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <div className="glass grid items-center gap-6 rounded-3xl p-6 sm:p-10 md:grid-cols-[1fr_auto]">
+            <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
               <div>
                 <h2 className={heading}>
                   <Phrases text="Start free, | keep going | when it's working" />
                 </h2>
-                <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-                  {free &&
-                    `Try it free${free.freeDurationDays > 0 ? ` for ${free.freeDurationDays} days` : ""}${free.limitActiveLeads !== null ? ` with up to ${free.limitActiveLeads} jobs` : ""}. `}
-                  {unlimited && `${free ? "After that, " : ""}${unlimited.name} gives you unlimited jobs from ${formatPrice(unlimited.monthlyPrice, unlimited.currency)} a month. `}
+                <p className="mt-4 flex items-start gap-2 text-base leading-relaxed text-muted-foreground">
+                  <ShieldCheck className="mt-1 size-4 shrink-0 text-emerald-600" aria-hidden />
                   Plans don&apos;t renew by themselves, so nothing is charged without you choosing it.
                 </p>
+                <Link href="/pricing" className={cn(secondary, "mt-6")}>
+                  Compare plans <ArrowRight className="size-4" aria-hidden />
+                </Link>
               </div>
-              <Link href="/pricing" className={cn(secondary, "shrink-0")}>
-                Compare plans <ArrowRight className="size-4" aria-hidden />
-              </Link>
+              <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+                {free && (
+                  <div className="glass flex-1 rounded-3xl p-5">
+                    <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Start with</p>
+                    <p className="mt-1 text-2xl font-semibold tracking-tight">Free</p>
+                    <ul className="mt-3 space-y-1.5 text-sm">
+                      {free.freeDurationDays > 0 && <li>{free.freeDurationDays} days to try it</li>}
+                      <li>{free.limitActiveLeads !== null ? `Up to ${free.limitActiveLeads} jobs` : "Unlimited jobs"}</li>
+                    </ul>
+                  </div>
+                )}
+                {free && unlimited && (
+                  <span className="flex justify-center text-primary" aria-hidden>
+                    <ArrowRight className="size-5 rotate-90 sm:rotate-0" />
+                  </span>
+                )}
+                {unlimited && (
+                  <div className="relative flex-1 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-violet-600 p-5 text-primary-foreground shadow-lg shadow-primary/25">
+                    <div aria-hidden className="pointer-events-none absolute -top-12 -right-10 size-32 rounded-full bg-white/15 blur-xl" />
+                    <p className="relative text-[11px] font-semibold tracking-wide text-primary-foreground/80 uppercase">Keep going with</p>
+                    <p className="relative mt-1 text-2xl font-semibold tracking-tight">{unlimited.name}</p>
+                    <ul className="relative mt-3 space-y-1.5 text-sm">
+                      <li>
+                        <span className="font-semibold">{formatPrice(unlimited.monthlyPrice, unlimited.currency)}</span> a month
+                      </li>
+                      <li>Unlimited jobs</li>
+                    </ul>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         )}
