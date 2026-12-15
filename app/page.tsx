@@ -6,9 +6,9 @@
 
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutGrid, ListChecks, Lock, Mail, MailCheck, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutGrid, ListChecks, Lock, Mail, MailCheck, MessageCircle, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
-import { Faq } from "@/components/marketing/faq";
+import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { BusinessAddress } from "@/components/marketing/business-address";
@@ -379,41 +379,59 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* 8. Questions */}
+        {/* 8. Questions, with how to reach us beside them */}
         <section id="faq" className="scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">Questions people ask first</h2>
-            <Faq items={FAQ_ITEMS} />
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12 lg:pb-24">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Questions people ask first</h2>
+              <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">Can&apos;t find yours here? Write to us and we&apos;ll get back to you.</p>
+              <div id="contact" className="glass mt-6 scroll-mt-28 space-y-4 rounded-3xl p-5 sm:p-6">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white">
+                    <MessageCircle className="size-4" aria-hidden />
+                  </span>
+                  Talk to us
+                </p>
+                {supportEmail ? (
+                  <a href={`mailto:${supportEmail}`} className="flex min-h-11 items-center gap-2 rounded-xl bg-white/70 px-4 py-2.5 text-sm font-medium break-all transition-colors hover:bg-white">
+                    <Mail className="size-4 shrink-0 text-primary" aria-hidden /> {supportEmail}
+                  </a>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Reach us any time through Help &amp; support in the app.</p>
+                )}
+                {business && <BusinessAddress business={business} className="rounded-xl bg-white/50 px-4 py-3" />}
+              </div>
+            </div>
+            <FaqCards items={FAQ_ITEMS} />
           </div>
         </section>
 
-        {/* 9. Last call, and contact */}
-        <section id="contact" className="scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[oklch(0.46_0.22_294)] to-[oklch(0.5_0.2_308)] px-6 py-12 text-center text-primary-foreground shadow-xl sm:px-12">
-              <h2 className="mx-auto max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next job search can be a calmer one</h2>
-              <p className="mx-auto mt-3 max-w-md text-sm text-primary-foreground/85">Start free, and walk into your next interview having already practiced it.</p>
-              <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-                <Start className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-medium text-primary shadow-sm transition-transform hover:scale-[1.02]" />
-                {!loggedIn && <CheckResume className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-5 text-sm font-medium text-primary-foreground ring-1 ring-white/30 ring-inset hover:bg-white/15 [&_svg]:text-primary-foreground" />}
+        {/* 9. Last call */}
+        <section aria-label="Get started" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[oklch(0.46_0.22_294)] to-[oklch(0.5_0.2_308)] px-6 py-10 text-primary-foreground shadow-xl sm:px-10 sm:py-12">
+            <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
+              <div>
+                <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next job search can be a calmer one</h2>
+                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">Start free, and walk into your next interview having already practiced it.</p>
+                <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/90">
+                  {[trial ? `Free for ${freeStart.trialDays} days` : "Start free", "No card needed", "Nothing charged automatically"].map((t) => (
+                    <li key={t} className="flex items-center gap-1.5">
+                      <Check className="size-4" aria-hidden /> {t}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+                <Start className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-primary shadow-sm transition-transform hover:scale-[1.02] motion-reduce:hover:scale-100" />
+                {!loggedIn && <CheckResume className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-5 text-sm font-medium text-primary-foreground ring-1 ring-white/30 ring-inset hover:bg-white/15 [&_svg]:text-primary-foreground" />}
               </div>
             </div>
-
-            <div className="mt-10 flex flex-col items-center gap-2 text-center">
-              <h3 className="text-lg font-semibold">Talk to us</h3>
-              {supportEmail ? (
-                <a href={`mailto:${supportEmail}`} className="glass mt-1 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/80">
-                  <Mail className="size-4 text-primary" aria-hidden /> {supportEmail}
-                </a>
-              ) : (
-                <p className="text-sm text-muted-foreground">Reach us any time through Help &amp; support in the app.</p>
-              )}
-              {business && <BusinessAddress business={business} className="glass mt-1 rounded-xl px-4 py-3 text-left" />}
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Lock className="size-3.5" aria-hidden /> We never sell your data or use it for advertising.
-              </p>
-            </div>
           </div>
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <Lock className="size-3.5" aria-hidden /> We never sell your data or use it for advertising.
+          </p>
         </section>
       </main>
 
