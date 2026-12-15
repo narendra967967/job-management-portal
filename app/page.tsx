@@ -138,8 +138,8 @@ export default async function HomePage() {
   const FAQ_ITEMS = [
     { q: `Does ${appName} apply to jobs for me?`, a: "No. It helps you find the right jobs and prepare strong applications, but you apply to every job yourself." },
     {
-      q: `Is ${appName} good for students and freshers?`,
-      a: `Yes. That's who we built it for. ${appName} keeps your first job search organized, helps your resume stand up to employers' screening, and lets you practice interviews until you feel ready.`,
+      q: `Who is ${appName} for?`,
+      a: `Anyone looking for a job, from students hunting for their first role to experienced professionals planning their next move. Whatever your stage, it keeps your search organized, helps your resume stand up to employers' screening, and lets you practice interviews until you feel ready.`,
     },
     {
       q: `Does ${appName} read my emails?`,

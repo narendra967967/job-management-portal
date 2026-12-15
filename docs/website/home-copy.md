@@ -188,4 +188,4 @@ The owner set a rule for every public page: say what we offer and how it helps, 
 - Facts row: "AI is built in, with nothing to set up" became "Made for students and job seekers at every stage".
 - Cards and the five steps describe what you get, not what to do or how it works (no forwarding, pasting or filters).
 - "Hear the interviewer" became "Make your mistakes here, not in the real interview".
-- FAQ: the email-filter answer became "Does Jobtiva read my emails? No…", and "Is Jobtiva good for students and freshers?" was added.
+- FAQ: the email-filter answer became "Does Jobtiva read my emails? No…", and "Who is Jobtiva for?" was added (anyone looking for a job, students to experienced professionals; the owner didn't want it to sound like it isn't for experienced people).
