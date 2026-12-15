@@ -2,6 +2,7 @@
 // Every number on it comes from the live settings (trial days, plans, prices,
 // job sites), and anything that isn't open yet (AI mock interviews, the resume
 // checker, Expert interviews) is worded or hidden to match, so it's always true.
+// Public copy says what we offer, never how it works inside (owner rule).
 
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -31,7 +32,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
-  "Keep every job you're applying for in one list, check your resume against each job for ATS, and practice the interview with an AI interviewer. Free trial, no card needed.";
+  "Keep your whole job search in one place, make your resume fit every job, and practice your interview with an AI interviewer before the real one. Free trial, no card needed.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
@@ -98,18 +99,18 @@ export default async function HomePage() {
     {
       icon: LayoutGrid,
       title: "Job tracker",
-      body: "Forward your job alerts once and every job lands in your list, with no copying and pasting. Found one somewhere else? Paste the post or drop in a screenshot. Move each job from New to Shortlisted, Applied, Interview and Offer, and set reminders so nothing goes quiet.",
+      body: "Every job from your job alerts lands in one list, and any job you find somewhere else goes in with it. See each application at a glance, from New to Offer, and get a nudge when it's time to follow up.",
     },
     {
       icon: FileSearch,
       title: "ATS Check and Report",
-      body: "Many employers sort resumes with software before a person reads them. Check yours against the exact job you want: you get a score, the keywords the job asks for that your resume is missing, and the lines worth rewriting first.",
+      body: "Many employers screen resumes before a person ever reads them. Check yours against the exact job you want and see your score, the keywords you're missing and the lines worth rewriting first.",
       link: ats ? { href: "/resume-ats-checker", label: "Check my resume free" } : undefined,
     },
     {
       icon: Bot,
       title: "AI mock interviews",
-      body: "An AI interviewer reads your resume and the job description, asks one question at a time out loud, and follows up when an answer is thin. A minute after you finish, you get a scored report with better versions of your weakest answers.",
+      body: "Practice with an AI interviewer who knows your resume and the job you want. It asks out loud, follows up when an answer is thin, and gives you a scored report with better answers. Get it wrong here, so you get it right in the real one.",
       soon: !interviews,
       link: interviews ? { href: "/ai-mock-interviews", label: "See how it works" } : undefined,
     },
@@ -122,31 +123,35 @@ export default async function HomePage() {
   ];
 
   const STEPS = [
-    { title: "The alert arrives", body: "A job from your Naukri alert shows up in your list by itself, with the title, company and a link to the post." },
-    { title: "You see if it's worth it", body: "Paste in the job description and the AI sums up what the role really is in a few lines, then the fit score compares it with your resume." },
-    { title: "You fix your resume for it", body: "The ATS check shows the keywords you're missing and two or three lines to rewrite." },
-    { title: "You apply, and follow up", body: `Apply on the company's site yourself. ${appName} reminds you when it's time to follow up, and the job moves to Applied.` },
+    { title: "A job catches your eye", body: "It's in your list with every other job you're going for, so nothing gets lost." },
+    { title: "You see if it's right for you", body: "A short summary of the role, and a fit score that shows how well you match it." },
+    { title: "You make your resume fit", body: "See the keywords you're missing and the lines to make stronger, before you apply." },
+    { title: "You apply, and follow up", body: `You apply on the company's site yourself, and ${appName} reminds you when it's time to follow up.` },
     {
       title: "You get the call",
       body: interviews
-        ? "Move the job to Interview, then practice that exact interview with the AI interviewer, built from the same job description."
-        : "Move the job to Interview, keep your notes and contacts on it, and set a reminder for the day.",
+        ? "Practice that exact interview, make your mistakes, and learn from your report before the real one."
+        : "Keep your notes and contacts on the job, and get reminded on the day.",
     },
   ];
 
   const FAQ_ITEMS = [
     { q: `Does ${appName} apply to jobs for me?`, a: "No. It helps you find the right jobs and prepare strong applications, but you apply to every job yourself." },
     {
-      q: "Do I have to connect my email?",
-      a: `No. You set up one filter in Gmail that forwards your job alerts to your own private ${appName} address. ${appName} only ever sees what that filter sends it. Remove the filter whenever you want, and it stops.`,
+      q: `Is ${appName} good for students and freshers?`,
+      a: `Yes. That's who we built it for. ${appName} keeps your first job search organized, helps your resume stand up to employers' screening, and lets you practice interviews until you feel ready.`,
     },
-    { q: "Which job sites does it work with?", a: `Job alerts from many sites, for example ${sites}, and more are added over time. You can also add any job by pasting the post or a screenshot.` },
+    {
+      q: `Does ${appName} read my emails?`,
+      a: `No. ${appName} never opens your inbox. It only gets the job alerts you choose to send it, and you can stop that whenever you like.`,
+    },
+    { q: "Which job sites does it work with?", a: `Job alerts from many sites, for example ${sites}, and more are added over time. You can add any other job you find too.` },
     {
       q: "What is an ATS, and why should I care?",
-      a: "An applicant tracking system is the software many employers use to sort resumes. If yours doesn't show the words the job asks for, it can be passed over before a person reads it. Our check shows you what it would see.",
+      a: "An applicant tracking system is what many employers use to screen resumes. If yours doesn't show what the job asks for, it can be passed over before a person reads it. Our check shows you where yours stands and what to fix.",
     },
     ...(interviews
-      ? [{ q: "Is the AI interviewer a real person?", a: "No, it's AI. It asks questions built from your resume and the job, follows up like an interviewer would, and gives you a scored report at the end. Expert interviews with real people are coming soon." }]
+      ? [{ q: "Is the AI interviewer a real person?", a: "No, it's AI, so you can practice as often as you like without feeling judged. It asks about your resume and the job, follows up like a real interviewer, and gives you a scored report at the end. Expert interviews with real people are coming soon." }]
       : []),
     { q: trial ? "What happens when my free trial ends?" : "What happens when my plan ends?", a: `Your jobs and notes stay. To keep using ${appName}, pick a plan. Nothing is charged automatically, ever.` },
   ];
@@ -185,8 +190,8 @@ export default async function HomePage() {
             <div>
               <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem]">Stop losing track of your job search</h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                {appName} turns your job alerts into one tidy list, checks your resume against each job
-                {interviews ? ", and lets you practice the interview with an AI interviewer before the real one" : ", and reminds you when to follow up"}. You stay in charge: it never applies or sends anything for you.
+                {appName} keeps every job you&apos;re going for in one tidy list, shows you how to make your resume fit each one
+                {interviews ? ", and lets you practice the interview before the real one. Make your mistakes here, so you don't make them there." : ", and reminds you when to follow up, so no application goes quiet."}
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Start />
@@ -203,7 +208,7 @@ export default async function HomePage() {
           <ul className="glass-subtle grid gap-3 rounded-2xl px-5 py-4 text-sm text-muted-foreground md:grid-cols-3 md:gap-6">
             {[
               { icon: Inbox, text: `Works with job alerts from sites like ${sites}, and many more` },
-              { icon: Sparkles, text: "AI is built in, with nothing to set up" },
+              { icon: Sparkles, text: "Made for students and job seekers at every stage" },
               { icon: ShieldCheck, text: "Your data is never sold or used for ads" },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2.5">
@@ -264,9 +269,9 @@ export default async function HomePage() {
           <section>
             <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:pb-24">
               <div>
-                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hear the interviewer</h2>
+                <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Make your mistakes here, not in the real interview</h2>
                 <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
-                  It speaks, listens and reacts to what you actually said, like a real interviewer would. Practice the way the real interview will feel, out loud, before it counts.
+                  Our AI interviewer speaks, listens and reacts to your answers like a real one. Freeze on a question, ramble, lose your thread: it&apos;s all fine here. Your report shows what to fix, so by the real interview you&apos;ve already learned it. Hear it for yourself.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link href="/ai-mock-interviews" className={primaryBtn}>
@@ -293,7 +298,7 @@ export default async function HomePage() {
               <ul className="space-y-3">
                 {[
                   `${appName} never applies to jobs or messages anyone for you`,
-                  "It never opens your inbox: it only sees the job alerts you forward to it",
+                  "Your inbox stays yours: we never read your email",
                   "You can download your leads, start over or delete your account whenever you like",
                 ].map((p) => (
                   <li key={p} className="flex items-start gap-3 rounded-2xl bg-white/55 p-3.5 text-sm">
@@ -382,7 +387,7 @@ export default async function HomePage() {
           <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
             <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[oklch(0.46_0.22_294)] to-[oklch(0.5_0.2_308)] px-6 py-12 text-center text-primary-foreground shadow-xl sm:px-12">
               <h2 className="mx-auto max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next job search can be a calmer one</h2>
-              <p className="mx-auto mt-3 max-w-md text-sm text-primary-foreground/85">Set it up in a few minutes, and let your job alerts come to you.</p>
+              <p className="mx-auto mt-3 max-w-md text-sm text-primary-foreground/85">Start free, and walk into your next interview having already practiced it.</p>
               <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <Start className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-medium text-primary shadow-sm transition-transform hover:scale-[1.02]" />
                 {!loggedIn && <CheckResume className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-5 text-sm font-medium text-primary-foreground ring-1 ring-white/30 ring-inset hover:bg-white/15 [&_svg]:text-primary-foreground" />}

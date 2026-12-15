@@ -177,3 +177,15 @@ Contact: support email and business address (as today). Links: Job tracker, ATS 
 2. **Nothing invented**: there are no customer numbers, reviews or ratings on this page, because we don't have them yet. Once real customers say good things, we add a section with their words and their permission.
 3. **Pictures**: real screenshots with sample data (no real names or emails), as you approved.
 4. **Length**: this is about the same length as today's Home page on a phone, but every section now leads to something a visitor can do.
+
+---
+
+## Revision 2 (December 15, 2026)
+
+The owner set a rule for every public page: say what we offer and how it helps, never how it works inside (no AI keys or setup, processing, steps or mechanisms). The goal behind the copy is to help students run their job search with less stress and practice interviews until they're ready: make the mistakes in the mock interview, not the real one. The page in app/page.tsx is the source of truth; what changed:
+
+- Hero: "…shows you how to make your resume fit each one, and lets you practice the interview before the real one. Make your mistakes here, so you don't make them there."
+- Facts row: "AI is built in, with nothing to set up" became "Made for students and job seekers at every stage".
+- Cards and the five steps describe what you get, not what to do or how it works (no forwarding, pasting or filters).
+- "Hear the interviewer" became "Make your mistakes here, not in the real interview".
+- FAQ: the email-filter answer became "Does Jobtiva read my emails? No…", and "Is Jobtiva good for students and freshers?" was added.
