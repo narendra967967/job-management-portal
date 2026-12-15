@@ -6,18 +6,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { SiteHeader } from "@/components/marketing/site-header";
-import { SiteFooter } from "@/components/marketing/site-footer";
+import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { PublicAtsCheck } from "@/components/ats/public-ats-check";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
-import { getAppName, getTagline } from "@/lib/branding";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getSessionUserId } from "@/lib/current-user";
 import { durationText } from "@/lib/ats-reports/config-model";
 import { getAtsConfig, publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { guardMaintenance } from "@/lib/maintenance";
-import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -30,11 +27,11 @@ export const metadata: Metadata = {
 export default async function ResumeAtsCheckerPage() {
   await guardMaintenance();
   if (!(await publicAtsCheckOpen())) notFound();
-  const [appName, tagline, sessionId, siteKey, config, aiInterviews] = await Promise.all([getAppName(), getTagline(), getSessionUserId(), captchaSiteKey(), getAtsConfig(), publicAiInterviewsOpen()]);
+  const [sessionId, siteKey, config] = await Promise.all([getSessionUserId(), captchaSiteKey(), getAtsConfig()]);
   return (
     <div className="relative isolate min-h-dvh">
       <GlassBackdrop />
-      <SiteHeader appName={appName} signupAllowed loggedIn={!!sessionId} aiInterviews={aiInterviews} />
+      <PublicHeader />
       <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:py-16">
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl">Will your resume get past the software?</h1>
@@ -55,7 +52,7 @@ export default async function ResumeAtsCheckerPage() {
           )}
         </div>
       </main>
-      <SiteFooter appName={appName} tagline={tagline.text} aiInterviews={aiInterviews} />
+      <PublicFooter />
     </div>
   );
 }

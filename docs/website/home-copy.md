@@ -1,6 +1,6 @@
 # Home page: copy for approval
 
-Draft 1, December 15, 2026. Nothing is built yet. Read it top to bottom as a visitor would, and change anything.
+Approved and built, December 15, 2026 (app/page.tsx). The owner went with every suggestion: the first headline, the closing line of section 4 cut (no evidence for it), the recorded clip, and the data line kept.
 
 **How to read it:** `{curly braces}` are filled in from the live settings, so they're always true. *Italics in brackets* are notes for you, not words on the page. Every section is the same on phones, just stacked.
 
@@ -59,9 +59,9 @@ Link: `Check my resume free`
 Link: `See how it works`
 
 **Card 4: Expert interviews** *(with a "Coming soon" label)*
-> Book a practice interview with someone who has done the job you want. Join the list and we'll tell you when it opens.
+> Book a practice interview with someone who has done the job you want, and get their honest feedback.
 
-Link: `Join the waiting list`
+*(The waiting list comes with the Expert interviews page; until then the card only says Coming soon.)*
 
 *(If AI interviews aren't open yet at launch, card 3 also shows "Coming soon" with the same waiting list.)*
 
@@ -80,9 +80,6 @@ A short timeline, five steps:
 4. **You apply, and follow up.** Apply on the company's site yourself. Jobtiva reminds you when it's time to follow up, and the job moves to Applied.
 5. **You get the call.** Move the job to Interview, then practice that exact interview with the AI interviewer, built from the same job description.
 
-> Most people stop tracking somewhere around step 3. That's usually where the good jobs slip away.
-
-*(I'd want your yes on that last line. It's my opinion from how job searches go, not a statistic.)*
 
 ---
 

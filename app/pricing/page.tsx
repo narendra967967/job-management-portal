@@ -5,13 +5,12 @@
 // complete, otherwise as a request to support. The FAQ follows those settings.
 
 import { Check } from "lucide-react";
-import { SiteHeader } from "@/components/marketing/site-header";
-import { SiteFooter } from "@/components/marketing/site-footer";
+import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { Faq } from "@/components/marketing/faq";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { PricingPlans, type PricingCta } from "@/components/marketing/pricing-plans";
-import { getAppName, getTagline } from "@/lib/branding";
+import { getAppName } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans, getUserPlanId } from "@/lib/pricing";
 import { getSessionUserId } from "@/lib/current-user";
@@ -53,9 +52,8 @@ const EVERY_PLAN = [
 ];
 
 export default async function PricingPage() {
-  const [appName, tagline, signupAllowed, sessionId, freeStart, plans, online, billing, ai] = await Promise.all([
+  const [appName, signupAllowed, sessionId, freeStart, plans, online, billing, ai] = await Promise.all([
     getAppName(),
-    getTagline(),
     isRegistrationOpen(),
     getSessionUserId(),
     freeStartLabel(),
@@ -182,7 +180,7 @@ export default async function PricingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <GlassBackdrop />
-      <SiteHeader appName={appName} signupAllowed={signupAllowed} loggedIn={loggedIn} aiInterviews={aiInterviews} />
+      <PublicHeader />
 
       <main>
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
@@ -226,7 +224,7 @@ export default async function PricingPage() {
         </section>
       </main>
 
-      <SiteFooter appName={appName} tagline={tagline.text} aiInterviews={aiInterviews} />
+      <PublicFooter />
       <BackToTop />
     </div>
   );

@@ -1,63 +1,41 @@
-// Public marketing landing page (the app root "/"). Home / Features / About /
-// Contact are scroll sections with a smooth-scroll nav; the login page lives at
-// /login and self-registration at /signup (shown only when the admin enables it).
-//
-// Positioning: Jobtiva is a job search tracker for focused job seekers — manage the roles
-// that are right for you and apply well, not a mass-apply automation tool. Leads
-// come in by email forwarding; the FAQ says plainly that Jobtiva only sees what
-// users forward. While "Connect Gmail" is switched on (admin), the FAQ also
-// explains its Gmail access — Google's OAuth verification requires that.
-// AI is built in (central AI, docs/central-ai/spec.md): users never add a key,
-// and each plan includes an AI allowance, shown to buyers as "about N AI
-// actions". Premium features say "on supported plans". AI mock interviews are
-// paid per minute (or included in a plan) and mentioned only while admin has
-// them switched to Open.
+// The Home page (copy approved December 15, 2026: docs/website/home-copy.md).
+// Every number on it comes from the live settings (trial days, plans, prices,
+// job sites), and anything that isn't open yet (AI mock interviews, the resume
+// checker, Expert interviews) is worded or hidden to match, so it's always true.
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  Inbox,
-  Gauge,
-  LayoutGrid,
-  Send,
-  Bell,
-  ShieldCheck,
-  Sparkles,
-  Mail,
-  Check,
-  ImagePlus,
-  FileCheck2,
-  UserRound,
-  MessageCircle,
-} from "lucide-react";
-import { SiteHeader } from "@/components/marketing/site-header";
-import { SiteFooter } from "@/components/marketing/site-footer";
+import type { Metadata } from "next";
+import { ArrowRight, Bot, Check, FileSearch, Inbox, LayoutGrid, Lock, Mail, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { Faq } from "@/components/marketing/faq";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
-import { getAppName, getTagline, getSupportEmail } from "@/lib/branding";
+import { BusinessAddress } from "@/components/marketing/business-address";
+import { HomeHeroVisual } from "@/components/marketing/home-hero-visual";
+import { InterviewerClip } from "@/components/marketing/interviewer-clip";
+import { ACTION_BUTTON_BG } from "@/components/ui/button";
+import { getAppName, getSupportEmail } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
-import { upgradeSentence } from "@/lib/plan-highlights";
+import { planHighlights } from "@/lib/plan-highlights";
+import { formatPrice } from "@/lib/billing-model";
 import { getSessionUserId } from "@/lib/current-user";
-import { isGmailOAuthEnabled, supportedSiteExamples } from "@/lib/email-intake-data";
+import { supportedSiteExamples } from "@/lib/email-intake-data";
 import { absoluteUrl, siteUrl } from "@/lib/site-url";
-import type { Metadata } from "next";
 import { getPublicBusiness } from "@/lib/billing-data";
-import { BusinessAddress } from "@/components/marketing/business-address";
 import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { rupees } from "@/lib/mock-interviews/model";
-import { ACTION_BUTTON_BG } from "@/components/ui/button";
+import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-// Search snippet (≈155 chars) — also the structured-data description.
 const DESCRIPTION =
-  "Track job applications in one place. Turn job alerts into leads, score each role against your résumé, check it for ATS and write better applications with AI.";
+  "Keep every job you're applying for in one list, check your resume against each job for ATS, and practice the interview with an AI interviewer. Free trial, no card needed.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  const title = `${appName}: Job Application Tracker with AI`;
+  const title = `${appName}: Job Search Tracker, ATS Resume Check and AI Mock Interviews`;
   return {
     title: { absolute: title },
     description: DESCRIPTION,
@@ -67,131 +45,118 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const STEPS = [
-  { n: "1", title: "Set up in a few minutes", body: "Create one Gmail filter that forwards your job alerts to your private address. Then add your résumé and a short career profile." },
-  { n: "2", title: "New jobs arrive on their own", body: "Each alert turns into a lead within seconds. Found a job somewhere else? Paste the post or add a screenshot." },
-  { n: "3", title: "Review and shortlist", body: "Read the AI summary, check the fit score and tighten your résumé before you apply." },
-  { n: "4", title: "Apply and follow up", body: "Write your message, apply on the company's site and let reminders tell you when to follow up." },
-];
+// The words in public/home/interviewer-sample.mp3, recorded with Shubh and the
+// voice settings real interviews use (December 15, 2026).
+const CLIP = {
+  src: "/home/interviewer-sample.mp3",
+  name: "Shubh",
+  words: "Hi, I'm Shubh. It's nice to meet you. Three teams and twenty-two engineers is a lot to keep in step. What would you do differently if you started that project again?",
+};
 
-// Faux kanban board shown in the hero.
-const BOARD: { label: string; count: number; cards: { role: string; co: string; score?: string }[] }[] = [
-  { label: "New", count: 5, cards: [{ role: "Senior Product Manager", co: "Acme Corp", score: "92" }, { role: "Growth Marketer", co: "Nimbus" }] },
-  { label: "Shortlisted", count: 4, cards: [{ role: "UX Designer", co: "Pixela", score: "85" }, { role: "Data Analyst", co: "Corewave" }] },
-  { label: "Applied", count: 3, cards: [{ role: "Backend Engineer", co: "Flowbase", score: "88" }] },
-];
+const primaryBtn = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`;
+const secondaryBtn = "glass inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors hover:bg-white/80";
 
-export default async function LandingPage() {
-  const [appName, tagline, signupAllowed, supportEmail, sessionId, gmailOn, sites, freeStart, pricingPlans, business, ai] = await Promise.all([
+export default async function HomePage() {
+  const [appName, signupAllowed, supportEmail, sessionId, sites, freeStart, plans, business, ai, ats] = await Promise.all([
     getAppName(),
-    getTagline(),
     isRegistrationOpen(),
     getSupportEmail(),
     getSessionUserId(),
-    isGmailOAuthEnabled(),
     supportedSiteExamples(),
     freeStartLabel(),
     getPricingPlans(),
     getPublicBusiness(),
     getPublicAiInterviews(),
+    publicAtsCheckOpen(),
   ]);
-  const aiInterviews = !!ai;
-  const upgrade = upgradeSentence(pricingPlans);
-  const trial = freeStart.trialDays > 0;
   const loggedIn = !!sessionId;
+  const trial = freeStart.trialDays > 0;
+  const interviews = !!ai;
 
-  const FEATURES = [
-    { icon: Inbox, title: "Turn job alerts into leads", body: `Forward the job alerts you already get from sites like ${sites}, and many more. Each job lands in your list as a lead, and if the same job turns up again, ${appName} refreshes it instead of adding a copy.` },
-    { icon: ImagePlus, title: "Add a job from a post or screenshot", body: "Paste a job post or drop in a screenshot. AI fills in the title, company and location, and keeps the job description exactly as written. You can add jobs by hand too." },
-    { icon: LayoutGrid, title: "A job tracker you'll actually keep up", body: "Move each job from New to Shortlisted, Applied, Interview and Offer. Star your top choices and switch between a board and a list whenever you like." },
-    { icon: Gauge, title: "See which jobs fit you", body: "AI reads each job description and scores how well it matches your résumé. On supported plans, you also get a salary estimate for the role." },
-    { icon: FileCheck2, title: "Résumé ATS checker", body: "Find out how your résumé is likely to do in an applicant tracking system. You get a score out of 100, the keywords you're missing and a short list of fixes. Available on supported plans." },
-    { icon: UserRound, title: "One career profile, used everywhere", body: `Add your target roles, skills and job preferences once. ${appName} uses them when it scores jobs, checks your résumé and drafts messages.` },
-    { icon: Send, title: "Write better applications", body: `Draft tailored messages to recruiters and referrals with AI, then edit and send them yourself. ${appName} never applies or sends anything for you.` },
-    { icon: Bell, title: "Never miss a follow-up", body: "Set reminders, keep a to-do list and save the recruiters you're talking to with each job, so no application goes quiet by accident." },
-    { icon: ShieldCheck, title: "Your data, your call", body: "We never open your mailbox. You can see every email that reached your address, export your leads, start over or delete your account whenever you want." },
+  const Start = ({ className = primaryBtn }: { className?: string }) =>
+    loggedIn ? (
+      <Link href="/leads" className={className}>
+        Go to dashboard <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    ) : signupAllowed ? (
+      <Link href="/signup" className={className}>
+        {trial ? "Start free trial" : "Get started free"} <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    ) : (
+      <Link href="/login" className={className}>
+        Log in <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    );
+  const CheckResume = ({ className = secondaryBtn }: { className?: string }) =>
+    ats ? (
+      <Link href="/resume-ats-checker" className={className}>
+        <ScanSearch className="size-4 text-primary" aria-hidden /> Check my resume free
+      </Link>
+    ) : null;
+
+  const MODULES: { icon: LucideIcon; title: string; body: string; soon?: boolean; link?: { href: string; label: string } }[] = [
+    {
+      icon: LayoutGrid,
+      title: "Job tracker",
+      body: "Forward your job alerts once and every job lands in your list, with no copying and pasting. Found one somewhere else? Paste the post or drop in a screenshot. Move each job from New to Shortlisted, Applied, Interview and Offer, and set reminders so nothing goes quiet.",
+    },
+    {
+      icon: FileSearch,
+      title: "ATS Check and Report",
+      body: "Many employers sort resumes with software before a person reads them. Check yours against the exact job you want: you get a score, the keywords the job asks for that your resume is missing, and the lines worth rewriting first.",
+      link: ats ? { href: "/resume-ats-checker", label: "Check my resume free" } : undefined,
+    },
+    {
+      icon: Bot,
+      title: "AI mock interviews",
+      body: "An AI interviewer reads your resume and the job description, asks one question at a time out loud, and follows up when an answer is thin. A minute after you finish, you get a scored report with better versions of your weakest answers.",
+      soon: !interviews,
+      link: interviews ? { href: "/ai-mock-interviews", label: "See how it works" } : undefined,
+    },
+    {
+      icon: UserRound,
+      title: "Expert interviews",
+      body: "Book a practice interview with someone who has done the job you want, and get their honest feedback.",
+      soon: true,
+    },
   ];
 
-  // Plain-text Q&A: rendered in the FAQ and published as FAQPage structured data.
+  const STEPS = [
+    { title: "The alert arrives", body: "A job from your Naukri alert shows up in your list by itself, with the title, company and a link to the post." },
+    { title: "You see if it's worth it", body: "Paste in the job description and the AI sums up what the role really is in a few lines, then the fit score compares it with your resume." },
+    { title: "You fix your resume for it", body: "The ATS check shows the keywords you're missing and two or three lines to rewrite." },
+    { title: "You apply, and follow up", body: `Apply on the company's site yourself. ${appName} reminds you when it's time to follow up, and the job moves to Applied.` },
+    {
+      title: "You get the call",
+      body: interviews
+        ? "Move the job to Interview, then practice that exact interview with the AI interviewer, built from the same job description."
+        : "Move the job to Interview, keep your notes and contacts on it, and set a reminder for the day.",
+    },
+  ];
+
   const FAQ_ITEMS = [
+    { q: `Does ${appName} apply to jobs for me?`, a: "No. It helps you find the right jobs and prepare strong applications, but you apply to every job yourself." },
     {
-      q: `What is ${appName}?`,
-      a: `${appName} is a job search tracker. It collects the job alerts you forward from your email, organizes them as leads and gives you AI tools to score each role, check your résumé and write better applications. You stay in control and apply to every job yourself.`,
+      q: "Do I have to connect my email?",
+      a: `No. You set up one filter in Gmail that forwards your job alerts to your own private ${appName} address. ${appName} only ever sees what that filter sends it. Remove the filter whenever you want, and it stops.`,
     },
+    { q: "Which job sites does it work with?", a: `Job alerts from many sites, for example ${sites}, and more are added over time. You can also add any job by pasting the post or a screenshot.` },
     {
-      q: `Does ${appName} apply to jobs for me?`,
-      a: `No. ${appName} is not an auto-apply tool. It helps you pick the right roles and prepare strong applications, but you review everything and apply yourself.`,
+      q: "What is an ATS, and why should I care?",
+      a: "An applicant tracking system is the software many employers use to sort resumes. If yours doesn't show the words the job asks for, it can be passed over before a person reads it. Our check shows you what it would see.",
     },
-    {
-      q: `How do jobs get into ${appName}?`,
-      a: `Most people set up one Gmail filter. It forwards job alerts from sites like ${sites}, and many more, to a private ${appName} address, and each job appears as a lead within seconds. You can also forward an alert by hand, add a job yourself or paste a job post or screenshot.`,
-    },
-    {
-      q: `Which job sites does ${appName} work with?`,
-      a: `It reads job alerts from many popular job sites, for example ${sites}, and more are added over time. If a site isn't supported yet, AI can read its alerts on plans that include it, and you can always add a job by pasting it.`,
-    },
-    {
-      q: `Does ${appName} read my email?`,
-      a: `No. ${appName} never connects to your mailbox. It only sees the emails you forward to your private address, checks that they really come from a job site and keeps the job details, not the email. To stop, just remove the Gmail filter.`,
-    },
-    ...(gmailOn
-      ? [
-          {
-            q: `Why does ${appName} offer to connect my Gmail?`,
-            a: `Connecting Gmail is optional; forwarding works without it. If you connect it, ${appName} gets read-only access (Google's gmail.readonly permission) and uses it for one thing: finding your job-alert emails, LinkedIn alerts by default, and turning them into leads. It never sends, changes or deletes email and doesn't read anything else. You can disconnect it any time in Settings. Our Privacy Policy has the full details.`,
-          },
-        ]
+    ...(interviews
+      ? [{ q: "Is the AI interviewer a real person?", a: "No, it's AI. It asks questions built from your resume and the job, follows up like an interviewer would, and gives you a scored report at the end. Expert interviews with real people are coming soon." }]
       : []),
-    {
-      q: "Is my data private?",
-      a: `Yes. We don't sell your data or use it for advertising, and only the job alerts you forward ever reach ${appName}. You can export your leads, start over or delete your account at any time.`,
-    },
-    {
-      q: `How does ${appName} use AI?`,
-      a: `AI summarizes job descriptions, scores how well each role fits your résumé, drafts applications and outreach, and fills in job details from a pasted post or screenshot. On supported plans it also estimates salaries and checks your résumé for ATS. It's built in, with no API key to set up. Your plan includes an AI allowance; if you use it all, AI pauses until it resets and the rest of ${appName} keeps working.${
-        ai ? " AI mock interviews are separate: they're paid per minute unless your plan includes them, and they don't use your AI allowance." : ""
-      }`,
-    },
-    {
-      q: "What is an ATS résumé check?",
-      a: `Many employers use an applicant tracking system (ATS) to filter résumés before a recruiter sees them. ${appName}'s check scores each résumé out of 100, looking at standard sections, contact details, measurable results, length and how well its keywords match your target roles. Then it tells you what to fix. It's included in supported plans.`,
-    },
-    {
-      q: `Who is ${appName} for?`,
-      a: "Job seekers who would rather apply carefully to fewer, better-matched roles. It suits busy, mid-career professionals especially well, but anyone running a serious job search can use it.",
-    },
-    {
-      q: "Can I start over or delete my account?",
-      a: "Yes. In Settings → Account, Reset leads clears all your leads so you can start a fresh search, and you can download a copy first. You can also ask us to delete your account and all its data. Both actions are confirmed with a code sent to your email.",
-    },
-    {
-      q: trial ? `Is there a free trial?` : `Is ${appName} free?`,
-      a: trial
-        ? `Yes. Every new account starts with a ${freeStart.label}, no payment needed.${upgrade ? ` When you need more, ${upgrade}` : ""}`
-        : `Yes, you can start on the free plan.${upgrade ? ` When you need more, ${upgrade}` : ""}`,
-    },
+    { q: trial ? "What happens when my free trial ends?" : "What happens when my plan ends?", a: `Your jobs and notes stay. To keep using ${appName}, pick a plan. Nothing is charged automatically, ever.` },
   ];
 
-  // Structured data for search engines and AI assistants (schema.org).
   const url = siteUrl();
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
-      {
-        "@type": "Organization",
-        "@id": `${url}/#organization`,
-        name: appName,
-        url,
-        logo: absoluteUrl("/api/branding/logo"),
-        ...(supportEmail ? { email: supportEmail } : {}),
-      },
-      {
-        "@type": "WebSite",
-        "@id": `${url}/#website`,
-        name: appName,
-        url,
-        publisher: { "@id": `${url}/#organization` },
-      },
+      { "@type": "Organization", "@id": `${url}/#organization`, name: appName, url, logo: absoluteUrl("/api/branding/logo"), ...(supportEmail ? { email: supportEmail } : {}) },
+      { "@type": "WebSite", "@id": `${url}/#website`, name: appName, url, publisher: { "@id": `${url}/#organization` } },
       {
         "@type": "SoftwareApplication",
         name: appName,
@@ -199,242 +164,139 @@ export default async function LandingPage() {
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
         description: DESCRIPTION,
-        featureList: FEATURES.map((f) => f.title),
+        featureList: MODULES.filter((m) => !m.soon).map((m) => m.title),
         offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: trial ? `${freeStart.trialDays}-day free trial` : "Free plan" },
         publisher: { "@id": `${url}/#organization` },
       },
-      {
-        "@type": "FAQPage",
-        mainEntity: FAQ_ITEMS.map((f) => ({
-          "@type": "Question",
-          name: f.q,
-          acceptedAnswer: { "@type": "Answer", text: f.a },
-        })),
-      },
+      { "@type": "FAQPage", mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
     ],
   };
 
-  const PrimaryCta = () =>
-    loggedIn ? (
-      <Link href="/leads" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
-        Go to dashboard <ArrowRight className="size-4" aria-hidden />
-      </Link>
-    ) : signupAllowed ? (
-      <Link href="/signup" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
-        {trial ? "Start free trial" : "Get started free"} <ArrowRight className="size-4" aria-hidden />
-      </Link>
-    ) : (
-      <Link href="/login" className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}>
-        Sign in <ArrowRight className="size-4" aria-hidden />
-      </Link>
-    );
-
   return (
     <div className="relative isolate min-h-dvh">
-      <script
-        type="application/ld+json"
-        // JSON-LD; "<" escaped so the payload can't close the script tag.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <GlassBackdrop />
-      <SiteHeader appName={appName} signupAllowed={signupAllowed} loggedIn={loggedIn} aiInterviews={aiInterviews} />
+      <PublicHeader />
 
       <main>
-        {/* Hero */}
-        <section id="home" className="relative scroll-mt-24">
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
+        {/* 1. Hero */}
+        <section id="home" className="scroll-mt-24">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-20 lg:pb-16">
             <div>
-              <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
-                <Sparkles className="size-3.5" aria-hidden /> Job search tracker with AI
-              </span>
-              <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
-                Track every job application in one organized place
-              </h1>
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
-                {appName} turns the job alerts in your inbox into a tidy list of leads. Score each role
-                against your résumé, write better applications with AI and follow up on time. You apply
-                yourself, and only to the jobs that actually fit.
+              <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem]">Stop losing track of your job search</h1>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {appName} turns your job alerts into one tidy list, checks your resume against each job
+                {interviews ? ", and lets you practice the interview with an AI interviewer before the real one" : ", and reminds you when to follow up"}. You stay in charge: it never applies or sends anything for you.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <PrimaryCta />
-                {!loggedIn && (
-                  <Link href="/login" className="glass inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-medium transition-colors hover:bg-white/80">
-                    Log in
-                  </Link>
-                )}
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Start />
+                {!loggedIn && <CheckResume />}
               </div>
-              <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
-                <Inbox className="size-4 shrink-0 text-primary" aria-hidden />
-                Works with job alerts from sites like {sites}, and many more.
-              </p>
-              <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
-                Your data is never sold or used for advertising.
-              </p>
+              {!loggedIn && signupAllowed && trial && <p className="mt-4 text-sm text-muted-foreground">Free for {freeStart.trialDays} days. No card needed.</p>}
             </div>
-
-            {/* Hero visual — a glass panel holding a faux kanban board */}
-            <div className="relative">
-              <div className="glass rounded-3xl p-3">
-                <div className="rounded-2xl bg-white/40 p-3">
-                  <div className="flex items-center justify-between px-1 pb-2.5">
-                    <p className="text-sm font-semibold">Your pipeline</p>
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">12 active</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {BOARD.map((col) => (
-                      <div key={col.label} className="rounded-xl bg-white/45 p-1.5">
-                        <div className="flex items-center justify-between px-1 pb-1.5">
-                          <span className="text-[11px] font-medium text-muted-foreground">{col.label}</span>
-                          <span className="text-[11px] tabular-nums text-muted-foreground">{col.count}</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {col.cards.map((c) => (
-                            <div key={c.role} className="glass-strong rounded-lg p-2">
-                              <p className="truncate text-[11px] font-medium leading-tight">{c.role}</p>
-                              <p className="truncate text-[10px] text-muted-foreground">{c.co}</p>
-                              {c.score && (
-                                <span className="mt-1.5 inline-flex items-center gap-0.5 rounded-full bg-[oklch(0.93_0.045_192)] px-1.5 py-0.5 text-[9px] font-semibold text-[oklch(0.42_0.11_192)]">
-                                  <Sparkles className="size-2.5" aria-hidden /> {c.score}
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="glass-strong absolute -bottom-6 left-4 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 sm:-left-6">
-                <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Inbox className="size-4" aria-hidden />
-                </span>
-                <span className="text-xs leading-tight">
-                  <span className="block font-semibold">6 new leads</span>
-                  <span className="text-muted-foreground">from today&apos;s job alerts</span>
-                </span>
-              </div>
-            </div>
+            <HomeHeroVisual interviews={interviews} />
           </div>
         </section>
 
-        {/* Features */}
+        {/* 2. Three facts */}
+        <section aria-label="In short" className="mx-auto max-w-6xl px-4 sm:px-6">
+          <ul className="glass-subtle grid gap-3 rounded-2xl px-5 py-4 text-sm text-muted-foreground md:grid-cols-3 md:gap-6">
+            {[
+              { icon: Inbox, text: `Works with job alerts from sites like ${sites}, and many more` },
+              { icon: Sparkles, text: "AI is built in, with nothing to set up" },
+              { icon: ShieldCheck, text: "Your data is never sold or used for ads" },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-2.5">
+                <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* 3. What you get */}
         <section id="features" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Less job search admin, better applications</h2>
-              <p className="mt-4 text-base text-muted-foreground">
-                {appName} does the tracking, sorting and reminding, so your time goes into the applications themselves.
-              </p>
-            </div>
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ icon: Icon, title, body }) => (
-                <div key={title} className="glass rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-[oklch(0.62_0.21_330_/_0.14)] text-primary ring-1 ring-white/70">
-                    <Icon className="size-5.5" aria-hidden />
-                  </span>
-                  <h3 className="mt-4 text-base font-semibold">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{body}</p>
-                </div>
+            <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Everything a job search needs, in one place</h2>
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
+              {MODULES.map(({ icon: Icon, title, body, soon, link }) => (
+                <article key={title} className={cn("glass flex flex-col rounded-3xl p-6", soon && "bg-white/30")}>
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-violet-500/15 text-primary ring-1 ring-white/70">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <h3 className="text-lg font-semibold">{title}</h3>
+                    {soon && <span className="ml-auto shrink-0 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-muted-foreground">Coming soon</span>}
+                  </div>
+                  <p className="mt-4 flex-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+                  {link && (
+                    <Link href={link.href} className="mt-5 inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline">
+                      {link.label} <ArrowRight className="size-4" aria-hidden />
+                    </Link>
+                  )}
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* AI mock interviews: only while admin has them switched to Open */}
-        {ai && (
-          <section>
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="glass grid items-center gap-6 rounded-3xl p-6 sm:p-8 md:grid-cols-[auto_1fr_auto]">
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-[oklch(0.62_0.21_330_/_0.14)] text-primary ring-1 ring-white/70">
-                  <MessageCircle className="size-6" aria-hidden />
-                </span>
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Got the interview? Practice it first.</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    AI mock interviews built from your résumé and the job description, with follow-up questions and a scored report
-                    straight after. From {rupees(ai.fromPerMinutePaise)} a minute.
-                  </p>
-                </div>
-                <Link
-                  href="/ai-mock-interviews"
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}
-                >
-                  See how it works <ArrowRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* How it works — timeline on a glass panel */}
+        {/* 4. One job, start to finish */}
         <section>
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">How {appName} works</h2>
-            <p className="mx-auto mt-4 max-w-xl text-center text-base text-muted-foreground">
-              Set it up once. After that it&apos;s a simple routine: review new jobs, apply to the right ones and follow up.
-            </p>
-
-            <div className="glass mt-12 rounded-3xl px-5 py-10 sm:px-8">
-            {/* Large screens: horizontal timeline (4 steps need the width) */}
-            <div className="relative hidden lg:block">
-              <div aria-hidden className="absolute top-5 left-[12.5%] right-[12.5%] h-0.5 bg-gradient-to-r from-primary/40 via-primary/30 to-primary/10" />
-              <ol className="grid grid-cols-4 gap-6">
-                {STEPS.map((s) => (
-                  <li key={s.n} className="flex flex-col items-center text-center">
-                    <span className="relative z-10 flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.2_308)] text-sm font-semibold text-primary-foreground shadow-sm ring-4 ring-white/70">
-                      {s.n}
-                    </span>
-                    <h3 className="mt-5 text-base font-semibold">{s.title}</h3>
-                    <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">{s.body}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {/* Phones and tablets: vertical timeline */}
-            <ol className="lg:hidden">
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Here&apos;s what it looks like with one job</h2>
+            <ol className="glass mt-10 grid gap-0 rounded-3xl p-5 sm:p-8 lg:grid-cols-5 lg:gap-6">
               {STEPS.map((s, i) => (
-                <li key={s.n} className="flex gap-4">
-                  <div className="flex flex-col items-center">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.5_0.2_308)] text-sm font-semibold text-primary-foreground shadow-sm">
-                      {s.n}
-                    </span>
-                    {i < STEPS.length - 1 && <span aria-hidden className="my-1 w-0.5 flex-1 bg-primary/20" />}
-                  </div>
-                  <div className={i < STEPS.length - 1 ? "pb-8" : ""}>
+                <li key={s.title} className="relative flex gap-4 pb-7 last:pb-0 lg:flex-col lg:gap-3 lg:pb-0">
+                  {i < STEPS.length - 1 && <span aria-hidden className="absolute top-10 bottom-0 left-5 w-0.5 bg-primary/20 lg:top-5 lg:right-[-1.5rem] lg:bottom-auto lg:left-10 lg:h-0.5 lg:w-auto" />}
+                  <span className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet-600 text-sm font-semibold text-white shadow-sm ring-4 ring-white/70">{i + 1}</span>
+                  <div>
                     <h3 className="text-base font-semibold">{s.title}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
                   </div>
                 </li>
               ))}
             </ol>
-            </div>
           </div>
         </section>
 
-        {/* About — the philosophy */}
-        <section id="about" className="scroll-mt-24">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Why quality beats quantity in a job search</h2>
-              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-                Sending hundreds of applications rarely works. Recruiters spot generic applications quickly,
-                and you soon lose track of where you applied. {appName} is built for the opposite approach: a
-                short list of roles that suit you, each one researched and applied to properly.
-              </p>
-              <div className="glass-subtle mt-5 rounded-2xl border-l-2 border-l-primary p-4 text-sm font-medium">
-                We&apos;d rather you send ten applications you&apos;re proud of than a hundred you can&apos;t remember.
+        {/* 5. Hear the interviewer (only while AI interviews are open) */}
+        {ai && (
+          <section>
+            <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:pb-24">
+              <div>
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hear the interviewer</h2>
+                <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
+                  It speaks, listens and reacts to what you actually said, like a real interviewer would. Practice the way the real interview will feel, out loud, before it counts.
+                </p>
+                <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link href="/ai-mock-interviews" className={primaryBtn}>
+                    Try an AI mock interview <ArrowRight className="size-4" aria-hidden />
+                  </Link>
+                  <span className="text-sm text-muted-foreground">From {rupees(ai.fromPerMinutePaise)} a minute</span>
+                </div>
               </div>
-              <ul className="mt-6 space-y-3">
+              <InterviewerClip src={CLIP.src} name={CLIP.name} words={CLIP.words} />
+            </div>
+          </section>
+        )}
+
+        {/* 6. You stay in control */}
+        <section id="about" className="scroll-mt-24">
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+            <div className="glass grid gap-8 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+              <div>
+                <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Built for people who&apos;d rather apply well than apply everywhere</h2>
+                <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                  Sending a hundred generic applications rarely works, and you lose track of where they went. {appName} is built the other way round: a short list of jobs that suit you, each one researched and applied to properly.
+                </p>
+              </div>
+              <ul className="space-y-3">
                 {[
-                  "All the jobs worth your time in one list",
-                  "AI helps you write better; you decide where to apply",
-                  "Reminders keep every application moving",
-                  "Nothing gets sent unless you send it yourself",
+                  `${appName} never applies to jobs or messages anyone for you`,
+                  "It never opens your inbox: it only sees the job alerts you forward to it",
+                  "You can download your leads, start over or delete your account whenever you like",
                 ].map((p) => (
-                  <li key={p} className="flex items-start gap-2.5 text-sm">
+                  <li key={p} className="flex items-start gap-3 rounded-2xl bg-white/55 p-3.5 text-sm">
                     <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                       <Check className="size-3.5" aria-hidden />
                     </span>
@@ -443,84 +305,109 @@ export default async function LandingPage() {
                 ))}
               </ul>
             </div>
-            <div className="glass rounded-3xl p-8">
-              <div className="grid grid-cols-2 gap-6">
-                {[
-                  ["One list", "Every job you're tracking"],
-                  ["You decide", "Where to apply"],
-                  ["No API key", "AI is built in and ready to use"],
-                  ["Zero", "Applications sent for you"],
-                ].map(([big, small]) => (
-                  <div key={small}>
-                    <p className="text-2xl font-semibold tracking-tight text-primary">{big}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{small}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </section>
 
-        {/* FAQ */}
+        {/* 7. Prices */}
+        {plans.length > 0 && (
+          <section>
+            <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Start free, pay when it&apos;s working for you</h2>
+              <div className={cn("mt-10 grid gap-4", plans.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                {plans.map((p, i) => {
+                  const { intro, items } = planHighlights(p, plans[i - 1]);
+                  return (
+                    <article key={p.id} className={cn("glass flex flex-col rounded-3xl p-6", p.popular && "ring-2 ring-primary/40")}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-semibold">{p.name}</h3>
+                        {p.popular && <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-primary-foreground">Most popular</span>}
+                      </div>
+                      <p className="mt-3">
+                        {p.isFree ? (
+                          <span className="text-3xl font-semibold tracking-tight">Free</span>
+                        ) : p.monthlyPrice > 0 ? (
+                          <>
+                            <span className="text-3xl font-semibold tracking-tight">{formatPrice(p.monthlyPrice, p.currency)}</span>
+                            <span className="text-sm text-muted-foreground"> a month</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-3xl font-semibold tracking-tight">{formatPrice(p.yearlyPrice, p.currency)}</span>
+                            <span className="text-sm text-muted-foreground"> a year</span>
+                          </>
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {p.isFree
+                          ? p.freeDurationDays > 0
+                            ? `For ${p.freeDurationDays} days, no card needed`
+                            : "No card needed"
+                          : p.monthlyPrice > 0 && p.yearlyPrice > 0
+                            ? `or ${formatPrice(p.yearlyPrice, p.currency)} a year`
+                            : " "}
+                      </p>
+                      {intro && <p className="mt-4 text-xs font-medium text-muted-foreground">{intro}</p>}
+                      <ul className={cn("space-y-2 text-sm", intro ? "mt-2" : "mt-4")}>
+                        {items.slice(0, 3).map((it) => (
+                          <li key={it} className="flex items-start gap-2">
+                            <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                            {it}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted-foreground">Plans don&apos;t renew by themselves. You pay for a month or a year, and we remind you before it ends.</p>
+                <Link href="/pricing" className={cn(secondaryBtn, "shrink-0")}>
+                  Compare plans <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 8. Questions */}
         <section id="faq" className="scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">Frequently asked questions</h2>
-            <p className="mx-auto mt-4 max-w-xl text-center text-base text-muted-foreground">
-              Quick answers about how {appName} works, what happens to your data and how the AI fits in.
-            </p>
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+            <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">Questions people ask first</h2>
             <Faq items={FAQ_ITEMS} />
           </div>
         </section>
 
-        {/* CTA + Contact */}
+        {/* 9. Last call, and contact */}
         <section id="contact" className="scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
             <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[oklch(0.46_0.22_294)] to-[oklch(0.5_0.2_308)] px-6 py-12 text-center text-primary-foreground shadow-xl sm:px-12">
-              <h2 className="mx-auto max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">
-                Set it up once and let the job alerts come to you
-              </h2>
-              <p className="mx-auto mt-3 max-w-md text-sm text-primary-foreground/80">
-                {signupAllowed
-                  ? `Start your ${freeStart.label} and bring your job search into one organized place.`
-                  : `Sign in to ${appName} to pick up where you left off.`}
-              </p>
-              <div className="mt-7 flex flex-wrap justify-center gap-3">
-                {loggedIn ? (
-                  <Link href="/leads" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-medium text-primary shadow-sm transition-transform hover:scale-[1.02]">
-                    Go to dashboard <ArrowRight className="size-4" aria-hidden />
-                  </Link>
-                ) : (
-                  <>
-                    {signupAllowed && (
-                      <Link href="/signup" className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-medium text-primary shadow-sm transition-transform hover:scale-[1.02]">
-                        {trial ? "Start free trial" : "Get started free"} <ArrowRight className="size-4" aria-hidden />
-                      </Link>
-                    )}
-                    <Link href="/login" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-medium text-primary-foreground ring-1 ring-inset ring-white/25 transition-colors hover:bg-white/15">
-                      Log in
-                    </Link>
-                  </>
-                )}
+              <h2 className="mx-auto max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next job search can be a calmer one</h2>
+              <p className="mx-auto mt-3 max-w-md text-sm text-primary-foreground/85">Set it up in a few minutes, and let your job alerts come to you.</p>
+              <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+                <Start className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-medium text-primary shadow-sm transition-transform hover:scale-[1.02]" />
+                {!loggedIn && <CheckResume className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-5 text-sm font-medium text-primary-foreground ring-1 ring-white/30 ring-inset hover:bg-white/15 [&_svg]:text-primary-foreground" />}
               </div>
             </div>
 
             <div className="mt-10 flex flex-col items-center gap-2 text-center">
-              <h3 className="text-lg font-semibold">Questions?</h3>
-              <p className="text-sm text-muted-foreground">We&apos;re happy to help.</p>
+              <h3 className="text-lg font-semibold">Talk to us</h3>
               {supportEmail ? (
                 <a href={`mailto:${supportEmail}`} className="glass mt-1 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/80">
                   <Mail className="size-4 text-primary" aria-hidden /> {supportEmail}
                 </a>
               ) : (
-                <p className="text-sm text-muted-foreground">Reach us any time through the app&apos;s Help &amp; support.</p>
+                <p className="text-sm text-muted-foreground">Reach us any time through Help &amp; support in the app.</p>
               )}
               {business && <BusinessAddress business={business} className="glass mt-1 rounded-xl px-4 py-3 text-left" />}
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="size-3.5" aria-hidden /> We never sell your data or use it for advertising.
+              </p>
             </div>
           </div>
         </section>
       </main>
 
-      <SiteFooter appName={appName} tagline={tagline.text} aiInterviews={aiInterviews} />
+      <PublicFooter />
       <BackToTop />
     </div>
   );

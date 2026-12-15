@@ -1,10 +1,8 @@
 "use client";
 
-// Public marketing header — a floating glass bar (firmer once you scroll), with smooth-scroll
-// anchor nav (Home/Features/About/Contact are sections on the landing page) and
-// auth CTAs. "Sign up" shows only when the admin has self-registration enabled;
-// a signed-in visitor sees "Dashboard" instead of the auth buttons. "Mock
-// interviews" shows only while AI interviews are switched to Open.
+// Public marketing header: a floating glass bar (firmer once you scroll). Pages
+// use PublicHeader (public-chrome.tsx), which decides the links and buttons. A
+// signed-in visitor sees "Go to dashboard" instead of the sign-in buttons.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -13,27 +11,19 @@ import { Logo } from "@/components/app-shell/logo";
 import { cn } from "@/lib/utils";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
-const NAV = [
-  { href: "/#home", label: "Home" },
-  { href: "/#features", label: "Features" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/#about", label: "About" },
-  { href: "/#faq", label: "FAQ" },
-  { href: "/#contact", label: "Contact" },
-];
-
 export function SiteHeader({
   appName,
   signupAllowed,
   loggedIn,
-  aiInterviews = false,
+  nav,
+  signupLabel,
 }: {
   appName: string;
   signupAllowed: boolean;
   loggedIn: boolean;
-  aiInterviews?: boolean;
+  nav: { href: string; label: string }[];
+  signupLabel: string;
 }) {
-  const nav = aiInterviews ? [...NAV.slice(0, 2), { href: "/ai-mock-interviews", label: "Mock interviews" }, ...NAV.slice(2)] : NAV;
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -62,7 +52,7 @@ export function SiteHeader({
           scrolled ? "glass-strong" : "glass-subtle",
         )}
       >
-        <Link href="/#home" className="flex items-center gap-2.5" aria-label={appName}>
+        <Link href="/#home" className="flex min-h-11 items-center gap-2.5" aria-label={appName}>
           <Logo showName={false} name={appName} />
           <span className="text-base font-semibold tracking-tight">{appName}</span>
         </Link>
@@ -100,7 +90,7 @@ export function SiteHeader({
                   href="/signup"
                   className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`}
                 >
-                  Get started <ArrowRight className="size-4" aria-hidden />
+                  {signupLabel} <ArrowRight className="size-4" aria-hidden />
                 </Link>
               )}
             </>
@@ -131,7 +121,7 @@ export function SiteHeader({
           />
           <div className="glass-strong absolute inset-x-3 top-3 animate-in slide-in-from-top-4 rounded-2xl p-4 duration-200">
             <div className="flex items-center justify-between">
-              <Link href="/#home" onClick={() => setOpen(false)} className="flex items-center gap-2.5">
+              <Link href="/#home" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-2.5">
                 <Logo showName={false} name={appName} />
                 <span className="text-base font-semibold tracking-tight">{appName}</span>
               </Link>
@@ -180,7 +170,7 @@ export function SiteHeader({
                       onClick={() => setOpen(false)}
                       className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium ${ACTION_BUTTON_BG}`}
                     >
-                      Get started <ArrowRight className="size-4" aria-hidden />
+                      {signupLabel} <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   )}
                 </>

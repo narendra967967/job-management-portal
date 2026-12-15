@@ -10,12 +10,11 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowRight, BarChart3, CalendarClock, Check, Clock, Crown, Gift, IndianRupee, Mic, PencilLine, ReceiptText, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SiteHeader } from "@/components/marketing/site-header";
-import { SiteFooter } from "@/components/marketing/site-footer";
+import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { Faq } from "@/components/marketing/faq";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
-import { getAppName, getTagline } from "@/lib/branding";
+import { getAppName } from "@/lib/branding";
 import { isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
 import { getSessionUserId } from "@/lib/current-user";
@@ -79,10 +78,9 @@ const EXCHANGE = [
 ] as const;
 
 export default async function AiMockInterviewsPage() {
-  const [ai, appName, tagline, signupAllowed, sessionId, plans] = await Promise.all([
+  const [ai, appName, signupAllowed, sessionId, plans] = await Promise.all([
     getPublicAiInterviews(),
     getAppName(),
-    getTagline(),
     isRegistrationOpen(),
     getSessionUserId(),
     getPricingPlans(),
@@ -197,7 +195,7 @@ export default async function AiMockInterviewsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <GlassBackdrop />
-      <SiteHeader appName={appName} signupAllowed={signupAllowed} loggedIn={loggedIn} aiInterviews />
+      <PublicHeader />
 
       <main>
         {/* Hero */}
@@ -512,7 +510,7 @@ export default async function AiMockInterviewsPage() {
         </section>
       </main>
 
-      <SiteFooter appName={appName} tagline={tagline.text} aiInterviews />
+      <PublicFooter />
       <BackToTop />
     </div>
   );
