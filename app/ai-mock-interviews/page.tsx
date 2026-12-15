@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
+import { Phrases } from "@/components/marketing/phrases";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { InterviewerClip } from "@/components/marketing/interviewer-clip";
 import { INTERVIEWER_CLIP } from "@/components/marketing/interviewer-sample";
@@ -124,8 +125,8 @@ export default async function AiMockInterviewsPage() {
 
   const WHY = [
     { icon: Mic, title: "Say it out loud", text: "Knowing an answer and saying it well under pressure are two different things. Here you find out which answers come out right, before anyone is judging." },
-    { icon: MessagesSquare, title: "Get pushed, like you will be", text: "A real interviewer doesn't stop at your first answer. Ours asks \"why\" and \"what happened next\" too, so the follow-up question never catches you off guard." },
-    { icon: Flame, title: "Fail without it costing you", text: "Freeze, ramble, forget your best example. No employer ever sees your practice. You only see what to do better." },
+    { icon: MessagesSquare, title: "Get pushed, | like you will be", text: "A real interviewer doesn't stop at your first answer. Ours asks \"why\" and \"what happened next\" too, so the follow-up question never catches you off guard." },
+    { icon: Flame, title: "Fail without it | costing you", text: "Freeze, ramble, forget your best example. No employer ever sees your practice. You only see what to do better." },
   ];
 
   const STEPS = [
@@ -172,9 +173,9 @@ export default async function AiMockInterviewsPage() {
 
       <main>
         {/* 1. Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-20 lg:pb-24">
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:pt-20 lg:pb-24">
           <div>
-            <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem]">Make your mistakes here, not in the real interview</h1>
+            <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[2.75rem]"><Phrases text="Make your mistakes here, | not in the real interview" /></h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
               Practice with an AI interviewer who knows your resume and the job you want. It asks {spoken ? "out loud" : "one question at a time"}, follows up like a real interviewer, and shows you exactly what to fix before the day that counts.
             </p>
@@ -195,14 +196,16 @@ export default async function AiMockInterviewsPage() {
 
         {/* 2. Why practice first */}
         <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-          <h2 className={heading}>Interviews are a skill, and skills need practice</h2>
+          <h2 className={heading}><Phrases text="Interviews are a skill, | and skills need practice" /></h2>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {WHY.map(({ icon: Icon, title, text }) => (
               <article key={title} className="glass rounded-3xl p-6">
                 <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm shadow-primary/20">
                   <Icon className="size-5" aria-hidden />
                 </span>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+                <h3 className="mt-4 text-lg font-semibold text-balance">
+                  <Phrases text={title} />
+                </h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
               </article>
             ))}
@@ -213,7 +216,7 @@ export default async function AiMockInterviewsPage() {
         {spoken && (
           <section id="listen" className="mx-auto grid max-w-6xl scroll-mt-28 items-center gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:pb-24">
             <div>
-              <h2 className={heading}>It sounds like a real interview</h2>
+              <h2 className={heading}><Phrases text="It sounds like | a real interview" /></h2>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">Pick the voice you find easiest to follow, and talk it through like you would on the day.</p>
               {voices.length > 0 && (
                 <p className="mt-5 flex flex-wrap items-center gap-2 text-sm">
@@ -232,7 +235,7 @@ export default async function AiMockInterviewsPage() {
 
         {/* 4. How it works */}
         <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-          <h2 className={heading}>Built around the job you&apos;re going for</h2>
+          <h2 className={heading}><Phrases text="Built around the job | you're going for" /></h2>
           <ol className="relative mt-10 grid gap-5 lg:grid-cols-3">
             {STEPS.map(({ Mock, title, text }, i) => (
               <li key={title} className="glass flex flex-col rounded-3xl p-5">
@@ -255,7 +258,7 @@ export default async function AiMockInterviewsPage() {
             <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
               <BarChart3 className="size-3.5" aria-hidden /> Your report
             </span>
-            <h2 className={cn(heading, "mt-4")}>Know exactly what to fix before the real one</h2>
+            <h2 className={cn(heading, "mt-4")}><Phrases text="Know exactly what to fix | before the real one" /></h2>
             <p className="mt-4 text-base text-muted-foreground">Every interview ends with a report on your own answers:</p>
             <ul className="mt-4 space-y-3">
               {[
@@ -281,7 +284,7 @@ export default async function AiMockInterviewsPage() {
         {/* 6. Kinds of interview: a build-up ladder and the lengths on the left, the kinds on the right */}
         <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:pb-24">
           <div>
-            <h2 className={heading}>Practice the round you&apos;re facing</h2>
+            <h2 className={heading}><Phrases text="Practice the round | you're facing" /></h2>
             <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">Pick the kind of interview, then how hard and how long. Then build up to the day.</p>
 
             <ol className="glass relative mt-8 space-y-5 rounded-3xl p-5 sm:p-6">
@@ -332,7 +335,7 @@ export default async function AiMockInterviewsPage() {
         {/* 7. Prices */}
         <section id="pricing" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <h2 className={heading}>Pay only for the practice you book</h2>
+            <h2 className={heading}><Phrases text="Pay only for | the practice you book" /></h2>
             <p className="mt-4 max-w-2xl text-base text-muted-foreground">Choose a level, then a length. The price you see is the price you pay.</p>
             <div className="mx-auto mt-10 grid max-w-md gap-5 lg:max-w-none lg:grid-cols-3">
               {ai.levels.map((l) => {
@@ -429,7 +432,7 @@ export default async function AiMockInterviewsPage() {
                   <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
                     <Package className="size-3.5" aria-hidden /> Mock interview packages
                   </span>
-                  <h2 className={cn(heading, "mt-4")}>Practicing for several interviews? Get a package</h2>
+                  <h2 className={cn(heading, "mt-4")}><Phrases text="Practicing for several interviews? | Get a package" /></h2>
                   <p className="mt-4 text-base leading-relaxed text-muted-foreground">
                     One practice run rarely fixes everything. A package gives you a few interviews together, so you can practice, read your report, and go again.
                   </p>
@@ -481,7 +484,7 @@ export default async function AiMockInterviewsPage() {
               <Briefcase className="size-6" aria-hidden />
             </span>
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Got the call? Practice that interview</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"><Phrases text="Got the call? | Practice that interview" /></h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 If you&apos;re tracking the job in {appName}, practice straight from it. The interviewer asks about that role and that company&apos;s job description, so you rehearse the real thing.
               </p>
@@ -513,8 +516,10 @@ export default async function AiMockInterviewsPage() {
             <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-white/10 blur-2xl" />
             <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
               <div>
-                <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Walk in having done it once already</h2>
-                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">Book a practice interview for the role you&apos;re going for, and find your mistakes before they find you.</p>
+                <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Walk in | having done it | once already" /></h2>
+                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">
+                  <Phrases text="Book a practice interview for the role you're going for, | and find your mistakes before they find you." />
+                </p>
                 <p className="mt-5 flex items-center gap-1.5 text-sm text-primary-foreground/85">
                   <ShieldCheck className="size-4" aria-hidden /> Never shared with employers
                 </p>
