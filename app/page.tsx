@@ -14,6 +14,7 @@ import { BackToTop } from "@/components/marketing/back-to-top";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { HomeHeroVisual } from "@/components/marketing/home-hero-visual";
 import { InterviewerClip } from "@/components/marketing/interviewer-clip";
+import { INTERVIEWER_CLIP } from "@/components/marketing/interviewer-sample";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName, getSupportEmail } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
@@ -46,13 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-// The words in public/home/interviewer-sample.mp3, recorded with Shubh and the
-// voice settings real interviews use (December 15, 2026).
-const CLIP = {
-  src: "/home/interviewer-sample.mp3",
-  name: "Shubh",
-  words: "Hi, I'm Shubh. It's nice to meet you. Three teams and twenty-two engineers is a lot to keep in step. What would you do differently if you started that project again?",
-};
+const CLIP = INTERVIEWER_CLIP;
 
 const primaryBtn = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-medium transition-all active:translate-y-px ${ACTION_BUTTON_BG}`;
 const secondaryBtn = "glass inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors hover:bg-white/80";

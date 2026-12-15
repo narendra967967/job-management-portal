@@ -49,6 +49,38 @@ export function SetupMock() {
   );
 }
 
+/** The interview screen mid-interview: the interviewer has asked, and it's your turn. Sample role and question. */
+export function SpokenInterviewMock() {
+  return (
+    <div className="glass rounded-3xl p-4 sm:p-5" aria-hidden>
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold">Project management · Medium</p>
+        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary tabular-nums">18:42 left</span>
+      </div>
+      <div className="mt-5 flex flex-col items-center text-center">
+        <span className="relative flex size-24 items-center justify-center">
+          <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 [animation-duration:2.4s] motion-reduce:animate-none" />
+          <span className="absolute inset-2 rounded-full bg-gradient-to-br from-primary/25 to-violet-500/25" />
+          <span className="relative size-14 rounded-full bg-gradient-to-br from-primary to-violet-600 shadow-lg shadow-primary/30" />
+        </span>
+        <p className="mt-3 text-xs font-medium text-muted-foreground">Shubh asked</p>
+        <p className="mt-2 max-w-sm rounded-2xl bg-white/80 px-4 py-3 text-sm leading-relaxed shadow-sm">
+          You led the billing migration at your last company. What was the hardest call you made during it?
+        </p>
+      </div>
+      <div className="mt-5 flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 ring-1 ring-emerald-200">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+          <Mic className="size-4" />
+        </span>
+        <span className="text-sm leading-tight">
+          <span className="block font-semibold text-emerald-800">Your turn</span>
+          <span className="text-xs text-emerald-700">Answer out loud, like you will on the day</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function InterviewMock() {
   return (
     <div className="space-y-3 rounded-2xl bg-white/70 p-3.5 text-left shadow-sm ring-1 ring-white/80" aria-hidden>
@@ -72,7 +104,7 @@ export function InterviewMock() {
         Tell me about a time a vendor missed a date you&apos;d promised a client.
       </p>
       <div className="flex items-center gap-2 rounded-xl border bg-white p-1.5 pl-2.5">
-        <span className="flex-1 text-[11px] text-muted-foreground">Type or speak your answer</span>
+        <span className="flex-1 text-[11px] text-muted-foreground">Your answer</span>
         <span className="flex size-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
           <Mic className="size-3.5" />
         </span>
