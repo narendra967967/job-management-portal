@@ -7,10 +7,10 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const CHANGED = "jobtiva:ats-changed";
+export const ATS_CHANGED = "jobtiva:ats-changed";
 
 /** Call after starting, opening or deleting a report. */
-export const atsChanged = () => window.dispatchEvent(new Event(CHANGED));
+export const atsChanged = () => window.dispatchEvent(new Event(ATS_CHANGED));
 
 export interface AtsStatus {
   unseen: number;
@@ -42,11 +42,11 @@ export function useAtsUnseen(on: boolean): number {
       if (s.working) timer = setTimeout(ask, 6000);
     };
     void ask();
-    window.addEventListener(CHANGED, ask);
+    window.addEventListener(ATS_CHANGED, ask);
     return () => {
       live = false;
       clearTimeout(timer);
-      window.removeEventListener(CHANGED, ask);
+      window.removeEventListener(ATS_CHANGED, ask);
     };
   }, [on, pathname]);
   return unseen;

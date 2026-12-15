@@ -43,3 +43,19 @@ If the AI fails, or the app restarts in the middle, the report says **Didn't fin
 | This is an old Word file (.doc) | Only PDF and .docx can be read. Saving it again as .docx works |
 | A check is already running | One at a time for each person |
 | You've used today's ATS reports | Their plan's limit. The message says when they get more |
+
+## The public resume checker
+
+`/resume-ats-checker` lets someone check a resume before they have an account. It only opens while sign-up is open and the sign-up plan includes ATS reports; otherwise it's a "page not found". It isn't linked from the site or listed for search engines yet.
+
+What happens to what they leave there:
+
+1. They upload a PDF or Word file, or paste the text, and add a job title with a job description (pasted or from a file) or without one. The checks that need no AI run straight away, and the page says how many things it found. It's a real count, and the same points are in their report later.
+2. Their browser gets a cookie for it. Nobody can see it without that browser.
+3. If they sign up in that browser, it's tied to the new account. Signing in to an existing account works too.
+4. At their first sign-in after confirming their email, it becomes a report. The AI runs in the background during the tour, the uploaded file is saved to their résumés if their plan has room, and the tour ends with **See my ATS report**. They also get a line under the bell and the "ATS report ready" email (Masters → Email templates).
+5. It counts as one of their plan's reports.
+
+**Settings → ATS reports** sets how long it's all kept: 3 hours from the upload if they don't sign up, and 7 days from sign-up while their email isn't confirmed. After that it's deleted by the job that runs every 5 minutes (the AI alert reader's run). Changes apply to new uploads and sign-ups.
+
+Visitors are limited to 10 checks an hour from one address, and reCAPTCHA applies when it's on in Settings → Security. If the plan has no reports left, they see a message instead of a report and the resume isn't kept.

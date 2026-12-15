@@ -14,6 +14,8 @@ import { driver, type DriveStep } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useFeatures, usePractice, useProfile } from "@/lib/mock-store";
 import { markTourSeenAction } from "@/actions/tour";
+import { ATS_CHANGED, fetchAtsStatus } from "@/components/ats/use-ats-menu";
+import { ATS_REPORTS_PATH } from "@/lib/ats-reports/model";
 import { NOTES_DESKTOP_QUERY } from "@/lib/notes-floating";
 
 const sel = (id: string) => `[data-tour="${id}"]`;
@@ -175,6 +177,14 @@ function desktopSteps(firstName: string, hasNotes: boolean, practiceOpen: boolea
         side: "bottom",
       },
     },
+    {
+      element: sel("nav-ats-reports"),
+      popover: {
+        title: "ATS Check and Report",
+        description: "Check your résumé against any job. You get a score, the keywords you're missing and what to fix first. A number here means a report is ready to read.",
+        side: "right",
+      },
+    },
     notesStep(hasNotes),
     NOTIFICATIONS_STEP,
     {
@@ -261,6 +271,19 @@ export function OnboardingTour({ autoStart }: { autoStart: boolean }) {
 
   const requested = params.get("tour") === "1";
 
+  // A report is new or being written (they came from the public ATS check): the
+  // tour ends by taking them to it.
+  const atsReport = useRef(false);
+  useEffect(() => {
+    const ask = () =>
+      void fetchAtsStatus().then((s) => {
+        atsReport.current = !!s && (s.unseen > 0 || s.working);
+      });
+    ask();
+    window.addEventListener(ATS_CHANGED, ask);
+    return () => window.removeEventListener(ATS_CHANGED, ask);
+  }, []);
+
   useEffect(() => {
     if (pathname !== "/leads" || running.current) return;
     if (!requested && autoDone.current) return;
@@ -310,13 +333,14 @@ export function OnboardingTour({ autoStart }: { autoStart: boolean }) {
             popover.footerButtons.prepend(skip);
           }
           if (state.activeIndex === last) {
+            const report = atsReport.current;
             const cta = document.createElement("button");
             cta.type = "button";
-            cta.textContent = "Set up email forwarding";
+            cta.textContent = report ? "See my ATS report" : "Set up email forwarding";
             cta.className = "jobtiva-tour-cta";
             cta.addEventListener("click", () => {
               tour.destroy();
-              router.push("/settings?tab=forwarding");
+              router.push(report ? ATS_REPORTS_PATH : "/settings?tab=forwarding");
             });
             popover.footerButtons.prepend(cta);
           }

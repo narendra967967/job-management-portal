@@ -39,6 +39,7 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [atsWaiting, setAtsWaiting] = useState(false);
 
   const rules = useMemo(() => buildRules(policy), [policy]);
 
@@ -51,8 +52,9 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
         <h2 className="mt-4 text-base font-semibold">Check your email</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">
           We sent a verification link to <span className="font-medium text-foreground">{email}</span>.
-          Click it to activate your account. It expires in 1 hour.
+          Click it to activate your account. It expires in 24 hours.
         </p>
+        {atsWaiting && <p className="mt-3 rounded-xl bg-primary/5 px-3 py-2 text-sm">Your resume is saved. We&apos;ll write your ATS report as soon as you confirm your email.</p>}
         <Link href="/login" className="mt-5 text-sm font-medium text-primary hover:underline">
           Back to sign in
         </Link>
@@ -76,7 +78,10 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
       captchaToken: await getCaptcha("signup"),
     });
     setBusy(false);
-    if (res.ok) setDone(true);
+    if (res.ok) {
+      setAtsWaiting(res.atsWaiting);
+      setDone(true);
+    }
     else setError(res.error);
   }
 

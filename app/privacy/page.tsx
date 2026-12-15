@@ -6,6 +6,7 @@ import { getRetentionConfig } from "@/lib/retention";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
+import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { aiInterviewsInPrivacyPolicy, voiceServiceInPrivacyPolicy } from "@/lib/mock-interviews/public";
 
 // The Gmail / Google Limited Use section shows only while "Connect Gmail" is
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 export default async function PrivacyPage() {
-  const [appName, supportEmail, gmailOn, sites, retention, captchaKey, business, interviews, voiceService] = await Promise.all([
+  const [appName, supportEmail, gmailOn, sites, retention, captchaKey, business, interviews, voiceService, publicAts] = await Promise.all([
     getAppName(),
     getSupportEmail(),
     isGmailOAuthEnabled(),
@@ -38,6 +39,7 @@ export default async function PrivacyPage() {
     getPublicBusiness(),
     aiInterviewsInPrivacyPolicy(),
     voiceServiceInPrivacyPolicy(),
+    publicAtsCheckOpen(),
   ]);
   const contact = supportEmail || "our support address";
   return (
@@ -100,9 +102,18 @@ export default async function PrivacyPage() {
           email you a one-time code. It works once, expires shortly, and is never stored in readable
           form.
         </li>
+        {publicAts && (
+          <li>
+            <strong>Resume ATS checker:</strong> if you check a resume before you have an account, we keep the resume
+            (the file or the text you paste), the job title and the job description, and your browser keeps a cookie
+            that ties them to you. Nothing is sent to an AI provider yet. If you don&rsquo;t sign up, we delete them
+            after the time the page shows. If you do, we keep them while you confirm your email, then they become your
+            first ATS report and the uploaded file joins your résumés.
+          </li>
+        )}
         {captchaKey && (
         <li>
-          <strong>Security check:</strong> the sign-in, sign-up and password pages use Google reCAPTCHA to
+          <strong>Security check:</strong> the sign-in, sign-up, resume checker and password pages use Google reCAPTCHA to
           keep out automated abuse. It sends Google information about your device and how you use the page
           (Google&rsquo;s{" "}
           <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>{" "}

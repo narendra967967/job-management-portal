@@ -36,6 +36,8 @@ import { careerCompletionFor } from "@/lib/career-data";
 import { Suspense } from "react";
 import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 import { tourDue } from "@/lib/tour";
+import { AtsPickup } from "@/components/ats/ats-pickup";
+import { publicCheckWaiting } from "@/lib/ats-reports/public";
 import { NotLimited } from "@/components/billing/not-limited";
 import { LimitedModeProvider } from "@/lib/access-mode";
 import { CodeTargetsProvider } from "@/components/coupons/code-box";
@@ -85,12 +87,13 @@ export default async function DashboardLayout({
     const path = (await headers()).get("x-pathname");
     if (path && !allowedInLimitedMode(path)) redirect("/upgrade");
   }
-  const [workspace, appName, career, showTour, promoIds] = await Promise.all([
+  const [workspace, appName, career, showTour, promoIds, atsWaiting] = await Promise.all([
     loadWorkspace(u.id),
     getAppName(),
     careerCompletionFor(u.id),
     tourDue(u.id),
     activePromos(),
+    limited ? false : publicCheckWaiting(u.id),
   ]);
   // Where any code can work, per Settings' master switches: the "Have a code?" box shows only there.
   const codeLimits = await getCodeLimits().catch(() => OPEN_LIMITS);
@@ -195,6 +198,8 @@ export default async function DashboardLayout({
       <Suspense fallback={null}>
         <OnboardingTour autoStart={showTour} />
       </Suspense>
+      {/* A resume checked on the public page before signing up: its report starts now. */}
+      {atsWaiting && <AtsPickup />}
     </AddLeadProvider>
     </ContactSupportProvider>
     </WorkspaceProvider>

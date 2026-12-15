@@ -5,6 +5,7 @@ import { isRegistrationOpen } from "@/lib/plans";
 import { getServerPasswordPolicy } from "@/lib/admin/password-policy-server";
 import { getSessionUserId } from "@/lib/current-user";
 import { guardMaintenance } from "@/lib/maintenance";
+import { heldPublicCheck } from "@/lib/ats-reports/public";
 import { captchaSiteKey } from "@/lib/captcha";
 import type { Metadata } from "next";
 
@@ -23,9 +24,9 @@ export default async function SignupPage() {
   if (sessionId) redirect("/leads");
   if (!allowed) redirect("/login");
 
-  const [policy, siteKey] = await Promise.all([getServerPasswordPolicy(), captchaSiteKey()]);
+  const [policy, siteKey, ats] = await Promise.all([getServerPasswordPolicy(), captchaSiteKey(), heldPublicCheck()]);
   return (
-    <AuthShell title="Create your account" subtitle="Start organizing your job search.">
+    <AuthShell title="Create your account" subtitle={ats ? "Your resume is waiting. Sign up to get its ATS report." : "Start organizing your job search."}>
       <SignupForm policy={policy} captchaSiteKey={siteKey} />
     </AuthShell>
   );

@@ -103,6 +103,31 @@ const GOOD = {
   check("S4", "signed out, the status address answers 401", (await realFetch(`${APP}/api/ats-reports/status`)).status === 401);
 }
 
+/* ---------------- U: the public check ---------------- */
+{
+  const pub = read("actions/ats-public.ts");
+  const submit = pub.split("export async function submitPublicAtsCheckAction")[1]?.split("export async function")[0] ?? "";
+  check("U1", "a visitor's check never calls the AI", !/aiComplete|runAtsReport|runReserved|reserveAtsReport/.test(submit) && !/import .*engine/.test(pub));
+  check("U2", "it's closed unless the page is open, limited per visitor and checked for bots", /publicAtsCheckOpen\(\)\)\) return/.test(submit) && /tooMany\("check"\)/.test(submit) && /verifyCaptcha\(v\.captchaToken, "ats_check"/.test(submit) && /publicAtsCheckOpen/.test(pub.split("readPublicJobFileAction")[1] ?? ""));
+  const pick = pub.split("export async function pickUpAtsCheckAction")[1] ?? "";
+  check("U3", "starting the report needs a signed-in, active user", /await getActiveUserId\(\)/.test(pick));
+  const lib = read("lib/ats-reports/public.ts");
+  check("U4", "only a hash of the browser's token is stored, in a cookie scripts can't read", /tokenHash: hash\(token\)/.test(lib) && /httpOnly: true/.test(lib) && /randomBytes\(32\)/.test(lib));
+  check("U5", "an expired or someone else's upload can't be claimed", /isNull\(atsPublicChecks\.userId\), gt\(atsPublicChecks\.expiresAt, new Date\(\)\)/.test(lib) && /db\.delete\(atsPublicChecks\)\.where\(await waitingFor\(userId\)\)\.returning/.test(lib));
+  check("U6", "the 5-minute job deletes what's past its time", /deleteExpiredPublicChecks\(\)/.test(read("app/api/cron/ai-intake/route.ts")));
+  const r = await realFetch(`${APP}/resume-ats-checker`);
+  check("U7", "the page answers, and isn't offered to search engines yet", r.status === 404 || (r.status === 200 && /noindex/.test(await r.text())), `status ${r.status}`);
+  const signedOut = await realFetch(`${APP}/api/ats-reports/status?id=00000000-0000-4000-8000-000000000000`);
+  check("U8", "a visitor can't ask about anyone's report", signedOut.status === 401);
+  const { deleteExpiredPublicChecks } = await import("../../lib/ats-reports/public.ts");
+  const [old] = (await db.query(`insert into ats_public_checks (token_hash, expires_at, resume_text, kind, role) values ('check-' || gen_random_uuid(), now() - interval '1 minute', 'x', 'role', 'Check') returning id`)).rows;
+  const [fresh] = (await db.query(`insert into ats_public_checks (token_hash, expires_at, resume_text, kind, role) values ('check-' || gen_random_uuid(), now() + interval '1 hour', 'x', 'role', 'Check') returning id`)).rows;
+  await deleteExpiredPublicChecks();
+  const left = (await db.query(`select id from ats_public_checks where id = any($1::uuid[])`, [[old.id, fresh.id]])).rows.map((x) => x.id);
+  check("U9", "deleting expired uploads leaves the rest", left.length === 1 && left[0] === fresh.id);
+  await db.query(`delete from ats_public_checks where id = $1`, [fresh.id]);
+}
+
 /* ---------------- B: the checks that need no AI ---------------- */
 {
   const b = runBasicChecks(RESUME);

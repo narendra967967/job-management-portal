@@ -3,8 +3,8 @@
 Check a resume against one job and keep the report. Started by the owner on December 14, 2026, as part of getting
 the public site ready for ads.
 
-**Status:** step 1 (screens on sample data) built. Steps 2 to 5 are not started. The menu item and pages exist only in
-local development (`ATS_REPORTS_ON` in `lib/ats-reports/model.ts`), so preprod and production never show sample data.
+**Status:** steps 1 to 4 built (December 14–15, 2026). Step 5, the release, waits for the new public site; the
+public page works but isn't linked or listed for search engines until its copy is written.
 
 ## What the owner asked for (December 14, 2026)
 
@@ -31,26 +31,31 @@ only the latest result per resume. It stays as it is until step 3, which moves i
 | A5 | **Never make up facts.** Stronger lines put brackets where the person's own numbers go. The report never promises an interview or a pass. |
 | A6 | Every check is kept, and people can delete their reports. |
 
-## The public check (step 4): proposal
+## Limits (owner, December 14, 2026)
 
 | # | Point |
 |---|---|
-| P1 | The visitor uploads a resume and gives a role or job description. |
-| P2 | The checks that cost nothing (sections, contact details, numbers, length) run right away. The page says the report is started and how many things were found, then asks for a sign-up. Nothing shown is invented. |
-| P3 | The AI part runs after the email is confirmed, so bots can't spend our AI money. The report then opens by itself. |
-| P4 | An upload nobody signs up for is deleted after 24 hours. |
-| P5 | Protection: reCAPTCHA, a limit per visitor, the same file checks as today, 5 MB. |
-| P6 | The Privacy Policy says what happens to the file before the page opens. |
+| L1 | Each plan sets a number of ATS reports and what it counts over, chosen from a dropdown: per day, per month, or in total for the whole plan (on a free plan, once ever; on a paid plan, one paid term). 0 leaves them out; Unlimited has no count. Starting values: Free 2 in total, paid plans that had the old check 10 a day. |
+| L2 | The number shows everywhere the plan is described, read from the plan: pricing page, plan cards, Settings → Plan, the ATS page. |
+| L3 | Reports have their own count and don't use AI tokens. Deleting a report doesn't give the check back; a failed one is given back. |
+
+## The public check (owner, December 14, 2026)
+
+| # | Point |
+|---|---|
+| P1 | The visitor uploads a resume (PDF or .docx, fully checked) or pastes it, and gives a job title with a job description (pasted, or from a PDF or .docx) or without one. |
+| P2 | The checks that need no AI run at once. The page shows the real steps and then how many things it found, or that the resume passed the basic checks; nothing shown is invented (owner agreed). The buttons lead to sign-up or log-in. |
+| P3 | Signing up ties the upload to the new account. The AI runs only after the email is confirmed, at the first sign-in, in the background during the tour. |
+| P4 | When the tour ends or is skipped, a number beside ATS Check and Report (and on the phone's menu button) shows the new report; the tour's last step offers See my ATS report. A bell entry and an email say it's ready. |
+| P5 | Kept 3 hours from the upload if nobody signs up, and 7 days from sign-up while the email isn't confirmed; both set in admin Settings → ATS reports, in minutes, hours or days. |
+| P6 | The uploaded file is saved to the new account's résumés when the plan has room. |
+| P7 | Protection: reCAPTCHA when on, 10 checks an hour per visitor, the same file checks as résumés, 5 MB. No AI before sign-up. |
+| P8 | Privacy Policy covers it while the page is open. |
 
 ## Steps
 
-1. Screens on sample data. **Done.**
-2. Database: reports, with the resume text and job each was based on.
-3. The engine: real checks, plan limits, moving the Settings check over, knowledge base, guide, checks script.
-4. The public page and its sign-up flow.
-5. Release with the new site.
-
-## Waiting for the owner
-
-- Which plans get reports, and how many the free trial includes.
-- Whether the public check works as P2 and P3 say.
+1. Screens on sample data. **Done** (cd33c12).
+2. Database (migration 0099). **Done.**
+3. The engine, plan limits, Settings → Resumes moved over, knowledge base, checks. **Done** (7fc8abe).
+4. The public page, sign-up hand-over, admin Settings → ATS reports, email. **Done.**
+5. Release with the new public site: its copy, a link from the menu, the sitemap, and the How-to guide (docs/guides/ats-check.html still describes the old check).

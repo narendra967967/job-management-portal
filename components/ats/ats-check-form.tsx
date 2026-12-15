@@ -239,7 +239,7 @@ export function AtsCheckForm({ usage, start = {} }: { usage: AtsUsage; start?: A
           {kind === "jd" && (
             <>
               <input ref={jobFileRef} type="file" accept=".pdf,.docx" className="sr-only" aria-label="Job description file" onChange={(e) => void readJobFile(e.target.files?.[0])} />
-              <Button type="button" variant="outline" size="sm" disabled={reading} onClick={() => jobFileRef.current?.click()}>
+              <Button type="button" variant="outline" size="sm" disabled={reading} onClick={() => jobFileRef.current?.click()} className="min-h-11 sm:min-h-8">
                 {reading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileUp className="size-3.5" aria-hidden />}
                 {reading ? "Reading the file…" : "Upload a PDF or Word file instead"}
               </Button>

@@ -565,6 +565,7 @@ export function AccountMenu() {
 export function MobileNav({ name, promoIds = [] }: { name?: string; promoIds?: string[] }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const unseen = useAtsUnseen(!useLimitedMode());
 
   // Close on navigation.
   useEffect(() => {
@@ -590,13 +591,18 @@ export function MobileNav({ name, promoIds = [] }: { name?: string; promoIds?: s
     <div className="md:hidden">
       <button
         type="button"
-        aria-label="Open menu"
+        aria-label={unseen ? `Open menu, ${unseen} new ATS ${unseen === 1 ? "report" : "reports"}` : "Open menu"}
         aria-expanded={open}
         data-tour="menu"
         onClick={() => setOpen(true)}
-        className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="relative inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Menu className="size-5" aria-hidden />
+        {unseen > 0 && (
+          <span aria-hidden className="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+            {unseen}
+          </span>
+        )}
       </button>
 
       {open &&

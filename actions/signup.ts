@@ -14,11 +14,12 @@ import { verifyCaptcha } from "@/lib/captcha";
 import { auth } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { provisionUserDefaults } from "@/lib/provision";
+import { claimPublicCheck } from "@/lib/ats-reports/public";
 import { getSignupAllowed } from "@/lib/branding";
 import { getDefaultPlan, expiryFromAccessDays, planAiLimits } from "@/lib/plans";
 import { validatePassword } from "@/lib/admin/password-policy-server";
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true; atsWaiting: boolean } | { ok: false; error: string };
 
 // Light anti-abuse: cap signups per IP per hour (single-instance, in-memory;
 // globalThis-backed so it survives HMR). The email-verification gate is the
@@ -107,6 +108,8 @@ export async function signUpAction(input: unknown): Promise<Result> {
     updatedAt: now,
   });
   await provisionUserDefaults(id);
+  // Came from the public ATS check: their resume and job now wait for this account.
+  const atsWaiting = await claimPublicCheck(id).catch(() => false);
 
   // Issue + send the verification link (Better Auth creates the token; the
   // sendVerificationEmail callback in lib/auth delivers it). Clicking it verifies
@@ -119,5 +122,5 @@ export async function signUpAction(input: unknown): Promise<Result> {
     console.error("[signup] verification email failed:", err instanceof Error ? err.message : err);
   }
 
-  return { ok: true };
+  return { ok: true, atsWaiting };
 }

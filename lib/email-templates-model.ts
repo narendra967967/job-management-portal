@@ -68,6 +68,7 @@ export type EmailTemplateKey =
   | "interview_package_receipt"
   | "interview_credits_expiring"
   | "old_leads_cleared"
+  | "ats_report_ready"
   | "ticket_received"
   | "ticket_resolved"
   | "reactivation_request"
@@ -574,6 +575,27 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   },
 
   /* ---------------- Leads ---------------- */
+  {
+    key: "ats_report_ready",
+    group: "Leads",
+    name: "ATS report ready",
+    trigger: "The report someone asked for on the public ATS page is written, after their first sign-in",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "job_title", label: "The job their resume was checked for", sample: "Technical Project Manager" },
+      { key: "ats_score", label: "The score out of 100", sample: "68" },
+    ],
+    defaults: {
+      subject: "Your ATS report for {{job_title}} is ready",
+      heading: "Your ATS report is ready",
+      bodyHtml:
+        "<p>Hi {{user_name}},</p><p>Your resume scored <strong>{{ats_score}} out of 100</strong> for {{job_title}}.</p><p>The report shows what to fix first, which of the job's keywords are missing, and stronger versions of a few of your lines.</p>",
+      buttonLabel: "See my report",
+      footerNote: "You asked for this by checking your resume on {{app_name}}.",
+    },
+  },
   {
     key: "old_leads_cleared",
     group: "Leads",
