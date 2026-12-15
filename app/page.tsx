@@ -96,6 +96,7 @@ export default async function HomePage() {
       icon: LayoutGrid,
       title: "Job tracker",
       body: "Every job from your job alerts lands in one list, and any job you find somewhere else goes in with it. See each application at a glance, from New to Offer, and get a nudge when it's time to follow up.",
+      link: { href: "/job-tracker", label: "See the job tracker" },
     },
     {
       icon: FileSearch,

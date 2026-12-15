@@ -27,7 +27,7 @@ async function siteState() {
     freeStartLabel().catch(() => ({ label: "free plan", trialDays: 0 })),
   ]);
   const product: SiteLink[] = [
-    { href: "/#features", label: "Features" },
+    { href: "/job-tracker", label: "Job tracker" },
     ...(ats ? [{ href: "/resume-ats-checker", label: "Resume checker" }] : []),
     ...(ai ? [{ href: "/ai-mock-interviews", label: "Mock interviews" }] : []),
     { href: "/pricing", label: "Pricing" },

@@ -173,7 +173,7 @@ export default async function AiMockInterviewsPage() {
 
       <main>
         {/* 1. Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:pt-20 lg:pb-24">
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-24 xl:grid-cols-[1.15fr_1fr]">
           <div>
             <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[2.75rem]"><Phrases text="Make your mistakes here, | not in the real interview" /></h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">

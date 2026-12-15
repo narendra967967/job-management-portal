@@ -28,7 +28,7 @@ Draft 1, December 15, 2026. Nothing is built yet. It's a new page, at `/job-trac
 ## 2. The problem
 
 **Heading:**
-> Applied to forty jobs and can't remember where?
+> Applied to forty jobs and lost track?
 
 Three short cards:
 
