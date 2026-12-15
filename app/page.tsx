@@ -10,6 +10,7 @@ import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutG
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
+import { Phrases } from "@/components/marketing/phrases";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { HomeHeroVisual } from "@/components/marketing/home-hero-visual";
@@ -118,10 +119,10 @@ export default async function HomePage() {
   ];
 
   const STEPS = [
-    { title: "A job catches your eye", body: "It's in your list with every other job you're going for, so nothing gets lost." },
-    { title: "You see if it's right for you", body: "A short summary of the role, and a fit score that shows how well you match it." },
-    { title: "You make your resume fit", body: "See the keywords you're missing and the lines to make stronger, before you apply." },
-    { title: "You apply, and follow up", body: `You apply on the company's site yourself, and ${appName} reminds you when it's time to follow up.` },
+    { title: "A job | catches your eye", body: "It's in your list with every other job you're going for, so nothing gets lost." },
+    { title: "You see | if it's right for you", body: "A short summary of the role, and a fit score that shows how well you match it." },
+    { title: "You make | your resume fit", body: "See the keywords you're missing and the lines to make stronger, before you apply." },
+    { title: "You apply, | and follow up", body: `You apply on the company's site yourself, and ${appName} reminds you when it's time to follow up.` },
     {
       title: "You get the call",
       body: interviews
@@ -217,7 +218,7 @@ export default async function HomePage() {
         {/* 3. What you get */}
         <section id="features" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Everything a job search needs, in one place</h2>
+            <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Everything | a job search needs, | in one place" /></h2>
             <div className="mt-10 grid gap-4 md:grid-cols-2">
               {MODULES.map(({ icon: Icon, title, body, soon, link }) => (
                 <article key={title} className={cn("glass flex flex-col rounded-3xl p-6", soon && "bg-white/30")}>
@@ -250,7 +251,9 @@ export default async function HomePage() {
                   {i < STEPS.length - 1 && <span aria-hidden className="absolute top-10 bottom-0 left-5 w-0.5 bg-primary/20 lg:top-5 lg:right-[-1.5rem] lg:bottom-auto lg:left-10 lg:h-0.5 lg:w-auto" />}
                   <span className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet-600 text-sm font-semibold text-white shadow-sm ring-4 ring-white/70">{i + 1}</span>
                   <div>
-                    <h3 className="text-base font-semibold">{s.title}</h3>
+                    <h3 className="text-base font-semibold text-balance">
+                      <Phrases text={s.title} />
+                    </h3>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
                   </div>
                 </li>
@@ -264,7 +267,7 @@ export default async function HomePage() {
           <section>
             <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:pb-24">
               <div>
-                <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Make your mistakes here, not in the real interview</h2>
+                <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Make your mistakes here, | not in the real interview" /></h2>
                 <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
                   Our AI interviewer speaks, listens and reacts to your answers like a real one. Freeze on a question, ramble, lose your thread: it&apos;s all fine here. Your report shows what to fix, so by the real interview you&apos;ve already learned it. Hear it for yourself.
                 </p>
@@ -283,9 +286,9 @@ export default async function HomePage() {
         {/* 6. You stay in control */}
         <section id="about" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-            <div className="glass grid gap-8 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div className="glass grid gap-8 rounded-3xl p-5 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
               <div>
-                <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Built for people who&apos;d rather apply well than apply everywhere</h2>
+                <h2 className="text-[1.6rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Built for people | who'd rather apply well | than apply everywhere" /></h2>
                 <p className="mt-4 text-base leading-relaxed text-muted-foreground">
                   Sending a hundred generic applications rarely works, and you lose track of where they went. {appName} is built the other way round: a short list of jobs that suit you, each one researched and applied to properly.
                 </p>
@@ -317,7 +320,7 @@ export default async function HomePage() {
         {plans.length > 0 && (
           <section>
             <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Start free, pay when it&apos;s working for you</h2>
+              <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Start free, | pay when it's working for you" /></h2>
               <div className={cn("mt-10 grid gap-4", plans.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
                 {plans.map((p, i) => {
                   const { intro, items } = planHighlights(p, plans[i - 1]);
@@ -408,7 +411,7 @@ export default async function HomePage() {
             <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-white/10 blur-2xl" />
             <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
               <div>
-                <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next job search can be a calmer one</h2>
+                <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Your next job search | can be a calmer one" /></h2>
                 <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">Start free, and walk into your next interview having already practiced it.</p>
                 <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/90">
                   {[trial ? `Free for ${freeStart.trialDays} days` : "Start free", "No card needed", "Nothing charged automatically"].map((t) => (
