@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Bot, Check, FileSearch, Inbox, LayoutGrid, Lock, Mail, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutGrid, ListChecks, Lock, Mail, MailCheck, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { Faq } from "@/components/marketing/faq";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
@@ -297,15 +297,20 @@ export default async function HomePage() {
               </div>
               <ul className="space-y-3">
                 {[
-                  `${appName} never applies to jobs or messages anyone for you`,
-                  "Your inbox stays yours: we never read your email",
-                  "You can download your leads, start over or delete your account whenever you like",
-                ].map((p) => (
-                  <li key={p} className="flex items-start gap-3 rounded-2xl bg-white/55 p-3.5 text-sm">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Check className="size-3.5" aria-hidden />
+                  { icon: Hand, title: "You're always in control", text: `${appName} never applies to jobs or messages anyone for you.` },
+                  { icon: MailCheck, title: "Your inbox stays private", text: "We never read your email." },
+                  interviews
+                    ? { icon: GraduationCap, title: "Learn before it counts", text: "Every practice interview ends with a report on what to fix before the real one." }
+                    : { icon: ListChecks, title: "Everything about a job, together", text: "Notes, contacts and reminders stay with each job you're going for." },
+                ].map(({ icon: Icon, title, text }) => (
+                  <li key={title} className="flex items-start gap-4 rounded-2xl bg-white/70 p-4 shadow-sm ring-1 ring-white/80">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white shadow-sm shadow-primary/20">
+                      <Icon className="size-5" aria-hidden />
                     </span>
-                    {p}
+                    <span className="min-w-0 pt-0.5">
+                      <span className="block text-sm font-semibold">{title}</span>
+                      <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
