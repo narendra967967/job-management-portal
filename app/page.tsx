@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutGrid, ListChecks, Lock, Mail, MailCheck, MessageCircle, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bot, Check, FileSearch, GraduationCap, Hand, Inbox, LayoutGrid, ListChecks, Mail, MailCheck, MessageCircle, ScanSearch, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
 import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
@@ -429,9 +429,6 @@ export default async function HomePage() {
               </div>
             </div>
           </div>
-          <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5" aria-hidden /> We never sell your data or use it for advertising.
-          </p>
         </section>
       </main>
 

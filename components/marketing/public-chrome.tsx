@@ -5,7 +5,7 @@
 
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
-import { getAppName, getTagline } from "@/lib/branding";
+import { getAppName, getSupportEmail, getTagline } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getSessionUserId } from "@/lib/current-user";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
@@ -41,6 +41,6 @@ export async function PublicHeader() {
 }
 
 export async function PublicFooter() {
-  const s = await siteState();
-  return <SiteFooter appName={s.appName} tagline={s.tagline} product={s.product} />;
+  const [s, supportEmail] = await Promise.all([siteState(), getSupportEmail()]);
+  return <SiteFooter appName={s.appName} tagline={s.tagline} product={s.product} supportEmail={supportEmail} />;
 }
