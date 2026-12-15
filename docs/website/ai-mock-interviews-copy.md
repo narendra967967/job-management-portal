@@ -122,7 +122,7 @@ Four short promises under the cards:
 - **Change it until you start.** Everything except the level and length.
 - **Included in some plans.** {Pro} includes interviews every billing period. *(Shown only when a plan includes them.)*
 
-**Mock interview packages** *(only when one is marked Popular; revised December 15, 2026 at the owner's request)*:
+**Mock interview packages** *(up to three active packages, biggest saving first, then the lower price; revised December 15, 2026 at the owner's request)*:
 
 Label: Mock interview packages
 

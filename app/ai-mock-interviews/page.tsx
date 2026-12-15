@@ -29,7 +29,7 @@ import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { PackageCard } from "@/components/mock-interviews/package-card";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
 import { talkConfig } from "@/lib/mock-interviews/voices";
-import { packagePrices } from "@/lib/mock-interviews/packages-model";
+import { packagePrices, savingPercent } from "@/lib/mock-interviews/packages-model";
 import { listPackagesOnSale } from "@/lib/mock-interviews/packages-data";
 
 // Level colors match the booking form: Easy green, Medium amber, Hard red.
@@ -99,12 +99,16 @@ export default async function AiMockInterviewsPage() {
   if (!ai) notFound();
   const loggedIn = !!sessionId;
   const { pricing } = settings;
-  const onSale = await listPackagesOnSale({ popularOnly: true }).catch(() => []);
-  // AI interview packages (docs/interview-packs P6a): only Popular ones here, and Buy goes into the app.
-  const popularPackages = onSale.map((p) => {
-    const prices = packagePrices(p.items, pricing, p.discountPercent);
-    return { ...p, actual: prices.actual, price: prices.package };
-  });
+  const onSale = await listPackagesOnSale().catch(() => []);
+  // Mock interview packages (owner, December 15, 2026): the best three on sale, biggest
+  // saving first and the lower price on a tie. Buy goes into the app.
+  const topPackages = onSale
+    .map((p) => {
+      const prices = packagePrices(p.items, pricing, p.discountPercent);
+      return { ...p, actual: prices.actual, price: prices.package, saving: savingPercent(prices) };
+    })
+    .sort((a, b) => b.saving - a.saving || a.price - b.price)
+    .slice(0, 3);
   const free = plans.find((p) => p.isFree && p.aiInterviewsIncluded > 0);
   const paidWithInterviews = plans.filter((p) => !p.isFree && (p.aiInterviewsIncluded > 0 || p.aiInterviewsIncludedYearly > 0));
   const lengthText = `${list(ai.durations.map(String), "or")} minutes`;
@@ -417,19 +421,21 @@ export default async function AiMockInterviewsPage() {
           </div>
         </section>
 
-        {/* Mock interview packages: Popular ones only; buying happens inside the app (P6a). */}
-        {popularPackages.length > 0 && (
+        {/* Mock interview packages: the top three on sale; buying happens inside the app (P6a). */}
+        {topPackages.length > 0 && (
           <section id="packages" className="scroll-mt-24">
-            <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:pb-24">
-              <div>
-                <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
-                  <Package className="size-3.5" aria-hidden /> Mock interview packages
-                </span>
-                <h2 className={cn(heading, "mt-4")}>Practicing for several interviews? Get a package</h2>
-                <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-                  One practice run rarely fixes everything. A package gives you a few interviews together, so you can practice, read your report, and go again.
-                </p>
-                <ul className="mt-6 space-y-3">
+            <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+              <div className="grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-12">
+                <div>
+                  <span className="glass-subtle inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary">
+                    <Package className="size-3.5" aria-hidden /> Mock interview packages
+                  </span>
+                  <h2 className={cn(heading, "mt-4")}>Practicing for several interviews? Get a package</h2>
+                  <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                    One practice run rarely fixes everything. A package gives you a few interviews together, so you can practice, read your report, and go again.
+                  </p>
+                </div>
+                <ul className="space-y-3">
                   {["Pay less than booking each interview on its own", "Use each one on any kind of interview", "Book them whenever you're ready, within the days shown"].map((t) => (
                     <li key={t} className="flex items-start gap-2.5 text-sm">
                       <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -440,8 +446,15 @@ export default async function AiMockInterviewsPage() {
                   ))}
                 </ul>
               </div>
-              <div className={cn("grid content-start gap-5", popularPackages.length > 1 && "sm:grid-cols-2")}>
-                {popularPackages.map((p) => (
+              <div
+                className={cn(
+                  "mt-10 grid gap-5",
+                  topPackages.length === 1 && "max-w-md",
+                  topPackages.length === 2 && "max-w-4xl sm:grid-cols-2",
+                  topPackages.length === 3 && "sm:grid-cols-2 lg:grid-cols-3",
+                )}
+              >
+                {topPackages.map((p) => (
                   <PackageCard
                     key={p.id}
                     glass
