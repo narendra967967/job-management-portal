@@ -51,6 +51,13 @@ function SignalBars({ level }: { level: Difficulty }) {
   );
 }
 
+// How to build up to the day, shown beside the kinds of interview.
+const LADDER: { level: Difficulty; when: string; text: string }[] = [
+  { level: "Easy", when: "A few days before", text: "Warm up and find the answers that need work." },
+  { level: "Medium", when: "In between", text: "Pitched like a typical round. Work on the answers your report flagged." },
+  { level: "Hard", when: "The night before", text: "Tougher questions and more follow-ups, like a final round." },
+];
+
 // Where "Book a practice interview" goes; signed-out visitors sign in first and land on it.
 const BOOK = "/mock-interviews/ai/new";
 
@@ -268,11 +275,43 @@ export default async function AiMockInterviewsPage() {
           <SampleReport />
         </section>
 
-        {/* 6. Kinds of interview */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-          <h2 className={heading}>Practice the round you&apos;re facing</h2>
-          <p className="mt-4 max-w-2xl text-base text-muted-foreground">Easy, Medium or Hard, for {lengthText}. Start easy a few days before, and do a Hard one the night before.</p>
-          <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {/* 6. Kinds of interview: a build-up ladder and the lengths on the left, the kinds on the right */}
+        <section className="mx-auto grid max-w-6xl gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:pb-24">
+          <div>
+            <h2 className={heading}>Practice the round you&apos;re facing</h2>
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">Pick the kind of interview, then how hard and how long. Then build up to the day.</p>
+
+            <ol className="glass relative mt-8 space-y-5 rounded-3xl p-5 sm:p-6">
+              <span aria-hidden className="absolute top-12 bottom-12 left-[2.35rem] w-px bg-gradient-to-b from-emerald-300 via-amber-300 to-rose-300 sm:left-[2.6rem]" />
+              {LADDER.map(({ level, when, text }) => (
+                <li key={level} className="relative flex items-start gap-4">
+                  <span className={cn("relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border bg-white", LEVEL_LOOK[level].chip)}>
+                    <SignalBars level={level} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-semibold">{level}</span>
+                      <span className="text-xs font-medium text-muted-foreground">{when}</span>
+                    </span>
+                    <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {ai.durations.map((d) => (
+                <div key={d} className="rounded-2xl bg-white/60 px-3 py-2.5 text-center ring-1 ring-white/80">
+                  <span className="flex items-center justify-center gap-1.5 text-sm font-semibold">
+                    <Clock className="size-3.5 text-primary" aria-hidden /> {d} min
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">up to {ai.questions[d]} questions</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-2 content-start gap-3 sm:grid-cols-3 lg:grid-cols-2">
             {ai.categories.map((c) => {
               const Icon = categoryIcon(c, ai.categoryIcons);
               return (

@@ -94,9 +94,16 @@ Three steps, each with a small picture of the real screen:
 **Heading:**
 > Practice the round you're facing
 
-> Easy, Medium or Hard, for {15, 30, 45 or 60} minutes. Start easy a few days before, and do a Hard one the night before.
+> Pick the kind of interview, then how hard and how long. Then build up to the day.
 
-The {14} kinds from Interview settings, each with its icon: {HR interview, Recruiter screen, Behavioral interview, …, Final round}.
+A "build up to the day" ladder *(revised December 15, 2026 at the owner's request)*:
+- **Easy**, a few days before: Warm up and find the answers that need work.
+- **Medium**, in between: Pitched like a typical round. Work on the answers your report flagged.
+- **Hard**, the night before: Tougher questions and more follow-ups, like a final round.
+
+Under it, the lengths with their questions: {15 min, up to 7 questions · 30 min, up to 15 · 45 min, up to 22 · 60 min, up to 30}.
+
+Beside it, the {14} kinds from Interview settings, each with its icon: {HR interview, Recruiter screen, Behavioral interview, …, Final round}.
 
 ---
 
