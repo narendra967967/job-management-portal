@@ -3078,3 +3078,24 @@ export const atsPublicChecks = pgTable(
     index("ats_public_checks_user_idx").on(t.userId),
   ],
 );
+
+/**
+ * Expert interviews waitlist (docs/website/expert-interviews-copy.md): people who
+ * asked to hear when Expert interviews open, from the public page. One row per
+ * email. `interviewer` marks people who'd also like to be an interviewer.
+ * `notifiedAt` is set when admin sends the "it's open" email, so nobody gets it
+ * twice; leaving the list deletes the row.
+ */
+export const expertWaitlist = pgTable(
+  "expert_waitlist",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    // Set when a signed-in person joined; kept if the account goes.
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    interviewer: boolean("interviewer").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("expert_waitlist_email_uq").on(t.email), index("expert_waitlist_created_idx").on(t.createdAt)],
+);

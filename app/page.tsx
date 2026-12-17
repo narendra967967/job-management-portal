@@ -117,6 +117,7 @@ export default async function HomePage() {
       title: "Expert interviews",
       body: "Book a practice interview with someone who has done the job you want, and get their honest feedback.",
       soon: true,
+      link: { href: "/expert-interviews", label: "Join the waitlist" },
     },
   ];
 

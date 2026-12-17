@@ -167,6 +167,9 @@ const PUBLIC_BY_DESIGN = new Set([
   // sign-up (ats-reports-checks P1–P11 test this).
   "actions/ats-public.ts:readPublicJobFileAction",
   "actions/ats-public.ts:submitPublicAtsCheckAction",
+  // Leaving the Expert interviews waitlist from the emailed link: the HMAC-signed
+  // token for that one row is the proof (lib/expert-waitlist.ts), checked in constant time.
+  "actions/expert-waitlist.ts:leaveExpertWaitlistAction",
 ]);
 
 function auditActions(): { total: number; unguarded: string[] } {

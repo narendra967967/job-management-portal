@@ -42,5 +42,8 @@ export async function PublicHeader() {
 
 export async function PublicFooter() {
   const [s, supportEmail] = await Promise.all([siteState(), getSupportEmail()]);
-  return <SiteFooter appName={s.appName} tagline={s.tagline} product={s.product} supportEmail={supportEmail} />;
+  // The footer also lists Expert interviews (their page is always public; the header stays short).
+  const i = s.product.findIndex((l) => l.href === "/pricing");
+  const product = [...s.product.slice(0, i), { href: "/expert-interviews", label: "Expert interviews" }, ...s.product.slice(i)];
+  return <SiteFooter appName={s.appName} tagline={s.tagline} product={product} supportEmail={supportEmail} />;
 }

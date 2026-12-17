@@ -29,6 +29,7 @@ export type CaptchaAction =
   | "login_code"
   | "signup"
   | "ats_check"
+  | "expert_waitlist"
   | "forgot_password"
   | "reset_password"
   | "admin_login"

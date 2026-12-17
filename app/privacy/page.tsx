@@ -43,7 +43,7 @@ export default async function PrivacyPage() {
   ]);
   const contact = supportEmail || "our support address";
   return (
-    <LegalLayout title="Privacy policy" updated="December 14, 2026">
+    <LegalLayout title="Privacy policy" updated="December 17, 2026">
       <p>
         This Privacy Policy explains what information {appName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects
         when you use our job search tracker (the &ldquo;Service&rdquo;), how we use it and how we keep it
@@ -111,9 +111,14 @@ export default async function PrivacyPage() {
             first ATS report and the uploaded file joins your résumés.
           </li>
         )}
+        <li>
+          <strong>Expert interviews waitlist:</strong> if you join it, we keep your email address and whether you&rsquo;d
+          like to be an interviewer too. We use them only to tell you when Expert interviews open, and you can leave the
+          list from the link in that email or by writing to us.
+        </li>
         {captchaKey && (
         <li>
-          <strong>Security check:</strong> the sign-in, sign-up, resume checker and password pages use Google reCAPTCHA to
+          <strong>Security check:</strong> the sign-in, sign-up, resume checker, Expert interviews waitlist and password pages use Google reCAPTCHA to
           keep out automated abuse. It sends Google information about your device and how you use the page
           (Google&rsquo;s{" "}
           <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>{" "}
@@ -390,7 +395,7 @@ export default async function PrivacyPage() {
         {retention.unconfirmedSignupDays > 0
           ? ` If you sign up but never confirm your email or sign in, we delete that account ${days(retention.unconfirmedSignupDays)} after sign-up.`
           : ""}{" "}
-        Confirmation
+        We keep a waitlist email until you leave the list or ask us to remove it. Confirmation
         codes expire shortly and are then deleted. When you reset your leads they are deleted
         right away. When you ask us to delete your account, we delete your data, including résumé
         files and everything taken from your job-alert emails, within 30 days and email you when

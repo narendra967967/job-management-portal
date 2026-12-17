@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/job-tracker"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: absoluteUrl("/expert-interviews"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/pricing"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     ...(aiInterviews ? [{ url: absoluteUrl("/ai-mock-interviews"), lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 }] : []),
     ...(signup ? [{ url: absoluteUrl("/signup"), lastModified: now, changeFrequency: "monthly" as const, priority: 0.8 }] : []),

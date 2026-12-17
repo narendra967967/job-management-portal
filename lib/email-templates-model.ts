@@ -67,6 +67,7 @@ export type EmailTemplateKey =
   | "mock_interview_report"
   | "interview_package_receipt"
   | "interview_credits_expiring"
+  | "expert_interviews_open"
   | "old_leads_cleared"
   | "ats_report_ready"
   | "ticket_received"
@@ -442,6 +443,24 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
   },
 
   /* ---------------- Mock interviews ---------------- */
+  {
+    key: "expert_interviews_open",
+    group: "Mock interviews",
+    name: "Expert interviews are open",
+    trigger: "Admin sends it from Mock interviews → Expert waitlist, once Expert interviews are open; each person gets it once",
+    recipient: "user",
+    placeholders: [APP],
+    defaults: {
+      subject: "Expert interviews are open on {{app_name}}",
+      heading: "Expert interviews are open",
+      bodyHtml: p(
+        "You asked us to tell you when Expert interviews opened on {{app_name}}. They're here.",
+        "Pick an experienced professional from your field, book a time that suits you, and get their honest feedback on how you did.",
+      ),
+      buttonLabel: "Find an interviewer",
+      footerNote: "You're getting this because you joined the Expert interviews waitlist. It's the only email we'll send about it.",
+    },
+  },
   {
     key: "mock_interview_receipt",
     group: "Mock interviews",
