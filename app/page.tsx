@@ -21,7 +21,7 @@ import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName, getSupportEmail } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
-import { planHighlights } from "@/lib/plan-highlights";
+import { jobSitesAnswer, planHighlights } from "@/lib/plan-highlights";
 import { formatPrice } from "@/lib/billing-model";
 import { getSessionUserId } from "@/lib/current-user";
 import { supportedSiteExamples } from "@/lib/email-intake-data";
@@ -143,7 +143,7 @@ export default async function HomePage() {
       q: `Does ${appName} read my emails?`,
       a: `No. ${appName} never opens your inbox. It only gets the job alerts you choose to send it, and you can stop that whenever you like.`,
     },
-    { q: "Which job sites does it work with?", a: `Job alerts from many sites, for example ${sites}, and more are added over time. You can add any other job you find too.` },
+    { q: "Which job sites does it work with?", a: jobSitesAnswer(sites, plans) },
     {
       q: "What is an ATS, and why should I care?",
       a: "An applicant tracking system is what many employers use to screen resumes. If yours doesn't show what the job asks for, it can be passed over before a person reads it. Our check shows you where yours stands and what to fix.",

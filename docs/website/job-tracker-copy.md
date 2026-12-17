@@ -158,7 +158,9 @@ Button: `Compare plans`
 > No. Jobtiva never opens your inbox. It only gets the job alerts you choose to send it, and you can stop that whenever you like.
 
 **Which job sites does it work with?**
-> Job alerts from many sites, for example {LinkedIn, Naukri and TimesJobs}, and more are added over time. You can add any other job you find too.
+> Job alerts from many sites, for example {LinkedIn, Naukri and TimesJobs}. Alerts from other job sites work too: AI picks the jobs out of the email for you, {on every paid plan}. If a site isn't on our list yet, ask us to add it from your Email log. And you can always paste in any other job you find.
+
+*(Revised December 17, 2026 at the owner's request. The plan part comes from the plans' "AI reads alerts" switch.)*
 
 **Can I use it on my phone?**
 > Yes. Everything works on a phone. The drag-and-drop board is on computers; phones get the same jobs as a list.

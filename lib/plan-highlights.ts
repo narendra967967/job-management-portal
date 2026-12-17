@@ -114,3 +114,31 @@ export function upgradeSentence(plans: Caps[], maxPerPlan = 4): string {
 export function orList(xs: string[]): string {
   return xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`;
 }
+
+/**
+ * Which plans include a feature, for public copy: "" when every plan does,
+ * "on every paid plan" when all paid plans do and Free doesn't, otherwise
+ * "on Premium and Pro"; null when no plan has it.
+ */
+export function plansScope<P extends Pick<PublicPlan, "name" | "isFree">>(plans: P[], has: (p: P) => boolean): string | null {
+  const yes = plans.filter(has);
+  if (!yes.length) return null;
+  if (yes.length === plans.length) return "";
+  const paid = plans.filter((p) => !p.isFree);
+  if (paid.length > 1 && paid.every(has) && yes.every((p) => !p.isFree)) return "on every paid plan";
+  const names = yes.map((p) => p.name);
+  return `on ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}`;
+}
+
+/** The public answer to "Which job sites does it work with?" (Home and the Job tracker page). */
+export function jobSitesAnswer<P extends Pick<PublicPlan, "name" | "isFree" | "allowAiEmailReading">>(sites: string, plans: P[]): string {
+  const ai = plansScope(plans, (p) => p.allowAiEmailReading);
+  return [
+    `Job alerts from many sites, for example ${sites}.`,
+    ai !== null ? `Alerts from other job sites work too: AI picks the jobs out of the email for you${ai ? `, ${ai}` : ""}.` : null,
+    "If a site isn't on our list yet, ask us to add it from your Email log.",
+    "And you can always paste in any other job you find.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

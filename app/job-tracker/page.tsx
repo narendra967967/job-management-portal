@@ -20,6 +20,7 @@ import { getAppName } from "@/lib/branding";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans, type PublicPlan } from "@/lib/pricing";
 import { formatPrice } from "@/lib/billing-model";
+import { jobSitesAnswer } from "@/lib/plan-highlights";
 import { getSessionUserId } from "@/lib/current-user";
 import { absoluteUrl, siteUrl } from "@/lib/site-url";
 import { supportedSiteExamples } from "@/lib/email-intake-data";
@@ -124,7 +125,7 @@ export default async function JobTrackerPage() {
   const FAQ_ITEMS = [
     { q: `Does ${appName} apply to jobs for me?`, a: "No. It helps you find the right jobs and prepare strong applications, but you apply to every job yourself." },
     { q: "Does it read my email?", a: `No. ${appName} never opens your inbox. It only gets the job alerts you choose to send it, and you can stop that whenever you like.` },
-    { q: "Which job sites does it work with?", a: `Job alerts from many sites, for example ${sites}, and more are added over time. You can add any other job you find too.` },
+    { q: "Which job sites does it work with?", a: jobSitesAnswer(sites, plans) },
     { q: "Can I use it on my phone?", a: "Yes. Everything works on a phone. The drag-and-drop board is on computers; phones get the same jobs as a list." },
     ...(free ? [{ q: "What happens when my free days end?", a: `Your jobs and notes stay. To keep using ${appName}, pick a plan. Nothing is charged automatically, ever.` }] : []),
   ];
