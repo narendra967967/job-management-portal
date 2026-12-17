@@ -135,7 +135,7 @@ export function jobSitesAnswer<P extends Pick<PublicPlan, "name" | "isFree" | "a
   const ai = plansScope(plans, (p) => p.allowAiEmailReading);
   return [
     `Job alerts from many sites, for example ${sites}.`,
-    ai !== null ? `Alerts from other job sites work too: AI picks the jobs out of the email for you${ai ? `, ${ai}` : ""}.` : null,
+    ai !== null ? `Alerts from many other job sites work too: AI picks the jobs out of the email for you${ai ? `, ${ai}` : ""}.` : null,
     "If a site isn't on our list yet, ask us to add it from your Email log.",
     "And you can always paste in any other job you find.",
   ]

@@ -141,7 +141,7 @@ Six questions. Each answer starts with the answer.
 > No. You set up one filter in Gmail that forwards your job alerts to your own private Jobtiva address. Jobtiva only ever sees what that filter sends it. Remove the filter whenever you want, and it stops.
 
 **Which job sites does it work with?**
-> Job alerts from many sites, for example {LinkedIn, Naukri and TimesJobs}. Alerts from other job sites work too: AI picks the jobs out of the email for you, {on every paid plan}. If a site isn't on our list yet, ask us to add it from your Email log. And you can always paste in any other job you find.
+> Job alerts from many sites, for example {LinkedIn, Naukri and TimesJobs}. Alerts from many other job sites work too: AI picks the jobs out of the email for you, {on every paid plan}. If a site isn't on our list yet, ask us to add it from your Email log. And you can always paste in any other job you find.
 
 *(Revised December 17, 2026 at the owner's request. The plan part comes from the plans' "AI reads alerts" switch.)*
 
