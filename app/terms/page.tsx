@@ -6,6 +6,8 @@ import { captchaSiteKey } from "@/lib/captcha";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { aiInterviewsInPrivacyPolicy } from "@/lib/mock-interviews/public";
+import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
+import { LEGAL_PAGES } from "@/lib/legal-dates";
 
 export const dynamic = "force-dynamic";
 
@@ -13,23 +15,24 @@ export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
   return {
     title: "Terms & conditions",
-    description: `The terms for using ${appName}: your account, plans and payments, email forwarding, AI features, acceptable use and how to close your account.`,
+    description: `The terms for using ${appName}: your account, plans and payments, email forwarding, AI features and practice interviews, acceptable use and how to close your account.`,
     alternates: { canonical: "/terms" },
   };
 }
 
 export default async function TermsPage() {
   // AI mock interviews appear once they're open, or once anyone has booked one.
-  const [appName, supportEmail, gmailOn, captchaKey, business, interviews] = await Promise.all([
+  const [appName, supportEmail, gmailOn, captchaKey, business, interviews, publicAts] = await Promise.all([
     getAppName(),
     getSupportEmail(),
     isGmailOAuthEnabled(),
     captchaSiteKey(),
     getPublicBusiness(),
     aiInterviewsInPrivacyPolicy(),
+    publicAtsCheckOpen(),
   ]);
   return (
-    <LegalLayout title="Terms & conditions" updated="November 27, 2026">
+    <LegalLayout title={LEGAL_PAGES["/terms"].title} updated={LEGAL_PAGES["/terms"].updated}>
       <p>
         These Terms &amp; Conditions (&ldquo;Terms&rdquo;) apply to your use of {appName} (the
         &ldquo;Service&rdquo;). By creating an account or using the Service, you agree to them. If you
@@ -38,11 +41,17 @@ export default async function TermsPage() {
 
       <h2>The service</h2>
       <p>
-        {appName} helps you capture job leads (from job alerts you forward, or jobs you add yourself),
-        organize your job search, keep a career profile and résumés, and research and apply with
-        AI-assisted tools. {appName} never applies to jobs or sends messages on your behalf. The Service is
+        {appName} helps you track your job search: job leads from the alerts you forward or the jobs you add,
+        resumes and a career profile, resume checks{interviews ? ", practice interviews" : ""} and AI help to
+        research and apply. {appName} never applies to jobs or sends messages on your behalf. The Service is
         provided to you for your personal job-search use.
       </p>
+      {publicAts && (
+        <p>
+          You can check a resume before you have an account. We keep it only for the time the page shows, unless
+          you sign up.
+        </p>
+      )}
 
       <h2>Your account</h2>
       <ul>
@@ -65,12 +74,12 @@ export default async function TermsPage() {
       <h2>Plans</h2>
       <p>
         New accounts start with a free trial. When it ends, you need a paid plan to keep using the
-        Service. Some features depend on your plan. For example, salary insights, the résumé ATS check
-        and personal notes are available only on plans that include them, and some plans limit how many
-        active leads or résumés you can keep. Plan details are shown in the app.
+        Service. Some features depend on your plan. For example, salary estimates, resume checks and the
+        private notepad are available only on plans that include them, and some plans limit how many active
+        leads or resumes you can keep. Plan details are shown on the pricing page and in the app.
       </p>
       <p>
-        When a plan ends, you can still sign in, but the Service is limited to choosing a plan, help and
+        When a plan ends, you can still log in, but the Service is limited to choosing a plan, help and
         your account settings until you pick one. Your data is kept in the meantime. New job alerts
         aren&rsquo;t imported while your plan has ended, and those that arrive during that time aren&rsquo;t
         imported later.
@@ -105,11 +114,22 @@ export default async function TermsPage() {
         </li>
         <li>
           Plans aren&rsquo;t refundable once they&rsquo;ve started, except for payment errors such as a double
-          charge. See our <a href="/refunds">Refund &amp; cancellation policy</a>.
+          charge. See our <a href="/refunds">Refund &amp; return policy</a> and <a href="/cancellation">Cancellation policy</a>.
         </li>
-        {interviews && (
-          <li>
-            A paid AI mock interview isn&rsquo;t refundable, even if you don&rsquo;t start it before its booking
+        <li>
+        A discount code lowers the price you see before you pay. Codes can expire or have limits, can&rsquo;t be
+        exchanged for cash, and only one works per payment.
+      </li>
+      {interviews && (
+        <li>
+          An interview package gives you a set number of AI mock interviews to use within the days shown on it.
+          Interviews not used in time expire. Packages aren&rsquo;t refundable once bought, except for payment
+          errors.
+        </li>
+      )}
+      {interviews && (
+        <li>
+          A paid AI mock interview isn&rsquo;t refundable, even if you don&rsquo;t start it before its booking
             expires, except for payment errors. If one stops because of a problem on our side, we set it up
             again at no charge.
           </li>
@@ -143,19 +163,44 @@ export default async function TermsPage() {
       <h2>AI features</h2>
       <ul>
         <li>
-          AI features run on AI providers we choose and pay for; you don&rsquo;t need an account or key of your
-          own. Your plan includes an AI allowance, shown on the pricing page. You keep the allowance shown when
-          you bought or renewed until that term ends, even if we change the plan later. When it&rsquo;s used up,
-          AI features pause until it resets, and the rest of the Service keeps working. We may change the
-          providers and models we use.
+          AI features run on AI providers we choose and pay for; you don&rsquo;t need an account of your own.
+        Your plan decides which AI features you can use and may limit how much you use them. If you reach a
+        limit, those features pause until it resets, and the rest of the Service keeps working. A limit you
+        bought stays the same until that term ends, even if we change the plan later. We may change the
+        providers we use.
         </li>
         <li>
           AI output can be wrong or incomplete. That includes summaries, fit scores, salary estimates,
-          résumé ATS scores, drafts and job details filled in from a pasted post or screenshot. Review it before relying
-          on it. The ATS score is our estimate, not a prediction of any particular employer&rsquo;s system,
+          resume check scores, drafts and job details filled in from a pasted post or screenshot. Review it before relying
+          on it. The resume check&rsquo;s score is our estimate, not a prediction of any particular employer&rsquo;s system,
           and no score guarantees an interview or a job.
         </li>
       </ul>
+
+      {interviews && (
+        <>
+          <h2>Practice interviews</h2>
+          <ul>
+            <li>
+              AI mock interviews are practice with an AI interviewer, not a real hiring process. The report is
+              feedback to help you prepare; it doesn&rsquo;t predict how any employer will judge you.
+            </li>
+            <li>
+              Expert interviews aren&rsquo;t available yet. Joining the waitlist doesn&rsquo;t reserve anything or
+              promise a date or price. Their own terms will apply when they open.
+            </li>
+          </ul>
+        </>
+      )}
+      {!interviews && (
+        <>
+          <h2>Expert interviews</h2>
+          <p>
+            Expert interviews aren&rsquo;t available yet. Joining the waitlist doesn&rsquo;t reserve anything or
+            promise a date or price. Their own terms will apply when they open.
+          </p>
+        </>
+      )}
 
       <h2>Acceptable use</h2>
       <p>You agree not to misuse the Service, including by:</p>
@@ -169,8 +214,8 @@ export default async function TermsPage() {
 
       <h2>Your content</h2>
       <p>
-        You retain ownership of the content you add (leads, notes, résumés, your career profile,
-        messages). You grant us a limited license to store and process that content solely to operate the
+        You retain ownership of the content you add (leads, notes, resumes, your career profile,
+        messages{interviews ? ", interview answers" : ""}). You grant us a limited license to store and process that content solely to operate the
         Service for you. Only add content you&rsquo;re entitled to share, such as job posts and
         screenshots you paste, and keep your own information accurate.
       </p>
@@ -178,7 +223,7 @@ export default async function TermsPage() {
       <h2>Third-party services</h2>
       <p>
         The Service works with third parties you choose to use, including the job sites whose alerts you
-        forward{gmailOn ? ", Google (read-only Gmail, if you connect it)" : ""}{captchaKey ? ", Google reCAPTCHA (the security check on the sign-in pages)" : ""}. Your use of
+        forward{gmailOn ? ", Google (read-only Gmail, if you connect it)" : ""}{captchaKey ? ", Google reCAPTCHA (the security check on the log-in and sign-up pages)" : ""}. Your use of
         those services is also subject to their terms. The AI providers we use process what you send to AI
         features on our behalf. Our handling of your data is described in our{" "}
         <a href="/privacy">Privacy Policy</a>.
@@ -214,8 +259,14 @@ export default async function TermsPage() {
         <li>We may suspend or terminate access if you violate these Terms.</li>
       </ul>
 
+      <h2>Governing law</h2>
+      <p>These Terms are governed by Indian law and the applicable state law.</p>
+
       <h2>Changes</h2>
-      <p>We may update these Terms from time to time; continued use after changes means you accept the updated Terms.</p>
+      <p>
+        We may update these Terms from time to time, and the &ldquo;Last updated&rdquo; date above shows the latest
+        version. Using the Service after a change means you accept the updated Terms.
+      </p>
 
       <h2>Contact</h2>
       <p>
