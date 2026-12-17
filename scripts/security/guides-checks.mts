@@ -71,7 +71,7 @@ const refuses = (f: () => unknown) => {
 
 /* ---- G: guides ---- */
 {
-  const guide = (slug: string, x: Partial<GuideTopic> = {}): GuideTopic => ({ id: slug, slug, title: `Title ${slug}`, summary: "Short", icon: "rocket", sortOrder: 10, status: "active", inProgress: false, contentHtml: `<p>About ${slug}</p>`, updatedAt: new Date().toISOString(), ...x });
+  const guide = (slug: string, x: Partial<GuideTopic> = {}): GuideTopic => ({ id: slug, slug, title: `Title ${slug}`, summary: "Short", icon: "rocket", sortOrder: 10, status: "active", inProgress: false, isPublic: false, contentHtml: `<p>About ${slug}</p>`, updatedAt: new Date().toISOString(), ...x });
   const long = guide("long", { contentHtml: `<p>${"🎯a".repeat(25_000)}</p>` });
   const here = [guide("one"), guide("two"), long];
   const kinds = (p: ReturnType<typeof planImport>) => p.preview.rows.map((r) => `${r.id}:${r.kind}`).join();
@@ -99,8 +99,24 @@ const refuses = (f: () => unknown) => {
     return p.preview.ready || p.changes.length ? "" : p.preview.rows[0].notes[0];
   };
   const set = (i: number, v: string) => (r: string[]) => r.map((c, n) => (n === i ? v : c));
-  const said = [problem(set(0, "Bad Id!")), problem(set(1, "")), problem(set(3, "banana")), problem(set(4, "Live")), problem(set(5, "maybe")), problem(set(6, ""))];
-  check("G7", "a bad id, title, icon, status, progress or empty content is named and nothing can be imported", said.every(Boolean), said.join(" | "));
+  // Columns: URL id, Title, Summary, Icon, Status, In progress, Public, Content.
+  const said = [problem(set(0, "Bad Id!")), problem(set(1, "")), problem(set(3, "banana")), problem(set(4, "Live")), problem(set(5, "maybe")), problem(set(6, "maybe")), problem(set(7, ""))];
+  check("G7", "a bad id, title, icon, status, progress, public or empty content is named and nothing can be imported", said.every(Boolean), said.join(" | "));
+
+  // The public-site switch (December 18, 2026) travels in the file, and an older
+  // file without the column leaves each guide's setting as it is.
+  const shown = guide("one", { isPublic: true });
+  const pubBack = planImport(guidesToXlsx([{ ...shown, isPublic: false }]), [shown]);
+  const [oldHead, ...oldRows] = readXlsx(guidesToXlsx([guide("one")]), "Guides");
+  const drop = oldHead.indexOf("Public");
+  const oldFile = writeXlsx("Guides", [oldHead.filter((_, i) => i !== drop), ...oldRows.map((r) => r.filter((_, i) => i !== drop))], [10]);
+  const oldPlan = planImport(oldFile, [shown]);
+  check(
+    "G11",
+    "the public switch is exported and imported, and an older file without it changes nothing",
+    drop >= 0 && /public site/.test(pubBack.preview.rows[0].notes.join()) && pubBack.changes[0]?.input.isPublic === false && oldPlan.preview.rows[0].kind === "same" && oldPlan.changes.length === 0,
+    `${pubBack.preview.rows[0].notes.join()} / ${oldPlan.preview.rows[0].kind}`,
+  );
   const twice = planImport(guidesToXlsx([guide("five"), guide("five")]), here);
   check("G8", "the same guide twice in a file is a problem", !twice.preview.ready && /twice/.test(twice.preview.rows[1].notes[0]));
   check("G9", "a file with the wrong columns says which are missing", /"Title"/.test(refuses(() => planImport(writeXlsx("Guides", [["URL id"], ["x"]], [10]), here))));

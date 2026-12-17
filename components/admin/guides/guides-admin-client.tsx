@@ -286,6 +286,7 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant={isLive ? "success" : "neutral"}>{isLive ? "Active" : "Inactive"}</Badge>
                     {t.inProgress && <Badge variant="warning">In progress</Badge>}
+                    {t.isPublic && isLive && <Badge variant="neutral">Public</Badge>}
                   </div>
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{words}</td>

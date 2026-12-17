@@ -19,6 +19,8 @@ export interface GuideTopic {
   status: GuideStatus;
   /** Shows a "Guide in progress" badge. */
   inProgress: boolean;
+  /** Also on the public site at /help/<slug> (when active). */
+  isPublic: boolean;
   /** The guide body — sanitized HTML from the admin's rich-text editor. */
   contentHtml: string;
   /** ISO. */

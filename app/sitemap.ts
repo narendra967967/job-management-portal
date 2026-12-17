@@ -3,19 +3,22 @@ import { absoluteUrl } from "@/lib/site-url";
 import { isRegistrationOpen } from "@/lib/plans";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
+import { publicGuides } from "@/lib/public-guides";
 
 export const dynamic = "force-dynamic";
 
 // Public, indexable pages only. Sign-up is listed while registration is open,
 // AI mock interviews while admin has them switched to Open.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [signup, aiInterviews, ats] = await Promise.all([isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false)]);
+  const [signup, aiInterviews, ats, guides] = await Promise.all([isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false), publicGuides()]);
   const now = new Date();
   return [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/job-tracker"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     ...(ats ? [{ url: absoluteUrl("/resume-ats-checker"), lastModified: now, changeFrequency: "weekly" as const, priority: 0.9 }] : []),
     { url: absoluteUrl("/about"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: absoluteUrl("/help"), lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    ...guides.map((g) => ({ url: absoluteUrl(`/help/${g.slug}`), lastModified: new Date(g.updatedAt), changeFrequency: "monthly" as const, priority: 0.5 })),
     { url: absoluteUrl("/expert-interviews"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/pricing"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     ...(aiInterviews ? [{ url: absoluteUrl("/ai-mock-interviews"), lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 }] : []),

@@ -2,10 +2,20 @@
 title: How-to guides and moving them to production with Excel
 category: Settings and data
 summary: Masters → How-to guides is where the guides on /guides are written. Export and Import carry them from one site to another (say, preprod to production) in an Excel file, with a preview of every change before anything is saved.
-keywords: guides, how-to guide, help pages, export guides, import guides, excel, xlsx, copy guides to production, move guides, preprod to prod, bulk edit guides, old versions, undo import, missing picture
+keywords: guides, how-to guide, public guides, /help, show on the public site, guides for visitors, help pages, export guides, import guides, excel, xlsx, copy guides to production, move guides, preprod to prod, bulk edit guides, old versions, undo import, missing picture
 ---
 
 Each site has its own guides in its own database. Publishing a new version of the app doesn't touch them, so a guide you improve on preprod stays there until you carry it over. That's what **Export** and **Import** are for.
+
+## Guides on the public site
+
+Signed-in users read every active guide inside the app, at /guides. A guide can also be public, so anyone can read it without signing in: switch on **Show on the public site** in its editor (it needs **Active** too). Public guides are listed at **/help**, in the same order, each at **/help/<URL id>**, with a search box, a **Next guide** button and a "Try it yourself" box. They're linked from the footer (Guides) and Home's "Talk to us" card, and listed in the sitemap. The admin list shows a **Public** badge on them.
+
+The guide about AI mock interviews (URL id ai-mock-interviews) stays off the public site while AI interviews are on Coming soon. Turning the switch off, or making the guide inactive, takes it off /help straight away; its page then says "page not found".
+
+Pictures in public/guides/ can be opened by anyone with the link (since December 18, 2026), so check that no picture shows a real person's email, name or job data, in any guide. Guides that explain how things work inside (alert troubleshooting, custom AI prompts) are kept in-app only.
+
+The Excel export has a **Public** column (Yes or No). A file exported before it existed still imports, and leaves each guide's public setting as it is.
 
 ## Moving guides from one site to another
 

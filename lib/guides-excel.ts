@@ -15,6 +15,8 @@ import { readXlsx, writeXlsx, XlsxError } from "@/lib/xlsx";
 
 const SHEET = "Guides";
 const HEADS = ["URL id", "Title", "Summary", "Icon", "Status", "In progress", "Content"] as const;
+/** Optional, so files exported before it existed still import (the guide keeps its setting). */
+const PUBLIC_HEAD = "Public";
 /** Under Excel's 32,767 a cell. Longer guides go on in "Content 2", "Content 3" and so on. */
 const PART = 32_000;
 const GUIDES_MAX = 200;
@@ -37,10 +39,10 @@ export function guidesToXlsx(guides: GuideTopic[]): Buffer {
   return writeXlsx(
     SHEET,
     [
-      [...HEADS, ...Array.from({ length: most - 1 }, (_, i) => `Content ${i + 2}`)],
-      ...guides.map((g, i) => [g.slug, g.title, g.summary, g.icon, g.status === "active" ? "Active" : "Inactive", g.inProgress ? "Yes" : "No", ...parts[i], ...Array<string>(most - parts[i].length).fill("")]),
+      [...HEADS.slice(0, 6), PUBLIC_HEAD, "Content", ...Array.from({ length: most - 1 }, (_, i) => `Content ${i + 2}`)],
+      ...guides.map((g, i) => [g.slug, g.title, g.summary, g.icon, g.status === "active" ? "Active" : "Inactive", g.inProgress ? "Yes" : "No", g.isPublic ? "Yes" : "No", ...parts[i], ...Array<string>(most - parts[i].length).fill("")]),
     ],
-    [24, 34, 50, 14, 10, 12, ...Array<number>(most).fill(80)],
+    [24, 34, 50, 14, 10, 12, 10, ...Array<number>(most).fill(80)],
   );
 }
 
@@ -61,9 +63,11 @@ function parse(file: Buffer): Parsed[] {
     const slug = get("URL id").toLowerCase();
     const status = get("Status").toLowerCase();
     const progress = get("In progress").toLowerCase();
+    const pub = at(PUBLIC_HEAD) >= 0 ? get(PUBLIC_HEAD).toLowerCase() : null;
     let problem = "";
     if (!["active", "inactive"].includes(status)) problem = `Status must be Active or Inactive, not "${get("Status")}".`;
     else if (!["yes", "no", "true", "false", ""].includes(progress)) problem = `In progress must be Yes or No, not "${get("In progress")}".`;
+    else if (pub !== null && !["yes", "no", "true", "false", ""].includes(pub)) problem = `Public must be Yes or No, not "${get(PUBLIC_HEAD)}".`;
     else if (!(GUIDE_ICON_KEYS as readonly string[]).includes(get("Icon").toLowerCase())) problem = `"${get("Icon")}" isn't an icon the app has.`;
     else if (seen.has(slug)) problem = "This URL id is in the file twice.";
     seen.add(slug);
@@ -74,6 +78,7 @@ function parse(file: Buffer): Parsed[] {
       icon: get("Icon").toLowerCase(),
       status,
       inProgress: progress === "yes" || progress === "true",
+      ...(pub === null ? {} : { isPublic: pub === "yes" || pub === "true" }),
       contentHtml: content.map((c) => r[c] ?? "").join(""),
     });
     if (!problem && !p.success) problem = p.error.issues[0]?.message ?? "This row can't be read.";
@@ -104,6 +109,7 @@ const FIELDS: [keyof GuideTopicInput, string][] = [
   ["icon", "icon"],
   ["contentHtml", "content"],
   ["inProgress", "in progress badge"],
+  ["isPublic", "public site setting"],
 ];
 
 /** What importing this file would do here, without doing it. */
@@ -124,7 +130,8 @@ export function planImport(file: Buffer, existing: GuideTopic[]): { preview: Exc
       changes.push({ input: p.input, id: null });
       return { ...base, kind: "new", notes: [p.input.status === "active" ? "Users will see it right away" : "Added as inactive"], warning };
     }
-    const changed = FIELDS.filter(([k]) => !same(p.input![k], now[k])).map(([, label]) => label);
+    // A field the file doesn't have (an older export without Public) isn't a change.
+    const changed = FIELDS.filter(([k]) => p.input![k] !== undefined && !same(p.input![k], now[k])).map(([, label]) => label);
     if (changed.length) notes.push(`New ${changed.join(", ")}`);
     if (p.input.status !== now.status) notes.push(p.input.status === "active" ? "Becomes active: users will see it" : "Becomes inactive: hidden from users");
     if (!notes.length) return { ...base, kind: "same", notes: [], warning };

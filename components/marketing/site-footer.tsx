@@ -61,6 +61,7 @@ export function SiteFooter({ appName, tagline, product, supportEmail }: { appNam
           title="Company"
           links={[
             { href: "/about", label: "About" },
+            { href: "/help", label: "Guides" },
             { href: "/#faq", label: "FAQ" },
             { href: "/#contact", label: "Contact" },
             { href: "/login", label: "Log in" },

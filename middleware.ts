@@ -40,7 +40,9 @@ export const config = {
     "/reminders/:path*",
     "/settings/:path*",
     "/archive/:path*",
-    "/guides/:path*",
+    // Only the page itself: the guide pictures in public/guides/ are public, so
+    // the public guides at /help can show them to signed-out visitors.
+    "/guides",
     "/notifications/:path*",
     "/ready/:path*",
     "/support/:path*",

@@ -21,6 +21,8 @@ export const guideTopicSchema = z.object({
   icon: z.enum(GUIDE_ICON_KEYS, { message: "Pick an icon." }),
   status: z.enum(["active", "inactive"]),
   inProgress: z.boolean(),
+  // Optional so an older Excel export without the column leaves it as it is.
+  isPublic: z.boolean().optional(),
   contentHtml: z.string().max(GUIDE_HTML_MAX, "The content is too large."),
 });
 

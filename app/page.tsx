@@ -401,6 +401,9 @@ export default async function HomePage() {
                   <p className="text-sm text-muted-foreground">Reach us any time through Help &amp; support in the app.</p>
                 )}
                 {business && <BusinessAddress business={business} className="rounded-xl bg-white/50 px-4 py-3" />}
+                <Link href="/help" className={cn(SOFT_BUTTON, "w-full")}>
+                  Browse the guides <ArrowRight className="size-4" aria-hidden />
+                </Link>
               </div>
             </div>
             <FaqCards items={FAQ_ITEMS} />

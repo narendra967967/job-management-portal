@@ -708,6 +708,13 @@
       "when": 1797530486331,
       "tag": "0100_expert_waitlist",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797532545396,
+      "tag": "0101_guides_public",
+      "breakpoints": true
     }
   ]
 }

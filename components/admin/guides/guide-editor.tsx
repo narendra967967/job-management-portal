@@ -25,6 +25,7 @@ interface FormValues {
   icon: string;
   status: GuideStatus;
   inProgress: boolean;
+  isPublic: boolean;
   contentHtml: string;
 }
 
@@ -46,6 +47,7 @@ export function GuideEditor({
       icon: topic?.icon ?? "book-open",
       status: topic?.status ?? "inactive",
       inProgress: topic?.inProgress ?? false,
+      isPublic: topic?.isPublic ?? false,
       contentHtml: topic?.contentHtml ?? "",
     }),
     [topic],
@@ -211,6 +213,12 @@ export function GuideEditor({
             onChange={(on) => set({ inProgress: on })}
             label="In progress"
             hint="Shows a “Guide in progress” badge."
+          />
+          <Toggle
+            checked={v.isPublic}
+            onChange={(on) => set({ isPublic: on })}
+            label="Show on the public site"
+            hint="Anyone can read it at /help, without signing in, while it's active. Check its pictures show no one's real details first."
           />
         </div>
         <div>

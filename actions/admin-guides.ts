@@ -55,6 +55,7 @@ export async function createGuideAction(input: unknown): Promise<{ ok: true; id:
       icon: v.icon,
       status: v.status,
       inProgress: v.inProgress,
+      isPublic: v.isPublic ?? false,
       contentHtml: sanitizeGuideHtml(v.contentHtml),
       sortOrder: (top ?? 0) + 10,
       updatedBy: adminId,
@@ -82,6 +83,7 @@ export async function updateGuideAction(id: unknown, input: unknown): Promise<Re
       icon: v.icon,
       status: v.status,
       inProgress: v.inProgress,
+      ...(v.isPublic === undefined ? {} : { isPublic: v.isPublic }),
       contentHtml: sanitizeGuideHtml(v.contentHtml),
       updatedBy: adminId,
     })

@@ -1689,6 +1689,9 @@ export const guideTopics = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     status: guideStatus("status").notNull().default("inactive"),
     inProgress: boolean("in_progress").notNull().default(false),
+    // Also shown on the public site at /help/<slug> (owner, December 18, 2026).
+    // Only active guides can be public.
+    isPublic: boolean("is_public").notNull().default(false),
     // The guide body: rich-text HTML from the admin editor, sanitized on save
     // (and again on read) by lib/guide-html.ts.
     contentHtml: text("content_html").notNull().default(""),
