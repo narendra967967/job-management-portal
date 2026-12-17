@@ -18,6 +18,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { useRecaptcha } from "@/components/auth/use-recaptcha";
 import { CODE_LENGTH, CodeInput, useResendTimer } from "@/components/auth/code-input";
 import { cn } from "@/lib/utils";
+import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 
 type Method = "password" | "otp";
 const METHOD_KEY = "jobtiva:sign-in-method";
@@ -109,7 +110,7 @@ export function LoginForm({
       // Only reached with the right password, and a fresh link has gone out.
       setError(
         res.error.code === "EMAIL_NOT_VERIFIED"
-          ? `Your email isn't confirmed yet. We've emailed a confirmation link to ${email.trim()}. It can take a minute, so check spam too. Or sign in with OTP instead, which confirms it too.`
+          ? `Your email isn't confirmed yet. We've emailed a confirmation link to ${email.trim()}. It can take a minute, so check spam too. Or log in with OTP instead, which confirms it too.`
           : (res.error.message ?? "Incorrect email or password."),
       );
       setBusy(false);
@@ -166,7 +167,7 @@ export function LoginForm({
     <div className="space-y-4">
       <div>
         <span className="text-xs font-medium text-muted-foreground" id="sign-in-with">
-          Sign in with
+          Log in with
         </span>
         <div role="radiogroup" aria-labelledby="sign-in-with" className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border bg-white/50 p-1">
           {(
@@ -213,7 +214,7 @@ export function LoginForm({
           {error && <p className="text-xs text-destructive">{error}</p>}
           <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
             <LogIn className="size-4" aria-hidden />
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "Logging in…" : "Log in"}
           </Button>
         </form>
       ) : sentTo === null ? (
@@ -275,7 +276,7 @@ export function LoginForm({
           {error && <p className="text-xs text-destructive">{error}</p>}
           <Button variant="action" type="submit" disabled={busy || code.length !== CODE_LENGTH} className="h-11 w-full">
             <LogIn className="size-4" aria-hidden />
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "Logging in…" : "Log in"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
             Didn&apos;t get it? Check spam, or{" "}
@@ -297,12 +298,12 @@ export function LoginForm({
       )}
 
       {signupAllowed && (
-        <p className="text-center text-xs text-muted-foreground">
-          New here?{" "}
-          <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-white/70 pt-4 text-xs text-muted-foreground">
+          New here?
+          <Link href="/signup" className={SOFT_BUTTON}>
             Create an account
           </Link>
-        </p>
+        </div>
       )}
     </div>
   );

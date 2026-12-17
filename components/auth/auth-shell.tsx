@@ -1,26 +1,19 @@
 import Link from "next/link";
-import { Sparkles, Gauge, Send, ShieldCheck } from "lucide-react";
+import { BellRing, Bot, Gauge, LayoutGrid, ShieldCheck } from "lucide-react";
+import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { Logo } from "@/components/app-shell/logo";
 import { BrandDoodles } from "@/components/auth/brand-doodles";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { getAppName, getTagline } from "@/lib/branding";
 
-const HIGHLIGHTS = [
-  {
-    icon: Sparkles,
-    title: "Every opportunity in one place",
-    body: "Job alerts from your inbox become tracked leads automatically.",
-  },
-  {
-    icon: Gauge,
-    title: "AI summaries & fit scoring",
-    body: "Score each role against your résumé and focus on the right ones.",
-  },
-  {
-    icon: Send,
-    title: "Apply well, on your terms",
-    body: "Draft with AI, send it yourself, and never miss a follow-up.",
-  },
+// Copy approved December 17, 2026 (docs/website/signup-copy.md). The third
+// point follows the AI interviews switch, so it never promises something closed.
+const HIGHLIGHTS = (interviews: boolean) => [
+  { icon: LayoutGrid, title: "Every job in one list", body: "Your job alerts and any job you find, from New to Offer." },
+  { icon: Gauge, title: "Know which jobs fit", body: "A short summary and a fit score against your resume for each one." },
+  interviews
+    ? { icon: Bot, title: "Practice before the real one", body: "Rehearse the interview with an AI interviewer and see what to fix." }
+    : { icon: BellRing, title: "Never miss a follow-up", body: "Reminders tell you when to check in, and you send every message yourself." },
 ];
 
 /** Shared auth layout on the website's glass backdrop: a floating brand panel
@@ -35,7 +28,7 @@ export async function AuthShell({
   subtitle: string;
   children: React.ReactNode;
 }) {
-  const [appName, tagline] = await Promise.all([getAppName(), getTagline()]);
+  const [appName, tagline, interviews] = await Promise.all([getAppName(), getTagline(), publicAiInterviewsOpen()]);
   const showTagline = tagline.show && !!tagline.text;
   return (
     <main className="relative isolate min-h-dvh lg:grid lg:grid-cols-2 lg:gap-6 lg:p-6">
@@ -63,7 +56,7 @@ export async function AuthShell({
           </h2>
           {/* Frosted cards on the gradient */}
           <ul className="mt-8 max-w-md space-y-3">
-            {HIGHLIGHTS.map(({ icon: Icon, title: t, body }) => (
+            {HIGHLIGHTS(interviews).map(({ icon: Icon, title: t, body }) => (
               <li
                 key={t}
                 className="flex items-start gap-3.5 rounded-2xl bg-white/10 p-3.5 ring-1 ring-inset ring-white/20 backdrop-blur-md"
@@ -82,7 +75,7 @@ export async function AuthShell({
 
         <p className="relative flex items-center gap-2 text-xs text-primary-foreground/70">
           <ShieldCheck className="size-4 shrink-0" aria-hidden />
-          Private by design · your data stays yours.
+          Your data is never sold or used for ads
         </p>
       </aside>
 

@@ -42,7 +42,7 @@ function rateLimited(ip: string): boolean {
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(80),
-  email: z.string().trim().toLowerCase().email("Enter a valid email."),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
   password: z.string().min(1, "Enter a password."),
   captchaToken: z.string().max(4000).optional(),
 });
@@ -51,11 +51,11 @@ export async function signUpAction(input: unknown): Promise<Result> {
   // Gate: self-registration must be enabled AND a default sign-up plan must exist.
   const def = await getDefaultPlan();
   if (!(await getSignupAllowed()) || !def) {
-    return { ok: false, error: "Registration is currently closed." };
+    return { ok: false, error: "New accounts are paused right now. Please check back soon." };
   }
 
   const p = schema.safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid details." };
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form and try again." };
   const { name, email, password, captchaToken } = p.data;
 
   // Authoritative password-policy check (mirrors the live client hints).
@@ -67,7 +67,7 @@ export async function signUpAction(input: unknown): Promise<Result> {
   const h = await headers();
   const ip = (h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",").pop() ?? "unknown").trim();
   if (rateLimited(ip)) {
-    return { ok: false, error: "Too many sign-ups from here. Please try again later." };
+    return { ok: false, error: "That's a lot of sign-ups from one place. Please try again a little later." };
   }
 
   // reCAPTCHA (no-op while it's switched off in admin Settings → Security).
@@ -77,7 +77,7 @@ export async function signUpAction(input: unknown): Promise<Result> {
   // Reject duplicates.
   const existing = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
   if (existing.length) {
-    return { ok: false, error: "An account with this email already exists. Try logging in." };
+    return { ok: false, error: "There's already an account with this email. Log in instead, or reset your password if you've forgotten it." };
   }
 
   const id = randomUUID();

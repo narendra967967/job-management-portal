@@ -9,7 +9,7 @@ keywords: role filter, customer or admin, admin rows, user roles, sign up, signu
 
 Self sign-up works only while **Allow self sign-up** is on in admin Settings → General **and** a default plan exists. If either is missing, the sign-up page and buttons disappear and `/signup` sends people to sign in. Admins can always create users in admin **Users**, as long as a default plan exists.
 
-New users get the default plan, with an expiry from its access days. Sign-up is limited to 5 attempts an hour from one address, and passwords must meet the password policy in admin Settings → Security.
+New users get the default plan, with an expiry from its access days. The sign-up form says "Free for N days. No card needed." from that plan, and its button reads Start free trial (or Create free account when the plan has no end date). Under the button it says that creating an account means agreeing to the Terms and Privacy Policy, linked; there's no tick box. After submitting, the screen asks them to open the link within 24 hours and says a new link can be requested at log in. The public screens say "Log in", never "Sign in"; the admin login is separate. Sign-up is limited to 5 attempts an hour from one address, and passwords must meet the password policy in admin Settings → Security.
 
 ## Verifying the email
 

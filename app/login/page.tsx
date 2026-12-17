@@ -30,7 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (u?.id && u.role !== "admin") redirect(next ?? "/leads");
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to your workspace.">
+    <AuthShell title="Welcome back" subtitle="Log in to see your jobs.">
       <LoginForm signupAllowed={signupAllowed} captchaSiteKey={siteKey} next={next} />
     </AuthShell>
   );

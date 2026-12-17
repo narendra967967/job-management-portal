@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 import { useRecaptcha } from "@/components/auth/use-recaptcha";
+import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 
 // Client-safe mirror of the server password policy (passed in from the page).
 type Policy = {
@@ -30,7 +31,7 @@ function buildRules(p: Policy): { label: string; test: (v: string) => boolean }[
   return r;
 }
 
-export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; captchaSiteKey?: string | null }) {
+export function SignupForm({ policy, captchaSiteKey = null, trial = true }: { policy: Policy; captchaSiteKey?: string | null; trial?: boolean }) {
   const getCaptcha = useRecaptcha(captchaSiteKey);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -51,12 +52,12 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
         </span>
         <h2 className="mt-4 text-base font-semibold">Check your email</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          We sent a verification link to <span className="font-medium text-foreground">{email}</span>.
-          Click it to activate your account. It expires in 24 hours.
+          We sent a link to <span className="font-medium text-foreground">{email}</span>. Open it within 24 hours to confirm your email and start your free trial.
         </p>
+        <p className="mt-2 text-sm text-muted-foreground">Can&apos;t find it? Look in spam or promotions. You can ask for a new link when you log in.</p>
         {atsWaiting && <p className="mt-3 rounded-xl bg-primary/5 px-3 py-2 text-sm">Your resume is saved. We&apos;ll write your ATS report as soon as you confirm your email.</p>}
-        <Link href="/login" className="mt-5 text-sm font-medium text-primary hover:underline">
-          Back to sign in
+        <Link href="/login" className={cn(SOFT_BUTTON, "mt-5")}>
+          Back to log in
         </Link>
       </div>
     );
@@ -95,6 +96,7 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
       <label className="block space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Email</span>
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" className="h-11 bg-white/70" />
+        <span className="block text-[11px] text-muted-foreground">We&apos;ll send a link to confirm it.</span>
       </label>
 
       <div className="space-y-1.5">
@@ -129,15 +131,27 @@ export function SignupForm({ policy, captchaSiteKey = null }: { policy: Policy; 
 
       <Button variant="action" type="submit" disabled={busy} className="h-11 w-full">
         <UserPlus className="size-4" aria-hidden />
-        {busy ? "Creating account…" : "Create account"}
+        {busy ? "Creating your account…" : trial ? "Start free trial" : "Create free account"}
       </Button>
 
-      <p className="text-center text-xs text-muted-foreground">
-        Already have an account?{" "}
-        <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
+      <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+        By creating an account, you agree to our{" "}
+        <Link href="/terms" className="-my-3 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="-my-3 inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-white/70 pt-4 text-xs text-muted-foreground">
+        Already have an account?
+        <Link href="/login" className={SOFT_BUTTON}>
           Log in
         </Link>
-      </p>
+      </div>
     </form>
   );
 }

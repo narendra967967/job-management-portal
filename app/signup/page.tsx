@@ -7,11 +7,12 @@ import { getSessionUserId } from "@/lib/current-user";
 import { guardMaintenance } from "@/lib/maintenance";
 import { heldPublicCheck } from "@/lib/ats-reports/public";
 import { captchaSiteKey } from "@/lib/captcha";
+import { freeStartLabel } from "@/lib/plans";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Start your free trial",
-  description: "Start your free trial and track every job application in one place, with AI to score roles, check your résumé and write better applications.",
+  description: "Create your free account and keep every job you apply to in one list, with a fit score for each and a check of your resume.",
   alternates: { canonical: "/signup" },
 };
 
@@ -24,10 +25,21 @@ export default async function SignupPage() {
   if (sessionId) redirect("/leads");
   if (!allowed) redirect("/login");
 
-  const [policy, siteKey, ats] = await Promise.all([getServerPasswordPolicy(), captchaSiteKey(), heldPublicCheck()]);
+  const [policy, siteKey, ats, freeStart] = await Promise.all([
+    getServerPasswordPolicy(),
+    captchaSiteKey(),
+    heldPublicCheck(),
+    freeStartLabel().catch(() => ({ label: "free plan", trialDays: 0 })),
+  ]);
+  const trial = freeStart.trialDays > 0;
+  const subtitle = ats
+    ? "Your resume is waiting. Create your account to see its ATS report."
+    : trial
+      ? `Free for ${freeStart.trialDays} days. No card needed.`
+      : "Free to start. No card needed.";
   return (
-    <AuthShell title="Create your account" subtitle={ats ? "Your resume is waiting. Sign up to get its ATS report." : "Start organizing your job search."}>
-      <SignupForm policy={policy} captchaSiteKey={siteKey} />
+    <AuthShell title="Create your account" subtitle={subtitle}>
+      <SignupForm policy={policy} captchaSiteKey={siteKey} trial={trial} />
     </AuthShell>
   );
 }

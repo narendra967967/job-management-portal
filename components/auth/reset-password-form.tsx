@@ -148,7 +148,7 @@ export function ResetPasswordForm({
         className="flex min-h-11 items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Back to sign in
+        Back to log in
       </Link>
     </form>
   );
