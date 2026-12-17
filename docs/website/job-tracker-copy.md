@@ -48,11 +48,17 @@ Three short cards:
 **Heading:**
 > Your job alerts come to you
 
-> Set it up once, and new jobs from your alerts on sites like {LinkedIn, Naukri and TimesJobs}, and many more, show up in your list by themselves, with the title, company and a link to the post.
+*(Revised December 17, 2026 at the owner's request: say plainly that jobs come from the alert emails a Gmail filter forwards. The one place this page explains a setup, because the visitor does it themselves and it shows we only see what they send.)*
+
+> You already get job alerts by email from sites like {LinkedIn, Naukri and TimesJobs}, and many more. Jobtiva turns those emails into jobs on your list. You set it up once, in Gmail:
+
+1. **Copy your private Jobtiva address.** It's waiting in your settings, and it's yours alone.
+2. **Add one filter in Gmail.** It forwards the alert emails from the job sites you choose to that address, and nothing else.
+3. **New jobs arrive by themselves.** Every alert becomes jobs on your list, with the title, company and a link to the post. The original email stays in your inbox.
+
+> We never open your inbox. Jobtiva only sees the alerts your filter sends, and you can turn it off in Gmail whenever you like.
 
 > Found a job somewhere else? Paste the post or drop in a screenshot, and it's added for you.
-
-> We never open your inbox. Jobtiva only sees the job alerts you choose to send it.
 
 ---
 

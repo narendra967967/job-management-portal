@@ -197,13 +197,28 @@ export default async function JobTrackerPage() {
           <div>
             <h2 className={heading}>Your job alerts come to you</h2>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              Set it up once, and new jobs from your alerts on sites like {sites}, and many more, show up in your list by themselves, with the title, company and a link to the post.
+              You already get job alerts by email from sites like {sites}, and many more. {appName} turns those emails into jobs on your list. You set it up once, in Gmail:
+            </p>
+            <ol className="mt-6 space-y-4">
+              {[
+                { title: `Copy your private ${appName} address`, text: "It's waiting in your settings, and it's yours alone." },
+                { title: "Add one filter in Gmail", text: "It forwards the alert emails from the job sites you choose to that address, and nothing else." },
+                { title: "New jobs arrive by themselves", text: "Every alert becomes jobs on your list, with the title, company and a link to the post. The original email stays in your inbox." },
+              ].map((s, i) => (
+                <li key={s.title} className="flex gap-3.5">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet-600 text-sm font-semibold text-white shadow-sm">{i + 1}</span>
+                  <span>
+                    <span className="block text-sm font-semibold">{s.title}</span>
+                    <span className="block text-sm leading-relaxed text-muted-foreground">{s.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-6 flex items-start gap-2 text-sm font-medium">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+              We never open your inbox. {appName} only sees the alerts your filter sends, and you can turn it off in Gmail whenever you like.
             </p>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">Found a job somewhere else? Paste the post or drop in a screenshot, and it&apos;s added for you.</p>
-            <p className="mt-5 flex items-start gap-2 text-sm font-medium">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-              We never open your inbox. {appName} only sees the job alerts you choose to send it.
-            </p>
           </div>
           <AlertsMock />
         </section>
