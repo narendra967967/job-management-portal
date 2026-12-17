@@ -32,6 +32,8 @@ Draft 1, December 17, 2026. Nothing is built yet. A new page at `/about`. Today 
 
 *I'll edit it lightly for flow and keep your words. If you'd rather not share a story, this section becomes the paragraph below, which only says what you've told me the product is for.)*
 
+*(Owner, December 17, 2026: skip the story. The page uses the paragraph below.)*
+
 **If you skip the story:**
 > Most people learn to interview the hard way: in the interview. We'd rather the first time you stumble over an answer be in practice, where it costs nothing and you get told how to fix it. And we'd rather your search be a short list of jobs you're serious about than a hundred applications you can't keep track of.
 
@@ -83,7 +85,7 @@ Short rows, each with a button to its page:
 **Heading:**
 > A real business you can reach
 
-> {Jobtiva} is run by {Jobtiva}, from {Subhas Nagar, Gurugram}. *(Business name and address from admin Billing, shown exactly as there.)*
+> {Jobtiva} is based in {Subhas Nagar, Gurugram}. *(When Billing's business name differs from the app name: "{Jobtiva} is run by {business name}, from {place}.")*
 
 A contact card with the support email `{support@jobtiva.in}` and the business address.
 
