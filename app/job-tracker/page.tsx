@@ -267,8 +267,10 @@ export default async function JobTrackerPage() {
 
         {/* 5. Worth applying? */}
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:pb-24">
-          <FitMock />
-          <div className="lg:order-first">
+          <div className="order-last lg:order-first">
+            <FitMock />
+          </div>
+          <div>
             <h2 className={heading}>
               <Phrases text="Spend your time on | the jobs that fit" />
             </h2>
@@ -337,7 +339,9 @@ export default async function JobTrackerPage() {
               </p>
             </div>
           </div>
-          <QuietJobStory />
+          <div className="lg:order-first">
+            <QuietJobStory />
+          </div>
         </section>
 
         {/* 8 and 9. Interview practice and Notes, side by side, each with its own picture */}
