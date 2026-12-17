@@ -162,6 +162,11 @@ const PUBLIC_BY_DESIGN = new Set([
   "actions/auth.ts:resetPasswordAction",
   "actions/unsubscribe.ts:unsubscribeAction",
   "actions/unsubscribe.ts:resubscribeAction",
+  // The public resume check (/resume-ats-checker): only while admin has it open,
+  // limited per visitor per hour, the check itself behind reCAPTCHA, no AI before
+  // sign-up (ats-reports-checks P1–P11 test this).
+  "actions/ats-public.ts:readPublicJobFileAction",
+  "actions/ats-public.ts:submitPublicAtsCheckAction",
 ]);
 
 function auditActions(): { total: number; unguarded: string[] } {

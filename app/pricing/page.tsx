@@ -1,12 +1,18 @@
 // Public pricing page. Plans come from the DB (admin Plans & Pricing → "Show on
 // pricing page", active only), so prices, limits and the comparison always match
 // what the app enforces. Everyone starts on the free trial and buys a plan from
-// Settings → Plan: online (Razorpay) when a gateway is on and Billing is
-// complete, otherwise as a request to support. The FAQ follows those settings.
+// Settings → Plan: online when a gateway is on and Billing is complete,
+// otherwise as a request to support. The FAQ follows those settings. Copy
+// approved December 17, 2026 (docs/website/pricing-copy.md): public words only,
+// and every plan line comes from the plan's own values (0 or off = not shown).
 
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, CreditCard, ReceiptText, RefreshCcwDot, ShieldCheck } from "lucide-react";
+import { Phrases } from "@/components/marketing/phrases";
+import { SOFT_BUTTON } from "@/components/marketing/button-styles";
+import { listPackagesOnSale } from "@/lib/mock-interviews/packages-data";
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
-import { Faq } from "@/components/marketing/faq";
+import { FaqCards } from "@/components/marketing/faq-cards";
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { PricingPlans, type PricingCta } from "@/components/marketing/pricing-plans";
@@ -28,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const [appName, freeStart, plans] = await Promise.all([getAppName(), freeStartLabel(), getPricingPlans()]);
   const paid = plans.filter((p) => !p.isFree).map((p) => p.name);
   const DESCRIPTION = `Simple pricing for a focused job search. ${freeStart.trialDays > 0 ? `Start with a ${freeStart.label}` : "Start free"}${
-    paid.length ? `, then move up to ${orList(paid)} when you need more leads and AI tools` : ""
+    paid.length ? `, then move up to ${orList(paid)} when your search picks up` : ""
   }.`;
   const title = `Pricing: Plans and Free Trial | ${appName}`;
   return {
@@ -42,13 +48,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // True for every plan (not plan-gated), so listed once instead of in the table.
 const EVERY_PLAN = [
-  "Job alerts turned into leads by email forwarding",
-  "Add jobs by hand, from a post or a screenshot",
-  "Board and list views with every hiring stage",
-  "Reminders, to-dos and recruiter contacts",
-  "AI job summaries and fit scores",
-  "Career profile used across the AI tools",
-  "Inbound email log, lead export and reset",
+  "Your job alerts, turned into one list of jobs",
+  "Any other job, added from a post or a screenshot",
+  "Every stage from New to Offer, as a board or a list",
+  "Follow-up reminders, to-dos and recruiter contacts",
+  "A short summary and a fit score for each job",
+  "A career profile that shapes every AI suggestion",
 ];
 
 export default async function PricingPage() {
@@ -63,6 +68,8 @@ export default async function PricingPage() {
     getPublicAiInterviews(),
   ]);
   const aiInterviews = !!ai;
+  const packages = ai ? await listPackagesOnSale().catch(() => []) : [];
+  const withInterviews = plans.filter((p) => !p.isFree && p.aiInterviewsIncluded > 0);
   const loggedIn = !!sessionId;
   const currentPlanId = await getUserPlanId(sessionId);
   const trial = freeStart.trialDays > 0;
@@ -75,57 +82,42 @@ export default async function PricingPage() {
     {
       q: trial ? "Do I need a card for the free trial?" : "Do I need a card to start?",
       a: trial
-        ? `No. Every new account starts with a ${freeStart.label} and you don't enter any payment details to begin.`
+        ? `No. Every new account starts with a ${freeStart.label}, and you don't enter any payment details to begin.`
         : "No. You can start on the free plan without entering any payment details.",
     },
     {
       q: trial ? "What happens when my free trial or plan ends?" : "What happens when my plan ends?",
-      a: `You can still sign in, but everything apart from choosing a plan, help and your account settings is locked until you pick one. Your leads, contacts and notes stay exactly as they are. Job alerts that arrive while your plan has ended aren't imported, so if you don't want a gap, renew before it runs out. We email you a reminder each day in the last week.`,
+      a: "Your jobs, contacts and notes stay exactly as they are, but the job tracker is locked until you pick a plan. Job alerts that arrive in the meantime aren't added, so if you don't want a gap, renew before it runs out. We remind you each day in the last week.",
+    },
+    {
+      q: "Does my plan renew automatically?",
+      a: "No. We never charge you automatically. Your plan runs for the month or year you paid for, and you renew when you're ready. Renewing early doesn't cost you any days: the new term starts when the current one ends.",
     },
     {
       q: "How do I pay?",
       a: online
-        ? "Go to Settings → Plan, pick a plan and a monthly or yearly term, and pay online with UPI, a card or another method shown in the payment window. Payments go through Razorpay, and your plan changes as soon as the payment is confirmed. The first time, we ask for your billing details for the invoice. We email you the invoice, and it stays in Orders & payments to download any time."
-        : "Go to Settings → Plan and choose the plan and billing period you want. Send the request, and our team will get back to you to complete the payment and switch your plan.",
-    },
-    {
-      q: "Does my plan renew automatically?",
-      a: "No. We never charge you automatically. Your plan runs for the month or year you paid for, and you renew when you're ready. Renewing early doesn't cost you any days, because the new term starts when the current one ends.",
+        ? "Pick a plan and a monthly or yearly term in your settings, and pay online with UPI, a card or another usual method. Your plan changes as soon as the payment goes through, and the invoice comes to your email. Got a coupon code? Add it before you pay."
+        : "Choose the plan and term in your settings and send the request. We'll get back to you to complete the payment.",
     },
     {
       q: "Can I change plans later?",
-      a: "Yes. You can upgrade at any time from Settings → Plan, and the unused part of your current paid plan is turned into extra days on the new one. Switching the same plan between monthly and yearly takes effect when your current term ends. To move to a smaller plan, choose it once your current plan has ended.",
+      a: "Yes. Upgrade any time, and the unused part of your current plan becomes extra days on the new one. Switching between monthly and yearly starts when your current term ends. To move to a smaller plan, choose it once your current plan has ended.",
     },
     {
       q: "Can I get a refund?",
-      a: "Plans can't be refunded once they've started, so check the plan and total before you pay. If a payment goes wrong, for example you're charged twice or your plan doesn't change after paying, contact us and we'll refund the extra payment in full once we've checked it. The details are in our refund and cancellation policy.",
+      a: "Plans can't be refunded once they've started, so check the plan and total before you pay. If a payment goes wrong, say you're charged twice or your plan doesn't change, write to us and we'll refund the extra payment in full once we've checked it. The details are in our refund policy.",
     },
     {
-      q: "Is AI usage included in the price?",
-      a: `Yes. AI is built into ${appName}, so there's no API key to set up or provider to pay. Each plan includes an AI allowance, shown on its card as about how many AI actions you get a month; one action is something like summarizing a job or scoring your fit. Your plan also decides which AI features you can use. If you use the whole allowance, AI pauses until it resets (at midnight for the daily limit, on the 1st for the monthly one) and everything else keeps working.${
-        ai ? " AI mock interviews are separate: they're charged per minute unless your plan includes them, and they don't use your AI allowance." : ""
+      q: "Is AI included in the price?",
+      a: `Yes. AI is built in, with nothing to set up and nothing extra to pay. Your plan decides which AI features you get, as the table shows.${
+        ai ? ` Practice interviews are the one thing charged on their own${withInterviews.length ? ", unless your plan includes them" : ""}.` : ""
       }`,
     },
-    ...(ai
-      ? [
-          {
-            q: "How much does an AI mock interview cost?",
-            a: `You pay per minute for the length you book: ${ai.levels
-              .map((l) => `${rupees(l.finalPerMinutePaise)} for ${l.difficulty}${l.discountPercent ? ` (${l.discountPercent}% off ${rupees(l.ratePerMinutePaise)})` : ""}`)
-              .join(", ")
-              .replace(/, ([^,]*)$/, " and $1")}. The shortest, a ${ai.cheapest.durationMin}-minute interview, starts at ${rupees(ai.cheapest.pricePaise)}. ${
-              plans.some((p) => p.aiInterviewsIncluded > 0)
-                ? "Plans that include interviews are marked in the comparison above; those are booked at no charge until they're used. "
-                : ""
-            }That's the full price, with nothing added at checkout, and a booking can be used for ${ai.bookingValidDays} days.`,
-          },
-        ]
-      : []),
     ...(freeLeadCap !== null && free
       ? [
           {
-            q: `What happens if I reach the ${freeLeadCap}-lead limit on ${free.name}?`,
-            a: "Your existing leads stay as they are. New jobs from your alerts aren't added until you archive some leads or upgrade, though alerts for jobs you already have still update them. We let you know when you hit the limit.",
+            q: `What if I reach ${freeLeadCap} jobs on ${free.name}?`,
+            a: "The jobs you have stay as they are. New jobs from your alerts wait until you close a few or upgrade. We'll let you know when you're at the limit.",
           },
         ]
       : []),
@@ -138,7 +130,7 @@ export default async function PricingPage() {
         }
       : {
           q: "Which currency are prices in?",
-          a: "Prices are shown in Indian rupees (₹).",
+          a: "Prices are in Indian rupees (₹).",
         },
   ];
 
@@ -183,44 +175,122 @@ export default async function PricingPage() {
       <PublicHeader />
 
       <main>
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+        {/* 1–3. Hero, plan cards and the comparison table */}
+        <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:pt-20 lg:pb-20">
           <div className="mx-auto max-w-2xl text-center">
-            <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">Simple pricing for a focused job search</h1>
+            <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl">
+              <Phrases text="Start free. | Pay when it's working for you." />
+            </h1>
             <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-              {trial
-                ? `Start with a ${freeStart.label}. When you're ready for more, pick the plan that fits how hard you're searching.`
-                : "Start free. When you're ready for more, pick the plan that fits how hard you're searching."}
+              {free && free.freeDurationDays > 0
+                ? `Try ${appName} free for ${free.freeDurationDays} days, no card needed. When your search picks up, pick the plan that fits how hard you're looking.`
+                : "Start free, no card needed. When your search picks up, pick the plan that fits how hard you're looking."}
             </p>
           </div>
 
           {plans.length > 0 ? (
             <PricingPlans plans={plans} cta={cta} trial={trial} currentPlanId={currentPlanId} aiInterviews={aiInterviews} />
           ) : (
-            <p className="glass mx-auto mt-12 max-w-md rounded-2xl p-6 text-center text-sm text-muted-foreground">
-              Plans are being updated. Please check back soon.
-            </p>
-          )}
-
-          {plans.length > 0 && (
-            <div className="mx-auto mt-20 max-w-4xl">
-              <h2 className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">Included in every plan</h2>
-              <ul className="glass mt-8 grid gap-x-8 gap-y-3 rounded-2xl p-6 sm:grid-cols-2">
-                {EVERY_PLAN.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-sm">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Check className="size-3.5" aria-hidden />
-                    </span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <p className="glass mx-auto mt-12 max-w-md rounded-2xl p-6 text-center text-sm text-muted-foreground">Plans are being updated. Please check back soon.</p>
           )}
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
-          <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">Pricing questions</h2>
-          <Faq items={FAQ_ITEMS} />
+        {/* 4. In every plan */}
+        {plans.length > 0 && (
+          <section className="mx-auto max-w-4xl px-4 pb-16 sm:px-6 lg:pb-20">
+            <h2 className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">Every plan comes with</h2>
+            <ul className="glass mt-8 grid gap-x-8 gap-y-3 rounded-3xl p-6 sm:grid-cols-2 sm:p-8">
+              {EVERY_PLAN.map((f) => (
+                <li key={f} className="flex items-start gap-2.5 text-sm">
+                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <Check className="size-3.5" aria-hidden />
+                  </span>
+                  {f}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* 5. Practice interviews (only while AI mock interviews are open) */}
+        {ai && (
+          <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-20">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary/12 via-white/70 to-violet-500/10 p-6 ring-1 ring-primary/15 sm:p-10">
+              <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-primary/10 blur-2xl" />
+              <div className="relative grid items-center gap-6 lg:grid-cols-[1fr_auto]">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+                    <Phrases text="Practice interviews, | paid by the minute" />
+                  </h2>
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                    {`Book an AI mock interview only when you need one, from ${rupees(ai.fromPerMinutePaise)} a minute. The shortest, ${ai.cheapest.durationMin} minutes, starts at ${rupees(ai.cheapest.pricePaise)}.`}
+                    {withInterviews.map((p) => ` ${p.name} includes ${p.aiInterviewsIncluded} a month.`).join("")}
+                    {packages.length > 0 && " Practicing for several? Packages cost less than booking one by one."}
+                  </p>
+                </div>
+                <Link href="/ai-mock-interviews" className={SOFT_BUTTON}>
+                  See AI mock interviews <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 6. Nothing hidden */}
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-20">
+          <h2 className="sr-only">Nothing hidden</h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: ShieldCheck, title: "No card to start", text: "The free trial needs nothing from you but an email." },
+              { icon: RefreshCcwDot, title: "Nothing renews by itself", text: "You pay for a month or a year, and we remind you before it ends." },
+              { icon: ReceiptText, title: "An invoice for every payment", text: billing.gstRegistered ? "It comes to your email, with GST shown." : "It comes to your email." },
+              { icon: CreditCard, title: "Pay the way you like", text: "UPI, cards and the other usual ways." },
+            ].map(({ icon: Icon, title, text }) => (
+              <li key={title} className="glass flex items-start gap-3 rounded-2xl p-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold">{title}</span>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* 7. Questions */}
+        <section id="faq" className="mx-auto grid max-w-6xl scroll-mt-24 gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12 lg:pb-24">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <h2 className="text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">Pricing questions</h2>
+          </div>
+          <FaqCards items={FAQ_ITEMS} />
+        </section>
+
+        {/* 8. Last call */}
+        <section aria-label="Get started" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[oklch(0.46_0.22_294)] to-[oklch(0.5_0.2_308)] px-5 py-10 text-primary-foreground shadow-xl sm:px-10 sm:py-12">
+            <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
+              <div>
+                <h2 className="max-w-xl text-[1.6rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+                  <Phrases text="Your next job search | can start today" />
+                </h2>
+                {free && free.freeDurationDays > 0 && (
+                  <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">
+                    <Phrases text={`Try it free for ${free.freeDurationDays} days. | If it isn't helping, | you've spent nothing.`} />
+                  </p>
+                )}
+              </div>
+              <Link
+                href={loggedIn ? "/settings?tab=plan" : signupAllowed ? "/signup" : "/login"}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-primary shadow-sm transition-transform hover:scale-[1.02] motion-reduce:hover:scale-100"
+              >
+                {loggedIn ? "Go to my plan" : signupAllowed ? (trial ? "Start free trial" : "Get started free") : "Log in"} <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+          </div>
         </section>
       </main>
 

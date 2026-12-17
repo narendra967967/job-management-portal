@@ -20,7 +20,7 @@ export async function GET() {
     getPricingPlans(),
     getPublicAiInterviews(), // null while AI mock interviews are on Coming soon
   ]);
-  const upgrade = upgradeSentence(pricingPlans, 20);
+  const upgrade = upgradeSentence(pricingPlans, 20, { words: "public" });
 
   const body = `# ${appName}
 

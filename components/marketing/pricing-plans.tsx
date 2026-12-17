@@ -12,8 +12,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { ACCENTS, formatMoney } from "@/lib/admin/plans-model";
 import type { PublicPlan } from "@/lib/pricing";
-import { planHighlights } from "@/lib/plan-highlights";
-import { atsLimitShort } from "@/lib/ats-reports/limits";
+import { planCompareRows, planHighlights } from "@/lib/plan-highlights";
 import { cn } from "@/lib/utils";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 
@@ -33,36 +32,6 @@ function shownInterval(p: PublicPlan, want: Interval): Interval {
   return p.yearlyPrice > 0 ? "yearly" : "monthly";
 }
 
-const limit = (n: number | null, unit = "") => (n === null ? "Unlimited" : `${n.toLocaleString("en-IN")}${unit}`);
-
-const ROWS: { label: string; value: (p: PublicPlan) => string | boolean }[] = [
-  { label: "Active leads", value: (p) => limit(p.limitActiveLeads) },
-  { label: "Résumés", value: (p) => limit(p.limitResumes) },
-  // An estimate of actions, never tokens (central AI D20).
-  { label: "AI actions", value: (p) => (p.aiActions === null ? "Unlimited" : p.aiActions > 0 ? `About ${p.aiActions.toLocaleString("en-IN")}${p.isFree ? " included" : "/month"}` : false) },
-  { label: "AI outreach drafts", value: (p) => p.allowAiDrafts },
-  { label: "AI reading of alerts from more job sites", value: (p) => p.allowAiEmailReading },
-  { label: "Personal notes", value: (p) => p.allowNotes },
-  { label: "Salary insight", value: (p) => p.allowSalaryInsight },
-  { label: "ATS reports", value: (p) => atsLimitShort({ limit: p.atsReportsLimit, period: p.atsReportsPeriod }) ?? false },
-  { label: "Custom AI prompts", value: (p) => p.allowCustomPrompts },
-  { label: "Priority support", value: (p) => p.prioritySupport },
-];
-
-// Shown only while AI mock interviews are open. Free: once ever; paid: the count
-// for the billing period the card shows (monthly or yearly), usable any time in it.
-function aiInterviewsRow(want: Interval): (typeof ROWS)[number] {
-  return {
-    label: "AI mock interviews included",
-    value: (p) => {
-      if (p.isFree) return p.aiInterviewsIncluded > 0 ? `${p.aiInterviewsIncluded}, once` : false;
-      const yearly = shownInterval(p, want) === "yearly";
-      const n = yearly ? p.aiInterviewsIncludedYearly : p.aiInterviewsIncluded;
-      return n > 0 ? `${n} a ${yearly ? "year" : "month"}` : false;
-    },
-  };
-}
-
 export function PricingPlans({
   plans,
   cta,
@@ -78,9 +47,11 @@ export function PricingPlans({
 }) {
   const [interval, setBilling] = useState<Interval>("yearly");
   const hasBoth = plans.some((p) => !p.isFree && p.monthlyPrice > 0 && p.yearlyPrice > 0);
-  const bestSaving = Math.max(0, ...plans.map((p) => savingsPct(p) ?? 0));
-  // Only show rows where the plans actually differ.
-  const rows = [...ROWS, ...(aiInterviews ? [aiInterviewsRow(interval)] : [])].filter((r) => new Set(plans.map((p) => String(r.value(p)))).size > 1);
+  // The smallest yearly saving across plans, so the label is never overstated.
+  const savings = plans.map(savingsPct).filter((v): v is number => v !== null);
+  const saving = savings.length ? Math.min(...savings) : 0;
+  // Every line comes from the plans' own values; a row shows only where plans differ.
+  const rows = planCompareRows(plans, { interviews: aiInterviews, yearly: interval === "yearly" });
 
   return (
     <>
@@ -100,14 +71,14 @@ export function PricingPlans({
                 )}
               >
                 {iv === "monthly" ? "Monthly" : "Yearly"}
-                {iv === "yearly" && bestSaving > 0 && (
+                {iv === "yearly" && saving > 0 && (
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-semibold",
                       interval === "yearly" ? "bg-white/20" : "bg-emerald-500/15 text-emerald-700",
                     )}
                   >
-                    Save up to {bestSaving}%
+                    Save about {saving}%
                   </span>
                 )}
               </button>
@@ -124,6 +95,7 @@ export function PricingPlans({
             plan={p}
             prev={plans[i - 1]}
             interval={interval}
+            interviews={aiInterviews}
             cta={cta}
             trial={trial}
             current={p.id === currentPlanId}
@@ -152,8 +124,8 @@ export function PricingPlans({
                 {rows.map((r) => (
                   <tr key={r.label}>
                     <th scope="row" className="px-3 py-3 font-normal sm:px-5">{r.label}</th>
-                    {plans.map((p) => {
-                      const v = r.value(p);
+                    {plans.map((p, i) => {
+                      const v = r.cells[i];
                       return (
                         <td key={p.id} className="px-2 py-3 text-center text-xs sm:px-3 sm:text-sm">
                           {v === true ? (
@@ -181,6 +153,7 @@ function PlanCard({
   plan: p,
   prev,
   interval,
+  interviews,
   cta,
   trial,
   current,
@@ -190,6 +163,7 @@ function PlanCard({
   /** The next cheaper plan, for "Everything in …, plus:". */
   prev?: PublicPlan;
   interval: Interval;
+  interviews: boolean;
   cta: PricingCta;
   trial: boolean;
   current: boolean;
@@ -199,7 +173,8 @@ function PlanCard({
   const accent = ACCENTS[p.accent];
   const iv = shownInterval(p, interval);
   const saving = savingsPct(p);
-  const { intro, items } = planHighlights(p, prev);
+  // Public words; anything this plan doesn't include (0 or off) isn't listed.
+  const { intro, items } = planHighlights(p, prev, { words: "public", interviews, yearly: iv === "yearly" });
 
   let price: string;
   let per: string;
@@ -220,7 +195,17 @@ function PlanCard({
 
   const href = cta === "manage" ? "/settings?tab=plan" : cta === "signup" ? "/signup" : "/login";
   const label =
-    cta === "manage" ? (current ? "Your current plan" : "Manage plan") : cta === "signup" ? (trial ? "Start free trial" : "Get started free") : "Log in";
+    cta === "manage"
+      ? current
+        ? "Your current plan"
+        : "Manage plan"
+      : cta === "signup"
+        ? p.isFree
+          ? trial
+            ? "Start free trial"
+            : "Get started free"
+          : `Choose ${p.name}`
+        : "Log in";
 
   return (
     <div

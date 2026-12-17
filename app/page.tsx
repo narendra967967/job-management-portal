@@ -325,7 +325,7 @@ export default async function HomePage() {
               <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Start free, | pay when it's working for you" /></h2>
               <div className={cn("mt-10 grid gap-4", plans.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
                 {plans.map((p, i) => {
-                  const { intro, items } = planHighlights(p, plans[i - 1]);
+                  const { intro, items } = planHighlights(p, plans[i - 1], { words: "public", interviews });
                   return (
                     <article key={p.id} className={cn("glass flex flex-col rounded-3xl p-6", p.popular && "ring-2 ring-primary/40")}>
                       <div className="flex items-center justify-between gap-2">

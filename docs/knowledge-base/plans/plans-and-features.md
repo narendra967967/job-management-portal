@@ -12,7 +12,7 @@ Plans live in admin **Sales → Plans & pricing**. Each plan has a name, an inte
 - A **free plan** has no prices. Its **Free access duration (days)** sets how long a new user gets, and 0 means it never expires. Exactly one free plan is active at a time.
 - One free plan is the **default for new sign-ups**. Registration only opens while a default plan exists.
 - A **paid plan** has a monthly price, a yearly price or both. Setting a price to 0 turns that billing period off, but at least one must be above 0.
-- **Show on the public pricing page (when active)** puts the plan on `/pricing`, which reads everything straight from the plan as stored.
+- **Show on the public pricing page (when active)** puts the plan on `/pricing`, which reads everything straight from the plan as stored. Each card lists only what that plan includes: a limit of 0 or a switch that's off leaves the line off that card, and the comparison table only shows rows where plans differ. The public page uses visitor words (jobs, resumes, "AI-written messages to recruiters", "resume checks", "Set how the AI writes for you") and leaves out AI actions; the app and reminder emails keep their own wording. Included practice interviews appear while AI interviews are open. The plan's **Description** shows under its name on the card, so write it in the same plain words.
 
 A plan someone is on can't be deactivated, the default plan can't be deleted, and a plan anyone has ever been on can't be deleted, only deactivated.
 
