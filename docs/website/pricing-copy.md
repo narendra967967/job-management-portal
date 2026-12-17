@@ -70,20 +70,22 @@ The comparison table stays, with the same public wording as the cards. Rows: Job
 
 ## 5. Practice interviews
 
-*(Only while AI mock interviews are open.)*
+*(Only while AI mock interviews are open. Redesigned December 17, 2026 at the owner's request.)*
 
 **Heading:**
 > Practice interviews, paid by the minute
 
-> Book an AI mock interview only when you need one, from {₹2.10} a minute. The shortest, {15} minutes, starts at {₹32}. {Pro} includes {1} a month. Practicing for several? Packages cost less than booking one by one.
+> Book an AI mock interview only when you need one, for the round you're facing. Make your mistakes there, not in the real one.
 
 Button: `See AI mock interviews`
+
+Beside it, a price ticket: **Starts at {₹2.10} a minute** · **Shortest interview: {15} min · {₹32}** · **Included in {Pro}: {1} a month** (or how many days a booking lasts, when no plan includes interviews) · and, while packages are on sale, "Practicing for several? Packages cost less than booking one by one."
 
 ---
 
 ## 6. Nothing hidden
 
-A row of four short promises with icons:
+The four promises now sit in a card beside the questions, above a "Question not here?" card with the support email:
 
 - **No card to start.** The free trial needs nothing from you but an email.
 - **Nothing renews by itself.** You pay for a month or a year, and we remind you before it ends.
