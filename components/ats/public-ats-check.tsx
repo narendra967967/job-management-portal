@@ -177,7 +177,7 @@ export function PublicAtsCheck({ captchaSiteKey, keptFor }: { captchaSiteKey: st
                 <>
                   <MarkdownEditor rich value={jd} onChange={(v) => setJd(v.slice(0, L.paste))} maxLength={L.paste} placeholder="Paste the job description" ariaLabel="Job description" invalid={!!errors.job && !!role.trim()} className="max-h-72 min-h-28 bg-white/50" />
                   <input ref={jobFileRef} type="file" accept=".pdf,.docx,.doc" className="sr-only" aria-label="Job description file" onChange={(e) => void readJobFile(e.target.files?.[0])} />
-                  <Button type="button" variant="outline" size="sm" disabled={reading} onClick={() => jobFileRef.current?.click()} className="min-h-11 sm:min-h-8">
+                  <Button type="button" variant="outline" size="sm" disabled={reading} onClick={() => jobFileRef.current?.click()} className="min-h-11">
                     {reading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileUp className="size-3.5" aria-hidden />}
                     {reading ? "Reading the file…" : "Upload a PDF or Word file instead"}
                   </Button>
@@ -192,7 +192,7 @@ export function PublicAtsCheck({ captchaSiteKey, keptFor }: { captchaSiteKey: st
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
               If you don&apos;t create an account, we delete your resume and the job after {keptFor}.{" "}
-              <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/privacy" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-2 hover:text-foreground">
                 Privacy policy
               </Link>
             </p>

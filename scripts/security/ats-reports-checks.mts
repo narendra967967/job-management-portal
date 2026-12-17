@@ -116,7 +116,17 @@ const GOOD = {
   check("U5", "an expired or someone else's upload can't be claimed", /isNull\(atsPublicChecks\.userId\), gt\(atsPublicChecks\.expiresAt, new Date\(\)\)/.test(lib) && /db\.delete\(atsPublicChecks\)\.where\(await waitingFor\(userId\)\)\.returning/.test(lib));
   check("U6", "the 5-minute job deletes what's past its time", /deleteExpiredPublicChecks\(\)/.test(read("app/api/cron/ai-intake/route.ts")));
   const r = await realFetch(`${APP}/resume-ats-checker`);
-  check("U7", "the page answers, and isn't offered to search engines yet", r.status === 404 || (r.status === 200 && /noindex/.test(await r.text())), `status ${r.status}`);
+  // Since December 17, 2026 the page is public: indexed and in the sitemap while open, a 404 and unlisted while closed.
+  const sitemap = await (await realFetch(`${APP}/sitemap.xml`)).text();
+  const listed = sitemap.includes("/resume-ats-checker");
+  const robotsOf = (html: string) => html.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? "";
+  check(
+    "U7",
+    "open: indexed and in the sitemap; closed: a 404 and not listed",
+    // Non-production hosts mark every page noindex (app/layout.tsx), so compare with Pricing, which is always indexed in production.
+    r.status === 404 ? !listed : r.status === 200 && robotsOf(await r.text()) === robotsOf(await (await realFetch(`${APP}/pricing`)).text()) && listed,
+    `status ${r.status}, in sitemap: ${listed}`,
+  );
   const signedOut = await realFetch(`${APP}/api/ats-reports/status?id=00000000-0000-4000-8000-000000000000`);
   check("U8", "a visitor can't ask about anyone's report", signedOut.status === 401);
   const { deleteExpiredPublicChecks } = await import("../../lib/ats-reports/public.ts");

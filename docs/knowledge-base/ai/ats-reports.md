@@ -46,7 +46,7 @@ If the AI fails, or the app restarts in the middle, the report says **Didn't fin
 
 ## The public resume checker
 
-`/resume-ats-checker` lets someone check a resume before they have an account. It only opens while sign-up is open and the sign-up plan includes ATS reports; otherwise it's a "page not found". It isn't linked from the site or listed for search engines yet.
+`/resume-ats-checker` lets someone check a resume before they have an account. It only opens while sign-up is open and the sign-up plan includes ATS reports; otherwise it's a "page not found". While open it's a full public page (copy approved December 17, 2026), linked from the header (Resume checker), Home and the footer, indexed by search engines and listed in the sitemap; while closed it drops out of all of them. The page says what the report shows, that the full report needs a free account, and how many checks each plan includes, worded from each plan's ATS setting (a plan with 0 isn't mentioned).
 
 What happens to what they leave there:
 
