@@ -35,7 +35,11 @@ Draft 1, December 17, 2026. Nothing is built yet. A new page at `/about`. Today 
 *(Owner, December 17, 2026: skip the story. The page uses the paragraph below.)*
 
 **If you skip the story:**
-> Most people learn to interview the hard way: in the interview. We'd rather the first time you stumble over an answer be in practice, where it costs nothing and you get told how to fix it. And we'd rather your search be a short list of jobs you're serious about than a hundred applications you can't keep track of.
+> Most people learn to interview by sitting real interviews, and every mistake costs them a chance at a job. {Jobtiva} lets you make those mistakes in practice instead, see what went wrong, and fix it before the interview that counts.
+
+> We also believe a good job search is a short list of jobs you really want, followed up properly. Not a hundred applications you've lost track of.
+
+*(Rewritten December 18, 2026: the owner found the first version confusing.)*
 
 ---
 

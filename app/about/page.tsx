@@ -113,8 +113,11 @@ export default async function AboutPage() {
             <div aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-primary/10 blur-2xl" />
             <h2 className={cn(heading, "relative")}>Why {appName} exists</h2>
             <p className="relative mt-4 text-base leading-relaxed sm:text-lg">
-              Most people learn to interview the hard way: in the interview. We&apos;d rather the first time you stumble over an answer be in practice, where it costs nothing and you get
-              told how to fix it. And we&apos;d rather your search be a short list of jobs you&apos;re serious about than a hundred applications you can&apos;t keep track of.
+              Most people learn to interview by sitting real interviews, and every mistake costs them a chance at a job. {appName} lets you make those mistakes in practice instead,
+              see what went wrong, and fix it before the interview that counts.
+            </p>
+            <p className="relative mt-4 text-base leading-relaxed sm:text-lg">
+              We also believe a good job search is a short list of jobs you really want, followed up properly. Not a hundred applications you&apos;ve lost track of.
             </p>
           </div>
         </section>
