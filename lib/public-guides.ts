@@ -11,7 +11,7 @@ import type { GuideTopic } from "@/lib/guides-model";
 export const HELP_PATH = "/help";
 
 /** Guides that describe AI mock interviews: public only while they're open. */
-const NEEDS_AI_INTERVIEWS = new Set(["ai-mock-interviews", "interview-report"]);
+const NEEDS_AI_INTERVIEWS = new Set(["ai-mock-interviews", "interview-report", "practice-for-a-job"]);
 
 export async function publicGuides(): Promise<GuideTopic[]> {
   const [all, ai] = await Promise.all([loadPublicGuides().catch(() => []), publicAiInterviewsOpen()]);
