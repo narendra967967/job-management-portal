@@ -11,7 +11,7 @@ Each site has its own guides in its own database. Publishing a new version of th
 
 Signed-in users read every active guide inside the app, at /guides. A guide can also be public, so anyone can read it without signing in: switch on **Show on the public site** in its editor (it needs **Active** too). Public guides are listed at **/help**, in the same order, each at **/help/<URL id>**, with a search box, a **Next guide** button and a "Try it yourself" box. They're linked from the footer (Guides) and Home's "Talk to us" card, and listed in the sitemap. The admin list shows a **Public** badge on them.
 
-The guide about AI mock interviews (URL id ai-mock-interviews) stays off the public site while AI interviews are on Coming soon. Turning the switch off, or making the guide inactive, takes it off /help straight away; its page then says "page not found".
+The two guides about AI mock interviews (URL ids ai-mock-interviews and interview-report) stay off the public site while AI interviews are on Coming soon. Turning the switch off, or making the guide inactive, takes it off /help straight away; its page then says "page not found".
 
 Pictures in public/guides/ can be opened by anyone with the link (since December 18, 2026), so check that no picture shows a real person's email, name or job data, in any guide. Guides that explain how things work inside (alert troubleshooting, custom AI prompts) are kept in-app only.
 
