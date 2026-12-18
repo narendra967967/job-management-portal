@@ -1,4 +1,5 @@
-// Shared wrapper for the public legal pages (Privacy, Terms): marketing header +
+// Shared wrapper for the public policy pages (Terms, Privacy, Refunds, Cancellation,
+// Delivery): marketing header +
 // a readable prose column on a glass panel + footer. Content is passed as children.
 
 import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome";
@@ -25,7 +26,7 @@ export async function LegalLayout({
     <div className="relative isolate min-h-dvh">
       <GlassBackdrop />
       <PublicHeader />
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:py-16">
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-16">
         {/* Long-form reading: the more opaque glass keeps body text crisp. */}
         <div className="glass-strong rounded-3xl px-5 py-8 sm:px-10 sm:py-12">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>

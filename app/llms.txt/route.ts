@@ -5,63 +5,74 @@ import { freeStartLabel } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
 import { upgradeSentence } from "@/lib/plan-highlights";
 import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
+import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { rupees } from "@/lib/mock-interviews/model";
+import { LEGAL_PAGES } from "@/lib/legal-dates";
 
-// /llms.txt — a plain summary of the product for AI assistants and answer
-// engines (llmstxt.org format). Public facts only; no infrastructure details.
+// /llms.txt: a plain summary of the product for AI assistants and answer
+// engines (llmstxt.org format). Follows the public-copy rules (December 18,
+// 2026): what people get, never how it works inside (no AI keys, allowances,
+// processing or timings), the public site's words (resume, jobs) and audience
+// (anyone looking for a job, students especially). Pages are listed only while open.
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [appName, sites, freeStart, pricingPlans, ai] = await Promise.all([
+  const [appName, sites, freeStart, pricingPlans, ai, ats] = await Promise.all([
     getAppName(),
     supportedSiteExamples().catch(() => "LinkedIn and Naukri"),
     freeStartLabel().catch(() => ({ label: "free trial", trialDays: 14 })),
     getPricingPlans(),
     getPublicAiInterviews(), // null while AI mock interviews are on Coming soon
+    publicAtsCheckOpen().catch(() => false),
   ]);
   const upgrade = upgradeSentence(pricingPlans, 20, { words: "public" });
+  const page = (path: string, label: string, about = "") => `- [${label}](${absoluteUrl(path)})${about ? `: ${about}` : ""}`;
 
   const body = `# ${appName}
 
-> ${appName} is a job application tracker with AI. It turns the job alerts people forward from their email into organized job leads, scores each role against their résumé, checks résumés for applicant tracking systems (ATS) and helps write better applications. It never applies to jobs or sends messages on the user's behalf.
+> ${appName} helps people keep their job search in one place and practice for interviews before the real ones. It turns the job alerts they already get into one list of jobs, checks their resume against each job, and${ai ? " lets them practice the interview with an AI interviewer" : " helps them prepare strong applications"}. It never applies to jobs or sends messages on anyone's behalf.
 
-## What it does
+## What it offers
 
-- Turns job alerts into leads: users forward alerts from job sites such as ${sites}, and many more, to a private address; each job becomes a lead within seconds, and repeats refresh the existing lead.
-- Adds jobs from a pasted job post or a screenshot: AI fills in the details and keeps the job description word for word.
-- Tracks every application through stages: New, Shortlisted, Applied, Interview and Offer, with top-choice starring, a board view and a list view.
-- Scores how well each job fits the user's résumé, with salary estimates on supported plans.
-- Checks résumés for ATS: a score out of 100, missing keywords and specific fixes (supported plans).
-- Keeps a career profile (target roles, skills, preferences) that the AI uses for scoring, résumé checks and drafts.
-- Drafts tailored applications and recruiter or referral outreach; the user edits and sends them.
-- Reminders, to-dos and recruiter contacts kept with each job.${
+- **Job tracker:** job alerts from sites like ${sites}, and many more, arrive in one list by themselves once the user sets up a Gmail filter. Any other job can be added by pasting the post or a screenshot. Each job moves through New, Shortlisted, Applied, Interview and Offer Received, as a board or a list, with Top Choices, reminders, to-dos and recruiter contacts.
+- **Fit and summaries:** a short summary of each role and a fit score against the user's resume, with salary estimates on some plans.
+- **Resume ATS checker:** a score out of 100, the job's keywords the resume is missing, what to fix first, and stronger versions of the user's own lines. It never makes up facts about the user.${ats ? " The check is free to start on the website; the full report needs a free account." : ""}${
     ai
-      ? `\n- AI mock interviews: an AI interviewer asks questions built from the user's résumé and the job description, follows up on vague answers, and gives a report scoring five skills with better answers. Paid per minute (from ${rupees(ai.fromPerMinutePaise)}), ${ai.durations.join(", ")} minutes long.`
+      ? `\n- **AI mock interviews:** practice the round you're facing with an AI interviewer who knows your resume and the job, asks out loud and follows up on thin answers. A report scores five skills and shows stronger versions of weak answers. From ${rupees(ai.fromPerMinutePaise)} a minute, ${ai.durations.length > 1 ? `${ai.durations.slice(0, -1).join(", ")} or ${ai.durations[ai.durations.length - 1]}` : ai.durations[0]} minutes long. The idea: make your mistakes in practice, not in the real interview.`
       : ""
   }
+- **Expert interviews:** practice with an experienced professional from your field. Coming soon, with a waitlist.
+- **Messages to recruiters:** help writing outreach and follow-ups; the user edits and sends them.
 
 ## Who it is for
 
-Job seekers who prefer to apply carefully to fewer, well-matched roles rather than mass-apply. It suits busy, mid-career professionals especially well.
+Anyone looking for a job, whatever their experience, and students especially: people who would rather apply carefully to fewer, well-matched jobs than send a hundred applications they can't keep track of.
 
 ## Key facts
 
-- Not an auto-apply tool: the user always reviews and applies.
-- Privacy: it never connects to the user's mailbox; it only receives the job alerts they forward and keeps the job details, not the emails. Data is not sold or used for advertising.
-- AI is built in: users don't add an API key. Each plan includes an AI allowance (shown as about how many AI actions a month).${ai ? " AI mock interviews are paid per minute or included in a plan, and don't use that allowance." : ""}
-- Users can see every email that reached their address, export their leads, reset them, or request account deletion from Settings.
-- Plans: new accounts start with a ${freeStart.label}.${upgrade ? ` ${upgrade}` : ""} Prices are on the pricing page.
+- Not an auto-apply tool: the user always reviews, applies and sends.
+- Privacy: it never opens the user's inbox; it only receives the job alerts they choose to send. Data is never sold or used for ads.
+- AI is built in, with nothing to set up.
+- Plans: new accounts start with a ${freeStart.label}, with no card needed, and plans never renew by themselves.${upgrade ? ` ${upgrade}` : ""} Prices are on the pricing page.
 
 ## Pages
 
-- [Home](${absoluteUrl("/")}): product overview and FAQ
-- [Pricing](${absoluteUrl("/pricing")}): plans, prices and what each includes${
-    ai ? `\n- [AI mock interviews](${absoluteUrl("/ai-mock-interviews")}): how practice interviews work and what they cost` : ""
-  }
-- [Sign up](${absoluteUrl("/signup")}): create a free account
-- [Privacy policy](${absoluteUrl("/privacy")})
-- [Terms & conditions](${absoluteUrl("/terms")})
+${[
+  page("/", "Home", "product overview and FAQ"),
+  page("/job-tracker", "Job tracker", "how the job list works"),
+  ...(ats ? [page("/resume-ats-checker", "Resume ATS checker", "check a resume against a job")] : []),
+  ...(ai ? [page("/ai-mock-interviews", "AI mock interviews", "practice interviews and what they cost")] : []),
+  page("/expert-interviews", "Expert interviews", "coming soon, with a waitlist"),
+  page("/pricing", "Pricing", "plans, prices and what each includes"),
+  page("/help", "Guides", "step-by-step help"),
+  page("/about", "About", "who we are and how to reach us"),
+  page("/signup", "Sign up", "start a free account"),
+].join("\n")}
+
+## Policies
+
+${(Object.keys(LEGAL_PAGES) as (keyof typeof LEGAL_PAGES)[]).map((p) => page(p, LEGAL_PAGES[p].title)).join("\n")}
 `;
 
   return new Response(body, {

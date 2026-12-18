@@ -72,7 +72,7 @@ export default async function HelpGuidePage({ params }: Params) {
       <GlassBackdrop />
       <PublicHeader />
 
-      <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6 lg:pt-12 lg:pb-24">
+      <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6 lg:pt-12 lg:pb-24">
         <Link href={HELP_PATH} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" aria-hidden /> All guides
         </Link>
