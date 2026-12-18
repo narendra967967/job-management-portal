@@ -299,7 +299,7 @@ export function InvoicePdf({ doc }: { doc: InvoiceDoc }) {
                 Privacy policy
               </Link>
               <Link src={doc.links.refunds} style={s.link}>
-                Refund &amp; cancellation policy
+                Refund &amp; return policy
               </Link>
             </View>
             <Text style={s.small} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />

@@ -8,6 +8,7 @@ import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { aiInterviewsInPrivacyPolicy, voiceServiceInPrivacyPolicy } from "@/lib/mock-interviews/public";
+import { LEGAL_PAGES } from "@/lib/legal-dates";
 
 // The Gmail / Google Limited Use section shows only while "Connect Gmail" is
 // switched on (admin), the reCAPTCHA line only while the check is on; retention periods come from admin Settings → Data
@@ -42,8 +43,15 @@ export default async function PrivacyPage() {
     publicAtsCheckOpen(),
   ]);
   const contact = supportEmail || "our support address";
+  // The cookies the Service sets today, as one readable list.
+  const cookies = [
+    "one that keeps you logged in",
+    ...(publicAts ? ["one that holds a resume check while you sign up"] : []),
+    ...(captchaKey ? ["the security check’s own (Google reCAPTCHA)"] : []),
+  ];
+  const cookieList = cookies.length > 1 ? `${cookies.slice(0, -1).join(", ")} and ${cookies[cookies.length - 1]}` : cookies[0];
   return (
-    <LegalLayout title="Privacy policy" updated="December 17, 2026">
+    <LegalLayout title={LEGAL_PAGES["/privacy"].title} updated={LEGAL_PAGES["/privacy"].updated}>
       <p>
         This Privacy Policy explains what information {appName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) collects
         when you use our job search tracker (the &ldquo;Service&rdquo;), how we use it and how we keep it
@@ -53,7 +61,7 @@ export default async function PrivacyPage() {
       <h2>Information we collect</h2>
       <ul>
         <li><strong>Account information:</strong> your name, email address, and password (never stored in readable form).</li>
-        <li><strong>Content you add:</strong> job leads, contacts, notes, outreach messages, and résumés (the file and the text we extract from it).</li>
+        <li><strong>Content you add:</strong> job leads, contacts, notes, outreach messages, and resumes (the file and the text we extract from it).</li>
         <li>
           <strong>Jobs you add with AI:</strong> the job post text or screenshot you paste into &ldquo;Add
           with AI&rdquo;. It is sent to one of the AI providers we use to fill in the form; we keep only the job
@@ -72,7 +80,7 @@ export default async function PrivacyPage() {
         {interviews && (
           <li>
             <strong>AI mock interviews:</strong> the setup you choose (role, industry, kind of interview, level,
-            length and topics), the résumé and job description you give it, the questions and your answers, your
+            length and topics), the resume and job description you give it, the questions and your answers, your
             report, and a log of each interview&rsquo;s events, such as when it started, lost connection, resumed
             and ended.
           </li>
@@ -85,7 +93,7 @@ export default async function PrivacyPage() {
           <li><strong>Gmail data:</strong> if you connect Google, we read email in your Gmail account to find and parse your LinkedIn job-alert messages (see below).</li>
         )}
         <li>
-          <strong>Payments:</strong> when you buy a plan{interviews ? " or an AI mock interview" : ""}, what you bought{interviews ? " (the plan and billing period, or the interview)" : " (the plan and billing period)"}, the amounts
+          <strong>Payments:</strong> when you buy a plan{interviews ? ", an AI mock interview or an interview package" : ""}, what you bought{interviews ? " (the plan and billing period, the interview or the package)" : " (the plan and billing period)"}, any discount code you used, the amounts
           (including any GST), the date, your invoice and its number, our payment provider&rsquo;s order and payment
           references, and the kind of method you used, such as UPI or card. Your card, UPI and bank details
           go straight to our payment provider, Razorpay. We never see or store them.
@@ -108,7 +116,7 @@ export default async function PrivacyPage() {
             (the file or the text you paste), the job title and the job description, and your browser keeps a cookie
             that ties them to you. Nothing is sent to an AI provider yet. If you don&rsquo;t sign up, we delete them
             after the time the page shows. If you do, we keep them while you confirm your email, then they become your
-            first ATS report and the uploaded file joins your résumés.
+            first ATS report and the uploaded file joins your resumes.
           </li>
         )}
         <li>
@@ -236,14 +244,13 @@ export default async function PrivacyPage() {
 
       <h2>AI processing</h2>
       <p>
-        AI features run only when you request them. We send the request to an AI provider we use, such as
-        OpenAI, Anthropic or OpenRouter, on our own account; you don&rsquo;t need an account or key of your own.
+        AI features run only when you request them. We send the request to an AI provider we use, on our own account; you don&rsquo;t need an account of your own.
         For each feature we send only what it needs:
       </p>
       <ul>
         <li><strong>Summaries:</strong> the job description.</li>
         <li>
-          <strong>Fit scores:</strong> the job&rsquo;s title, company and description, your résumé text and the
+          <strong>Fit scores:</strong> the job&rsquo;s title, company and description, your resume text and the
           matching parts of your career profile (target roles, skills and tools, current title, years of
           experience, seniority, industries, preferred work mode and locations).
         </li>
@@ -251,9 +258,9 @@ export default async function PrivacyPage() {
           <strong>Outreach drafts:</strong> the same details as fit scores, plus your professional summary and
           the contact you&rsquo;re writing to.
         </li>
-        <li><strong>Salary insights:</strong> the job&rsquo;s title, company, location and description, your résumé text, and the country in your profile.</li>
+        <li><strong>Salary insights:</strong> the job&rsquo;s title, company, location and description, your resume text, and the country in your profile.</li>
         <li>
-          <strong>ATS reports:</strong> the résumé&rsquo;s text, the job title and company, and the job
+          <strong>ATS reports:</strong> the resume&rsquo;s text, the job title and company, and the job
           description you give it. We keep them with the report until you delete it.
         </li>
         <li><strong>Add with AI:</strong> the job post text or screenshot you paste.</li>
@@ -280,10 +287,15 @@ export default async function PrivacyPage() {
         <>
           <p>
             <strong>AI mock interviews</strong> run the same way, on an AI provider we use. To plan your questions,
-            run the interview and write your report, we send it the interview setup, your résumé text, the job
+            run the interview and write your report, we send it the interview setup, your resume text, the job
             description, the same parts of your career profile as for fit scores, and the questions and answers so
             far. The provider processes them only to produce your interview and report, under its terms with us. We
             send nothing else, and we never use your interviews to train AI models.
+          </p>
+          <p>
+            <strong>Who can read an interview:</strong> you, and our team. Our team can read a finished interview,
+            its report, and the resume and job description used for it, to support you and improve the Service.
+            Each time someone opens one, we record who and when. Employers never can.
           </p>
           <p>
             <strong>Speaking your answers:</strong> if you use the mic during an interview, your browser turns
@@ -294,7 +306,7 @@ export default async function PrivacyPage() {
           {voiceService && (
             <p>
               <strong>The interviewer&rsquo;s voice:</strong> in a spoken interview, we send the interviewer&rsquo;s
-              words to a company that turns them into speech. A question can mention something from your r&eacute;sum&eacute;
+              words to a company that turns them into speech. A question can mention something from your resume
               or the job description. Your answers aren&rsquo;t sent to it.
             </p>
           )}
@@ -303,10 +315,15 @@ export default async function PrivacyPage() {
 
       <h2>How we store and protect your data</h2>
       <p>
-        We restrict who can reach your data, encrypt it on its way to and from your device, and never
+        Only our team can reach your data{interviews ? ", and every time someone opens a finished interview we record who and when" : ""}. We encrypt it on its way to and from your device, and never
         store passwords, keys or other credentials in readable form. Sensitive actions, such as resetting
         your leads or requesting account deletion, are confirmed with a one-time code sent to your email.
         No method of storage is perfectly secure, but we work to keep your information safe.
+      </p>
+
+      <h2>Cookies</h2>
+      <p>
+        We use only the cookies the Service needs: {cookieList}. We don&rsquo;t use advertising or tracking cookies.
       </p>
 
       <h2>Messages from us</h2>
@@ -327,7 +344,7 @@ export default async function PrivacyPage() {
         <li>
           <strong>Promotional:</strong> new features, tips and offers. You can turn these off in Settings →
           Notifications, or with the unsubscribe link at the bottom of any promotional email, which works
-          without signing in.
+          without logging in.
         </li>
       </ul>
       <p>
@@ -343,7 +360,7 @@ export default async function PrivacyPage() {
       <p>
         We do <strong>not</strong> sell your personal information. We share data only with the service
         providers we need to run {appName}, such as {gmailOn ? "Google (for Gmail access you authorize), " : ""}
-        the AI providers we use (such as OpenAI, Anthropic or OpenRouter), Razorpay (to take payments, under{" "}
+        the AI providers we use, Razorpay (to take payments, under{" "}
         <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener noreferrer">its privacy policy</a>) and our
         hosting and email providers, and only as far as needed to deliver the Service or comply with the
         law.
@@ -352,6 +369,10 @@ export default async function PrivacyPage() {
         Some discount codes are referral codes that belong to people who recommend {appName}. If you pay with one,
         the person who owns it sees your first name and the first letter of your last name, what you bought and when,
         and what you paid. They never see your email address, phone number or anything else about your account.
+      </p>
+      <p>
+        Some of the providers we use process data outside India. We share only what each one needs, under their
+        terms with us.
       </p>
 
       <h2>Your choices and rights</h2>
@@ -370,11 +391,16 @@ export default async function PrivacyPage() {
         </li>
         <li>
           Request deletion of your account and all associated data from Settings → Account, or by contacting
-          us. When it&rsquo;s done we delete everything, including stored résumé files, and email you; we keep
+          us. When it&rsquo;s done we delete everything, including stored resume files, and email you; we keep
           only an anonymized record that the request was handled, and the payment records the law requires
           (see Data retention).
         </li>
       </ul>
+      <p>
+        Under Indian law you can also ask us what personal data we hold about you and how we use it, ask us to
+        correct or erase it, name someone to act for you if you can&rsquo;t, and complain if you think we&rsquo;ve
+        handled it wrongly. Write to our grievance officer (below), and we&rsquo;ll reply within 30 days.
+      </p>
 
       <h2>Data retention</h2>
       <p>
@@ -393,11 +419,11 @@ export default async function PrivacyPage() {
           : ""}
         {gmailOn ? " Disconnecting Google stops all further reading of your mailbox." : ""}
         {retention.unconfirmedSignupDays > 0
-          ? ` If you sign up but never confirm your email or sign in, we delete that account ${days(retention.unconfirmedSignupDays)} after sign-up.`
+          ? ` If you sign up but never confirm your email or log in, we delete that account ${days(retention.unconfirmedSignupDays)} after sign-up.`
           : ""}{" "}
         We keep a waitlist email until you leave the list or ask us to remove it. Confirmation
         codes expire shortly and are then deleted. When you reset your leads they are deleted
-        right away. When you ask us to delete your account, we delete your data, including résumé
+        right away. When you ask us to delete your account, we delete your data, including resume
         files and everything taken from your job-alert emails, within 30 days and email you when
         it&rsquo;s done. Copies in backups expire within a further 30 days. We keep only an anonymized record that your
         request was handled, and limited records that the law requires. Those include payment records
@@ -405,6 +431,12 @@ export default async function PrivacyPage() {
         invoices, with the billing details printed on them, which we keep for as long as tax and accounting
         law requires, even after your account is deleted. The billing details saved on your account are
         deleted with it.
+      </p>
+
+      <h2>Grievance officer</h2>
+      <p>
+        For any question or complaint about your personal data, write to our grievance officer at{" "}
+        {supportEmail ? <a href={`mailto:${supportEmail}`}>{supportEmail}</a> : <span>{contact}</span>}.
       </p>
 
       <h2>Changes to this policy</h2>

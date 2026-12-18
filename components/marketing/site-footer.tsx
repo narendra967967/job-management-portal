@@ -63,7 +63,7 @@ export function SiteFooter({ appName, tagline, product, supportEmail }: { appNam
             { href: "/about", label: "About" },
             { href: "/help", label: "Guides" },
             { href: "/#faq", label: "FAQ" },
-            { href: "/#contact", label: "Contact" },
+            { href: "/about#contact", label: "Contact" },
             { href: "/login", label: "Log in" },
           ]}
         />
@@ -77,9 +77,12 @@ export function SiteFooter({ appName, tagline, product, supportEmail }: { appNam
           </p>
           <nav aria-label="Legal" className="flex flex-wrap gap-x-5">
             {[
-              { href: "/privacy", label: "Privacy policy" },
-              { href: "/terms", label: "Terms & conditions" },
-              { href: "/refunds", label: "Refund policy" },
+              { href: "/privacy", label: "Privacy" },
+              { href: "/terms", label: "Terms" },
+              { href: "/refunds", label: "Refunds" },
+              { href: "/cancellation", label: "Cancellation" },
+              { href: "/delivery", label: "Delivery" },
+              { href: "/site-map", label: "Site map" },
             ].map((l) => (
               <Link key={l.href} href={l.href} className="inline-flex min-h-11 items-center hover:text-primary sm:min-h-0 sm:py-2">
                 {l.label}

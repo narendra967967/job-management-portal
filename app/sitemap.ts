@@ -4,6 +4,7 @@ import { isRegistrationOpen } from "@/lib/plans";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { publicGuides } from "@/lib/public-guides";
+import { LEGAL_PAGES } from "@/lib/legal-dates";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(aiInterviews ? [{ url: absoluteUrl("/ai-mock-interviews"), lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 }] : []),
     ...(signup ? [{ url: absoluteUrl("/signup"), lastModified: now, changeFrequency: "monthly" as const, priority: 0.8 }] : []),
     { url: absoluteUrl("/login"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: absoluteUrl("/privacy"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
-    { url: absoluteUrl("/terms"), lastModified: now, changeFrequency: "monthly", priority: 0.4 },
-    { url: absoluteUrl("/refunds"), lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+    { url: absoluteUrl("/site-map"), lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+    // Policies carry the date their text last changed (lib/legal-dates.ts).
+    ...(Object.keys(LEGAL_PAGES) as (keyof typeof LEGAL_PAGES)[]).map((path) => ({
+      url: absoluteUrl(path),
+      lastModified: new Date(LEGAL_PAGES[path].updated),
+      changeFrequency: "monthly" as const,
+      priority: 0.3,
+    })),
   ];
 }

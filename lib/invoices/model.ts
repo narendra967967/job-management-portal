@@ -115,7 +115,7 @@ export const INVOICE_TERM_MAX_CHARS = 300;
 
 /**
  * The terms printed under every invoice until admin can edit them (phase 3).
- * Taken from the Terms and the Refund & cancellation policy as they stand on
+ * Taken from the Terms and the Refund & return policy as they stand on
  * November 18, 2026; each invoice keeps its own copy, so editing these later
  * never changes an invoice already issued.
  */
@@ -130,7 +130,7 @@ export const DEFAULT_INVOICE_TERMS: string[] = [
 /**
  * The terms printed under AI mock interview invoices until admin edits them.
  * Taken from how bookings work (docs/interview-prep/spec.md D13b; the admin
- * "Give interview back" action) and the Refund & cancellation policy (owner,
+ * "Give interview back" action) and the Refund & return policy (owner,
  * November 22, 2026: not refundable once paid, used or not; payment errors
  * refunded in full). Keep in step with /refunds.
  */
