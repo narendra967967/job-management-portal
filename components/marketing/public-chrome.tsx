@@ -10,6 +10,7 @@ import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getSessionUserId } from "@/lib/current-user";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
+import { publishedArticles } from "@/lib/career-advice/data";
 
 export interface SiteLink {
   href: string;
@@ -41,9 +42,9 @@ export async function PublicHeader() {
 }
 
 export async function PublicFooter() {
-  const [s, supportEmail] = await Promise.all([siteState(), getSupportEmail()]);
+  const [s, supportEmail, articles] = await Promise.all([siteState(), getSupportEmail(), publishedArticles()]);
   // The footer also lists Expert interviews (their page is always public; the header stays short).
   const i = s.product.findIndex((l) => l.href === "/pricing");
   const product = [...s.product.slice(0, i), { href: "/expert-interviews", label: "Expert interviews" }, ...s.product.slice(i)];
-  return <SiteFooter appName={s.appName} tagline={s.tagline} product={product} supportEmail={supportEmail} />;
+  return <SiteFooter appName={s.appName} tagline={s.tagline} product={product} supportEmail={supportEmail} advice={articles.length > 0} />;
 }

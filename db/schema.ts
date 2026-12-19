@@ -1709,6 +1709,36 @@ export const guideTopics = pgTable(
 );
 
 /**
+ * Career advice articles on the public site (/career-advice), written in admin
+ * Masters → Career advice. Separate from guide_topics: those explain our
+ * screens, these help with the job search itself.
+ */
+export const careerArticles = pgTable(
+  "career_articles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull().default(""),
+    topic: text("topic", { enum: ["resume", "applying", "interviews", "offers"] }).notNull(),
+    // The page the box at the end leads to.
+    target: text("target", { enum: ["resume-checker", "job-tracker", "mock-interviews"] }).notNull(),
+    status: text("status", { enum: ["draft", "published"] }).notNull().default("draft"),
+    // For search results; empty means the title and summary are used.
+    searchTitle: text("search_title").notNull().default(""),
+    searchDescription: text("search_description").notNull().default(""),
+    contentHtml: text("content_html").notNull().default(""),
+    // When it first went live. Kept if it's taken down and published again.
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // When its text last changed; readers see this date.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("career_articles_slug_uq").on(t.slug), index("career_articles_status_published_idx").on(t.status, t.publishedAt)],
+);
+
+/**
  * Career profile — what the user tells us about their career and job
  * preferences (Settings → Career profile). One row per user; the repeatable
  * parts live in the three tables below. Feeds the AI features (résumé ATS check,

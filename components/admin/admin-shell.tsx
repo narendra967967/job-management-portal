@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   CalendarClock,
   Mails,
+  Newspaper,
   Timer,
   GraduationCap,
   Users,
@@ -74,6 +75,7 @@ const MASTERS: Item = {
   icon: Library,
   children: [
     { href: "/jmp-admin/guides", label: "How-to guides", icon: GraduationCap },
+    { href: "/jmp-admin/career-advice", label: "Career advice", icon: Newspaper },
     { href: "/jmp-admin/email-templates", label: "Email templates", icon: Mails },
   ],
 };
@@ -168,6 +170,8 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/sent-emails": "Sent emails",
   "/jmp-admin/ai-usage": "AI usage",
   "/jmp-admin/guides/new": "New guide",
+  "/jmp-admin/career-advice": "Career advice",
+  "/jmp-admin/career-advice/new": "New article",
   "/jmp-admin/settings": "Settings",
   "/jmp-admin/knowledge-base": "Knowledge base",
   "/jmp-admin/broadcasts": "Broadcasts",
@@ -362,6 +366,8 @@ export function AdminShell({
     TITLES[pathname] ??
     (pathname.startsWith("/jmp-admin/guides/")
       ? "Edit guide"
+      : pathname.startsWith("/jmp-admin/career-advice/")
+      ? "Edit article"
       : pathname.startsWith(KB_HREF)
         ? "Knowledge base"
         : pathname.startsWith("/jmp-admin/referrals/partners/")

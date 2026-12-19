@@ -8,6 +8,8 @@ import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { rupees } from "@/lib/mock-interviews/model";
 import { LEGAL_PAGES } from "@/lib/legal-dates";
+import { ADVICE_PATH } from "@/lib/career-advice/model";
+import { publishedArticles } from "@/lib/career-advice/data";
 
 // /llms.txt: a plain summary of the product for AI assistants and answer
 // engines (llmstxt.org format). Follows the public-copy rules (December 18,
@@ -18,13 +20,14 @@ import { LEGAL_PAGES } from "@/lib/legal-dates";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [appName, sites, freeStart, pricingPlans, ai, ats] = await Promise.all([
+  const [appName, sites, freeStart, pricingPlans, ai, ats, articles] = await Promise.all([
     getAppName(),
     supportedSiteExamples().catch(() => "LinkedIn and Naukri"),
     freeStartLabel().catch(() => ({ label: "free trial", trialDays: 14 })),
     getPricingPlans(),
     getPublicAiInterviews(), // null while AI mock interviews are on Coming soon
     publicAtsCheckOpen().catch(() => false),
+    publishedArticles(),
   ]);
   const upgrade = upgradeSentence(pricingPlans, 20, { words: "public" });
   const page = (path: string, label: string, about = "") => `- [${label}](${absoluteUrl(path)})${about ? `: ${about}` : ""}`;
@@ -69,7 +72,7 @@ ${[
   page("/about", "About", "who we are and how to reach us"),
   page("/signup", "Sign up", "start a free account"),
 ].join("\n")}
-
+${articles.length ? `\n## Career advice\n\n${articles.map((a) => page(`${ADVICE_PATH}/${a.slug}`, a.title, a.summary)).join("\n")}\n` : ""}
 ## Policies
 
 ${(Object.keys(LEGAL_PAGES) as (keyof typeof LEGAL_PAGES)[]).map((p) => page(p, LEGAL_PAGES[p].title)).join("\n")}

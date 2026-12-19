@@ -4,6 +4,8 @@ import { isRegistrationOpen } from "@/lib/plans";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { publicGuides } from "@/lib/public-guides";
+import { ADVICE_PATH } from "@/lib/career-advice/model";
+import { publishedArticles } from "@/lib/career-advice/data";
 import { LEGAL_PAGES } from "@/lib/legal-dates";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Public, indexable pages only. Sign-up is listed while registration is open,
 // AI mock interviews while admin has them switched to Open.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [signup, aiInterviews, ats, guides] = await Promise.all([isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false), publicGuides()]);
+  const [signup, aiInterviews, ats, guides, articles] = await Promise.all([isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false), publicGuides(), publishedArticles()]);
   const now = new Date();
   return [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
@@ -20,6 +22,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/about"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: absoluteUrl("/help"), lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     ...guides.map((g) => ({ url: absoluteUrl(`/help/${g.slug}`), lastModified: new Date(g.updatedAt), changeFrequency: "monthly" as const, priority: 0.5 })),
+    // Career advice, once an article is published.
+    ...(articles.length ? [{ url: absoluteUrl(ADVICE_PATH), lastModified: new Date(Math.max(...articles.map((a) => Date.parse(a.updatedAt)))), changeFrequency: "weekly" as const, priority: 0.7 }] : []),
+    ...articles.map((a) => ({ url: absoluteUrl(`${ADVICE_PATH}/${a.slug}`), lastModified: new Date(a.updatedAt), changeFrequency: "monthly" as const, priority: 0.6 })),
     { url: absoluteUrl("/expert-interviews"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/pricing"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     ...(aiInterviews ? [{ url: absoluteUrl("/ai-mock-interviews"), lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 }] : []),

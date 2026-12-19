@@ -13,6 +13,8 @@ import { isRegistrationOpen } from "@/lib/plans";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { publicGuides } from "@/lib/public-guides";
+import { ADVICE_PATH } from "@/lib/career-advice/model";
+import { publishedArticles } from "@/lib/career-advice/data";
 import { LEGAL_PAGES } from "@/lib/legal-dates";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 type Item = { href: string; label: string; children?: Item[] };
 
 export default async function SiteMapPage() {
-  const [appName, signup, ai, ats, guides] = await Promise.all([getAppName(), isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false), publicGuides()]);
+  const [appName, signup, ai, ats, guides, articles] = await Promise.all([getAppName(), isRegistrationOpen().catch(() => false), publicAiInterviewsOpen(), publicAtsCheckOpen().catch(() => false), publicGuides(), publishedArticles()]);
 
   const groups: { title: string; items: Item[] }[] = [
     {
@@ -51,6 +53,9 @@ export default async function SiteMapPage() {
         { href: "/about#contact", label: "Contact" },
       ],
     },
+    ...(articles.length
+      ? [{ title: "Career advice", items: [{ href: ADVICE_PATH, label: "All articles" }, ...articles.map((a) => ({ href: `${ADVICE_PATH}/${a.slug}`, label: a.title }))] }]
+      : []),
     {
       title: "Account",
       items: [...(signup ? [{ href: "/signup", label: "Start free trial" }] : []), { href: "/login", label: "Log in" }],

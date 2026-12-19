@@ -30,6 +30,9 @@ import { getPublicBusiness } from "@/lib/billing-data";
 import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { rupees } from "@/lib/mock-interviews/model";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
+import { AdviceCards } from "@/components/marketing/advice-cards";
+import { ADVICE_PATH, HOME_ROW_FROM } from "@/lib/career-advice/model";
+import { publishedArticles } from "@/lib/career-advice/data";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +58,7 @@ const primaryBtn = `inline-flex min-h-12 items-center justify-center gap-2 round
 const secondaryBtn = "glass inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors hover:bg-white/80";
 
 export default async function HomePage() {
-  const [appName, signupAllowed, supportEmail, sessionId, sites, freeStart, plans, business, ai, ats] = await Promise.all([
+  const [appName, signupAllowed, supportEmail, sessionId, sites, freeStart, plans, business, ai, ats, articles] = await Promise.all([
     getAppName(),
     isRegistrationOpen(),
     getSupportEmail(),
@@ -66,6 +69,7 @@ export default async function HomePage() {
     getPublicBusiness(),
     getPublicAiInterviews(),
     publicAtsCheckOpen(),
+    publishedArticles(),
   ]);
   const loggedIn = !!sessionId;
   const trial = freeStart.trialDays > 0;
@@ -377,6 +381,21 @@ export default async function HomePage() {
                 </Link>
               </div>
             </div>
+          </section>
+        )}
+
+        {/* Career advice: the three newest, once there are enough to choose from */}
+        {articles.length >= HOME_ROW_FROM && (
+          <section aria-labelledby="advice-heading" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <h2 id="advice-heading" className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+                <Phrases text="Straight answers | for your job search" />
+              </h2>
+              <Link href={ADVICE_PATH} className={cn(SOFT_BUTTON, "shrink-0")}>
+                All articles <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+            <AdviceCards articles={articles.slice(0, 3)} heading="h3" className="mt-8" />
           </section>
         )}
 

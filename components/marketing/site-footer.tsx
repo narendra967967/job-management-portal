@@ -27,7 +27,7 @@ function Column({ title, links }: { title: string; links: FooterLink[] }) {
   );
 }
 
-export function SiteFooter({ appName, tagline, product, supportEmail }: { appName: string; tagline?: string; product: FooterLink[]; supportEmail?: string | null }) {
+export function SiteFooter({ appName, tagline, product, supportEmail, advice = false }: { appName: string; tagline?: string; product: FooterLink[]; supportEmail?: string | null; advice?: boolean }) {
   const year = new Date().getFullYear();
   const productLinks = product.map((l) =>
     l.href === "/ai-mock-interviews" ? { ...l, label: "AI mock interviews" } : l.href === "/resume-ats-checker" ? { ...l, label: "Resume ATS checker" } : l,
@@ -62,6 +62,7 @@ export function SiteFooter({ appName, tagline, product, supportEmail }: { appNam
           links={[
             { href: "/about", label: "About" },
             { href: "/help", label: "Guides" },
+            ...(advice ? [{ href: "/career-advice", label: "Career advice" }] : []),
             { href: "/#faq", label: "FAQ" },
             { href: "/about#contact", label: "Contact" },
             { href: "/login", label: "Log in" },

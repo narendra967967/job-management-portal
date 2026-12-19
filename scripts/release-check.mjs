@@ -26,6 +26,7 @@ const STUB = "./scripts/security/server-only-stub.cjs";
 const APP_CHECKS = [
   "content-safety-checks",
   "guides-checks",
+  "career-advice-checks",
   "kb-checks",
   "page-secret-checks",
   "sign-in-checks",

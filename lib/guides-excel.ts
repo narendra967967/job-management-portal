@@ -21,20 +21,23 @@ const PUBLIC_HEAD = "Public";
 const PART = 32_000;
 const GUIDES_MAX = 200;
 
+/** Text cut into pieces that each fit in one Excel cell. Career advice uses it too. */
+export function cellParts(text: string): string[] {
+  const out: string[] = [];
+  const html = text.replace(/\r\n?/g, "\n");
+  for (let at = 0; at < html.length || !out.length; ) {
+    let end = Math.min(html.length, at + PART);
+    // Never between the two halves of one character, such as an emoji.
+    if (end < html.length && /[\uD800-\uDBFF]/.test(html[end - 1])) end--;
+    out.push(html.slice(at, end));
+    at = end || html.length;
+  }
+  return out;
+}
+
 /** In menu order, so the rows' order is the order users see. */
 export function guidesToXlsx(guides: GuideTopic[]): Buffer {
-  const parts = guides.map((g) => {
-    const out: string[] = [];
-    const html = g.contentHtml.replace(/\r\n?/g, "\n");
-    for (let at = 0; at < html.length || !out.length; ) {
-      let end = Math.min(html.length, at + PART);
-      // Never between the two halves of one character, such as an emoji.
-      if (end < html.length && /[\uD800-\uDBFF]/.test(html[end - 1])) end--;
-      out.push(html.slice(at, end));
-      at = end || html.length;
-    }
-    return out;
-  });
+  const parts = guides.map((g) => cellParts(g.contentHtml));
   const most = Math.max(1, ...parts.map((p) => p.length));
   return writeXlsx(
     SHEET,
@@ -88,7 +91,7 @@ function parse(file: Buffer): Parsed[] {
 }
 
 /** Pictures a guide shows from this site that this server doesn't have. */
-function missingImages(html: string): string[] {
+export function missingImages(html: string): string[] {
   const found = [...html.matchAll(/(?:src|poster)="(\/[^"]+)"/g)].map((m) => m[1].split(/[?#]/)[0]);
   const root = path.join(process.cwd(), "public");
   return [...new Set(found)].filter((p) => {
