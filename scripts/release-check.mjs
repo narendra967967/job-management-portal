@@ -27,6 +27,7 @@ const APP_CHECKS = [
   "content-safety-checks",
   "guides-checks",
   "career-advice-checks",
+  "seo-checks",
   "kb-checks",
   "page-secret-checks",
   "sign-in-checks",

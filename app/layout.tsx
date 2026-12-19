@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getAppName, getBranding, getTagline } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { isIndexable, siteUrl } from "@/lib/site-url";
 import { Suspense } from "react";
 import { CouponLinkCatcher } from "@/components/coupons/code-box";
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const [appName, tagline, branding] = await Promise.all([getAppName(), getTagline(), getBranding()]);
   const fallbackTitle = tagline.show && tagline.text ? `${appName}: ${tagline.text}` : appName;
   const description =
-    "Job application tracker with AI. Turn job alerts into leads, score roles against your résumé and follow up on every application.";
+    "Keep your whole job search in one place, make your resume fit every job, and follow up on time.";
   return {
     metadataBase: new URL(siteUrl()),
     // Pages set their own title; it becomes "Title · Jobtiva".
@@ -29,8 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: appName,
     // Belt and braces for non-production hosts (robots.txt already blocks them).
     ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
-    openGraph: { type: "website", siteName: appName, title: fallbackTitle, description, locale: "en_IN" },
-    twitter: { card: "summary_large_image", title: fallbackTitle, description },
+    ...share({ appName, path: "/", title: fallbackTitle, description }),
     icons: branding.hasFavicon
       ? { icon: [{ url: `/api/branding/favicon?v=${branding.faviconVersion}` }] }
       : undefined,

@@ -12,6 +12,7 @@ import { BackToTop } from "@/components/marketing/back-to-top";
 import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getSessionUserId } from "@/lib/current-user";
 import { guideIcon } from "@/lib/guide-icons";
@@ -28,12 +29,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!g) return { title: "Page not found", robots: { index: false } };
   const title = `${g.title} | ${appName} Guides`;
   const path = `${HELP_PATH}/${g.slug}`;
+  // Search results have room for more than the one line shown on the page.
+  const description = g.summary.length < 100 ? `${g.summary} A step-by-step ${appName} guide.`.trim() : g.summary;
   return {
     title: { absolute: title },
-    description: g.summary || undefined,
+    description,
     alternates: { canonical: path },
-    openGraph: { type: "article", url: path, title, description: g.summary || undefined, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: g.summary || undefined },
+    ...share({ appName, path, title, description, article: { modifiedTime: g.updatedAt } }),
   };
 }
 

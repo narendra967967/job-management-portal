@@ -226,7 +226,7 @@ function PlanCard({
         </span>
       )}
 
-      <h3 className="text-lg font-semibold">{p.name}</h3>
+      <h2 className="text-lg font-semibold">{p.name}</h2>
       {p.summary && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{p.summary}</p>}
 
       <div className="mt-5">

@@ -18,6 +18,7 @@ import { BackToTop } from "@/components/marketing/back-to-top";
 import { InterviewerClip } from "@/components/marketing/interviewer-clip";
 import { INTERVIEWER_CLIP } from "@/components/marketing/interviewer-sample";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { isRegistrationOpen, freeStartLabel } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
 import { getSessionUserId } from "@/lib/current-user";
@@ -66,7 +67,7 @@ export const dynamic = "force-dynamic";
 
 const PATH = "/ai-mock-interviews";
 const DESCRIPTION =
-  "Practice with an AI interviewer who knows your resume and the job you want. Make your mistakes here, read a scored report on what to fix, and walk into the real interview ready.";
+  "Practice with an AI interviewer who knows your resume and the job you want. See what to fix in a scored report, and walk into the real interview ready.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [appName, ai] = await Promise.all([getAppName(), getPublicAiInterviews()]);
@@ -76,8 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: PATH },
-    openGraph: { type: "website", url: PATH, title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: PATH, title, description: DESCRIPTION }),
   };
 }
 

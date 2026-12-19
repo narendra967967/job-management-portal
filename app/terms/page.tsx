@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/legal-layout";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { isGmailOAuthEnabled } from "@/lib/email-intake-data";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getPublicBusiness } from "@/lib/billing-data";
@@ -13,11 +14,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: "Terms & conditions",
-    description: `The terms for using ${appName}: your account, plans and payments, email forwarding, AI features and practice interviews, acceptable use and how to close your account.`,
-    alternates: { canonical: "/terms" },
-  };
+  const title = "Terms & conditions";
+  const description = `The terms for using ${appName}: your account, plans and payments, email forwarding, AI features and practice interviews, acceptable use and how to close your account.`;
+  return { title, description, alternates: { canonical: "/terms" }, ...share({ appName, path: "/terms", title: `${title} | ${appName}`, description }) };
 }
 
 export default async function TermsPage() {

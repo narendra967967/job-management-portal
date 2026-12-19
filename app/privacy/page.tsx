@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/legal-layout";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { isGmailOAuthEnabled, supportedSiteExamples } from "@/lib/email-intake-data";
 import { getRetentionConfig } from "@/lib/retention";
 import { captchaSiteKey } from "@/lib/captcha";
@@ -20,11 +21,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: "Privacy policy",
-    description: `How ${appName} collects, uses and protects your data, what the AI features send, how long data is kept and how to delete your account.`,
-    alternates: { canonical: "/privacy" },
-  };
+  const title = "Privacy policy";
+  const description = `How ${appName} collects, uses and protects your data, what the AI features send, how long data is kept and how to delete your account.`;
+  return { title, description, alternates: { canonical: "/privacy" }, ...share({ appName, path: "/privacy", title: `${title} | ${appName}`, description }) };
 }
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;

@@ -17,6 +17,7 @@ import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { ExpertWaitlistForm, LeaveWaitlistCard } from "@/components/marketing/expert-waitlist-form";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getSessionUser } from "@/lib/current-user";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getModuleSettings } from "@/lib/mock-interviews/config";
@@ -37,8 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: EXPERT_PAGE_PATH },
-    openGraph: { type: "website", url: EXPERT_PAGE_PATH, title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: EXPERT_PAGE_PATH, title, description: DESCRIPTION }),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/legal-layout";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { aiInterviewsInPrivacyPolicy } from "@/lib/mock-interviews/public";
@@ -14,11 +15,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: LEGAL_PAGES["/delivery"].title,
-    description: `${appName} is a digital service: what you buy is delivered online, in your account, as soon as your payment is confirmed. Nothing is shipped.`,
-    alternates: { canonical: "/delivery" },
-  };
+  const title = LEGAL_PAGES["/delivery"].title;
+  const description = `${appName} is a digital service: what you buy is delivered online, in your account, as soon as your payment is confirmed. Nothing is shipped.`;
+  return { title, description, alternates: { canonical: "/delivery" }, ...share({ appName, path: "/delivery", title: `${title} | ${appName}`, description }) };
 }
 
 export default async function DeliveryPage() {

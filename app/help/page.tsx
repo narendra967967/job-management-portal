@@ -11,6 +11,7 @@ import { BackToTop } from "@/components/marketing/back-to-top";
 import { Phrases } from "@/components/marketing/phrases";
 import { GuidesIndex } from "@/components/marketing/guides-index";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getSessionUserId } from "@/lib/current-user";
 import { HELP_PATH, publicGuides } from "@/lib/public-guides";
@@ -26,8 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description,
     alternates: { canonical: HELP_PATH },
-    openGraph: { type: "website", url: HELP_PATH, title, description, siteName: appName },
-    twitter: { card: "summary_large_image", title, description },
+    ...share({ appName, path: HELP_PATH, title, description }),
   };
 }
 

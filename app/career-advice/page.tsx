@@ -12,6 +12,7 @@ import { AdviceIndex } from "@/components/marketing/advice-index";
 import { ADVICE_PATH } from "@/lib/career-advice/model";
 import { publishedArticles } from "@/lib/career-advice/data";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { absoluteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: ADVICE_PATH },
-    openGraph: { type: "website", url: ADVICE_PATH, title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: ADVICE_PATH, title, description: DESCRIPTION }),
   };
 }
 

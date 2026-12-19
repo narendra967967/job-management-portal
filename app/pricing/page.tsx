@@ -18,6 +18,7 @@ import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { PricingPlans, type PricingCta } from "@/components/marketing/pricing-plans";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans, getUserPlanId } from "@/lib/pricing";
 import { getSessionUserId } from "@/lib/current-user";
@@ -42,8 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: "/pricing" },
-    openGraph: { type: "website", url: "/pricing", title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: "/pricing", title, description: DESCRIPTION }),
   };
 }
 

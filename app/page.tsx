@@ -19,6 +19,7 @@ import { InterviewerClip } from "@/components/marketing/interviewer-clip";
 import { INTERVIEWER_CLIP } from "@/components/marketing/interviewer-sample";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans } from "@/lib/pricing";
 import { jobSitesAnswer, planHighlights } from "@/lib/plan-highlights";
@@ -28,6 +29,7 @@ import { supportedSiteExamples } from "@/lib/email-intake-data";
 import { absoluteUrl, siteUrl } from "@/lib/site-url";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
+import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { rupees } from "@/lib/mock-interviews/model";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { AdviceCards } from "@/components/marketing/advice-cards";
@@ -37,18 +39,19 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const DESCRIPTION =
-  "Keep your whole job search in one place, make your resume fit every job, and practice your interview with an AI interviewer before the real one. Free trial, no card needed.";
+
+const homeDescription = (interviews: boolean) =>
+  `Keep your whole job search in one place, make your resume fit every job, and ${interviews ? "practice with an AI interviewer before the real one" : "follow up on time"}. Free trial, no card needed.`;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const appName = await getAppName();
-  const title = `${appName}: Job Search Tracker, ATS Resume Check and AI Mock Interviews`;
+  const [appName, interviews] = await Promise.all([getAppName(), publicAiInterviewsOpen()]);
+  const title = interviews ? `${appName}: Job Tracker, ATS Resume Check, AI Mock Interviews` : `${appName}: Job Search Tracker and ATS Resume Check`;
+  const description = homeDescription(interviews);
   return {
     title: { absolute: title },
-    description: DESCRIPTION,
+    description,
     alternates: { canonical: "/" },
-    openGraph: { type: "website", url: "/", title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: "/", title, description }),
   };
 }
 
@@ -171,7 +174,7 @@ export default async function HomePage() {
         url,
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
-        description: DESCRIPTION,
+        description: homeDescription(interviews),
         featureList: MODULES.filter((m) => !m.soon).map((m) => m.title),
         offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: trial ? `${freeStart.trialDays}-day free trial` : "Free plan" },
         publisher: { "@id": `${url}/#organization` },

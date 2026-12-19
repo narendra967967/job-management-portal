@@ -105,6 +105,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": [
       "./node_modules/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-latin-ext-*-normal.woff",
+      // The bold in the pictures of shared links (app/share-image).
+      "./node_modules/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-latin-700-normal.woff",
       "./node_modules/pdfkit/js/standard-fonts/**/*.cjs",
     ],
   },

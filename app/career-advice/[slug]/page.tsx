@@ -16,6 +16,7 @@ import { publishedArticle, publishedArticles } from "@/lib/career-advice/data";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { absoluteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -33,8 +34,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: { absolute: title },
     description,
     alternates: { canonical: path },
-    openGraph: { type: "article", url: path, title, description, siteName: appName, publishedTime: a.publishedAt ?? undefined, modifiedTime: a.updatedAt },
-    twitter: { card: "summary_large_image", title, description },
+    ...share({ appName, path, title, description, article: { publishedTime: a.publishedAt ?? undefined, modifiedTime: a.updatedAt } }),
   };
 }
 

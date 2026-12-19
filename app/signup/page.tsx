@@ -9,12 +9,15 @@ import { heldPublicCheck } from "@/lib/ats-reports/public";
 import { captchaSiteKey } from "@/lib/captcha";
 import { freeStartLabel } from "@/lib/plans";
 import type { Metadata } from "next";
+import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 
-export const metadata: Metadata = {
-  title: "Start your free trial",
-  description: "Create your free account and keep every job you apply to in one list, with a fit score for each and a check of your resume.",
-  alternates: { canonical: "/signup" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const appName = await getAppName();
+  const title = "Start your free trial";
+  const description = "Create your free account and keep every job you apply to in one list, with a fit score for each and a check of your resume.";
+  return { title, description, alternates: { canonical: "/signup" }, ...share({ appName, path: "/signup", title: `${title} | ${appName}`, description }) };
+}
 
 export const dynamic = "force-dynamic";
 

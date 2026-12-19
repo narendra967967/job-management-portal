@@ -15,6 +15,7 @@ import { Phrases } from "@/components/marketing/phrases";
 import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getSessionUserId } from "@/lib/current-user";
@@ -34,8 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description,
     alternates: { canonical: PATH },
-    openGraph: { type: "website", url: PATH, title, description, siteName: appName },
-    twitter: { card: "summary_large_image", title, description },
+    ...share({ appName, path: PATH, title, description }),
   };
 }
 

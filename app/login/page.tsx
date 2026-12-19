@@ -7,13 +7,16 @@ import { guardMaintenance } from "@/lib/maintenance";
 import { isRegistrationOpen } from "@/lib/plans";
 import { captchaSiteKey } from "@/lib/captcha";
 import type { Metadata } from "next";
+import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { safeNextPath } from "@/lib/safe-next";
 
-export const metadata: Metadata = {
-  title: "Log in",
-  description: "Log in to your job search workspace.",
-  alternates: { canonical: "/login" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const appName = await getAppName();
+  const title = "Log in";
+  const description = `Log in to ${appName} to see your jobs, follow-ups and resume reports in one place.`;
+  return { title, description, alternates: { canonical: "/login" }, ...share({ appName, path: "/login", title: `${title} | ${appName}`, description }) };
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   await guardMaintenance();

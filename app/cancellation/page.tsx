@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/legal-layout";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { aiInterviewsInPrivacyPolicy } from "@/lib/mock-interviews/public";
@@ -16,11 +17,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: LEGAL_PAGES["/cancellation"].title,
-    description: `How ending a ${appName} plan works (plans never renew by themselves), what happens to booked interviews and packages, and how to cancel an account deletion request.`,
-    alternates: { canonical: "/cancellation" },
-  };
+  const title = LEGAL_PAGES["/cancellation"].title;
+  const description = `How ending a ${appName} plan works (plans never renew by themselves), what happens to booked interviews and packages, and how to cancel an account deletion request.`;
+  return { title, description, alternates: { canonical: "/cancellation" }, ...share({ appName, path: "/cancellation", title: `${title} | ${appName}`, description }) };
 }
 
 export default async function CancellationPage() {

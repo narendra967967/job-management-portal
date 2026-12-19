@@ -9,6 +9,7 @@ import { PublicFooter, PublicHeader } from "@/components/marketing/public-chrome
 import { GlassBackdrop } from "@/components/marketing/glass-backdrop";
 import { BackToTop } from "@/components/marketing/back-to-top";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { isRegistrationOpen } from "@/lib/plans";
 import { publicAiInterviewsOpen } from "@/lib/mock-interviews/config";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
@@ -21,11 +22,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: "Site map",
-    description: `Every public page on ${appName}: the job tracker, resume checker, practice interviews, pricing, guides, about and our policies.`,
-    alternates: { canonical: "/site-map" },
-  };
+  const title = "Site map";
+  const description = `Every public page on ${appName}: the job tracker, resume checker, practice interviews, pricing, guides, about and our policies.`;
+  return { title, description, alternates: { canonical: "/site-map" }, ...share({ appName, path: "/site-map", title: `${title} | ${appName}`, description }) };
 }
 
 type Item = { href: string; label: string; children?: Item[] };

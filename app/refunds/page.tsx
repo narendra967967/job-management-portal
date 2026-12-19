@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/marketing/legal-layout";
 import { getAppName, getSupportEmail } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getPublicBusiness } from "@/lib/billing-data";
 import { BusinessAddress } from "@/components/marketing/business-address";
 import { aiInterviewsInPrivacyPolicy } from "@/lib/mock-interviews/public";
@@ -18,11 +19,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return {
-    title: LEGAL_PAGES["/refunds"].title,
-    description: `When ${appName} refunds a payment for a plan, an AI mock interview or an interview package, why there's nothing to return, and how to ask for a refund.`,
-    alternates: { canonical: "/refunds" },
-  };
+  const title = LEGAL_PAGES["/refunds"].title;
+  const description = `When ${appName} refunds a payment for a plan, an AI mock interview or an interview package, why there's nothing to return, and how to ask for a refund.`;
+  return { title, description, alternates: { canonical: "/refunds" }, ...share({ appName, path: "/refunds", title: `${title} | ${appName}`, description }) };
 }
 
 export default async function RefundsPage() {

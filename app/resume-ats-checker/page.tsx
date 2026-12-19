@@ -21,6 +21,7 @@ import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { captchaSiteKey } from "@/lib/captcha";
 import { getSessionUserId } from "@/lib/current-user";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { getPricingPlans, type PublicPlan } from "@/lib/pricing";
 import { durationText } from "@/lib/ats-reports/config-model";
 import { ATS_FORM_LIMITS } from "@/lib/ats-reports/model";
@@ -40,8 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: PATH },
-    openGraph: { type: "website", url: PATH, title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: PATH, title, description: DESCRIPTION }),
   };
 }
 

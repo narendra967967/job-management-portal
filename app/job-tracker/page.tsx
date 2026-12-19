@@ -17,6 +17,7 @@ import { SOFT_BUTTON } from "@/components/marketing/button-styles";
 import { AlertsMock, FitMock, FollowUpMock, InterviewTileVisual, NotesVisual, QuietJobStory, TrackerBoardMock } from "@/components/marketing/job-tracker-visuals";
 import { ACTION_BUTTON_BG } from "@/components/ui/button";
 import { getAppName } from "@/lib/branding";
+import { share } from "@/lib/share";
 import { freeStartLabel, isRegistrationOpen } from "@/lib/plans";
 import { getPricingPlans, type PublicPlan } from "@/lib/pricing";
 import { formatPrice } from "@/lib/billing-model";
@@ -40,8 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: title },
     description: DESCRIPTION,
     alternates: { canonical: PATH },
-    openGraph: { type: "website", url: PATH, title, description: DESCRIPTION, siteName: appName },
-    twitter: { card: "summary_large_image", title, description: DESCRIPTION },
+    ...share({ appName, path: PATH, title, description: DESCRIPTION }),
   };
 }
 

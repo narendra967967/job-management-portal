@@ -2,7 +2,7 @@
 title: The public website, its pages and why one is missing
 category: Settings and data
 summary: Every public page, when it shows, and which admin setting feeds it. Most "the page or link has disappeared" questions come down to one switch, because a page that isn't open is hidden everywhere at once.
-keywords: public site, website, landing page, homepage, pricing page, about page, job tracker page, resume checker page, page not found, link missing, header, footer, menu, seo, sitemap, search engines, google, noindex, llms.txt, marketing copy, page text
+keywords: public site, website, landing page, homepage, pricing page, about page, job tracker page, resume checker page, page not found, link missing, header, footer, menu, seo, sitemap, search engines, google, noindex, llms.txt, share link, link preview, preview picture, whatsapp preview, linkedin preview, og image, marketing copy, page text
 ---
 
 Most of the website builds itself from admin settings: plans, prices, trial days, job sites, interview lengths and voices. Changing one of those changes the pages right away, with no deploy. The sentences around them are in the code, so rewording a page does need one.
@@ -36,6 +36,10 @@ The support email comes from Settings → General. The business name and where i
 ## Search engines
 
 Only the live site can be listed. Preprod and local copies ask every crawler to stay out, so a page missing from Google on preprod is expected. On the live site, sitemap.xml and llms.txt are built from the pages that are open at that moment.
+
+## When someone shares a link
+
+WhatsApp, LinkedIn and others show the page's title, description and a picture with its headline. Each page has its own picture, made when it's asked for, so a new guide or article gets one by itself. Those apps keep their own copy for a while: after changing a title, an old preview can still show, and LinkedIn's Post Inspector fetches a fresh one.
 
 ## House rules for the text
 
