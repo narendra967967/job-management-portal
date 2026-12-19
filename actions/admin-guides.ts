@@ -4,7 +4,7 @@
 // body is sanitized (lib/guide-html.ts) before it's stored. Every change
 // revalidates the admin list and the user /guides page, so edits are live.
 
-import { asc, eq, max, ne, and } from "drizzle-orm";
+import { asc, eq, inArray, max, ne, and, sql } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -105,6 +105,25 @@ export async function setGuideStatusAction(id: unknown, status: unknown): Promis
     .where(eq(guideTopics.id, gid.data))
     .returning({ id: guideTopics.id });
   if (!row) return { ok: false, error: "Guide not found." };
+  revalidate();
+  return { ok: true };
+}
+
+/**
+ * Put guides on the public site (/help), or back to login only, all at once.
+ * The date stays: it says when a guide's own text changed, and /help shows it.
+ */
+export async function setGuidesPublicAction(ids: unknown, isPublic: unknown): Promise<Result> {
+  const adminId = await requireAdmin();
+  const gids = z.array(zId).min(1).max(500).safeParse(ids);
+  const on = z.boolean().safeParse(isPublic);
+  if (!gids.success || !on.success) return { ok: false, error: "Invalid request." };
+  const rows = await db
+    .update(guideTopics)
+    .set({ isPublic: on.data, updatedBy: adminId, updatedAt: sql`${guideTopics.updatedAt}` })
+    .where(inArray(guideTopics.id, gids.data))
+    .returning({ id: guideTopics.id });
+  if (!rows.length) return { ok: false, error: "Guide not found." };
   revalidate();
   return { ok: true };
 }

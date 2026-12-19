@@ -2,8 +2,8 @@
 
 // How-to guides (admin). A table at every width, in the order users see it.
 // Keywords match the title, summary, link and guide text. Stat boxes filter;
-// multi-select activates, deactivates or deletes (confirmed); the Action menu
-// edits, toggles, opens on the site or deletes; the Order column moves a guide
+// multi-select activates, deactivates, makes public (confirmed) or login only, or
+// deletes (confirmed); the Action menu edits, toggles, opens on the site or deletes; the Order column moves a guide
 // up/down (off while filtered, since moves swap with the neighbour in the full
 // list). Export and Import carry guides to another environment in an Excel file.
 // Each change goes through a Server Action, then router.refresh().
@@ -11,7 +11,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Download, ExternalLink, Pencil, Plus, Power, Search, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, ExternalLink, Globe, Lock, Pencil, Plus, Power, Search, Trash2, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { Badge } from "@/components/admin/ui/badge";
 import { Input } from "@/components/admin/ui/input";
@@ -31,7 +31,7 @@ import {
   useRowSelection,
 } from "@/components/admin/ui/data-table";
 import { ExcelImportDialog, saveFile } from "@/components/admin/ui/excel-import";
-import { deleteGuideAction, exportGuidesAction, importGuidesAction, moveGuideAction, previewGuidesImportAction, setGuideStatusAction } from "@/actions/admin-guides";
+import { deleteGuideAction, exportGuidesAction, importGuidesAction, moveGuideAction, previewGuidesImportAction, setGuidesPublicAction, setGuideStatusAction } from "@/actions/admin-guides";
 import type { GuideTopic } from "@/lib/guides-model";
 import { guideIcon } from "@/lib/guide-icons";
 import { useMounted } from "@/lib/use-mounted";
@@ -47,6 +47,7 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
   const mounted = useMounted();
   const [busy, setBusy] = useState<string | null>(null);
   const [deleteTargets, setDeleteTargets] = useState<GuideTopic[] | null>(null);
+  const [publishTargets, setPublishTargets] = useState<GuideTopic[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
   const [fStatus, setFStatus] = useState<StatusFilter>("all");
@@ -107,6 +108,15 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
     if (firstError) toast.error(firstError);
     selection.clear();
     router.refresh();
+  }
+
+  /** Public site (/help) or login only. Inactive guides keep the setting but show nowhere. */
+  async function setPublic(list: GuideTopic[], on: boolean) {
+    const n = list.length;
+    const name = n === 1 ? `“${list[0].title}”` : `${n} guides`;
+    const hidden = on ? list.filter((t) => t.status !== "active").length : 0;
+    const note = hidden ? ` ${hidden === n ? (n === 1 ? "It's" : "They're") : `${hidden} of them ${hidden === 1 ? "is" : "are"}`} inactive, so activate to show on the site.` : "";
+    await run("bulk", () => setGuidesPublicAction(list.map((t) => t.id), on), `${name} ${n === 1 ? "is" : "are"} now ${on ? "public" : "login only"}.${note}`);
   }
 
   /** All guides, or the ticked ones. */
@@ -220,6 +230,20 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
         <Button variant="outline" size="sm" disabled={!!busy} onClick={() => bulk(chosen.filter((t) => t.status === "active"), (t) => setGuideStatusAction(t.id, "inactive"), "Deactivated")}>
           <Power className="size-4" /> Deactivate
         </Button>
+        <Button variant="outline" size="sm" disabled={!!busy || chosen.every((t) => t.isPublic)} onClick={() => setPublishTargets(chosen.filter((t) => !t.isPublic))}>
+          <Globe className="size-4" /> Make public
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!!busy || !chosen.some((t) => t.isPublic)}
+          onClick={async () => {
+            await setPublic(chosen.filter((t) => t.isPublic), false);
+            selection.clear();
+          }}
+        >
+          <Lock className="size-4" /> Make login only
+        </Button>
         <Button variant="destructive" size="sm" disabled={!!busy} onClick={() => setDeleteTargets(chosen)}>
           <Trash2 className="size-4" /> Delete
         </Button>
@@ -307,6 +331,9 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
                     >
                       <Power /> {isLive ? "Deactivate" : "Activate"}
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => (t.isPublic ? void setPublic([t], false) : setPublishTargets([t]))}>
+                      {t.isPublic ? <Lock /> : <Globe />} {t.isPublic ? "Make login only" : "Make public"}
+                    </DropdownMenuItem>
                     {isLive && (
                       <DropdownMenuItem onClick={() => window.open(`/guides?topic=${t.slug}`, "_blank", "noopener,noreferrer")}>
                         <ExternalLink /> View on site
@@ -344,6 +371,21 @@ export function GuidesAdminClient({ topics }: { topics: GuideTopic[] }) {
       <TablePagination paging={paging} />
 
       <ExcelImportDialog open={importing} onClose={() => setImporting(false)} unit="guide" onPreview={previewGuidesImportAction} onImport={importGuidesAction} />
+
+      <ConfirmDialog
+        open={!!publishTargets}
+        onOpenChange={(o) => !o && setPublishTargets(null)}
+        title={publishTargets?.length === 1 ? `Make “${publishTargets[0].title}” public?` : `Make ${publishTargets?.length ?? 0} guides public?`}
+        description={`Anyone can read ${publishTargets?.length === 1 ? "it" : "them"} at /help without logging in, and search engines can list ${publishTargets?.length === 1 ? "it" : "them"}. Check that no picture shows a real person’s details.`}
+        confirmLabel="Make public"
+        onConfirm={async () => {
+          const list = publishTargets ?? [];
+          setPublishTargets(null);
+          if (!list.length) return;
+          await setPublic(list, true);
+          selection.clear();
+        }}
+      />
 
       <ConfirmDialog
         open={!!deleteTargets}
