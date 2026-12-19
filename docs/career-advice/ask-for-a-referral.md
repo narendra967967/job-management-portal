@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/ask-for-a-referral |
 | **Topic** | Applying |
 | **Summary** | Who to write to, the two short messages to send, and how to make saying yes a two-minute job for them. |
