@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/explain-a-career-gap |
 | **Topic** | Interviews |
 | **Summary** | A short, true answer for a layoff, family, health, exams or a job that didn't work out, and how to get the conversation back to the work. |
