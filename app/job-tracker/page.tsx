@@ -460,7 +460,6 @@ export default async function JobTrackerPage() {
                 <h2 className="max-w-xl text-[1.5rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
                   <Phrases text="Your next application | deserves a better system | than your memory" />
                 </h2>
-                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">Start free, and see every job you&apos;re going for in one place.</p>
               </div>
               <Start className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-primary shadow-sm transition-transform hover:scale-[1.02] motion-reduce:hover:scale-100" />
             </div>

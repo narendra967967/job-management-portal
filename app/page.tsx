@@ -405,7 +405,6 @@ export default async function HomePage() {
           <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12 lg:pb-24">
             <div className="lg:sticky lg:top-28 lg:self-start">
               <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Questions people ask first</h2>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">Can&apos;t find yours here? Write to us and we&apos;ll get back to you.</p>
               <div id="contact" className="glass mt-6 scroll-mt-28 space-y-4 rounded-3xl p-5 sm:p-6">
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white">
@@ -438,7 +437,6 @@ export default async function HomePage() {
             <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
               <div>
                 <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"><Phrases text="Your next job search | can be a calmer one" /></h2>
-                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">Start free, and walk into your next interview having already practiced it.</p>
                 <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/90">
                   {[trial ? `Free for ${freeStart.trialDays} days` : "Start free", "No card needed", "Nothing charged automatically"].map((t) => (
                     <li key={t} className="flex items-center gap-1.5">

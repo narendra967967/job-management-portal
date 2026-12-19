@@ -275,8 +275,7 @@ export default async function AiMockInterviewsPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-sm text-muted-foreground">Your Performance page charts every interview, so you can watch yourself get better.</p>
-            <p className="mt-2 text-xs text-muted-foreground">The report beside this is a made-up sample.</p>
+            <p className="mt-5 text-xs text-muted-foreground">The report beside this is a made-up sample.</p>
           </div>
           <SampleReport />
         </section>
@@ -336,7 +335,6 @@ export default async function AiMockInterviewsPage() {
         <section id="pricing" className="scroll-mt-24">
           <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
             <h2 className={heading}><Phrases text="Pay only for | the practice you book" /></h2>
-            <p className="mt-4 max-w-2xl text-base text-muted-foreground">Choose a level, then a length. The price you see is the price you pay.</p>
             <div className="mx-auto mt-10 grid max-w-md gap-5 lg:max-w-none lg:grid-cols-3">
               {ai.levels.map((l) => {
                 const t = LEVEL_LOOK[l.difficulty];

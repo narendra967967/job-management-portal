@@ -272,7 +272,6 @@ export default async function ResumeAtsCheckerPage() {
             <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
               <div>
                 <h2 className="max-w-xl text-[1.6rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">Check it before you send it</h2>
-                <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">It takes about a minute, and it&apos;s free.</p>
               </div>
               <a
                 href="#check"

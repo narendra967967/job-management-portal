@@ -232,9 +232,6 @@ export default async function ExpertInterviewsPage({ searchParams }: { searchPar
               <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
                 <div>
                   <h2 className="max-w-xl text-[1.6rem] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">Be the first to know</h2>
-                  <p className="mt-3 max-w-lg text-sm leading-relaxed text-primary-foreground/85 sm:text-base">
-                    {`Join the waitlist${ai ? ", and start practicing with the AI interviewer while you wait." : "."}`}
-                  </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
                   <JoinButton className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-primary shadow-sm transition-transform hover:scale-[1.02] motion-reduce:hover:scale-100" />
