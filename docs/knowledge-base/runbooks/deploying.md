@@ -2,7 +2,7 @@
 title: How a deploy works, and rolling one back
 category: Runbooks
 summary: Pushing to preprod deploys preprod. Pushing to prod deploys prod after an approval click. Each deploy builds the image in GitHub, runs its migrations, switches the container and rolls back by itself if the health check fails.
-keywords: deploy, release, preprod, prod, migrations, rollback, roll back, github actions, ci, promote, check:release, release check, before release, run all checks
+keywords: payments-checks, production build, guides missing after deploy, articles missing after deploy, deploy, release, preprod, prod, migrations, rollback, roll back, github actions, ci, promote, check:release, release check, before release, run all checks
 ---
 
 Both environments run on one server, as separate containers with separate databases. Work happens on `narendra`; the owner merges and pushes.
@@ -31,11 +31,11 @@ With the dev server running locally (`npm run dev`), run:
 npm run check:release
 ```
 
-It runs the type-check, lint, an audit of production packages (fails on any high or critical issue), and then every check script that works against the local app and database, one after another, since several of them change settings and put them back. It ends with a table and says either "All steps passed. Safe to release." or how many steps failed. If the dev server isn't running it fails on purpose, so a release can't go out half-checked. A full run takes about four minutes.
+It runs the type-check, lint, an audit of production packages (fails on any high or critical issue), and then every check script that works against the local app and database, one after another, since several of them change settings and put them back. It ends with a table and says either "All steps passed. Safe to release." or how many steps failed. If the dev server isn't running it fails on purpose, so a release can't go out half-checked. A full run takes about seven minutes.
 
 Wait for the result before promoting prod. If a single app check fails with an HTTP 500, run that one script again on its own (the command is in its file's header) before deciding: the local dev server sometimes answers 500 while it compiles a page for the first time. That happened on December 6, 2026, when page-secret-checks hit a 500 on the admin Data retention page and passed on the re-run. A failure that comes back on the re-run is real, so don't release.
 
-Two checks need their own setup and aren't in it: **forwarding-checks** (the app and mail-in containers) and **payments-checks** (a production build). Run those before releasing changes to forwarded alerts or payments; the sections below say how.
+Two checks need their own setup and aren't in it: **forwarding-checks** (the app and mail-in containers) and **payments-checks** (a production build). Run those before releasing changes to forwarded alerts or payments. The payments one is explained below; for forwarding, the setup is at the top of the script.
 
 ## Before deploying knowledge base changes
 
@@ -109,11 +109,38 @@ APP_URL=http://localhost:3000 node --env-file=.env.local --require ./scripts/sec
 
 It confirms every paid order has exactly one invoice, the numbers in each series run without gaps, and test payments stay out of the real series. It also checks that the database refuses to change or delete an invoice or delete an order, that nobody can pay without billing details, and that one person can't open another's invoice. It issues invoices for two throwaway test orders to prove two requests at once still give one invoice, then removes them and puts the counters back. Nothing is emailed and Razorpay isn't contacted.
 
+Then the payments security check, which needs a production build made the way the Docker image makes it. Stop the dev server first, because a build while it runs breaks it:
+
+```bash
+npx next build
+npx next start -p 3000
+```
+
+Leave that running, and in a second terminal:
+
+```bash
+APP_URL=http://localhost:3000 ACTION_MANIFEST=.next/server/server-reference-manifest.json node --env-file=.env.local --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/payments-checks.mts
+```
+
+Use `npx next build`, not `npm run build`. That one builds differently and leaves out admin actions no page uses, so the check stops with "action … not in manifest". Lines saying "create order failed: Authentication failed" are expected, because it uses made-up Razorpay keys. It puts the gateway, Billing and the test account's plan back at the end, and says so.
+
 After a deploy that brings invoices for the first time, set the business **State** in Settings → Billing straight away. Until it's set, Billing counts as incomplete and online payment shows "Request this plan".
 
 ## Before deploying sign-in changes
 
 Admins sign in with a password and then a code emailed to them (since migration 0083). Before deploying to an environment for the first time with this, send a test from **Settings → Email delivery** there and check it arrives, because without working email no admin can finish signing in. If it ever happens anyway, the runbook **Admins can't get the sign-in code** has the server switch.
+
+## Content doesn't travel with a deploy
+
+A deploy brings code, database changes and this knowledge base. It doesn't bring what admins write, because each environment has its own database. After deploying, carry these over with **Export** on one site and **Import** on the other:
+
+| Content | Where |
+|---|---|
+| How-to guides | Masters → How-to guides |
+| Career advice articles | Masters → Career advice |
+| Email wording | Masters → Email templates |
+
+Deploy first, then import. The preview shows every change before it's saved, and anything marked Active or Published in the file is live the moment it's imported. Plans, prices, interview settings and AI prompts have no export, so set those by hand.
 
 ## Promote, don't rebuild
 

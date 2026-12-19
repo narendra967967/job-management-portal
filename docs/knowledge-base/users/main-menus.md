@@ -1,7 +1,7 @@
 ---
 title: The two main menus, Lead management and Mock interviews
 category: Users and support
-summary: The user app has two main menus at the top of the sidebar. Lead management holds the job tracker; Mock interviews holds interview practice, which for now shows Coming soon pages. Mock interviews stays open when a plan ends.
+summary: The user app has two main menus at the top of the sidebar. Lead management holds the job tracker; Mock interviews holds interview practice, with Coming soon pages for any part not open yet. It stays open when a plan ends.
 keywords: sidebar, navigation, menu, main menu, interview practice, mock interview, coming soon, where did my menus go, bottom bar
 ---
 
@@ -9,8 +9,8 @@ The top of the user sidebar has two main menus. Clicking one opens its first pag
 
 | Main menu | Opens on | Menus under it |
 |---|---|---|
-| **Lead management** | Leads | Leads, Ready to action, Outreached, Archive, To-do, Reminders, Contacts, Outreach (all the menus users had before) |
-| **Mock interviews** | AI mock interviews | AI mock interviews, Expert interviews, Interview history, Performance |
+| **Lead management** | Leads | Leads, Ready to action, Outreached, Archive, To-do, Reminders, Contacts, Outreach, ATS Check and Report |
+| **Mock interviews** | AI mock interviews | AI mock interviews, Expert interviews, Interview history, Performance. A card for AI interview packages sits below them while one is on sale |
 
 Settings, Help & support, How-to guides and notifications belong to neither. When a user opens one of those, the sidebar keeps showing whichever main menu they were last in.
 
@@ -18,9 +18,9 @@ On phones, the two main menus are at the top of the menu that opens from the top
 
 Inside Mock interviews, the Add lead button, the lead search and the lead counts in the top bar are hidden, since they only make sense for leads.
 
-## Mock interviews is Coming soon for now
+## When a part says Coming soon
 
-Every Mock interviews page currently shows a short description and a **Coming soon** label. Nothing can be started or bought there yet. The features arrive in stages, with admin switches to open each part when it's ready.
+AI interviews and Expert interviews each have their own switch in **Interview settings → Availability**. While one is on Coming soon, its pages show a short description and nothing can be started or bought there. Each environment has its own switches, so it can be open on preprod and Coming soon on the live site.
 
 ## When a plan ends
 

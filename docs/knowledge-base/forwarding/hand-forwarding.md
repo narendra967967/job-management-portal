@@ -5,7 +5,7 @@ summary: A user can forward one alert by hand from their own Gmail. It's accepte
 keywords: hand forwarded, forward manually, forward again, own email, re-read alert, forwarded copy
 ---
 
-Besides the Gmail filter, a user can forward a single alert by hand: open it in Gmail, press Forward and send it to their Jobtiva address. This is how they get an old alert read again, for example after adding an AI key.
+Besides the Gmail filter, a user can forward a single alert by hand: open it in Gmail, press Forward and send it to their Jobtiva address. This is how they get an old alert read again, for example after moving to a plan that includes AI email reading.
 
 ## When it's accepted
 
