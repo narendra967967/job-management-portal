@@ -166,7 +166,7 @@ export function SupportWidget() {
     });
     setSending(false);
     if (res.ok) {
-      toast.success("Request sent", "We'll reply right here and to your email.");
+      toast.success("Request sent", "We'll reply right here, and the bell will tell you.");
       await loadList();
       setView("list");
     } else {

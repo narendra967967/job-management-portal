@@ -96,7 +96,7 @@ function ContactSupportDialog({
     });
     setBusy(false);
     if (res.ok) {
-      toast.success("Request sent", "We'll reply to your account email.");
+      toast.success("Request sent", "Our reply will be in Help & support, and the bell will tell you.");
       onOpenChange(false);
     } else {
       toast.error("Couldn't send", res.error);
@@ -114,7 +114,7 @@ function ContactSupportDialog({
             Contact support
           </DialogTitle>
           <DialogDescription>
-            Tell us what&apos;s up and we&apos;ll reply to your account email. A{" "}
+            Tell us what&apos;s up and we&apos;ll reply in Help &amp; support. A{" "}
             <Link href="/guides" className="font-medium text-primary hover:underline" onClick={() => onOpenChange(false)}>
               how-to guide
             </Link>{" "}
