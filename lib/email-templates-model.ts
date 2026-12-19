@@ -765,7 +765,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       heading: "Your request has been resolved",
       bodyHtml:
         "<p>Hi {{user_name}}, we've marked your request “<strong>{{ticket_subject}}</strong>” as resolved. Here's the full conversation for your records:</p>{{conversation}}" +
-        "<p>Still need help? Contact support again and we'll reopen it.</p>",
+        "<p>Still need help? Raise a new request in <strong>Settings → Help &amp; support</strong>.</p>",
       buttonLabel: null,
       footerNote: "",
     },
