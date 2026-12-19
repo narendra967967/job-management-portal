@@ -1,6 +1,6 @@
 # Career advice section: plan for approval
 
-Draft 1, December 19, 2026. **Approved December 19, 2026, with every recommendation.** Articles 1, 2 and 3 are drafted in `docs/career-advice/` (the owner asked for these three first, in place of 1 and 4). The admin page and public pages are built (December 19, 2026); articles 4 to 6 come next. Each topic has one fixed box wording at the end of an article, so article 2 uses the same box as article 1.
+Draft 1, December 19, 2026. **Approved December 19, 2026, with every recommendation.** Articles 1, 2 and 3 are drafted in `docs/career-advice/` (the owner asked for these three first, in place of 1 and 4). The admin page and public pages are built (December 19, 2026); articles 4 to 6 are drafted and wait in admin as drafts for approval. Each topic has one fixed box wording at the end of an article, so article 2 uses the same box as article 1.
 
 **Why:** people search for help with a resume or an interview long before they search for an app. A good answer brings them to the site for free, and the page that answers them can point to the part of {Jobtiva} that helps.
 
