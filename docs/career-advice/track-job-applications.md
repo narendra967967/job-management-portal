@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/track-job-applications |
 | **Topic** | Applying |
 | **Summary** | The seven things worth writing down for each job, a ten-minute weekly routine, and what your own list can tell you about what isn't working. |

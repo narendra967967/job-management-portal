@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/spot-a-fake-job-offer |
 | **Topic** | Offers |
 | **Summary** | The signs that matter, a five-minute check before you reply, and what to do right away if you've already paid. |
