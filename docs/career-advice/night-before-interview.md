@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/night-before-interview |
 | **Topic** | Interviews |
 | **Summary** | What to do with one hour, in what order, and what to leave alone so you can sleep. |

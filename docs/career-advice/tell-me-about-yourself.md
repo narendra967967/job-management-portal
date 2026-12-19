@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/tell-me-about-yourself |
 | **Topic** | Interviews |
 | **Summary** | One answer built line by line for a student, and again for someone with five years of work behind them. |

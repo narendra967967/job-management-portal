@@ -395,7 +395,8 @@ export default async function HomePage() {
                 All articles <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
-            <AdviceCards articles={articles.slice(0, 3)} heading="h3" className="mt-8" />
+            {/* Two columns on tablets: the third card takes the whole row, so no gap. */}
+            <AdviceCards articles={articles.slice(0, 3)} heading="h3" className="mt-8 sm:max-lg:[&>li:last-child]:col-span-2" />
           </section>
         )}
 

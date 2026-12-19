@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/answer-notice-period-question |
 | **Topic** | Interviews |
 | **Summary** | What to say if you have no notice to serve, 30, 60 or 90 days, and how to talk about leaving early without promising what you can't deliver. |

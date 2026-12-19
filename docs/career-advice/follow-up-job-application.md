@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/follow-up-job-application |
 | **Topic** | Applying |
 | **Search title** | How to Follow Up on a Job Application (3 Short Messages) |

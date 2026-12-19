@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/resume-gets-no-calls |
 | **Topic** | Resume |
 | **Search title** | Why Your Resume Gets No Calls, and What to Fix First |

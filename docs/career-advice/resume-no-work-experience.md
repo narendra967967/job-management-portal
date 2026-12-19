@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/resume-no-work-experience |
 | **Topic** | Resume |
 | **Search title** | Resume with No Work Experience: What to Put on It |
