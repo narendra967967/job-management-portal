@@ -102,7 +102,7 @@ For search engines, each article gets its own title, description and article det
 
 ## 7. How we'll know it works
 
-**Google Search Console** is free, needs no cookies, and shows which searches bring people in and which articles they open. If it isn't set up for the live site yet, that's a ten-minute job for you, and I'll guide you through it.
+**Google Search Console** is free, needs no cookies, and shows which searches bring people in and which articles they open. If it isn't set up for the live site yet, that's one for you to do, and I'll guide you through it.
 
 Expect this to be slow. Search traffic to a new site usually builds over months, so ads will bring the first visitors. Articles help there too: they're a softer page to send students to than a sign-up form.
 
