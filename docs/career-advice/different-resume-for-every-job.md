@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/different-resume-for-every-job |
 | **Topic** | Resume |
 | **Summary** | No, but you do need to change the same four places each time. How to set it up once, with one person's resume shown for two jobs. |
