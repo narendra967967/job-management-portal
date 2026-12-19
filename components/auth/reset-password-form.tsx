@@ -90,13 +90,13 @@ export function ResetPasswordForm({
       <div className="space-y-4 text-center">
         <p className="text-sm font-medium">Password updated</p>
         <p className="text-sm text-muted-foreground">
-          You can now sign in with your new password.
+          You can now log in with your new password.
         </p>
         <Link
           href="/login"
           className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2 text-sm font-medium ${ACTION_BUTTON_BG}`}
         >
-          Go to sign in
+          Go to log in
         </Link>
       </div>
     );
