@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { inArray } from "drizzle-orm";
 import { db } from "../../lib/db.ts";
 import { careerArticles } from "../../db/schema.ts";
-import { articleBox, pageTitle, readNext, type Article } from "../../lib/career-advice/model.ts";
+import { articleBox, homeArticles, pageTitle, readNext, type Article } from "../../lib/career-advice/model.ts";
 import { articleSchema } from "../../lib/career-advice/schema.ts";
 import { articlesToXlsx, planArticlesImport } from "../../lib/career-advice/excel.ts";
 import { readXlsx, writeXlsx, XlsxError } from "../../lib/xlsx.ts";
@@ -54,6 +54,12 @@ const article = (slug: string, x: Partial<Article> = {}): Article => ({
   const list = [article("new-offer", { topic: "offers" }), article("me"), article("same-topic"), article("old", { topic: "applying" })];
   check("M3", "Read next is the same topic first, then the newest, never itself", readNext(list[1], list).map((a) => a.slug).join() === "same-topic,new-offer");
   check("M4", "the brand is left out of a search title that has no room for it", pageTitle(article("x", { title: "Short" }), "App") === "Short | App" && pageTitle(article("x", { searchTitle: "y".repeat(62) }), "App") === "y".repeat(62));
+  const home = [article("i2", { topic: "interviews" }), article("i1", { topic: "interviews" }), article("a1", { topic: "applying" }), article("r2"), article("r1")];
+  check(
+    "M7",
+    "Home shows the newest from each topic, and fills up with the newest when there are few topics",
+    homeArticles(home).map((a) => a.slug).join() === "i2,a1,r2" && homeArticles(home.slice(0, 2)).map((a) => a.slug).join() === "i2,i1" && homeArticles([...home.slice(0, 2), home[3]]).map((a) => a.slug).join() === "i2,r2,i1",
+  );
   const save = (x: object) => articleSchema.safeParse({ ...article("ok"), ...x }).success;
   check("M5", "an article with no text or no summary can be a draft but can't be published", save({}) && !save({ contentHtml: "<p> </p>" }) && !save({ summary: "" }) && save({ contentHtml: "", summary: "", status: "draft" }));
   check("M6", "a bad link, topic or button is refused", !save({ slug: "Bad Id!" }) && !save({ topic: "cats" }) && !save({ target: "https://evil.example" }));

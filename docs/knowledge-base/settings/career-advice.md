@@ -24,7 +24,7 @@ The **Updated** date readers see moves only when the title, summary or text chan
 
 ## Where articles show
 
-The newest is first. Once one is published, **Career advice** appears in the footer, the site map, sitemap.xml and llms.txt. With none published, /career-advice is "page not found" and those links disappear. Home shows the three newest once there are six.
+The newest is first. Once one is published, **Career advice** appears in the footer, the site map, sitemap.xml and llms.txt. With none published, /career-advice is "page not found" and those links disappear. Home shows three once there are six: the newest from each of three topics, so one busy topic doesn't fill the row.
 
 To take an article off the site, choose **Unpublish** in its **⋯** menu, or tick several and use the bar. **Delete** can't be undone.
 

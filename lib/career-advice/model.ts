@@ -82,6 +82,12 @@ export interface Article {
   updatedAt: string;
 }
 
+/** Home's row: the newest article from each topic, then the newest of the rest (owner, December 19, 2026). */
+export function homeArticles<T extends Pick<Article, "slug" | "topic">>(newestFirst: T[], count = 3): T[] {
+  const firsts = newestFirst.filter((a, i) => newestFirst.findIndex((b) => b.topic === a.topic) === i);
+  return [...firsts, ...newestFirst.filter((a) => !firsts.includes(a))].slice(0, count);
+}
+
 /** Two more to read: the same topic first, then the newest. */
 export function readNext<T extends Pick<Article, "slug" | "topic">>(article: Pick<Article, "slug" | "topic">, newestFirst: T[], count = 2): T[] {
   const others = newestFirst.filter((a) => a.slug !== article.slug);

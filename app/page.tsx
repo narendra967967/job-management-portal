@@ -31,7 +31,7 @@ import { getPublicAiInterviews } from "@/lib/mock-interviews/public";
 import { rupees } from "@/lib/mock-interviews/model";
 import { publicAtsCheckOpen } from "@/lib/ats-reports/public";
 import { AdviceCards } from "@/components/marketing/advice-cards";
-import { ADVICE_PATH, HOME_ROW_FROM } from "@/lib/career-advice/model";
+import { ADVICE_PATH, HOME_ROW_FROM, homeArticles } from "@/lib/career-advice/model";
 import { publishedArticles } from "@/lib/career-advice/data";
 import { cn } from "@/lib/utils";
 
@@ -384,7 +384,7 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* Career advice: the three newest, once there are enough to choose from */}
+        {/* Career advice: the newest from three topics, once there are enough to choose from */}
         {articles.length >= HOME_ROW_FROM && (
           <section aria-labelledby="advice-heading" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -396,7 +396,7 @@ export default async function HomePage() {
               </Link>
             </div>
             {/* Two columns on tablets: the third card takes the whole row, so no gap. */}
-            <AdviceCards articles={articles.slice(0, 3)} heading="h3" className="mt-8 sm:max-lg:[&>li:last-child]:col-span-2" />
+            <AdviceCards articles={homeArticles(articles)} heading="h3" className="mt-8 sm:max-lg:[&>li:last-child]:col-span-2" />
           </section>
         )}
 
