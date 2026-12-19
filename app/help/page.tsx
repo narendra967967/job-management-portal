@@ -64,9 +64,6 @@ export default async function HelpPage() {
             <h1 className="mt-4 text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
               <Phrases text={`Step-by-step help | for every part of ${appName}`} />
             </h1>
-            <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Short guides with the exact buttons to press. Read them before you sign up, or come back whenever you&apos;re stuck.
-            </p>
           </div>
           <GuidesIndex guides={guides.map((g) => ({ slug: g.slug, title: g.title, summary: g.summary, icon: g.icon }))} supportEmail={supportEmail} />
         </section>
@@ -81,12 +78,9 @@ export default async function HelpPage() {
               Can&apos;t find what you need?
             </p>
             {supportEmail ? (
-              <>
-                <p className="mt-3 text-sm text-muted-foreground">Write to us, and we&apos;ll help.</p>
-                <a href={`mailto:${supportEmail}`} className="mt-4 flex min-h-11 items-center gap-2 rounded-xl bg-white/80 px-4 py-2.5 text-sm font-medium break-all transition-colors hover:bg-white">
-                  <Mail className="size-4 shrink-0 text-primary" aria-hidden /> {supportEmail}
-                </a>
-              </>
+              <a href={`mailto:${supportEmail}`} className="mt-4 flex min-h-11 items-center gap-2 rounded-xl bg-white/80 px-4 py-2.5 text-sm font-medium break-all transition-colors hover:bg-white">
+                <Mail className="size-4 shrink-0 text-primary" aria-hidden /> {supportEmail}
+              </a>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">Reach us any time through Help &amp; support in the app.</p>
             )}

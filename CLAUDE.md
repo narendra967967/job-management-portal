@@ -122,6 +122,11 @@ of experience and follow the `human-content-writer` skill
 button names from the real screen or code, and never invent stats or experiences. Use American
 English everywhere, including dates (October 31, 2026).
 
+**Don't overshare.** Headings carry the page. Never add a line under one that explains what the
+page, card or button already shows, or throws in extra facts ("Short articles on resumes, with
+examples you can copy. No account needed."). Before writing any such line, ask whether a reader
+would miss it. If not, leave it out. This goes for every screen: public site, app and admin.
+
 ## Working style
 
 - Ask before: adding a new dependency, changing the schema in a way that touches multiple

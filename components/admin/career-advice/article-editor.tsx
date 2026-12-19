@@ -108,7 +108,7 @@ export function ArticleEditor({ article, justCreated = false }: { article?: Arti
               placeholder="How to explain a career gap"
             />
           </Field>
-          <Field label="Summary" hint="The line under the title, and on the article's card." className="sm:col-span-2">
+          <Field label="Summary" className="sm:col-span-2">
             <Input value={v.summary} maxLength={240} onChange={(e) => set({ summary: e.target.value })} placeholder="What to say, what to leave out, and two answers you can adapt." />
           </Field>
           <Field
@@ -135,7 +135,7 @@ export function ArticleEditor({ article, justCreated = false }: { article?: Arti
               ))}
             </select>
           </Field>
-          <Field label="Button leads to" hint="In the box at the end. If that page isn't open, it leads to the Job tracker.">
+          <Field label="Button leads to" hint="Job tracker instead, while that page isn't open.">
             <select className={cn(tableSelectCls, "h-11 w-full sm:h-9")} value={v.target} onChange={(e) => set({ target: e.target.value as ArticleTarget })}>
               {ARTICLE_TARGETS.map((t) => (
                 <option key={t} value={t}>
@@ -144,7 +144,7 @@ export function ArticleEditor({ article, justCreated = false }: { article?: Arti
               ))}
             </select>
           </Field>
-          <Toggle checked={live} onChange={(on) => set({ status: on ? "published" : "draft" })} label="Published" hint="Anyone can read it once you save. Off keeps it as a draft." />
+          <Toggle checked={live} onChange={(on) => set({ status: on ? "published" : "draft" })} label="Published" />
         </div>
       </Card>
 
@@ -161,7 +161,7 @@ export function ArticleEditor({ article, justCreated = false }: { article?: Arti
       <section className="space-y-2">
         <h2 className="px-1 text-sm font-semibold">Article</h2>
         <HtmlEditor value={v.contentHtml} onChange={(contentHtml) => set({ contentHtml })} />
-        <p className="px-1 text-[11px] text-muted-foreground">The title, the box with the button and Read next are added by the page, so leave them out here.</p>
+        <p className="px-1 text-[11px] text-muted-foreground">Leave out the title, the button and Read next. The page adds them.</p>
       </section>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur md:left-60">

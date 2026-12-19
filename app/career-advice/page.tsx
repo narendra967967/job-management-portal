@@ -54,9 +54,6 @@ export default async function CareerAdvicePage() {
           <h1 className="mt-4 text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl">
             <Phrases text="Straight answers | for your job search" />
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Short articles on resumes, applications and interviews, with examples you can copy. No account needed.
-          </p>
         </div>
         <AdviceIndex articles={articles.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary, topic: a.topic }))} />
       </main>
