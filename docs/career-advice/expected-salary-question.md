@@ -1,6 +1,6 @@
 | | |
 |---|---|
-| **Status** | Draft 1, December 19, 2026, for approval |
+| **Status** | Approved and published locally, December 19, 2026 |
 | **Address** | /career-advice/expected-salary-question |
 | **Topic** | Offers |
 | **Summary** | How to work out your number, what to say in the first call and the last round, and what to do when they ask what you earn now. |
