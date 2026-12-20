@@ -50,9 +50,9 @@ Three short cards:
 **Heading:**
 > It sounds like a real interview
 
-> Pick the voice you find easiest to follow, and talk it through like you would on the day.
+> Talk it through like you would on the day.
 
-The same play button and printed question as on Home, with the voices on offer named under it: {Zarina and Shubh}.
+The same play button and printed question as on Home. (Choosing a voice, and the names under the clip, were taken out on December 20, 2026: each interview gets one.)
 
 *(Only while spoken interviews are switched on.)*
 
