@@ -220,7 +220,7 @@ export function PopupView({
   const words = (
     <div style={bar ? { flex: "1 1 220px", minWidth: 0 } : undefined}>
       {c.heading && (
-        <p id={headingId} role="heading" aria-level={2} style={{ margin: 0, fontSize: d.heading.size, lineHeight: 1.25, fontWeight: 700, color: d.heading.color, overflowWrap: "anywhere", ...beside, ...(bar ? { display: "inline", marginRight: 8 } : {}) }}>
+        <p id={headingId} role="heading" aria-level={2} style={{ marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: bar ? 8 : 0, fontSize: d.heading.size, lineHeight: 1.25, fontWeight: 700, color: d.heading.color, overflowWrap: "anywhere", ...beside, ...(bar ? { display: "inline" } : {}) }}>
           {fillText(c.heading, data)}
         </p>
       )}
@@ -260,9 +260,11 @@ export function PopupView({
     </div>
   );
 
+  // Each side on its own: mixed with a plain "padding", one could stay behind when the design changes.
+  const pads: Css = { paddingTop: d.box.padding, paddingBottom: d.box.padding, paddingLeft: d.box.padding, paddingRight: d.box.padding };
   const inner: Css = bar
-    ? { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: d.box.padding, [d.close.side === "right" ? "paddingRight" : "paddingLeft"]: d.box.padding + 40, maxWidth: 1200, margin: "0 auto" }
-    : { position: "relative", flex: "1 1 0", minWidth: 0, alignSelf: "center", padding: d.box.padding, textAlign: d.align };
+    ? { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", ...pads, [d.close.side === "right" ? "paddingRight" : "paddingLeft"]: d.box.padding + 40, maxWidth: 1200, margin: "0 auto" }
+    : { position: "relative", flex: "1 1 0", minWidth: 0, alignSelf: "center", ...pads, textAlign: d.align };
 
   return (
     <div style={{ position: "absolute", inset: 0, display: "flex", overflow: "hidden", boxSizing: "border-box", pointerEvents: "none", ...placement(d) }}>
