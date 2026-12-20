@@ -1,7 +1,10 @@
 // Popups (docs/popups/plan.md): how one looks, and the limits on each setting.
 // Client-safe: the editor, the preview and the popup itself all read this.
 
+import type { CouponStatus } from "@/lib/coupons/model";
 import type { PopupRules } from "./rules";
+
+export const NAME_MAX = 80;
 
 export const POPUP_TYPES = {
   center: "Center box",
@@ -124,6 +127,33 @@ export const CONTENT_MAX = { heading: 120, body: 10_000, label: 40, href: 500, h
 export const POPUP_STATUS = { draft: "Draft", scheduled: "Scheduled", active: "Active", paused: "Paused", ended: "Ended" } as const;
 export type PopupStatus = keyof typeof POPUP_STATUS;
 
+/** What an admin chose, as it's stored. The status follows from this, the dates and the code. */
+export type PopupState = "draft" | "live" | "paused" | "ended";
+
+/** A discount code, as far as popups care. */
+export interface CodeInfo {
+  status: CouponStatus;
+  startsAt: string | null; // ISO
+  endsAt: string | null;
+  /** "20% off on Plans" */
+  about: string;
+}
+
+/** `held` says why, when it's the code and not the admin that stopped it. */
+export function statusOf(state: PopupState, dates: { startsAt: string | null; endsAt: string | null }, code: { name: string; info: CodeInfo | undefined } | null, now = Date.now()): { status: PopupStatus; held: string } {
+  const as = (status: PopupStatus, held = "") => ({ status, held });
+  if (state === "draft" || state === "ended") return as(state);
+  if (dates.endsAt && Date.parse(dates.endsAt) <= now) return as("ended");
+  const c = code?.info;
+  if (code && (!c || c.status === "ended" || (c.endsAt && Date.parse(c.endsAt) <= now))) return as("ended", `The code ${code.name} has ended.`);
+  if (code && c?.status === "used_up") return as("ended", `The code ${code.name} is used up.`);
+  if (state === "paused") return as("paused");
+  if (code && c?.status === "paused") return as("paused", `The code ${code.name} is paused.`);
+  if (dates.startsAt && Date.parse(dates.startsAt) > now) return as("scheduled");
+  if (code && c?.startsAt && Date.parse(c.startsAt) > now) return as("scheduled", `The code ${code.name} hasn't started.`);
+  return as("active");
+}
+
 export const POPUP_AREAS = { public: "Public site", dashboard: "Dashboard", both: "Both" } as const;
 export type PopupArea = keyof typeof POPUP_AREAS;
 
@@ -131,6 +161,10 @@ export interface Popup {
   id: string;
   name: string;
   status: PopupStatus;
+  /** Why it isn't showing, when that's because of its code. */
+  held: string;
+  /** Ended by an admin: it can't run again. */
+  final: boolean;
   area: PopupArea;
   /** 1 goes first when more than one could open. */
   priority: number;
@@ -143,6 +177,16 @@ export interface Popup {
   design: PopupDesign;
   content: PopupContent;
   rules: PopupRules;
+}
+
+/** One line of the list. */
+export type PopupRow = Omit<Popup, "design" | "content" | "rules"> & { type: PopupType };
+
+export interface PopupResults {
+  days: { day: string; shown: number; closed: number; clicked: number }[];
+  pages: { page: string; shown: number; clicked: number }[];
+  /** Paid orders that used its code, before GST. Null without a code. */
+  sales: { orders: number; paise: number } | null;
 }
 
 export const isBar = (d: Pick<PopupDesign, "type">) => d.type === "top-bar" || d.type === "bottom-bar";

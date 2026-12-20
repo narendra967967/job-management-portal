@@ -3,7 +3,6 @@
 // The popup editor's Design tab (docs/popups/plan.md). Only settings that do
 // something for the chosen type are shown; the others keep their values.
 
-import { useEffect, useRef, useState } from "react";
 import { ImageDrop } from "@/components/admin/ui/image-drop";
 import { Input } from "@/components/admin/ui/input";
 import { Button } from "@/components/admin/ui/button";
@@ -17,7 +16,7 @@ const IMAGE_MAX = 1024 * 1024;
 
 type Part = { [K in keyof PopupDesign]: PopupDesign[K] extends object ? K : never }[keyof PopupDesign];
 
-export function DesignTab({ design: d, onChange, onPreset, presetOpen }: { design: PopupDesign; onChange: (d: PopupDesign) => void; onPreset: (p: Preset) => void; presetOpen: boolean }) {
+export function DesignTab({ design: d, picture, onPicture, onChange, onPreset, presetOpen }: { design: PopupDesign; picture: File | null; onPicture: (f: File | null) => void; onChange: (d: PopupDesign) => void; onPreset: (p: Preset) => void; presetOpen: boolean }) {
   const set = (patch: Partial<PopupDesign>) => onChange({ ...d, ...patch });
   const part = <K extends Part>(key: K, patch: Partial<PopupDesign[K]>) => onChange({ ...d, [key]: { ...(d[key] as object), ...patch } });
   const bar = isBar(d);
@@ -57,7 +56,7 @@ export function DesignTab({ design: d, onChange, onPreset, presetOpen }: { desig
 
       {layout !== "text" && (
         <Section title="Picture" open>
-          <Picture design={d} layout={layout} onChange={(patch) => part("image", patch)} />
+          <Picture design={d} layout={layout} file={picture} onFile={onPicture} onChange={(patch) => part("image", patch)} />
         </Section>
       )}
 
@@ -179,31 +178,15 @@ function Place({ value, corners, onChange }: { value: Position; corners: boolean
   );
 }
 
-function Picture({ design: d, layout, onChange }: { design: PopupDesign; layout: Layout; onChange: (p: Partial<PopupDesign["image"]>) => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  // Local addresses made here are let go when the editor closes, not before: the preview uses them.
-  const made = useRef<string[]>([]);
-  useEffect(() => {
-    const list = made.current;
-    return () => list.forEach((u) => URL.revokeObjectURL(u));
-  }, []);
-
-  function choose(f: File | null) {
-    setFile(f);
-    if (!f) return onChange({ url: "" });
-    const url = URL.createObjectURL(f);
-    made.current.push(url);
-    onChange({ url });
-  }
-
+function Picture({ design: d, layout, file, onFile, onChange }: { design: PopupDesign; layout: Layout; file: File | null; onFile: (f: File | null) => void; onChange: (p: Partial<PopupDesign["image"]>) => void }) {
   return (
     <>
       {d.image.url && !file ? (
-        <Button type="button" variant="outline" onClick={() => onChange({ url: "" })}>
+        <Button type="button" variant="outline" onClick={() => onFile(null)}>
           Remove the picture
         </Button>
       ) : (
-        <ImageDrop id="popup-picture" file={file} onFile={choose} maxBytes={IMAGE_MAX} maxLabel="1 MB" label="Choose the popup's picture" />
+        <ImageDrop id="popup-picture" file={file} onFile={onFile} maxBytes={IMAGE_MAX} maxLabel="1 MB" label="Choose the popup's picture" />
       )}
       <label className="block space-y-1.5">
         <span className="text-xs text-muted-foreground">What&apos;s in the picture, for people who can&apos;t see it</span>

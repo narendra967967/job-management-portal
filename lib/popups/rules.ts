@@ -2,7 +2,7 @@
 // sentence that says so in plain words, and what's still missing before it can
 // go live. Client-safe and pure, so the server can use the same checks.
 
-import type { Popup, PopupArea } from "./model";
+import type { CodeInfo, Popup, PopupArea } from "./model";
 import { pageLabel, pagesFor } from "./pages";
 import { TOKENS } from "./pieces";
 
@@ -140,8 +140,8 @@ const inArea = (paths: string[], area: PopupArea) => {
 export interface RuleNames {
   /** Plan id → name. */
   plans: Record<string, string>;
-  /** Discount code → when it ends (ISO), or null. */
-  codes: Record<string, string | null>;
+  /** By the code itself. */
+  codes: Record<string, CodeInfo>;
 }
 
 /** The whole rule set in one sentence. */
@@ -202,7 +202,7 @@ export const isLink = (href: string) => /^\/(?!\/)/.test(href) || /^https:\/\/[^
 const words = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 
 /** Everything that would stop this popup from working. Empty = it can go live. */
-export function problems(p: Popup, names: RuleNames, now = Date.now()): Problem[] {
+export function problems(p: Pick<Popup, "area" | "startsAt" | "endsAt" | "code" | "content" | "rules">, names: RuleNames, now = Date.now()): Problem[] {
   const out: Problem[] = [];
   const add = (tab: ProblemTab, text: string) => out.push({ tab, text });
   const c = p.content;
@@ -216,7 +216,8 @@ export function problems(p: Popup, names: RuleNames, now = Date.now()): Problem[
   if (!own && c.second.label.trim() && c.second.action === "open" && !isLink(c.second.href)) add("Content", "The second button needs a page to open.");
   if (usesMain && c.button.action === "apply" && !p.code) add("Content", "The main button uses a discount code, so choose one.");
   if (all.includes(TOKENS.code) && !p.code) add("Content", "It shows a discount code, so choose one.");
-  const codeEnds = p.code ? (names.codes[p.code] ?? null) : null;
+  const code = names.codes[p.code];
+  const codeEnds = code?.endsAt ?? null;
   if (all.includes(TOKENS.countdown) && !p.endsAt && !codeEnds) add("Content", "The countdown needs an end. Set an end date, or choose a code that ends.");
 
   const r = p.rules;
@@ -237,7 +238,13 @@ export function problems(p: Popup, names: RuleNames, now = Date.now()): Problem[
   if (r.open.kind === "exit" && groups.length && groups.every((g) => g.some((x) => x.key === "device" && !x.not && x.value !== "computer"))) add("Rules", "“When leaving” works only on computers.");
   if (p.startsAt && p.endsAt && p.startsAt >= p.endsAt) add("Rules", "The end must be after the start.");
   else if (p.endsAt && Date.parse(p.endsAt) <= now) add("Rules", "The end date has passed.");
-  if (codeEnds && Date.parse(codeEnds) <= now) add("Content", "That discount code has ended.");
+  if (p.code) {
+    if (!code) add("Content", "That discount code no longer exists.");
+    else if (code.status === "ended" || (codeEnds && Date.parse(codeEnds) <= now)) add("Content", "That discount code has ended.");
+    else if (code.status === "used_up") add("Content", "That discount code is used up.");
+    else if (code.status === "paused") add("Content", "That discount code is paused.");
+    else if (code.startsAt && Date.parse(code.startsAt) > Math.max(now, p.startsAt ? Date.parse(p.startsAt) : 0)) add("Rules", `That discount code starts on ${indiaDate(code.startsAt)}. Start the popup then, or later.`);
+  }
   if (!!r.hours.from !== !!r.hours.to) add("Rules", "Set both times, or neither.");
   else if (r.hours.from && r.hours.from >= r.hours.to) add("Rules", "The closing time must be after the opening time.");
   return out.filter((x, i) => out.findIndex((y) => y.text === x.text) === i);

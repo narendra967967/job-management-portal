@@ -1,32 +1,43 @@
 "use client";
 
 // The popup editor's Results tab (docs/popups/plan.md): shown, closed, clicked
-// and, with a discount code, what it sold. Step 2: made-up numbers.
+// and, with a discount code, what it sold.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { popupResultsAction } from "@/actions/admin-popups";
 import { DateRangeFields, dateRangeError, lastDays } from "@/components/admin/ui/data-table";
 import { Bars, BLUE, buckets, bucketKey, ChartCard, Columns, count, ORANGE } from "@/components/admin/ui/chart-blocks";
-import type { Popup } from "@/lib/popups/model";
-import { pageLabel, pagesFor } from "@/lib/popups/pages";
-import { sampleResults } from "@/lib/popups/sample";
-
-/** Every day from one to the other, both included. */
-function daysIn(from: string, to: string): string[] {
-  const out: string[] = [];
-  for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`) && out.length < 400; t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
-  return out;
-}
+import type { PopupResults } from "@/lib/popups/model";
+import { pageLabel } from "@/lib/popups/pages";
 
 const SHOWN = [{ key: "shown", label: "Shown", color: BLUE }];
 const CLICKED = [{ key: "clicked", label: "Clicked", color: ORANGE }];
 const rate = (clicked: number, shown: number) => (shown ? `${((clicked / shown) * 100).toFixed(1)}%` : "–");
 
-export function ResultsTab({ popup: p }: { popup: Popup }) {
+const NONE: PopupResults = { days: [], pages: [], sales: null };
+
+/** `id` is empty for a popup that hasn't been saved yet. */
+export function ResultsTab({ id, code }: { id: string; code: string }) {
   const [from, setFrom] = useState(lastDays(7).from);
   const [to, setTo] = useState(lastDays(7).to);
   const error = dateRangeError(from, to);
   const range = error ? lastDays(7) : { from, to };
-  const days = useMemo(() => sampleResults(p, daysIn(range.from, range.to)), [p, range.from, range.to]);
+  const [found, setFound] = useState<{ for: string; results: PopupResults | null } | null>(null);
+  const asked = `${id} ${range.from} ${range.to}`;
+  useEffect(() => {
+    if (!id) return;
+    let stale = false;
+    const [, a, b] = asked.split(" ");
+    popupResultsAction(id, a, b)
+      .catch(() => null)
+      .then((results) => !stale && setFound({ for: asked, results }));
+    return () => {
+      stale = true;
+    };
+  }, [id, asked]);
+  const loading = !!id && found?.for !== asked;
+  const failed = !loading && !!id && !found?.results;
+  const { days, pages, sales } = found?.results ?? NONE;
 
   const total = days.reduce((a, d) => ({ shown: a.shown + d.shown, closed: a.closed + d.closed, clicked: a.clicked + d.clicked }), { shown: 0, closed: 0, clicked: 0 });
   const { keys, labels } = useMemo(() => buckets(range.from, range.to), [range.from, range.to]);
@@ -35,20 +46,19 @@ export function ResultsTab({ popup: p }: { popup: Popup }) {
   const shown = sum("shown");
   const clicked = sum("clicked");
 
-  const picked = p.rules.pages.mode === "some" && p.rules.pages.list.length ? p.rules.pages.list : pagesFor(p.area).slice(0, 5).map((x) => x.path);
-  const weight = picked.map((_, i) => 1 / (i + 1));
-  const whole = weight.reduce((a, b) => a + b, 0);
-  const pages = picked.map((path, i) => ({ label: pageLabel(path), shown: Math.round((total.shown * weight[i]) / whole), clicked: Math.round((total.clicked * weight[i]) / whole) }));
-  const orders = p.code ? Math.round(total.clicked * 0.12) : 0;
   const empty = total.shown === 0 && "Not shown to anyone in these dates.";
 
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">These numbers are made up, to show how the tab will look.</p>
+    <div className="space-y-4" aria-busy={loading}>
       <div className="flex flex-wrap items-end gap-2">
         <DateRangeFields from={from} to={to} onFrom={setFrom} onTo={setTo} error={error} />
       </div>
       {error && <p className="-mt-2 text-xs text-destructive">{error}</p>}
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn&apos;t load the results. Reload the page.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Total label="Shown" value={count(total.shown)} />
@@ -56,10 +66,10 @@ export function ResultsTab({ popup: p }: { popup: Popup }) {
         <Total label="Clicked" value={count(total.clicked)} />
         <Total label="Click rate" value={rate(total.clicked, total.shown)} />
       </div>
-      {p.code && (
+      {sales && (
         <div className="grid grid-cols-2 gap-3">
-          <Total label={`Paid orders with ${p.code}`} value={count(orders)} />
-          <Total label="Brought in, before GST" value={`₹${count(orders * 799)}`} />
+          <Total label={`Paid orders with ${code || "its code"}`} value={count(sales.orders)} />
+          <Total label="Brought in, before GST" value={`₹${count(Math.round(sales.paise / 100))}`} />
         </div>
       )}
 
@@ -75,9 +85,9 @@ export function ResultsTab({ popup: p }: { popup: Popup }) {
           </div>
         </ChartCard>
       </div>
-      <ChartCard title="Shown, by page" empty={empty} table={{ head: ["Page", "Shown", "Clicked", "Click rate"], rows: pages.map((x) => [x.label, count(x.shown), count(x.clicked), rate(x.clicked, x.shown)]) }}>
+      <ChartCard title="Shown, by page" empty={empty} table={{ head: ["Page", "Shown", "Clicked", "Click rate"], rows: pages.map((x) => [pageLabel(x.page), count(x.shown), count(x.clicked), rate(x.clicked, x.shown)]) }}>
         <div className="mt-4">
-          <Bars items={pages.map((x) => ({ label: x.label, values: [x.shown] }))} series={SHOWN} fmt={count} ariaLabel="How many times the popup was shown on each page" />
+          <Bars items={pages.map((x) => ({ label: pageLabel(x.page), values: [x.shown] }))} series={SHOWN} fmt={count} ariaLabel="How many times the popup was shown on each page" />
         </div>
       </ChartCard>
     </div>

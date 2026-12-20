@@ -33,6 +33,8 @@ import {
   customType,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { PopupContent, PopupDesign } from "@/lib/popups/model";
+import type { PopupRules } from "@/lib/popups/rules";
 
 import { user } from "./auth-schema";
 import type { SalaryInsight } from "../lib/types";
@@ -3186,4 +3188,113 @@ export const expertWaitlist = pgTable(
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("expert_waitlist_email_uq").on(t.email), index("expert_waitlist_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Popups (docs/popups/plan.md). `state` is what an admin chose; whether a live
+ * one is scheduled, active or over follows from its dates and its code
+ * (lib/popups/model.ts statusOf), so nothing has to run at the start or the end.
+ * The HTML and CSS in `content` are cleaned before they're stored.
+ */
+export const popups = pgTable(
+  "popups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    // draft | live | paused | ended (by an admin, for good)
+    state: text("state").notNull().default("draft"),
+    // public | dashboard | both
+    area: text("area").notNull().default("public"),
+    // 1 goes first.
+    priority: integer("priority").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "restrict" }),
+    design: jsonb("design").$type<PopupDesign>().notNull(),
+    content: jsonb("content").$type<PopupContent>().notNull(),
+    rules: jsonb("rules").$type<PopupRules>().notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("popups_live_idx").on(t.priority).where(sql`${t.state} = 'live'`),
+    check("popups_state_ck", sql`${t.state} in ('draft', 'live', 'paused', 'ended') and ${t.area} in ('public', 'dashboard', 'both')`),
+    check("popups_name_ck", sql`length(btrim(${t.name})) between 1 and 80 and ${t.priority} >= 1`),
+    check("popups_live_dates_ck", sql`${t.state} <> 'live' or ${t.startsAt} is null or ${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`),
+    check("popups_shape_ck", sql`jsonb_typeof(${t.design}) = 'object' and jsonb_typeof(${t.content}) = 'object' and jsonb_typeof(${t.rules}) = 'object'`),
+  ],
+);
+
+/** A popup's own picture, at most one. A new picture gets a new id, so browsers can keep each address for good. */
+export const popupImages = pgTable(
+  "popup_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    popupId: uuid("popup_id")
+      .notNull()
+      .references(() => popups.id, { onDelete: "cascade" }),
+    contentType: text("content_type").notNull(),
+    data: bytea("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("popup_images_popup_uq").on(t.popupId),
+    check("popup_images_file_ck", sql`${t.contentType} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.data}) between 1 and 1048576`),
+  ],
+);
+
+/** What each logged-in person has seen, for "how often". Visitors with no account are remembered by their own browser only. */
+export const popupSeen = pgTable(
+  "popup_seen",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    popupId: uuid("popup_id")
+      .notNull()
+      .references(() => popups.id, { onDelete: "cascade" }),
+    times: integer("times").notNull().default(1),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+    clickedAt: timestamp("clicked_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.popupId] }), index("popup_seen_popup_idx").on(t.popupId), check("popup_seen_times_ck", sql`${t.times} >= 1`)],
+);
+
+/** Totals per popup, day (India) and page. Nothing about who. */
+export const popupCounts = pgTable(
+  "popup_counts",
+  {
+    popupId: uuid("popup_id")
+      .notNull()
+      .references(() => popups.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    page: text("page").notNull(),
+    shown: integer("shown").notNull().default(0),
+    closed: integer("closed").notNull().default(0),
+    clicked: integer("clicked").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.popupId, t.day, t.page] }),
+    check("popup_counts_ck", sql`${t.shown} >= 0 and ${t.closed} >= 0 and ${t.clicked} >= 0 and length(${t.page}) between 1 and 200`),
+  ],
+);
+
+/** The switch that stops every popup at once. One row. */
+export const popupSettings = pgTable(
+  "popup_settings",
+  {
+    id: text("id").primaryKey().default("app"),
+    allOff: boolean("all_off").notNull().default(false),
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [check("popup_settings_one_ck", sql`${t.id} = 'app'`)],
 );

@@ -14,8 +14,7 @@ import { hasScript } from "@/lib/popups/clean";
 import { CONTENT_MAX, POPUP_AREAS, type Popup, type PopupContent } from "@/lib/popups/model";
 import { LINK_PAGES } from "@/lib/popups/pages";
 import { TOKENS } from "@/lib/popups/pieces";
-import { indiaDate, isLink } from "@/lib/popups/rules";
-import { SAMPLE_CODES } from "@/lib/popups/sample";
+import { indiaDate, isLink, type RuleNames } from "@/lib/popups/rules";
 import { cn } from "@/lib/utils";
 
 const PIECES = [
@@ -29,7 +28,7 @@ const OWN_PIECES = [...PIECES, { label: "Main button", text: '<a href="#main">Se
 const labelCls = "text-xs text-muted-foreground";
 const areaCls = "block w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 font-mono text-[13px] leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function ContentTab({ popup: p, onChange }: { popup: Popup; onChange: (patch: Partial<Pick<Popup, "content" | "code">>) => void }) {
+export function ContentTab({ popup: p, names, onChange }: { popup: Popup; names: RuleNames; onChange: (patch: Partial<Pick<Popup, "content" | "code">>) => void }) {
   const c = p.content;
   const set = (patch: Partial<PopupContent>) => onChange({ content: { ...c, ...patch } });
   const own = c.mode === "html";
@@ -128,12 +127,15 @@ export function ContentTab({ popup: p, onChange }: { popup: Popup; onChange: (pa
           </span>
           <select value={p.code} onChange={(e) => onChange({ code: e.target.value })} className={cn(tableSelectCls, "h-11 w-full sm:h-9")}>
             <option value="">No code</option>
-            {SAMPLE_CODES.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.code}: {x.about}
-                {x.endsAt ? `, ends ${indiaDate(x.endsAt)}` : ""}
-              </option>
-            ))}
+            {Object.entries(names.codes)
+              // Codes that are over can't be chosen, but the one it has stays in view.
+              .filter(([code, x]) => code === p.code || (x.status !== "ended" && x.status !== "used_up"))
+              .map(([code, x]) => (
+                <option key={code} value={code}>
+                  {code}: {x.about}
+                  {x.status === "ended" ? ", ended" : x.status === "used_up" ? ", used up" : x.status === "paused" ? ", paused" : x.endsAt ? `, ends ${indiaDate(x.endsAt)}` : ""}
+                </option>
+              ))}
           </select>
         </label>
       </Section>

@@ -34,7 +34,7 @@ type Row = typeof coupons.$inferSelect;
 /** How long a use is held while the buyer is in checkout (C14). */
 
 /** Referral codes share the coupons table (docs/referrals/spec.md F7) but have their own screens and rules. */
-const NOT_REFERRAL = ne(coupons.kind, "referral");
+export const NOT_REFERRAL = ne(coupons.kind, "referral");
 
 /**
  * A referral code also needs its partner to be active, and a partner can't use

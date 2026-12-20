@@ -1,7 +1,8 @@
 // Ready-made popup designs to start from (docs/popups/plan.md, Design tab).
 // Picking one replaces the look; every setting can be changed after that.
 
-import type { PopupContent, PopupDesign } from "./model";
+import type { Popup, PopupContent, PopupDesign } from "./model";
+import { DEFAULT_RULES } from "./rules";
 
 const BRAND = "#4f39f6";
 
@@ -50,7 +51,7 @@ export const content = (heading: string, text: string, button: string, href: str
   css: "",
 });
 
-const OFFER = content("20% off Pro until December 31", "Use the code NEWYEAR20 when you pay, monthly or yearly.", "See the plans", "/pricing", "Not now");
+const OFFER = content("20% off Pro until December 31", "Use the code {{code}} when you pay, monthly or yearly.", "See the plans", "/pricing", "Not now");
 
 export const PRESETS: Preset[] = [
   { id: "clean", name: "Clean white", design: design({}), content: OFFER },
@@ -121,7 +122,7 @@ export const PRESETS: Preset[] = [
       motion: { kind: "slide", ms: 300 },
       phone: { type: "top-bar", headingSize: 15 },
     }),
-    content: content("20% off Pro until December 31.", "Use the code NEWYEAR20.", "See the plans", "/pricing"),
+    content: content("20% off Pro until December 31.", "Use the code {{code}}.", "See the plans", "/pricing"),
   },
   {
     id: "bottom-bar",
@@ -154,3 +155,8 @@ export const PRESETS: Preset[] = [
     content: OFFER,
   },
 ];
+
+export function blankPopup(): Popup {
+  const p = structuredClone(PRESETS[0]);
+  return { id: "", name: "", status: "draft", held: "", final: false, area: "public", priority: 0, startsAt: null, endsAt: null, code: "", shown: 0, clicked: 0, design: p.design, content: p.content, rules: structuredClone(DEFAULT_RULES) };
+}

@@ -2,9 +2,9 @@
 
 // Admin → Engagement → Popups, one popup (docs/popups/plan.md): the settings on
 // the left, a live computer or phone preview on the right. On small screens the
-// two take turns. Steps 1 and 2: on sample data.
+// two take turns.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Monitor, Play, Smartphone, TriangleAlert } from "lucide-react";
@@ -19,22 +19,20 @@ import { PopupStage, type Device } from "@/components/admin/popups/popup-stage";
 import { STATUS_BADGE } from "@/components/admin/popups/popups-list";
 import { ResultsTab } from "@/components/admin/popups/results-tab";
 import { RulesTab } from "@/components/admin/popups/rules-tab";
+import { savePopupAction } from "@/actions/admin-popups";
 import { cleanBody, cleanCss, cleanOwn } from "@/lib/popups/clean";
-import { hardToRead, POPUP_STATUS, type Popup, type PopupContent, type PopupDesign, type PopupStatus } from "@/lib/popups/model";
+import { hardToRead, NAME_MAX, POPUP_STATUS, type Popup, type PopupContent, type PopupDesign } from "@/lib/popups/model";
 import type { PieceData } from "@/lib/popups/pieces";
-import type { Preset } from "@/lib/popups/presets";
-import { problems } from "@/lib/popups/rules";
-import { blankPopup, SAMPLE_NAMES, saveSample, usePopupSamples } from "@/lib/popups/sample";
+import { blankPopup, type Preset } from "@/lib/popups/presets";
+import { problems, type RuleNames } from "@/lib/popups/rules";
 import { cn } from "@/lib/utils";
 
-const NAME_MAX = 80;
 const TABS = ["Design", "Content", "Rules", "Results"] as const;
 type Tab = (typeof TABS)[number];
 
-export function PopupEditor({ id }: { id: string | null }) {
-  const { popups } = usePopupSamples();
-  const existing = id ? popups.find((p) => p.id === id) : undefined;
-  if (id && !existing) {
+/** `popup` is null when there's no such popup, and left out for a new one. */
+export function PopupEditor({ popup, names }: { popup?: Popup | null; names: RuleNames }) {
+  if (popup === null) {
     return (
       <div className="mx-auto max-w-md rounded-xl border bg-card p-8 text-center text-sm">
         <p>This popup isn&apos;t here any more.</p>
@@ -44,7 +42,7 @@ export function PopupEditor({ id }: { id: string | null }) {
       </div>
     );
   }
-  return <Editor key={id ?? "new"} start={existing ?? blankPopup()} isNew={!id} />;
+  return <Editor key={popup?.id ?? "new"} start={popup} names={names} />;
 }
 
 /** The text as it will really be kept, a moment after typing stops: a frame that reloads on every key flickers. */
@@ -57,9 +55,21 @@ function useCleaned(c: PopupContent): PopupContent {
   return useMemo(() => ({ ...late, body: cleanBody(late.body), html: cleanOwn(late.html), css: cleanCss(late.css) }), [late]);
 }
 
-function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
+function Editor({ start, names }: { start?: Popup; names: RuleNames }) {
   const router = useRouter();
-  const [popup, setPopup] = useState(start);
+  const isNew = !start;
+  const [popup, setPopup] = useState(() => start ?? blankPopup());
+  // Chosen here and not saved yet; `made` is the address the preview shows it from.
+  const [picture, setPicture] = useState<File | null>(null);
+  const made = useRef<string[]>([]);
+  useEffect(() => {
+    const list = made.current;
+    return () => list.forEach((u) => URL.revokeObjectURL(u));
+  }, []);
+  const [saving, setSaving] = useState(false);
+  // What's on the screen right now, so typing during a save isn't taken for saved.
+  const latest = useRef(popup);
+  latest.current = popup;
   const [dirty, setDirty] = useState(false);
   const [nameError, setNameError] = useState("");
   const [tab, setTab] = useState<Tab>("Design");
@@ -89,6 +99,13 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
     setOpen(true);
   }
 
+  function choosePicture(f: File | null) {
+    setPicture(f);
+    const url = f ? URL.createObjectURL(f) : "";
+    if (url) made.current.push(url);
+    change({ design: { ...popup.design, image: { ...popup.design.image, url } } });
+  }
+
   function changeDesign(design: PopupDesign) {
     // Changing how it moves or where it sits is judged by seeing it open.
     const moved = design.motion !== popup.design.motion || design.type !== popup.design.type || design.position !== popup.design.position;
@@ -104,34 +121,55 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
     replay();
   }
 
-  const issues = useMemo(() => problems(popup, SAMPLE_NAMES), [popup]);
+  const issues = useMemo(() => problems(popup, names), [popup, names]);
   const content = useCleaned(popup.content);
-  const codeEnds = popup.code ? (SAMPLE_NAMES.codes[popup.code] ?? null) : null;
+  const codeEnds = names.codes[popup.code]?.endsAt ?? null;
   // Whichever comes first: the popup's own end or its code's.
   const endsAt = popup.endsAt && codeEnds ? (popup.endsAt < codeEnds ? popup.endsAt : codeEnds) : (popup.endsAt ?? codeEnds);
   const data = useMemo<PieceData>(() => ({ firstName: "Priya", planName: "Pro", code: popup.code, endsAt }), [popup.code, endsAt]);
 
-  function save(status: PopupStatus = popup.status) {
+  async function save(as: "keep" | "live" | "paused" = "keep") {
+    if (saving) return;
     const name = popup.name.trim();
     if (!name) {
       setNameError("Give it a name, so you can find it later.");
       document.getElementById("popup-name")?.focus();
       return;
     }
-    const running = status === "active" || status === "scheduled";
-    if (running && issues.length) {
+    // One that's over can be saved as it is: it isn't running.
+    if ((as === "live" || (as === "keep" && live)) && issues.length) {
       setTab(issues[0].tab);
       setPane("settings");
-      toast.error(popup.status === "draft" ? "It can't go live yet" : "It can't stay live like this", issues[0].text);
+      toast.error(live ? "It can't stay live like this" : "It can't go live yet", issues[0].text);
       return;
     }
-    // Live now, or waiting for its start date.
-    const next: PopupStatus = running ? (popup.startsAt && Date.parse(popup.startsAt) > Date.now() ? "scheduled" : "active") : status;
-    const id = saveSample({ ...popup, name, status: next });
-    setPopup((p) => ({ ...p, name, status: next }));
-    setDirty(false);
-    toast.success(next !== popup.status ? (next === "active" ? "The popup is live" : next === "scheduled" ? "Scheduled" : "Paused") : "Popup saved", "This is sample data, so a reload clears it.");
-    if (isNew) router.replace(`/jmp-admin/popups/${id}`);
+    const sent = popup;
+    const { area, startsAt, endsAt, code, design, content: words, rules } = sent;
+    const form = new FormData();
+    form.set("popup", JSON.stringify({ name, area, startsAt, endsAt, code, design, content: words, rules }));
+    if (picture && design.image.url) form.set("picture", picture);
+    setSaving(true);
+    const r = await savePopupAction(sent.id || null, as, form).catch(() => ({ ok: false as const, error: "Couldn't reach the server. Try again.", issue: false }));
+    setSaving(false);
+    if (!r.ok) return void toast.error(r.issue ? "It can't go live yet" : "Not saved", r.error);
+
+    const { status, held, final, priority } = r.popup;
+    const untouched = latest.current === sent;
+    setPopup((p) => ({
+      ...p,
+      id: r.popup.id,
+      ...(untouched ? { name } : {}),
+      status,
+      held,
+      final,
+      priority,
+      // The picture's lasting address, unless another was chosen meanwhile.
+      design: p.design.image.url === design.image.url ? { ...p.design, image: { ...p.design.image, url: r.popup.design.image.url } } : p.design,
+    }));
+    if (latest.current.design.image.url === design.image.url) setPicture(null);
+    setDirty(!untouched);
+    toast.success(status !== sent.status && as !== "keep" ? (status === "active" ? "The popup is live" : POPUP_STATUS[status]) : "Popup saved", held || undefined);
+    if (isNew) router.replace(`/jmp-admin/popups/${r.popup.id}`);
   }
 
   const unreadable = hardToRead(popup.design);
@@ -167,21 +205,22 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
             </p>
           )}
         </div>
-        <span className="flex min-h-11 items-center sm:min-h-9">
+        <span className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground sm:min-h-9">
           <Badge variant={STATUS_BADGE[popup.status]}>{POPUP_STATUS[popup.status]}</Badge>
+          {popup.held}
         </span>
         <div className="ml-auto flex gap-2">
           {live ? (
-            <Button variant="outline" size="lg" onClick={() => save("paused")}>
+            <Button variant="outline" size="lg" disabled={saving} onClick={() => save("paused")}>
               Pause
             </Button>
-          ) : popup.status !== "ended" ? (
-            <Button variant="outline" size="lg" onClick={() => save("active")}>
+          ) : !popup.final ? (
+            <Button variant="outline" size="lg" disabled={saving} onClick={() => save("live")}>
               Make it live
             </Button>
           ) : null}
-          <Button size="lg" onClick={() => save()} disabled={!dirty && !isNew}>
-            Save
+          <Button size="lg" onClick={() => save()} disabled={saving || (!dirty && !isNew)}>
+            {saving ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>
@@ -213,7 +252,7 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
 
       {tab === "Results" ? (
         <div role="tabpanel" id="popup-panel" aria-labelledby="popup-tab-Results">
-          <ResultsTab popup={popup} />
+          <ResultsTab id={popup.id} code={popup.code} />
         </div>
       ) : (
         <>
@@ -227,7 +266,7 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
 
           <div className={cn("grid items-start gap-4", tab === "Design" ? "lg:grid-cols-[22rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]" : "lg:grid-cols-2 xl:grid-cols-[31rem_minmax(0,1fr)]")}>
             <div role="tabpanel" id="popup-panel" aria-labelledby={`popup-tab-${tab}`} className={cn("min-w-0", pane !== "settings" && "hidden lg:block")}>
-              {tab === "Design" && <DesignTab design={popup.design} onChange={changeDesign} onPreset={(p) => (dirty ? setSwap(p) : apply(p))} presetOpen={isNew} />}
+              {tab === "Design" && <DesignTab design={popup.design} picture={picture} onPicture={choosePicture} onChange={changeDesign} onPreset={(p) => (dirty ? setSwap(p) : apply(p))} presetOpen={isNew} />}
               {tab === "Content" && (
                 <div className="space-y-4">
                   {count("Content") > 0 && (
@@ -242,10 +281,10 @@ function Editor({ start, isNew }: { start: Popup; isNew: boolean }) {
                         ))}
                     </ul>
                   )}
-                  <ContentTab popup={popup} onChange={change} />
+                  <ContentTab popup={popup} names={names} onChange={change} />
                 </div>
               )}
-              {tab === "Rules" && <RulesTab popup={popup} names={SAMPLE_NAMES} issues={issues} onChange={change} />}
+              {tab === "Rules" && <RulesTab popup={popup} names={names} issues={issues} onChange={change} />}
             </div>
 
             <section aria-label="Preview" className={cn("min-w-0 rounded-xl border bg-card p-3 sm:p-4 lg:sticky lg:top-0", pane !== "preview" && "hidden lg:block")}>

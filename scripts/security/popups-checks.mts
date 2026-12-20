@@ -6,7 +6,7 @@
 //   node --import tsx scripts/security/popups-checks.mts
 
 import { cleanBody, cleanCss, cleanOwn, hasScript } from "../../lib/popups/clean.ts";
-import { contrast, forPhone, hardToRead, layoutOf, type Popup } from "../../lib/popups/model.ts";
+import { contrast, forPhone, hardToRead, layoutOf, type CodeInfo, type Popup } from "../../lib/popups/model.ts";
 import { LINK_PAGES, POPUP_PAGES } from "../../lib/popups/pages.ts";
 import { countdownText, fillPieces, fillText, type PieceData } from "../../lib/popups/pieces.ts";
 import { PRESETS } from "../../lib/popups/presets.ts";
@@ -63,13 +63,14 @@ const at = Date.parse("2026-12-29T16:16:51.000Z");
 check("C4", "the countdown counts, and stops at zero", countdownText(data.endsAt!, at) === "2d 02h 12m 09s" && countdownText(data.endsAt!, at + 10 ** 10) === "0m 00s" && countdownText(data.endsAt!, Date.parse(data.endsAt!) - 65_000) === "1m 05s", countdownText(data.endsAt!, at));
 
 /* ---- the sentence ---- */
-const NAMES: RuleNames = { plans: { pro: "Pro" }, codes: { NEWYEAR20: "2026-12-31T18:29:00.000Z", ALWAYS: null, OLD: "2026-01-01T00:00:00.000Z" } };
+const code = (endsAt: string | null): CodeInfo => ({ status: "active", startsAt: null, endsAt, about: "20% off" });
+const NAMES: RuleNames = { plans: { pro: "Pro" }, codes: { NEWYEAR20: code("2026-12-31T18:29:00.000Z"), ALWAYS: code(null), OLD: code("2026-01-01T00:00:00.000Z"), USED: { ...code(null), status: "used_up" }, PAUSED: { ...code(null), status: "paused" }, LATER: { ...code(null), status: "scheduled", startsAt: "2027-01-05T00:00:00.000Z" } } };
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
 const is = (key: ConditionKey, not = false, value = "", n = 30): Condition => ({ id: key, key, not, value, n });
 const popup = (over: Partial<Popup> = {}, rules: Record<string, unknown> = {}): Popup => {
   const base = structuredClone(DEFAULT_RULES) as unknown as Record<string, unknown>;
   for (const [k, v] of Object.entries(rules)) base[k] = Array.isArray(v) ? v : { ...(base[k] as object), ...(v as object) };
-  return { id: "x", name: "x", status: "draft", area: "public", priority: 1, startsAt: null, endsAt: null, code: "", shown: 0, clicked: 0, design: PRESETS[0].design, content: PRESETS[0].content, ...over, rules: base as unknown as Popup["rules"] };
+  return { id: "x", name: "x", status: "draft", held: "", final: false, area: "public", priority: 1, startsAt: null, endsAt: null, code: "", shown: 0, clicked: 0, design: PRESETS[0].design, content: { ...PRESETS[0].content, body: "<p>Words</p>" }, ...over, rules: base as unknown as Popup["rules"] };
 };
 const says = (id: string, name: string, p: Popup, want: string) => check(id, name, describe(p, NAMES) === want, describe(p, NAMES));
 says("S1", "the starting rules", popup(), "Shows on every public page to everyone, 5 seconds after the page opens, once every 7 days. It stops for anyone who clicks it.");
@@ -91,7 +92,7 @@ says("S5", "pages outside the chosen part of the site aren't claimed", popup({ a
 /* ---- what stops it going live ---- */
 const texts = (p: Popup) => problems(p, NAMES, NOW).map((x) => x.text);
 const body = (c: Partial<Popup["content"]>) => ({ content: { ...PRESETS[0].content, ...c } });
-check("P1", "every ready-made design can go live as it is", PRESETS.every((x) => texts(popup({ design: x.design, content: x.content })).length === 0));
+check("P1", "every ready-made design can go live as it is", PRESETS.every((x) => texts(popup({ design: x.design, content: x.content, code: "ALWAYS" })).length === 0));
 const cases: [string, Popup, RegExp][] = [
   ["nothing written", popup(body({ heading: " ", body: "<p><br></p>" })), /what the popup says/],
   ["a main button with nowhere to go", popup(body({ button: { label: "Go", action: "open", href: "" } })), /main button needs a page/],
@@ -100,6 +101,10 @@ const cases: [string, Popup, RegExp][] = [
   ["a code piece with no code", popup(body({ body: "<p>{{code}}</p>" })), /choose one/],
   ["a countdown to nothing", popup({ ...body({ body: "<p>{{countdown}}</p>" }), code: "ALWAYS" }), /countdown needs an end/],
   ["a code that has ended", popup({ code: "OLD" }), /code has ended/],
+  ["a code that's used up", popup({ code: "USED" }), /used up/],
+  ["a code that's paused", popup({ code: "PAUSED" }), /is paused/],
+  ["a code that no longer exists", popup({ code: "GONE" }), /no longer exists/],
+  ["a code that hasn't started", popup({ code: "LATER" }), /starts on January 5, 2027/],
   ["no page chosen", popup({}, { pages: { mode: "some" } }), /at least one page/],
   ["only pages from the other part of the site", popup({}, { pages: { mode: "some", list: ["/leads"] } }), /at least one page/],
   ["the dashboard for people who aren't logged in", popup({ area: "dashboard" }, { groups: [[is("login", true)]] }), /Nobody can match/],
@@ -113,6 +118,7 @@ const cases: [string, Popup, RegExp][] = [
 ];
 for (const [i, [name, p, want]] of cases.entries()) check(`P${i + 2}`, `stopped: ${name}`, texts(p).some((t) => want.test(t)), texts(p).join(" | "));
 check("P89", "every page on the button's list works, and is there once", LINK_PAGES.every((x) => isLink(x.path)) && new Set(LINK_PAGES.map((x) => x.path)).size === LINK_PAGES.length && POPUP_PAGES.every((x) => LINK_PAGES.includes(x)), `${LINK_PAGES.length} pages`);
+check("P88", "a popup that waits for its code's start is fine", texts(popup({ code: "LATER", startsAt: "2027-01-05T00:00:00.000Z" })).length === 0);
 check("P90", "one group that can match is enough", texts(popup({}, { groups: [[is("login", true), is("paid")], [is("paid", true)]] })).length === 0);
 check("P91", "a countdown to its code's end is fine", texts(popup({ ...body({ body: "<p>{{countdown}}</p>" }), code: "NEWYEAR20" })).length === 0);
 
