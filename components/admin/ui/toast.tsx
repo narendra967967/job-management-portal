@@ -118,7 +118,7 @@ export function Toaster() {
   return (
     <ToastPrimitive.Provider toastManager={toastManager}>
       <ToastPrimitive.Portal>
-        <ToastPrimitive.Viewport className="fixed inset-x-0 bottom-0 z-[100] flex flex-col gap-2 p-4 sm:left-auto sm:right-2 sm:bottom-2 sm:w-full sm:max-w-sm">
+        <ToastPrimitive.Viewport className="fixed inset-x-0 bottom-0 z-[100] flex flex-col gap-2 p-4 sm:left-auto sm:right-[calc(0.5rem_+_var(--notes-dock,0px))] sm:bottom-2 sm:w-full sm:max-w-sm">
           <ToastList />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>

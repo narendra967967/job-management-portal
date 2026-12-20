@@ -45,7 +45,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { adminSignOut } from "@/lib/auth-admin-client";
-import { AdminNotesButton } from "@/components/admin/admin-notes-button";
+import { AdminNotesButton } from "@/components/admin/notes/admin-notes-button";
+import { AdminNotesFloating } from "@/components/admin/notes/admin-notes-floating";
 import { AdminBackdrop } from "@/components/admin/admin-backdrop";
 import { Toaster } from "@/components/admin/ui/toast";
 import { FreshPage, freshNavigation } from "@/lib/nav-reset";
@@ -407,7 +408,8 @@ export function AdminShell({
   }
 
   return (
-    <div className="admin-glass relative isolate flex h-dvh flex-col overflow-hidden md:flex-row">
+    // --notes-dock: the docked notepad's width, so the page makes room for it.
+    <div className="admin-glass relative isolate flex h-dvh flex-col overflow-hidden pr-[var(--notes-dock,0px)] md:flex-row">
       <AdminBackdrop />
       {/* Desktop sidebar — dark glass; scrolls on its own only if it overflows. */}
       <aside className="hidden w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-white/10 bg-slate-900/88 p-4 backdrop-blur-xl md:flex">
@@ -472,6 +474,7 @@ export function AdminShell({
           <FreshPage>{children}</FreshPage>
         </main>
       </div>
+      <AdminNotesFloating />
       <Toaster />
     </div>
   );

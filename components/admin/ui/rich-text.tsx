@@ -30,12 +30,15 @@ export function RichText({
   value,
   onChange,
   placeholder,
+  className,
   editorClassName,
   ariaLabel,
 }: {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  /** Extra classes for the whole box (toolbar and editor), e.g. to fill a window. */
+  className?: string;
   /** Extra classes for the editable area (e.g. a taller, scrolling notepad). */
   editorClassName?: string;
   ariaLabel?: string;
@@ -52,13 +55,14 @@ export function RichText({
     onChange(ref.current?.innerHTML ?? "");
   }
   function exec(cmd: string) {
-    document.execCommand(cmd, false);
+    // The editor's own document: it may be in a popped-out window.
+    (ref.current?.ownerDocument ?? document).execCommand(cmd, false);
     ref.current?.focus();
     emit();
   }
 
   return (
-    <div className="rounded-lg border border-input bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+    <div className={cn("rounded-lg border border-input bg-transparent focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30", className)}>
       <div className="flex items-center gap-0.5 border-b border-input p-1">
         <ToolBtn onClick={() => exec("bold")} label="Bold"><Bold /></ToolBtn>
         <ToolBtn onClick={() => exec("italic")} label="Italic"><Italic /></ToolBtn>

@@ -151,6 +151,7 @@ const answered: [string, string][] = [
   ["How do I restore the database from a backup?", "Backups"],
   ["How do I view the app logs on the server?", "Everyday server"],
   ["How do I give a tester access to preprod?", "password in front of preprod"],
+  ["How do I pop out my notes in the admin panel?", "Notes notepad"],
   ["Why does preprod ask for a username and password?", "password in front of preprod"],
   ["Nobody can sign in, what do I do?", "reCAPTCHA"],
   ["Why did the knowledge base answer without AI?", "knowledge base agent"],

@@ -260,7 +260,7 @@ export function GuideEditor({
       </section>
 
       {/* ---- Save bar ---- */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur md:left-60">
+      <div className="fixed right-[var(--notes-dock,0px)] bottom-0 left-0 z-30 border-t bg-card/95 backdrop-blur md:left-60">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-end gap-2 px-4 py-3">
           <p
             role="status"
