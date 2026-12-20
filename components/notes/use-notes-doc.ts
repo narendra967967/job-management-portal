@@ -62,7 +62,11 @@ export function useNotesDoc() {
   const save = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     const value = latest.current;
-    if (value === lastSaved.current) return;
+    if (value === lastSaved.current) {
+      // Typed and undone before the autosave: nothing is left to save.
+      setState((s) => (s === "dirty" ? "saved" : s));
+      return;
+    }
     if (plainLength(value) > NOTES_MAX) {
       setState("error");
       setSaveError(`Notes can be up to ${NOTES_MAX.toLocaleString("en-IN")} characters.`);
