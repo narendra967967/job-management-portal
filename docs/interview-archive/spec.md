@@ -24,20 +24,26 @@ them back later. Nothing is deleted: payments, package credits, plan counts and 
 | V15 | Deleting the account deletes the archives with it, as it does the interviews. |
 | V16 | **Admin's page is on demand** (owner, December 20, 2026), so it stays fast with lakhs of users. It opens on the latest 100 archives. Entering a user's email or mobile number and pressing **Fetch** shows all of that user's archives. No stat boxes on top. |
 
-## Data (step 2, needs the owner's yes before it's built)
+## Data (migration 0104)
 
-- New table `interview_archives`: user, name, when, how many interviews, and for a restore: when, by whom (user or
-  admin), the ticket and the note.
-- New column `ai_interviews.archive_id`: the archive it's in now, or empty.
-- Indexes for how it's read (V16): newest archives first, one user's archives, and the interviews in an archive. The
-  page never loads the whole table, an archive's interviews load when it's opened, and a user's tickets when the
-  restore window is.
+- Table `interview_archives`: the user, a name, when, and the interviews in it. For a restore: when, by whom (user
+  or admin), and for an admin their name, the ticket and the note. The interview list stays on the row, so admin can
+  still open an archive after it's restored. The database refuses an admin restore without a ticket.
+- Column `ai_interviews.archive_id`: the archive it's in now, or empty. Nothing else on an interview changes.
+- Indexes for how it's read (V16): newest archives first, by status, one user's archives, the interviews in an
+  archive, users by the last 10 digits of their mobile number, and tickets by number and by user.
+
+The code is in `lib/interview-archive/data.ts` (the user's side) and `admin-data.ts`. The admin page never loads the
+whole table: 100 archives, or one user's. An archive's interviews load when it's opened.
+
+When an admin restores an archive, its user gets a bell notification naming their ticket, never the note. Restoring
+your own sends none.
 
 ## Steps
 
-1. Screens on sample data (local only). **Built, waiting for the owner's approval.**
-2. Database.
-3. Archive and restore for real, every user screen leaving archived interviews out, the admin label.
-4. Checks, knowledge base, user guide, Privacy Policy.
-
-Suggested for step 3: when an admin restores, the user gets a bell notification, so it doesn't surprise them.
+1. Screens on sample data (local only). **Done, approved December 20, 2026.**
+2. Database, the archive and restore code, the bell notification. **Done.** Checks:
+   `scripts/security/interview-archive-checks.mts`, part of the release check.
+3. Connect the screens to it, every user screen leaving archived interviews out, the admin label. Until then nobody
+   can reach any of this.
+4. Knowledge base, user guide, Privacy Policy.

@@ -39,6 +39,7 @@ const APP_CHECKS = [
   "central-ai-checks",
   "ats-reports-checks",
   "expert-waitlist-checks",
+  "interview-archive-checks",
   "broadcasts-checks",
   "invoices-checks",
   "mock-interviews-checks",

@@ -30,6 +30,22 @@ export interface InterviewArchive {
   interviews: ArchivedInterview[];
 }
 
+/** One archive in a list. What's in it loads when it's opened. */
+export interface ArchiveSummary {
+  id: string;
+  name: string;
+  archivedAt: string; // ISO
+  count: number;
+}
+
+/** How many interviews an archive would take now, and the ones it leaves (V5). */
+export interface ArchiveCounts {
+  ready: number;
+  booked: number;
+  running: number;
+  waiting: number;
+}
+
 /** The interviews an archive would take now, and the ones it leaves. */
 export interface ArchivableState {
   ready: ArchivedInterview[];
@@ -41,6 +57,12 @@ export interface ArchivableState {
 export type Restored = { at: string; by: "user" } | { at: string; by: "admin"; admin: string; ticket: number; note: string };
 
 export interface AdminArchive extends InterviewArchive {
+  user: { id: string; name: string; email: string; mobile: string };
+  restored: Restored | null;
+}
+
+/** One row of the admin list (V16). */
+export interface AdminArchiveSummary extends ArchiveSummary {
   user: { id: string; name: string; email: string; mobile: string };
   restored: Restored | null;
 }

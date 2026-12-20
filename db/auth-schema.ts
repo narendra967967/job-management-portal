@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { pgTable, text, timestamp, boolean, index, bigint, integer } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -47,7 +47,11 @@ export const user = pgTable("user", {
   // for seeds/scripts. Only "self" accounts can be removed as abandoned
   // sign-ups (lib/abandoned-signups.ts); null and "admin" never are.
   createdVia: text("created_via"),
-});
+}, (table) => [
+  // Admin looks people up by mobile number, stored as typed ("+91 98765 43210"):
+  // the last 10 digits. Keep in step with lib/interview-archive/admin-data.ts.
+  index("user_mobile_digits_idx").on(sql`right(regexp_replace(${table.mobile}, '[^0-9]', '', 'g'), 10)`),
+]);
 
 export const session = pgTable(
   "session",

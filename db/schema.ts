@@ -809,7 +809,12 @@ export const supportTickets = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("support_tickets_status_idx").on(t.status, t.createdAt.desc())],
+  (t) => [
+    index("support_tickets_status_idx").on(t.status, t.createdAt.desc()),
+    // Looking one up by its TKT number, and one user's tickets.
+    index("support_tickets_number_idx").on(t.number),
+    index("support_tickets_user_idx").on(t.userId, t.createdAt.desc()),
+  ],
 );
 
 /** Replies on a ticket — two-way: "admin" (support) or "user". Shown in the admin
@@ -2194,6 +2199,52 @@ export const mockInterviewConfig = pgTable(
   ],
 );
 
+/** Interviews a user cleared from their own screens as one group
+ *  (docs/interview-archive/spec.md). Nothing is deleted: each interview points
+ *  here while it's archived (ai_interviews.archive_id), and admin always sees
+ *  them all. The row stays after a restore, as the record of who did it and why. */
+export const interviewArchives = pgTable(
+  "interview_archives",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default(""),
+    archivedAt: timestamp("archived_at", { withTimezone: true }).notNull().defaultNow(),
+    // What was in it. Kept here too, because a restore clears archive_id and the
+    // same interviews can be archived again later. No foreign key: an interview is
+    // only ever deleted with its account, and this row goes with it.
+    interviewIds: uuid("interview_ids").array().notNull(),
+    // Null while it's archived. Then: when, by whom (user | admin), and for an
+    // admin their name, the user's ticket and an optional note only admins see.
+    restoredAt: timestamp("restored_at", { withTimezone: true }),
+    restoredBy: text("restored_by"),
+    restoredByAdminId: text("restored_by_admin_id").references(() => user.id, { onDelete: "set null" }),
+    restoredByAdminName: text("restored_by_admin_name").notNull().default(""),
+    ticketNumber: integer("ticket_number"),
+    restoreNote: text("restore_note").notNull().default(""),
+  },
+  (t) => [
+    // Admin opens on the latest, with or without a status filter, or looks one user up (V16).
+    index("interview_archives_latest_idx").on(t.archivedAt.desc()),
+    index("interview_archives_status_idx").on(t.restoredBy, t.archivedAt.desc()),
+    index("interview_archives_user_idx").on(t.userId, t.archivedAt.desc()),
+    check("interview_archives_contents_ck", sql`cardinality(${t.interviewIds}) > 0`),
+    check("interview_archives_lengths_ck", sql`length(${t.name}) <= 60 and length(${t.restoreNote}) <= 500`),
+    // Restored means it says by whom; an admin never restores without a ticket (V12).
+    // Compared null-safe: a plain = on an empty value is neither true nor false, and
+    // a check only refuses false.
+    check(
+      "interview_archives_restored_ck",
+      sql`(${t.restoredAt} is null) = (${t.restoredBy} is null)
+        and (${t.restoredBy} is null or ${t.restoredBy} in ('user', 'admin'))
+        and (${t.restoredBy} is not distinct from 'admin') = (${t.ticketNumber} is not null)
+        and (${t.restoredBy} is not distinct from 'admin' or ${t.restoreNote} = '')`,
+    ),
+  ],
+);
+
 /** One AI mock interview, from booking to the end (spec D13a–e). A booking
  *  has one session: resuming continues it, and a give-back makes a new booking
  *  (credited_from_id). Deleted with the account; kept otherwise (D53). */
@@ -2275,6 +2326,9 @@ export const aiInterviews = pgTable(
     voiceCostPaise: real("voice_cost_paise").notNull().default(0),
     // Messages the voice service couldn't say, so the browser's own voice did.
     voiceMissed: integer("voice_missed").notNull().default(0),
+    // The archive it's in now; null = on the user's screens. It changes nothing
+    // else: the interview still counts for allowances, payments, costs and admin.
+    archiveId: uuid("archive_id").references(() => interviewArchives.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -2287,6 +2341,7 @@ export const aiInterviews = pgTable(
     index("ai_interviews_status_valid_idx").on(t.status, t.validUntil),
     index("ai_interviews_user_period_idx").on(t.userId, t.allowancePeriodEnds),
     index("ai_interviews_credit_idx").on(t.creditId),
+    index("ai_interviews_archive_idx").on(t.archiveId).where(sql`${t.archiveId} is not null`),
     // An interview can be given back once.
     uniqueIndex("ai_interviews_credited_from_uq").on(t.creditedFromId),
     check("ai_interviews_difficulty_ck", sql`${t.difficulty} in ('Easy', 'Medium', 'Hard')`),
