@@ -140,7 +140,7 @@ A deploy brings code, database changes and this knowledge base. It doesn't bring
 | Career advice articles | Masters → Career advice |
 | Email wording | Masters → Email templates |
 
-Deploy first, then import. The preview shows every change before it's saved, and anything marked Active or Published in the file is live the moment it's imported. Plans, prices, interview settings and AI prompts have no export, so set those by hand.
+Deploy first, then import. The preview shows every change before it's saved, and anything marked Active or Published in the file is live the moment it's imported. Popups, plans, prices, interview settings and AI prompts have no export, so set those by hand.
 
 ## Promote, don't rebuild
 

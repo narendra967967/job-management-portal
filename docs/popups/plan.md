@@ -127,8 +127,8 @@ site, including visitors with no account. Both stay under Engagement.
 - **Accessibility:** a popup must work from the keyboard. Focus moves into it, Esc closes it, and focus goes back where
   it was ([W3C pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)).
 
-The Privacy Policy's Cookies section also needs a line saying the browser remembers which popups you've seen. I'd write
-it in the last step, before anything goes live.
+This plan also suggested a Privacy Policy line saying the browser remembers which popups you've seen. The owner decided on
+December 20, 2026 that the policy doesn't need it.
 
 ## 6. The steps
 
@@ -139,8 +139,8 @@ Design first, then database, then linking, as usual. You approve each one before
 | **1. Design tab** (done, approved December 20, 2026) | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
 | **2. Content and Rules tabs** (done, approved December 20, 2026) | Both ways of writing content, the ready-made pieces, all the rules with the summary sentence, and the Results tab with sample numbers |
 | **3. Database** (done, approved December 20, 2026) | Tables for popups, their pictures, what each logged-in person has seen, and daily counts. Saving, duplicating, pausing and scheduling work |
-| **4. Linking** (built December 20, 2026, waiting for approval) | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |
-| **5. Checks and help** | Tests for every rule, safety and speed, phone checks, the knowledge base and the Privacy Policy line |
+| **4. Linking** (done, approved December 20, 2026) | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |
+| **5. Checks and help** (done December 20, 2026) | Tests for every rule, safety and speed, phone checks and the knowledge base |
 
 ## 7. Left for later
 

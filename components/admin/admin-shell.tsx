@@ -52,7 +52,6 @@ import { AdminNotesFloating } from "@/components/admin/notes/admin-notes-floatin
 import { AdminBackdrop } from "@/components/admin/admin-backdrop";
 import { Toaster } from "@/components/admin/ui/toast";
 import { FreshPage, freshNavigation } from "@/lib/nav-reset";
-import { POPUPS_PREVIEW } from "@/lib/popups/preview";
 
 interface Item {
   href?: string;
@@ -136,8 +135,7 @@ const GROUPS: Group[] = [
     label: "Engagement",
     items: [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
-      // Only on a developer's machine until the last step is approved (docs/popups/plan.md).
-      { href: "/jmp-admin/popups", label: "Popups", icon: AppWindow, soon: !POPUPS_PREVIEW },
+      { href: "/jmp-admin/popups", label: "Popups", icon: AppWindow },
       {
         label: "Referrals",
         icon: Gift,

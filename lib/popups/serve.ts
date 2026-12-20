@@ -13,7 +13,6 @@ import { getPopup, popupNames } from "./data";
 import { isFor, mayShow, openNow, showsOn, type Account } from "./match";
 import { statusOf, type Popup, type PopupArea, type PopupState, type SitePopup } from "./model";
 import { pageOf } from "./pages";
-import { POPUPS_PREVIEW } from "./preview";
 import type { RuleNames } from "./rules";
 
 type Live = Pick<Popup, "id" | "area" | "startsAt" | "endsAt" | "code" | "design" | "content" | "rules"> & { couponId: string | null; state: PopupState };
@@ -78,7 +77,6 @@ const active = (s: Snapshot, p: Live) => statusOf(p.state, p, p.code ? { name: p
 
 /** Whether any popup could open right now, so every other page load does nothing at all. */
 export async function popupsRunning(): Promise<boolean> {
-  if (!POPUPS_PREVIEW) return false;
   try {
     const s = await snapshot();
     return !s.allOff && s.popups.some((p) => active(s, p));
@@ -135,7 +133,7 @@ export interface Asking {
 /** The popups this person could see on this page, the first in line first. The browser decides the moment. */
 export async function popupsFor(ask: Asking, getUserId: () => Promise<string | null>): Promise<{ popups: SitePopup[]; perVisit: number }> {
   const none = { popups: [], perVisit: 1 };
-  if (!POPUPS_PREVIEW || !pageOf(ask.path)) return none;
+  if (!pageOf(ask.path)) return none;
   const s = await snapshot();
   const here = s.allOff ? [] : s.popups.filter((p) => active(s, p) && openNow(p.rules.hours) && showsOn(p, ask.path));
   if (!here.length) return none;
@@ -173,7 +171,7 @@ export type PopupEvent = (typeof EVENTS)[number];
 /** Totals by day and page; for someone logged in, also that they have seen or clicked it. */
 export async function countEvent(id: string, event: PopupEvent, path: string, getUserId: () => Promise<string | null>): Promise<void> {
   const at = pageOf(path);
-  if (!POPUPS_PREVIEW || !at) return;
+  if (!at) return;
   const s = await snapshot();
   const p = s.popups.find((x) => x.id === id);
   if (!p || s.allOff || !showsOn(p, path)) return;
@@ -225,7 +223,7 @@ export function previewId(token: string, now = Date.now()): string | null {
 
 /** The saved popup behind a preview link, whatever its status or rules. */
 export async function popupPreview(token: string, getUserId: () => Promise<string | null>): Promise<SitePopup | null> {
-  const id = POPUPS_PREVIEW ? previewId(token) : null;
+  const id = previewId(token);
   if (!id) return null;
   const names = await popupNames();
   const p = await getPopup(id, names);

@@ -157,6 +157,8 @@ const answered: [string, string][] = [
   ["Why did the knowledge base answer without AI?", "knowledge base agent"],
   ["How do I email all users about planned downtime?", "every user"],
   ["How does a user unsubscribe from promotional emails?", "broadcasts"],
+  ["Why is my popup not showing?", "popups"],
+  ["How do I see a popup on the real site before it goes live?", "popups"],
   ["How do I change the text of the password reset email?", "wording of automatic emails"],
   ["Where do I edit the welcome email?", "email templates"],
   ["How do I refund a yearly plan?", "online plan payments"],
