@@ -20,15 +20,11 @@ export interface ArchivedInterview {
   date: string; // ISO
   /** Overall score out of 100; null when it wasn't scored. */
   overall: number | null;
+  /** False for a booking that ran out before it was taken. */
+  taken: boolean;
 }
 
-export interface InterviewArchive {
-  id: string;
-  /** What the user called it, or "". */
-  name: string;
-  archivedAt: string; // ISO
-  interviews: ArchivedInterview[];
-}
+export const scoreText = (i: Pick<ArchivedInterview, "overall" | "taken">) => (i.overall !== null ? String(i.overall) : i.taken ? "Not scored" : "Not taken");
 
 /** One archive in a list. What's in it loads when it's opened. */
 export interface ArchiveSummary {
@@ -46,20 +42,15 @@ export interface ArchiveCounts {
   waiting: number;
 }
 
-/** The interviews an archive would take now, and the ones it leaves. */
-export interface ArchivableState {
-  ready: ArchivedInterview[];
-  booked: number;
-  running: number;
-  waiting: number;
+/** Settings → Account → Interview archive. */
+export interface ArchiveScreen {
+  /** Show it at all: AI interviews are open, or there's something to archive or restore. */
+  shown: boolean;
+  counts: ArchiveCounts;
+  archives: ArchiveSummary[];
 }
 
 export type Restored = { at: string; by: "user" } | { at: string; by: "admin"; admin: string; ticket: number; note: string };
-
-export interface AdminArchive extends InterviewArchive {
-  user: { id: string; name: string; email: string; mobile: string };
-  restored: Restored | null;
-}
 
 /** One row of the admin list (V16). */
 export interface AdminArchiveSummary extends ArchiveSummary {
@@ -67,8 +58,9 @@ export interface AdminArchiveSummary extends ArchiveSummary {
   restored: Restored | null;
 }
 
-export type ArchiveState = "archived" | "user" | "admin";
-export const stateOf = (a: AdminArchive): ArchiveState => a.restored?.by ?? "archived";
+export const ARCHIVE_STATES = ["archived", "user", "admin"] as const;
+export type ArchiveState = (typeof ARCHIVE_STATES)[number];
+export const stateOf = (a: Pick<AdminArchiveSummary, "restored">): ArchiveState => a.restored?.by ?? "archived";
 
 /** A support ticket, as the restore window needs it. */
 export interface ArchiveTicket {
@@ -94,10 +86,6 @@ export function parsePerson(text: string): PersonQuery | { error: string } {
   if (/[a-z]/i.test(t) || digits.length < 10) return { error: "Enter a full email address or a 10-digit mobile number." };
   return { mobile: digits.slice(-10) };
 }
-
-/** People can share a mobile number, so it may match more than one user. */
-export const isPerson = (u: { email: string; mobile: string }, q: PersonQuery) =>
-  "email" in q ? u.email.toLowerCase() === q.email : u.mobile.replace(/\D/g, "").slice(-10) === q.mobile;
 
 /** "TKT-0042", "tkt 42", "#42" or "42" → 42; null when it isn't a ticket ID. */
 export function parseTicketId(text: string): number | null {

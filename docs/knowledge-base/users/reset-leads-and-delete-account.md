@@ -13,6 +13,8 @@ This deletes all of the user's leads, contacts, outreach, reminders and to-dos, 
 
 Old alerts aren't read again afterward, because we still remember which emails were processed. Before resetting, the user can download their leads as a CSV. They type RESET, enter the code, and everything goes at once, followed by a confirmation email.
 
+AI mock interviews aren't part of this. To clear those, users archive them with **Interview archive**, just below on the same page.
+
 ## Request account deletion
 
 The user can't delete their account themselves. They send a request, with an optional reason, and confirm it with a code. It arrives in admin Tickets as an Account deletion ticket. Their account keeps working, and Settings → Account shows when they asked, with a **Cancel request** button. Canceling sends them a thank-you email.

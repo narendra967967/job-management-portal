@@ -114,7 +114,7 @@ It sits inside the existing app and account. It doesn't change how the job track
 | D50 | The interviewer has **48 hours** to submit (admin setting), with reminders at 24 and 40 hours. After 40 hours the candidate can also **ping** for it (email plus in-app notification to the interviewer). After the deadline, admin sees it as overdue. |
 | D51 | **Submitting is deliberate and final:** the interviewer types a confirmation word, then enters an emailed code. No edits afterwards. The form autosaves a draft until then. |
 | D52 | The candidate can flag an evaluation to support; it changes the money only if admin finds misconduct. |
-| D53 | Performance page: a trend chart per metric across attempts, filterable by AI or expert. **Interview records can't be deleted** (owner, November 17, 2026), so Interview history has no delete action and no multi-select. |
+| D53 | Performance page: a trend chart per metric across attempts, filterable by AI or expert. **Interview records can't be deleted** (owner, November 17, 2026), so Interview history has no delete action and no multi-select. Since December 20, 2026 users can archive and restore them instead (`docs/interview-archive/spec.md`). |
 | D54 | **Reviews:** one per completed booking, any time after completion. Interviewers can reply once, publicly. Stars show from the first review. A **"New"** tag shows until N bookings or N days (both admin settings, 10 and 10 to start). Admin moderates. The review rating is separate from the candidate's performance scores. |
 
 ### Admin, legal and content

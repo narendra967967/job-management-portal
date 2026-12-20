@@ -238,6 +238,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
         "Tokens in",
         "Tokens out",
         "Given back",
+        "Archived by user",
       ],
       chosen.map((r) => [
         r.id,
@@ -270,6 +271,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
         String(r.tokensIn),
         String(r.tokensOut),
         r.credited ? r.credited.note : "",
+        r.archived ? "Yes" : "",
       ]),
     );
   }
@@ -534,7 +536,8 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
                   <td className="px-4 py-2.5">
                     <Badge variant={STATUS[r.status].variant} className="whitespace-nowrap">{STATUS[r.status].label}</Badge>
                     {r.voice.missed > 0 && <span className="mt-1 block text-xs text-amber-700">Voice failed {r.voice.missed === 1 ? "once" : `${r.voice.missed} times`}</span>}
-                {r.credited && <span className="mt-1 block text-xs text-emerald-700">Interview given back</span>}
+                    {r.credited && <span className="mt-1 block text-xs text-emerald-700">Interview given back</span>}
+                    {r.archived && <span className="mt-1 block text-xs text-muted-foreground">Archived by user</span>}
                   </td>
                   <td className={cn("px-4 py-2.5 text-right font-medium tabular-nums", r.score !== null && scoreTone(r.score))}>{r.score ?? "–"}</td>
                   <Two top={clockLabel(r.usedSeconds)} under={`of ${r.durationMin} min`} />

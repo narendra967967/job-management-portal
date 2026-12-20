@@ -7,6 +7,7 @@
 //     --import tsx scripts/security/interview-archive-checks.mts
 
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 
 const host = new URL(process.env.DATABASE_URL ?? "postgres://none").hostname;
@@ -35,7 +36,7 @@ async function person(who: string, mobile: string | null, planId: string | null 
 }
 
 async function interview(who: string, status: string, o: { score?: number; tries?: number; day?: number; validDays?: number; coverage?: string } = {}): Promise<string> {
-  const started = ["ready", "expired"].includes(status) ? null : new Date(Date.now() - (o.day ?? 1) * 86_400_000);
+  const started = ["ready", "expired", "pending_payment"].includes(status) ? null : new Date(Date.now() - (o.day ?? 1) * 86_400_000);
   const over = ["completed", "stopped", "failed"].includes(status);
   const [{ id }] = await q<{ id: string }>(
     `insert into ai_interviews (user_id, status, role, industry, category, difficulty, duration_min, resume_source, job_description_source, coverage, valid_until, settings, started_at, last_active_at, ended_at)
@@ -60,7 +61,7 @@ const same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSO
 
 async function main() {
   const { MAX_EVALUATION_TRIES } = await import("../../lib/mock-interviews/model.ts");
-  const { getAllowance } = await import("../../lib/mock-interviews/data.ts");
+  const { getAllowance, listBookings, listInterviews, getReport, getSession } = await import("../../lib/mock-interviews/data.ts");
   const { loadAdminSessions } = await import("../../lib/mock-interviews/admin-data.ts");
   const u = await import("../../lib/interview-archive/data.ts");
   const ad = await import("../../lib/interview-archive/admin-data.ts");
@@ -100,6 +101,8 @@ async function main() {
     const before = await getAllowance(uid("one"));
     const allowance = JSON.stringify(before);
     const adminBefore = (await loadAdminSessions()).rows.filter((r) => r.user.email === mail("one"));
+    const screens = async () => JSON.stringify([await listBookings(uid("one")), await listInterviews(uid("one"))]);
+    const screensBefore = await screens();
     const stamps = async () => JSON.stringify(await q(`select id, updated_at from ai_interviews where user_id = $1 order by id`, [uid("one")]));
     const stampsBefore = await stamps();
 
@@ -112,7 +115,13 @@ async function main() {
     check("A3", "it changes nothing else on the interviews", (await stamps()) === stampsBefore);
     check("A4", "used interviews still count toward the plan (V6)", before.kind === "plan" && before.used === 9 && JSON.stringify(await getAllowance(uid("one"))) === allowance, allowance);
     const adminAfter = (await loadAdminSessions()).rows.filter((r) => r.user.email === mail("one"));
-    check("A5", "admin still sees every interview, with its score and cost (V10)", adminBefore.length > 0 && JSON.stringify(adminAfter) === JSON.stringify(adminBefore), `${adminAfter.length} of ${adminBefore.length}`);
+    const plain = adminAfter.map((r) => ({ ...r, archived: undefined })); // undefined is left out of the JSON
+    check("A5", "admin still sees every interview, with its score and cost (V10)", adminBefore.length > 0 && JSON.stringify(plain) === JSON.stringify(adminBefore), `${adminAfter.length} of ${adminBefore.length}`);
+    check("A9", "admin's list marks the archived ones, and only those", same(adminAfter.filter((r) => r.archived).map((r) => r.id), adminBefore.map((r) => r.id).filter((x) => takes.includes(x))));
+    const [bookings, history] = [await listBookings(uid("one")), await listInterviews(uid("one"))];
+    check("U1", "the user's bookings and history leave them out, and keep the rest", bookings.length === 3 && history.length === 2 && ![...bookings, ...history].some((r) => takes.includes(r.id)), `${bookings.length} bookings, ${history.length} in history`);
+    check("U2", "their report and session pages are closed until a restore", (await getReport(uid("one"), takes[0])) === null && (await getSession(uid("one"), takes[0])) === null);
+    check("U3", "Interview history says how many are archived", (await u.archivedTotal(uid("one"))) === takes.length);
     check("A6", "with nothing finished left, it says so", !(await u.archiveInterviews(uid("one"), "")).ok);
     check("A7", "a name over 60 characters is refused", !(await u.archiveInterviews(uid("two"), "x".repeat(61))).ok);
     const spaced = await q<{ name: string }>(`select name from interview_archives where user_id = $1`, [uid("one")]);
@@ -124,10 +133,13 @@ async function main() {
     check("C1", "the owner sees what's in it, newest first, with scores", inside?.length === takes.length && inside.some((i) => i.overall === 78) && inside.every((i, n) => !n || inside[n - 1].date >= i.date));
     check("C2", "someone else can't see it, list it or restore it", (await u.archiveContents(id, uid("two"))) === null && (await u.listArchives(uid("two"))).length === 0 && (await u.restoreArchives(uid("two"), [id])).archives === 0 && (await archivedIds("one")).length === takes.length);
     check("C3", "a report's link finds the archive it's in, for the owner only", (await u.archiveOf(uid("one"), takes[0]))?.id === id && (await u.archiveOf(uid("two"), takes[0])) === null);
+    check("C4", "one with no report to come back to doesn't offer it", (await u.archiveOf(uid("one"), takes[2])) === null && (await u.archiveOf(uid("one"), takes[2], "session"))?.id === id && (await u.archiveOf(uid("one"), "nonsense")) === null);
+    check("C5", "bookings that ran out say they weren't taken", inside!.filter((i) => !i.taken).length === 2);
 
     /* ---- restoring it themselves ---- */
     const back = await u.restoreArchives(uid("one"), [id]);
     check("R1", "restoring brings every interview back", back.interviews === takes.length && (await archivedIds("one")).length === 0);
+    check("U4", "after a restore their screens are exactly as before", (await screens()) === screensBefore && (await u.archivedTotal(uid("one"))) === 0);
     check("R2", "restoring again does nothing", (await u.restoreArchives(uid("one"), [id])).archives === 0);
     check("R3", "it leaves the user's list, and admin still sees what was in it (V13)", (await u.listArchives(uid("one"))).length === 0 && (await u.archiveContents(id, uid("one"))) === null && (await ad.adminArchives({ person: { email: mail("one") } }))[0]?.restored?.by === "user" && (await u.archiveContents(id))?.length === takes.length);
     const bell = async () => q<{ title: string; body: string; href: string; type: string }>(`select title, body, href, type from notifications where user_id = $1`, [uid("one")]);
@@ -194,6 +206,13 @@ async function main() {
       await client.query("rollback");
       client.release();
     }
+
+    /* ---- who can call it ---- */
+    const exported = (f: string) => [...readFileSync(f, "utf8").replace(/\r\n/g, "\n").matchAll(/export async function (\w+)\([\s\S]*?\n\}/g)].map((x) => x[0]);
+    const admins = exported("actions/admin-interview-archives.ts");
+    const users = exported("actions/interview-archive.ts");
+    check("G1", "every admin action checks for an admin first", admins.length === 5 && admins.every((f) => /\{\n  (?:const adminId = )?await requireAdmin\(\);/.test(f)), `${admins.length} actions`);
+    check("G2", "every user action works on the signed-in user only", users.length === 4 && users.every((f) => f.includes("await getCurrentUserId()")), `${users.length} actions`);
 
     /* ---- the database's own guards ---- */
     const bad = (cols: string, vals: string) => refused(`insert into interview_archives (user_id, interview_ids${cols}) values ($1, array['${randomUUID()}']::uuid[]${vals})`, [uid("one")]);

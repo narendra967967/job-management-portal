@@ -8,9 +8,10 @@ import "server-only";
 import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiInterviews, interviewArchives, interviewEvaluations, user } from "@/db/schema";
+import { candidateAiOpen } from "@/lib/mock-interviews/config";
 import { settleInterview } from "@/lib/mock-interviews/engine";
 import { MAX_EVALUATION_TRIES, type Difficulty } from "@/lib/mock-interviews/model";
-import { ARCHIVE_NAME_MAX, type ArchiveCounts, type ArchivedInterview, type ArchiveSummary } from "./model";
+import { ARCHIVE_NAME_MAX, type ArchiveCounts, type ArchivedInterview, type ArchiveScreen, type ArchiveSummary } from "./model";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -89,6 +90,16 @@ export async function listArchives(userId: string): Promise<ArchiveSummary[]> {
   return rows.map(toSummary);
 }
 
+export async function archiveScreen(userId: string): Promise<ArchiveScreen> {
+  const [counts, archives, open] = await Promise.all([archiveCounts(userId), listArchives(userId), candidateAiOpen().catch(() => false)]);
+  return { shown: open || archives.length > 0 || Object.values(counts).some((n) => n > 0), counts, archives };
+}
+
+/** How many of the user's interviews are archived, for the link on Interview history. */
+export async function archivedTotal(userId: string): Promise<number> {
+  return db.$count(aiInterviews, and(eq(aiInterviews.userId, userId), isNotNull(aiInterviews.archiveId)));
+}
+
 /** What's in an archive, newest first. With `userId`, only that user's own and only while it's archived. */
 export async function archiveContents(id: string, userId?: string): Promise<ArchivedInterview[] | null> {
   const [a] = await db
@@ -105,6 +116,7 @@ export async function archiveContents(id: string, userId?: string): Promise<Arch
       difficulty: aiInterviews.difficulty,
       durationMin: aiInterviews.durationMin,
       at,
+      taken: sql<boolean>`${aiInterviews.startedAt} is not null`,
       overall: interviewEvaluations.overall,
     })
     .from(aiInterviews)
@@ -139,12 +151,16 @@ export async function restoreArchives(userId: string, ids: string[]): Promise<{ 
   });
 }
 
-/** The archive one of the user's interviews is in now, for a link to its report (V8). */
-export async function archiveOf(userId: string, interviewId: string): Promise<ArchiveSummary | null> {
+/**
+ * The archive one of the user's interviews is in now, for a link to it (V8).
+ * Only one with a page to come back to: its report, or for "session" any that started.
+ */
+export async function archiveOf(userId: string, interviewId: string, page: "report" | "session" = "report"): Promise<ArchiveSummary | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(interviewId)) return null;
   const [r] = await db
     .select({ id: interviewArchives.id, name: interviewArchives.name, archivedAt: interviewArchives.archivedAt, count: countIn })
     .from(aiInterviews)
     .innerJoin(interviewArchives, eq(interviewArchives.id, aiInterviews.archiveId))
-    .where(and(eq(aiInterviews.id, interviewId), eq(aiInterviews.userId, userId), isNotNull(aiInterviews.archiveId)));
+    .where(and(eq(aiInterviews.id, interviewId), eq(aiInterviews.userId, userId), page === "report" ? inArray(aiInterviews.status, ["completed", "stopped"]) : isNotNull(aiInterviews.startedAt)));
   return r ? toSummary(r) : null;
 }

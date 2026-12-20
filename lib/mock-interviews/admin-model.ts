@@ -52,6 +52,8 @@ export interface AdminSession {
   problem?: boolean;
   /** Finished, but every try at writing the report failed. */
   reportFailed?: boolean;
+  /** The user archived it (docs/interview-archive/spec.md). Only their own screens leave it out. */
+  archived?: boolean;
 }
 
 /** Everything the interview cost, the voice's GST included. */

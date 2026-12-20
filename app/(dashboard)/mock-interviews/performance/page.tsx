@@ -8,6 +8,7 @@ import { listInterviews } from "@/lib/mock-interviews/data";
 export const metadata: Metadata = { title: "Performance" };
 export const dynamic = "force-dynamic";
 
+// Interviews the user archived are left out, so their scores start fresh.
 export default async function PerformancePage() {
   if (!(await candidateAiOpen())) return <PerformanceComingSoon />;
   return <PerformanceView interviews={await listInterviews(await getCurrentUserId())} />;

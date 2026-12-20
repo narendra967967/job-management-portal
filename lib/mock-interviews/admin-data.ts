@@ -107,6 +107,7 @@ async function sessions(where: SQL | undefined, limit: number): Promise<AdminSes
         paused: i.status === "interrupted",
         problem: i.status === "failed" && !(i.endReason ?? "").endsWith("_no_answers") && i.endReason !== "abandoned",
         reportFailed: !!r.reportFailed,
+        ...(i.archiveId ? { archived: true } : {}),
       },
     ];
   });

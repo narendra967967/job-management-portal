@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiInterviewMessages, aiInterviews, couponRedemptions, interviewCredits, interviewEvaluations, interviewPackagePurchases, jobLeadDetails, jobLeads, paymentOrders, plans, resumes, user } from "@/db/schema";
 import { careerCompletionFor } from "@/lib/career-data";
@@ -25,7 +25,9 @@ import { candidateAiOpen } from "./config";
 import { NO_PRACTICE, type LeadPracticeRun, type PracticeState, type WorkspacePractice } from "@/lib/lead-practice";
 
 // What the candidate's Mock interviews screens read. Every query is scoped to
-// the signed-in user (callers pass getCurrentUserId()).
+// the signed-in user (callers pass getCurrentUserId()). Interviews they archived
+// (docs/interview-archive/spec.md) are left out, except from the allowance
+// counts: archiving never gives an interview back.
 
 type InterviewRow = typeof aiInterviews.$inferSelect;
 type EvaluationRow = typeof interviewEvaluations.$inferSelect;
@@ -184,7 +186,7 @@ export async function listBookings(userId: string): Promise<BookingRow[]> {
   const list = await db
     .select()
     .from(aiInterviews)
-    .where(and(eq(aiInterviews.userId, userId), ne(aiInterviews.status, "pending_payment")))
+    .where(and(eq(aiInterviews.userId, userId), isNull(aiInterviews.archiveId), ne(aiInterviews.status, "pending_payment")))
     .orderBy(desc(aiInterviews.createdAt));
   const reports = await reportsFor(list.map((i) => i.id));
   // Each paid booking's order, so its invoice can be downloaded or emailed.
@@ -224,7 +226,7 @@ async function ownInterview(userId: string, id: string): Promise<InterviewRow | 
   const [i] = await db
     .select()
     .from(aiInterviews)
-    .where(and(eq(aiInterviews.id, id), eq(aiInterviews.userId, userId)));
+    .where(and(eq(aiInterviews.id, id), eq(aiInterviews.userId, userId), isNull(aiInterviews.archiveId)));
   return i;
 }
 
@@ -431,7 +433,7 @@ export async function listInterviews(userId: string): Promise<InterviewSummary[]
   const list = await db
     .select()
     .from(aiInterviews)
-    .where(and(eq(aiInterviews.userId, userId), isNotNull(aiInterviews.startedAt)))
+    .where(and(eq(aiInterviews.userId, userId), isNull(aiInterviews.archiveId), isNotNull(aiInterviews.startedAt)))
     .orderBy(desc(aiInterviews.startedAt));
   const reports = await reportsFor(list.map((i) => i.id));
   // The leads still there, for "Open lead" and the company filter.
@@ -598,6 +600,7 @@ export async function leadPracticeFor(userId: string): Promise<WorkspacePractice
     .where(
       and(
         eq(aiInterviews.userId, userId),
+        isNull(aiInterviews.archiveId),
         isNotNull(aiInterviews.leadId),
         notInArray(aiInterviews.status, ["pending_payment", "expired"]),
       ),

@@ -21,15 +21,12 @@ import { useMounted } from "@/lib/use-mounted";
 import { useLimitedMode } from "@/lib/access-mode";
 import { LeadLink } from "@/components/mock-interviews/lead-link";
 import { InterviewHelpButton } from "@/components/support/interview-help-button";
-import { ARCHIVE_PREVIEW, SAMPLE_ARCHIVES } from "@/lib/interview-archive/sample";
 import { cn } from "@/lib/utils";
-
-// Step 1 of the interview archive: the sample count, on a developer's machine only.
-const ARCHIVED = ARCHIVE_PREVIEW ? SAMPLE_ARCHIVES.reduce((n, a) => n + a.interviews.length, 0) : 0;
 
 // Interview history (spec D49, D53): every AI and human interview, newest first,
 // with its score and report. Records can't be deleted (owner, November 17,
-// 2026), so there's no multi-select: nothing to do in bulk.
+// 2026), so there's no multi-select: nothing to do in bulk. Clearing the list is
+// done in Settings → Account → Interview archive; `archived` counts those.
 
 const STATUS_TEXT: Record<InterviewStatus, string> = {
   completed: "Report ready",
@@ -52,7 +49,7 @@ type TypeFilter = "all" | "ai" | "human";
 // Each report keeps the overall score its weights gave (weights can change later).
 const scoreOf = (i: InterviewSummary) => (i.scores ? (i.overall ?? null) : null);
 
-export function HistoryTable({ interviews }: { interviews: InterviewSummary[] }) {
+export function HistoryTable({ interviews, archived }: { interviews: InterviewSummary[]; archived: number }) {
   const mounted = useMounted();
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -104,10 +101,10 @@ export function HistoryTable({ interviews }: { interviews: InterviewSummary[] })
             </span>
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight">Interview history</h1>
-              {ARCHIVED > 0 && (
+              {archived > 0 && (
                 <Link href="/settings?tab=account" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-1.5 h-11 sm:h-7")}>
                   <Archive className="size-3.5" aria-hidden />
-                  {ARCHIVED} archived
+                  {archived} archived
                 </Link>
               )}
             </div>

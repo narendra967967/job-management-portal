@@ -74,7 +74,6 @@ import { EmailLogCard } from "@/components/forwarding/email-log-card";
 import { BillingDetailsSection } from "@/components/billing/billing-details-card";
 import { DangerZoneCard } from "@/components/account/danger-zone";
 import { InterviewArchiveCard } from "@/components/interview-archive/interview-archive-card";
-import { ARCHIVE_PREVIEW } from "@/lib/interview-archive/sample";
 import { CareerProfileTab } from "@/components/career/career-profile-tab";
 import { ResumeAtsStrip, useLatestAtsScores } from "@/components/ats/resume-ats-strip";
 import {
@@ -175,7 +174,7 @@ const SECTION = {
       <div className="space-y-4">
         <AccountCard />
         <DangerZoneCard />
-        {ARCHIVE_PREVIEW && <InterviewArchiveCard />}
+        <InterviewArchiveCard />
       </div>
     ),
   },

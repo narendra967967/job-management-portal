@@ -176,6 +176,8 @@ Each row shows the score, the time used against the time booked, what each side 
 | By level and length | What an average Easy 15-minute or Hard 60-minute interview costs and earns, so you can see whether its price is right |
 | Sarvam check | Every character we asked Sarvam for in the dates, for interviews and for samples, with the cost and GST. Compare it with Settings → Usage in the Sarvam account. Anything made on Sarvam's own site isn't in it |
 
+**Archived by user** under a status means the user cleared it from their own screens. It's still here, and in every total. The interview archive article covers restoring one for them.
+
 ### One interview's page
 
 Choose an interview's role, or **Open interview** in its Action menu.

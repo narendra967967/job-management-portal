@@ -17,7 +17,7 @@ export default async function AiMockInterviewsPage({ searchParams }: { searchPar
   const userId = await getCurrentUserId();
   const [allowance, bookings, readiness, sp, plans, credits, onSale] = await Promise.all([
     getAllowance(userId),
-    listBookings(userId),
+    listBookings(userId), // without the ones they archived
     getReadiness(userId),
     searchParams,
     getPricingPlans(),

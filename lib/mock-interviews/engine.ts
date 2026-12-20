@@ -190,7 +190,7 @@ async function reviewPlan(i: Row, values: PromptValues, material: string, plan: 
   }
 }
 
-/** What they were asked in their last three practice interviews for the same role. */
+/** What they were asked in their last three practice interviews for the same role, archived ones included. */
 async function earlierQuestions(i: Row): Promise<string[]> {
   const rows = await db
     .select({ plan: aiInterviews.questionPlan, asked: aiInterviews.questionsAsked })

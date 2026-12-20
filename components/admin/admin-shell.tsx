@@ -51,7 +51,6 @@ import { AdminNotesFloating } from "@/components/admin/notes/admin-notes-floatin
 import { AdminBackdrop } from "@/components/admin/admin-backdrop";
 import { Toaster } from "@/components/admin/ui/toast";
 import { FreshPage, freshNavigation } from "@/lib/nav-reset";
-import { ARCHIVE_PREVIEW } from "@/lib/interview-archive/sample";
 
 interface Item {
   href?: string;
@@ -101,8 +100,7 @@ const GROUPS: Group[] = [
     label: "Mock interviews",
     items: [
       { href: "/jmp-admin/mock-interviews/ai", label: "AI interview sessions", icon: Bot },
-      // Sample data until step 3 (docs/interview-archive/spec.md), so it opens only on a developer's machine.
-      { href: "/jmp-admin/mock-interviews/archives", label: "Interview archives", icon: Archive, soon: !ARCHIVE_PREVIEW },
+      { href: "/jmp-admin/mock-interviews/archives", label: "Interview archives", icon: Archive },
       { href: "/jmp-admin/mock-interviews/packages", label: "AI interview packages", icon: Package },
       { href: "/jmp-admin/mock-interviews/settings", label: "Interview settings", icon: SlidersHorizontal },
       { href: "/jmp-admin/mock-interviews/waitlist", label: "Expert waitlist", icon: ListPlus },

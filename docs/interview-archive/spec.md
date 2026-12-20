@@ -44,6 +44,6 @@ your own sends none.
 1. Screens on sample data (local only). **Done, approved December 20, 2026.**
 2. Database, the archive and restore code, the bell notification. **Done.** Checks:
    `scripts/security/interview-archive-checks.mts`, part of the release check.
-3. Connect the screens to it, every user screen leaving archived interviews out, the admin label. Until then nobody
-   can reach any of this.
-4. Knowledge base, user guide, Privacy Policy.
+3. The screens on real data, every user screen leaving archived interviews out, the admin label, the knowledge base.
+   **Done.**
+4. User guide, Privacy Policy.

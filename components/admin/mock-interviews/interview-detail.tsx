@@ -88,6 +88,7 @@ export function InterviewDetail({ detail: d }: { detail: AdminSessionDetail }) {
             <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
               {s.role}
               <Badge variant={STATUS[s.status].variant}>{STATUS[s.status].label}</Badge>
+              {s.archived && <Badge variant="neutral">Archived by user</Badge>}
             </h2>
             <p className="mt-0.5 text-sm break-words text-muted-foreground">
               {s.user.name}, {s.user.email}
