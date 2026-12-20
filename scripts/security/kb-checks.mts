@@ -150,6 +150,8 @@ const answered: [string, string][] = [
   ["When does the daily cron job run?", "scheduled jobs"],
   ["How do I restore the database from a backup?", "Backups"],
   ["How do I view the app logs on the server?", "Everyday server"],
+  ["How do I give a tester access to preprod?", "password in front of preprod"],
+  ["Why does preprod ask for a username and password?", "password in front of preprod"],
   ["Nobody can sign in, what do I do?", "reCAPTCHA"],
   ["Why did the knowledge base answer without AI?", "knowledge base agent"],
   ["How do I email all users about planned downtime?", "every user"],

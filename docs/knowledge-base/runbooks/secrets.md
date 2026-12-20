@@ -43,6 +43,7 @@ To change one, create the new key at the provider, paste it into its admin scree
 | Secret | Where | Notes |
 |---|---|---|
 | `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, `VPS_HOST`, `VPS_USER` | GitHub → Settings → Secrets and variables → Actions | The deploy key lets GitHub log in as `deploy` to ship releases. It has no passphrase, so keep it for deploys only |
+| Preprod's passwords, one per person | Bitwarden. The server keeps only hashes, in `/etc/nginx/preprod-users` | Let a tester open preprod at all. To replace one, run `./preprod-gate.sh add <name>` as root |
 | Your laptop SSH key | `~/.ssh/id_ed25519`, with a passphrase | Your own way into the server |
 | Backup encryption passwords (two) | The server's rclone config, and Bitwarden | Without them nobody can read the Google Drive backups, us included. Proved from Bitwarden on December 5, 2026 |
 | AWS, Google Cloud, Razorpay, HostingRaja, GitHub accounts | Their own sign-ins | Each should have its own two-step login |

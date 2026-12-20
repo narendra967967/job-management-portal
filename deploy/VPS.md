@@ -13,7 +13,7 @@ preprod.jobtiva.in and narendragupta.in does not change. For DNS/OAuth details s
 Internet ─► 13.205.239.50 (Elastic IP) ─► Security group (22, 80, 443) ─► ufw
             Nginx (host, :80/:443, Certbot TLS)
               ├─ jobtiva.in, www → apex ─► 127.0.0.1:3000  app-prod     (≤ 576 MB)
-              ├─ preprod.jobtiva.in      ─► 127.0.0.1:3001  app-preprod  (≤ 448 MB)
+              ├─ preprod.jobtiva.in      ─► 127.0.0.1:3001  app-preprod  (≤ 448 MB), behind a password
               └─ narendragupta.in, www   ─► static files in /srv/portfolio/current
             postgres:18 on 127.0.0.1:5432 (≤ 384 MB) · DBs jmp_prod / jmp_preprod, one role each
 Docker volumes: pgdata · uploads-prod · uploads-preprod (résumés, at /data/uploads)
@@ -201,6 +201,33 @@ nginx -t && systemctl reload nginx
 ```
 
 TLS comes after the Elastic IP moves here (section 3).
+
+### The password in front of preprod
+
+Preprod is for testing, so nginx asks for a name and password before any request reaches the app
+(`nginx/preprod-gate.conf`). `preprod-gate.sh` installs and manages it. As `root`, in
+`/srv/jobtiva`, once preprod has its certificate:
+
+```bash
+./preprod-gate.sh add narendra      # shows a new password once: save it in Bitwarden
+./preprod-gate.sh add uptime        # for the Better Stack monitor
+./preprod-gate.sh on
+```
+
+Then, in Better Stack, open the preprod monitor's advanced settings and enter the `uptime` name and
+password under HTTP authentication, or it reports preprod as down.
+
+- CI syncs the files but never touches `/etc/nginx`. After changing `preprod-gate.conf`, deploy
+  preprod and run `./preprod-gate.sh on` again.
+- Three addresses other companies' servers call stay open, for POST only: the Razorpay webhook and
+  the two one-click unsubscribe links. A new address like that has to be added to the list in
+  `preprod-gate.conf`, or it gets a 401 on preprod.
+- Cron, mail-in and the deploy's health check reach the app on localhost or the Docker network, so
+  the password doesn't affect them.
+- **Why not AWS** (checked 2026-12-20): WAF can't attach to an EC2 instance, only to a load balancer,
+  CloudFront and the like, and it filters attacks rather than keeping strangers out. A security
+  group can't tell preprod from prod, which share the IP and port. Verified Access is $0.27 per app
+  per hour (US East price), about $200 a month.
 
 ### Google Drive backups (rclone)
 
