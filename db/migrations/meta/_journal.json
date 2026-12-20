@@ -722,6 +722,13 @@
       "when": 1797692887729,
       "tag": "0102_career_articles",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797741272420,
+      "tag": "0103_clean_deleted_accounts",
+      "breakpoints": true
     }
   ]
 }
