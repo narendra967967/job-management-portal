@@ -22,12 +22,16 @@ them back later. Nothing is deleted: payments, package credits, plan counts and 
 | V13 | An archive's row stays after it's restored, with who restored it, when, the ticket and the note. The user sees only archives that are still archived. |
 | V14 | Leads keep Reset leads as it is. They already have their own Archive page. |
 | V15 | Deleting the account deletes the archives with it, as it does the interviews. |
+| V16 | **Admin's page is on demand** (owner, December 20, 2026), so it stays fast with lakhs of users. It opens on the latest 100 archives. Entering a user's email or mobile number and pressing **Fetch** shows all of that user's archives. No stat boxes on top. |
 
 ## Data (step 2, needs the owner's yes before it's built)
 
 - New table `interview_archives`: user, name, when, how many interviews, and for a restore: when, by whom (user or
   admin), the ticket and the note.
 - New column `ai_interviews.archive_id`: the archive it's in now, or empty.
+- Indexes for how it's read (V16): newest archives first, one user's archives, and the interviews in an archive. The
+  page never loads the whole table, an archive's interviews load when it's opened, and a user's tickets when the
+  restore window is.
 
 ## Steps
 

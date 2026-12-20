@@ -1,13 +1,14 @@
 "use client";
 
 // Admin → Mock interviews → Interview archives (docs/interview-archive/spec.md
-// V11–V13): every archive by user, what's in it, and restoring one for a user
-// who asked in a support ticket. Step 1: runs on sample data, kept here.
+// V11–V13, V16): the latest archives, or all of one user's, looked up by email or
+// mobile number; what's in each, and restoring one for a user who asked in a
+// support ticket. Step 1: runs on sample data, kept here.
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArchiveRestore, Download, Eye, LifeBuoy, Search, User } from "lucide-react";
+import { ArchiveRestore, Download, Eye, LifeBuoy, Search, User, X } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import {
@@ -15,7 +16,6 @@ import {
   RowActions,
   RowCheckbox,
   SelectAllCheckbox,
-  StatBox,
   TableBox,
   TablePagination,
   tableSelectCls,
@@ -29,7 +29,7 @@ import { toast } from "@/components/admin/ui/toast";
 import { RestoreDialog } from "@/components/admin/interview-archive/restore-dialog";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { downloadCsv } from "@/lib/csv";
-import { interviewsText, stateOf, type AdminArchive, type ArchiveState, type ArchiveTicket } from "@/lib/interview-archive/model";
+import { ADMIN_LATEST, interviewsText, isPerson, parsePerson, stateOf, type AdminArchive, type ArchiveState, type ArchiveTicket } from "@/lib/interview-archive/model";
 import { ticketRef } from "@/lib/tickets-model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -48,24 +48,40 @@ export function ArchivesClient({ initial, tickets, adminName }: { initial: Admin
   const mounted = useMounted();
   const sp = useInitialQuery();
   const [rows, setRows] = useState(initial);
-  const [query, setQuery] = useState(sp.get("q") ?? "");
+  // What's typed, and who was fetched ("" = nobody, so the latest archives show).
+  const [typed, setTyped] = useState(sp.get("user") ?? "");
+  const [person, setPerson] = useState(() => ("error" in parsePerson(sp.get("user") ?? "") ? "" : (sp.get("user") ?? "").trim()));
+  const [error, setError] = useState("");
   const [state, setState] = useState<"all" | ArchiveState>(() => pick(sp.get("state"), ["all", ...STATES], "all"));
   const [viewing, setViewing] = useState<AdminArchive | null>(null);
   const [restoring, setRestoring] = useState<AdminArchive | null>(null);
-  useQuerySync({ q: query.trim(), state }, { state: "all" });
+  useQuerySync({ user: person, state }, { state: "all" });
 
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return rows
-      .filter(
-        (a) =>
-          (state === "all" || stateOf(a) === state) &&
-          (!needle || [a.user.name, a.user.email, a.name, a.restored?.by === "admin" ? ticketRef(a.restored.ticket) : ""].some((v) => v.toLowerCase().includes(needle))),
-      )
+    const who = person ? parsePerson(person) : null;
+    const list = rows
+      .filter((a) => (state === "all" || stateOf(a) === state) && (!who || (!("error" in who) && isPerson(a.user, who))))
       .sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
-  }, [rows, query, state]);
+    // One user's archives all show; otherwise only the latest.
+    return who ? list : list.slice(0, ADMIN_LATEST);
+  }, [rows, person, state]);
+
+  function fetchPerson(e: React.FormEvent) {
+    e.preventDefault();
+    const who = parsePerson(typed);
+    if ("error" in who) return setError(who.error);
+    setError("");
+    setPerson(typed.trim());
+  }
+
+  function showLatest() {
+    setTyped("");
+    setPerson("");
+    setError("");
+  }
+
   const selection = useRowSelection(filtered.map((a) => a.id));
-  const paging = usePagination(filtered, `${query}|${state}`);
+  const paging = usePagination(filtered, `${person}|${state}`);
 
   function exportSelected() {
     downloadCsv(
@@ -94,18 +110,33 @@ export function ArchivesClient({ initial, tickets, adminName }: { initial: Admin
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {STATES.map((s) => (
-          <StatBox key={s} label={STATE[s].label} value={String(rows.filter((a) => stateOf(a) === s).length)} active={state === s} onClick={() => setState(state === s ? "all" : s)} />
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="relative w-full sm:w-auto sm:max-w-sm sm:min-w-64 sm:flex-1">
+      <form onSubmit={fetchPerson} noValidate className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email, archive or ticket" aria-label="Search archives" className="h-11 pl-8 sm:h-9" />
+          <Input
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setError("");
+            }}
+            placeholder="User's email or mobile number"
+            aria-label="User's email or mobile number"
+            aria-invalid={!!error}
+            aria-describedby="archive-user-error"
+            autoComplete="off"
+            maxLength={254}
+            className="h-11 pl-8 sm:h-9"
+          />
         </div>
-        <select aria-label="Status" className={cn(tableSelectCls, "h-11 sm:h-9")} value={state} onChange={(e) => setState(e.target.value as typeof state)}>
+        <Button type="submit" className="h-11 flex-1 sm:h-9 sm:flex-none">
+          Fetch
+        </Button>
+        {person && (
+          <Button type="button" variant="outline" className="h-11 flex-1 sm:h-9 sm:flex-none" onClick={showLatest}>
+            <X className="size-4" /> Clear
+          </Button>
+        )}
+        <select aria-label="Status" className={cn(tableSelectCls, "h-11 w-full sm:ml-auto sm:h-9 sm:w-auto")} value={state} onChange={(e) => setState(e.target.value as typeof state)}>
           <option value="all">All statuses</option>
           {STATES.map((s) => (
             <option key={s} value={s}>
@@ -113,7 +144,12 @@ export function ArchivesClient({ initial, tickets, adminName }: { initial: Admin
             </option>
           ))}
         </select>
-      </div>
+        <p id="archive-user-error" role="alert" className={cn("basis-full text-xs text-destructive", !error && "hidden")}>
+          {error}
+        </p>
+      </form>
+
+      <h2 className="text-sm font-medium break-words">{person ? `Archives for ${person}` : `Latest ${ADMIN_LATEST} archives`}</h2>
 
       <BulkBar selection={selection}>
         <Button variant="outline" size="sm" onClick={exportSelected}>
@@ -195,7 +231,7 @@ export function ArchivesClient({ initial, tickets, adminName }: { initial: Admin
           {filtered.length === 0 && (
             <tr>
               <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                {rows.length ? "No archives match these filters." : "Nobody has archived their interviews yet."}
+                {state !== "all" ? "No archives with this status." : person ? "No archives found for this user." : "Nobody has archived their interviews yet."}
               </td>
             </tr>
           )}

@@ -42,10 +42,10 @@ export const SAMPLE_READY: ArchivableState = {
 };
 
 const USERS = [
-  { id: "u1", name: "Priya Sharma", email: "priya@example.com" },
-  { id: "u2", name: "Arjun Mehta", email: "arjun@example.com" },
-  { id: "u3", name: "Neha Iyer", email: "neha@example.com" },
-  { id: "u4", name: "Rohan Das", email: "rohan@example.com" },
+  { id: "u1", name: "Priya Sharma", email: "priya@example.com", mobile: "+91 9876543210" },
+  { id: "u2", name: "Arjun Mehta", email: "arjun@example.com", mobile: "+91 9812345678" },
+  { id: "u3", name: "Neha Iyer", email: "neha@example.com", mobile: "" },
+  { id: "u4", name: "Rohan Das", email: "rohan@example.com", mobile: "+91 9812345678" },
 ];
 
 export const SAMPLE_ADMIN_ARCHIVES: AdminArchive[] = [

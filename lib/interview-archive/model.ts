@@ -3,9 +3,12 @@
 
 import type { Difficulty } from "@/lib/mock-interviews/model";
 import { ticketRef, type TicketStatus } from "@/lib/tickets-model";
+import { isValidEmail } from "@/lib/validation";
 
 export const ARCHIVE_NAME_MAX = 60;
 export const RESTORE_NOTE_MAX = 500;
+/** How many archives admin sees before looking someone up. */
+export const ADMIN_LATEST = 100;
 
 /** One interview inside an archive: enough to recognize it. */
 export interface ArchivedInterview {
@@ -38,7 +41,7 @@ export interface ArchivableState {
 export type Restored = { at: string; by: "user" } | { at: string; by: "admin"; admin: string; ticket: number; note: string };
 
 export interface AdminArchive extends InterviewArchive {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; mobile: string };
   restored: Restored | null;
 }
 
@@ -56,6 +59,23 @@ export interface ArchiveTicket {
 export const interviewsText = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "interview" : "interviews"}`;
 
 export const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+
+/** Who admin is looking up: a full email address, or a mobile number by its last 10 digits. */
+export type PersonQuery = { email: string } | { mobile: string };
+
+/** What admin typed to look someone up, or why it can't be used. */
+export function parsePerson(text: string): PersonQuery | { error: string } {
+  const t = text.trim();
+  if (!t) return { error: "Enter the user's email or mobile number." };
+  if (t.includes("@")) return isValidEmail(t) ? { email: t.toLowerCase() } : { error: "Enter the full email address." };
+  const digits = t.replace(/\D/g, "");
+  if (/[a-z]/i.test(t) || digits.length < 10) return { error: "Enter a full email address or a 10-digit mobile number." };
+  return { mobile: digits.slice(-10) };
+}
+
+/** People can share a mobile number, so it may match more than one user. */
+export const isPerson = (u: { email: string; mobile: string }, q: PersonQuery) =>
+  "email" in q ? u.email.toLowerCase() === q.email : u.mobile.replace(/\D/g, "").slice(-10) === q.mobile;
 
 /** "TKT-0042", "tkt 42", "#42" or "42" → 42; null when it isn't a ticket ID. */
 export function parseTicketId(text: string): number | null {
