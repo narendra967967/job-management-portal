@@ -3124,7 +3124,7 @@ export const expertWaitlist = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     email: text("email").notNull(),
-    // Set when a signed-in person joined; kept if the account goes.
+    // Set when a signed-in person joined. Deleting the account removes the row (lib/account-deletion.ts).
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     interviewer: boolean("interviewer").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

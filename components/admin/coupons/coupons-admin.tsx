@@ -429,6 +429,8 @@ function CodesTab({
 /* ---------------- Analytics ---------------- */
 
 const OTHER = "#9ca3af";
+/** Who used a code. Deleted accounts have no email left, so each of their uses counts as its own person. */
+const personOf = (u: CouponUse) => u.user.email || u.id;
 
 function AnalyticsTab({ coupons, code, setCode }: { coupons: Coupon[]; code: string; setCode: (c: string) => void }) {
   const mounted = useMounted();
@@ -482,7 +484,7 @@ function AnalyticsTab({ coupons, code, setCode }: { coupons: Coupon[]; code: str
   const usedRows = filtered.filter((u) => u.status === "used");
   const stats = {
     uses: usedRows.length,
-    people: new Set(usedRows.map((u) => u.user.email)).size,
+    people: new Set(usedRows.map(personOf)).size,
     revenue: usedRows.reduce((n, u) => n + u.paidPaise, 0),
     discount: usedRows.reduce((n, u) => n + u.discountPaise, 0),
     free: usedRows.filter((u) => u.kind === "free_interview").length,
@@ -696,8 +698,8 @@ function CouponCharts({ uses, attempts, from, to }: { uses: CouponUse[]; attempt
     const seen = keys.map(() => new Set<string>());
     for (const u of used) {
       const i = idx(u.at);
-      if (i < 0 || seen[i].has(u.user.email)) continue;
-      seen[i].add(u.user.email);
+      if (i < 0 || seen[i].has(personOf(u))) continue;
+      seen[i].add(personOf(u));
       (u.firstTime ? first : back)[i]++;
     }
     // 8. Uses by audience.

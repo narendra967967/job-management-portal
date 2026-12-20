@@ -32,6 +32,7 @@ const APP_CHECKS = [
   "page-secret-checks",
   "sign-in-checks",
   "signup-cleanup-checks",
+  "account-deletion-checks",
   "email-templates-checks",
   "email-delivery-checks",
   "dashboard-checks",

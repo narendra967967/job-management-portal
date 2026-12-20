@@ -620,12 +620,17 @@ function PurchasesTab({ purchases, packages }: { purchases: PackagePurchase[]; p
                     <DropdownMenuItem onClick={() => setViewing(p)}>
                       <Eye /> View credits
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setGiving({ email: p.user.email })}>
-                      <Gift /> Give this buyer credits
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push(`/jmp-admin/users?q=${encodeURIComponent(p.user.email)}`)}>
-                      <User /> View user
-                    </DropdownMenuItem>
+                    {/* No email: the account was deleted. */}
+                    {p.user.email && (
+                      <>
+                        <DropdownMenuItem onClick={() => setGiving({ email: p.user.email })}>
+                          <Gift /> Give this buyer credits
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => router.push(`/jmp-admin/users?q=${encodeURIComponent(p.user.email)}`)}>
+                          <User /> View user
+                        </DropdownMenuItem>
+                      </>
+                    )}
                   </RowActions>
                 </td>
               </tr>
@@ -669,7 +674,7 @@ function CreditsDialog({ purchase: p, mounted, onClose }: { purchase: PackagePur
         <DialogHeader>
           <DialogTitle>{p?.packageName}</DialogTitle>
           <DialogDescription>
-            {p?.user.name} · {p?.user.email}
+            {[p?.user.name, p?.user.email].filter(Boolean).join(" · ")}
           </DialogDescription>
         </DialogHeader>
         {p && (

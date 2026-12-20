@@ -11,11 +11,17 @@ import "server-only";
 //    settings, forwarding address, email log, AI queue, sessions, logins…);
 //  - résumé files on disk (local storage isn't covered by the cascade);
 //  - the user's support tickets — except a deletion-request ticket, which is
-//    kept anonymised as the record that the request was handled.
+//    kept anonymised as the record that the request was handled;
+//  - their place on the Expert interviews waitlist, and their name and email on
+//    free package credits and free discount-code uses.
+//
+// What stays, no longer linked to an account: payment orders, invoices, and the
+// package purchases and code uses that were paid for, with the name and email
+// they were made under (tax law; see the Privacy Policy).
 
-import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { resumes, supportTickets, ticketReplies, user } from "@/db/schema";
+import { couponRedemptions, expertWaitlist, interviewPackagePurchases, resumes, supportTickets, ticketReplies, user } from "@/db/schema";
 import { deleteResumeFile } from "@/lib/storage";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
@@ -60,7 +66,7 @@ export const fmtDay = (d: Date) => d.toLocaleDateString("en-US", { day: "numeric
 
 /** Remove the account and everything in it. Irreversible. */
 export async function deleteUserCompletely(userId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const [u] = await db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId));
+  const [u] = await db.select({ email: user.email, emailVerified: user.emailVerified, name: user.name }).from(user).where(eq(user.id, userId));
   if (!u) return { ok: false, error: "User not found." };
 
   const [files, tickets, requested] = await Promise.all([
@@ -86,6 +92,22 @@ export async function deleteUserCompletely(userId: string): Promise<{ ok: true }
         })
         .where(inArray(supportTickets.id, keep));
     }
+    // These rows outlive the account (counts and money records need them), but
+    // with no payment behind them there's no reason to keep whose they were.
+    const nobody = { userName: "Deleted user", userEmail: "" };
+    await tx
+      .update(interviewPackagePurchases)
+      .set(nobody)
+      .where(and(eq(interviewPackagePurchases.userId, userId), isNull(interviewPackagePurchases.paymentOrderId)));
+    await tx
+      .update(couponRedemptions)
+      .set(nobody)
+      .where(and(eq(couponRedemptions.userId, userId), isNull(couponRedemptions.paymentOrderId)));
+    // People can join the waitlist signed out, so the email counts too, once it's
+    // known to be theirs. Waitlist emails are stored in lowercase.
+    await tx
+      .delete(expertWaitlist)
+      .where(u.emailVerified ? or(eq(expertWaitlist.userId, userId), eq(expertWaitlist.email, u.email.trim().toLowerCase())) : eq(expertWaitlist.userId, userId));
     await tx.delete(user).where(eq(user.id, userId)); // cascades all app data
   });
 
