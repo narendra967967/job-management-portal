@@ -197,7 +197,8 @@ export interface Problem {
   text: string;
 }
 
-const isLink = (href: string) => /^\/(?!\/)/.test(href) || /^https:\/\/[^\s]+\.[^\s]+$/i.test(href);
+/** A page of ours, or a secure link to another site. */
+export const isLink = (href: string) => /^\/(?!\/)/.test(href) || /^https:\/\/[^\s]+\.[^\s]+$/i.test(href);
 const words = (html: string) => html.replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 
 /** Everything that would stop this popup from working. Empty = it can go live. */
@@ -211,7 +212,7 @@ export function problems(p: Popup, names: RuleNames, now = Date.now()): Problem[
   if (own ? !words(c.html) && !/<(img|svg)\b/i.test(c.html) : !c.heading.trim() && !words(c.body)) add("Content", "Write what the popup says.");
   if (own && !c.heading.trim()) add("Content", "Give it a title for screen readers.");
   const usesMain = own ? /href\s*=\s*["']#main["']/i.test(c.html) : !!c.button.label.trim();
-  if (usesMain && !isLink(c.button.href)) add("Content", "The main button needs a page to open, such as /pricing or an https:// link.");
+  if (usesMain && !isLink(c.button.href)) add("Content", "The main button needs a page to open.");
   if (!own && c.second.label.trim() && c.second.action === "open" && !isLink(c.second.href)) add("Content", "The second button needs a page to open.");
   if (usesMain && c.button.action === "apply" && !p.code) add("Content", "The main button uses a discount code, so choose one.");
   if (all.includes(TOKENS.code) && !p.code) add("Content", "It shows a discount code, so choose one.");

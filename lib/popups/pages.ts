@@ -43,5 +43,8 @@ export const POPUP_PAGES: PopupPage[] = [
   page("dashboard", "/notifications", "Notifications"),
 ];
 
+/** Where a popup's button can go: the same pages, and two that popups never show on. */
+export const LINK_PAGES: PopupPage[] = [...POPUP_PAGES, page("public", "/signup", "Sign up"), page("public", "/login", "Log in")];
+
 export const pagesFor = (area: PopupArea) => POPUP_PAGES.filter((p) => area === "both" || p.area === area);
 export const pageLabel = (path: string) => POPUP_PAGES.find((p) => p.path === path)?.label ?? path;

@@ -7,9 +7,10 @@
 
 import { cleanBody, cleanCss, cleanOwn, hasScript } from "../../lib/popups/clean.ts";
 import { contrast, forPhone, hardToRead, layoutOf, type Popup } from "../../lib/popups/model.ts";
+import { LINK_PAGES, POPUP_PAGES } from "../../lib/popups/pages.ts";
 import { countdownText, fillPieces, fillText, type PieceData } from "../../lib/popups/pieces.ts";
 import { PRESETS } from "../../lib/popups/presets.ts";
-import { DEFAULT_RULES, describe, fromIndiaInput, problems, toIndiaInput, type Condition, type ConditionKey, type RuleNames } from "../../lib/popups/rules.ts";
+import { DEFAULT_RULES, describe, fromIndiaInput, isLink, problems, toIndiaInput, type Condition, type ConditionKey, type RuleNames } from "../../lib/popups/rules.ts";
 
 let failures = 0;
 function check(id: string, name: string, ok: boolean, detail = "") {
@@ -111,6 +112,7 @@ const cases: [string, Popup, RegExp][] = [
   ["a plan that no longer exists", popup({}, { groups: [[is("plan", false, "gone")]] }), /Choose a plan/],
 ];
 for (const [i, [name, p, want]] of cases.entries()) check(`P${i + 2}`, `stopped: ${name}`, texts(p).some((t) => want.test(t)), texts(p).join(" | "));
+check("P89", "every page on the button's list works, and is there once", LINK_PAGES.every((x) => isLink(x.path)) && new Set(LINK_PAGES.map((x) => x.path)).size === LINK_PAGES.length && POPUP_PAGES.every((x) => LINK_PAGES.includes(x)), `${LINK_PAGES.length} pages`);
 check("P90", "one group that can match is enough", texts(popup({}, { groups: [[is("login", true), is("paid")], [is("paid", true)]] })).length === 0);
 check("P91", "a countdown to its code's end is fine", texts(popup({ ...body({ body: "<p>{{countdown}}</p>" }), code: "NEWYEAR20" })).length === 0);
 

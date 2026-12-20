@@ -4,16 +4,17 @@
 // paste your own HTML and CSS into a closed frame. The ready-made pieces work in
 // both.
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { HtmlEditor } from "@/components/admin/guides/html-editor";
 import { Input } from "@/components/admin/ui/input";
 import { tableSelectCls } from "@/components/admin/ui/data-table";
 import { Choice, Section } from "@/components/admin/popups/fields";
 import { InfoTip } from "@/components/ui/info-tip";
 import { hasScript } from "@/lib/popups/clean";
-import { CONTENT_MAX, type Popup, type PopupContent } from "@/lib/popups/model";
+import { CONTENT_MAX, POPUP_AREAS, type Popup, type PopupContent } from "@/lib/popups/model";
+import { LINK_PAGES } from "@/lib/popups/pages";
 import { TOKENS } from "@/lib/popups/pieces";
-import { indiaDate } from "@/lib/popups/rules";
+import { indiaDate, isLink } from "@/lib/popups/rules";
 import { SAMPLE_CODES } from "@/lib/popups/sample";
 import { cn } from "@/lib/utils";
 
@@ -140,11 +141,52 @@ export function ContentTab({ popup: p, onChange }: { popup: Popup; onChange: (pa
   );
 }
 
+const CUSTOM = "custom";
+
+/** One of our pages from a list, or any other link typed in. */
 function PageField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const listed = LINK_PAGES.some((x) => x.path === value);
+  // Chosen but not filled in yet; a link that isn't on the list is custom anyway.
+  const [chosen, setChosen] = useState(false);
+  const custom = chosen || (value !== "" && !listed);
+  const bad = custom && value !== "" && !isLink(value);
   return (
-    <label className="block space-y-1.5">
-      <span className={labelCls}>Page</span>
-      <Input value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={CONTENT_MAX.href} spellCheck={false} placeholder="/pricing or https://…" className="h-11 sm:h-9" />
-    </label>
+    <div className="space-y-3">
+      <label className="block space-y-1.5">
+        <span className={labelCls}>Page</span>
+        <select
+          value={custom ? CUSTOM : value}
+          onChange={(e) => {
+            const own = e.target.value === CUSTOM;
+            setChosen(own);
+            onChange(own ? "" : e.target.value);
+          }}
+          className={cn(tableSelectCls, "h-11 w-full sm:h-9")}
+        >
+          <option value="" disabled>
+            Choose a page
+          </option>
+          {(["public", "dashboard"] as const).map((area) => (
+            <optgroup key={area} label={POPUP_AREAS[area]}>
+              {LINK_PAGES.filter((x) => x.area === area).map((x) => (
+                <option key={x.path} value={x.path}>
+                  {x.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <optgroup label="Other">
+            <option value={CUSTOM}>Custom link</option>
+          </optgroup>
+        </select>
+      </label>
+      {custom && (
+        <label className="block space-y-1.5">
+          <span className={labelCls}>Custom link</span>
+          <Input value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={CONTENT_MAX.href} spellCheck={false} aria-invalid={bad} placeholder="https://example.com or /career-advice/salary" className="h-11 sm:h-9" />
+          {bad && <span className="block text-xs text-destructive">Start with https:// for another site, or / for a page of ours.</span>}
+        </label>
+      )}
+    </div>
   );
 }
