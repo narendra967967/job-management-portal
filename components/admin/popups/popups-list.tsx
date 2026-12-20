@@ -7,7 +7,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, CircleStop, Copy, Download, Pause, Pencil, Play, Plus, Power, Search, Trash2 } from "lucide-react";
-import { deletePopupDraftAction, duplicatePopupAction, endPopupAction, movePopupAction, pausePopupsAction, resumePopupAction, setPopupsOffAction } from "@/actions/admin-popups";
+import { deletePopupDraftAction, duplicatePopupAction, endPopupAction, movePopupAction, pausePopupsAction, resumePopupAction, setPopupsOffAction, setPopupsPerVisitAction } from "@/actions/admin-popups";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
@@ -17,7 +17,7 @@ import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { downloadCsv } from "@/lib/csv";
-import { POPUP_AREAS, POPUP_STATUS, POPUP_TYPES, type PopupRow, type PopupArea, type PopupStatus } from "@/lib/popups/model";
+import { PER_VISIT, POPUP_AREAS, POPUP_STATUS, POPUP_TYPES, type PopupRow, type PopupArea, type PopupStatus } from "@/lib/popups/model";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ const whole = (n: number) => n.toLocaleString("en-IN");
 const rate = (p: PopupRow) => (p.shown ? `${((p.clicked / p.shown) * 100).toFixed(1)}%` : "–");
 const canPause = (p: PopupRow) => p.status === "active" || p.status === "scheduled";
 
-export function PopupsList({ popups, allOff }: { popups: PopupRow[]; allOff: boolean }) {
+export function PopupsList({ popups, allOff, perVisit }: { popups: PopupRow[]; allOff: boolean; perVisit: number }) {
   const router = useRouter();
   const mounted = useMounted();
   const sp = useInitialQuery();
@@ -109,7 +109,23 @@ export function PopupsList({ popups, allOff }: { popups: PopupRow[]; allOff: boo
             </option>
           ))}
         </select>
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+        <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+          <select
+            aria-label="Most popups that open by themselves in one visit"
+            className={cn(tableSelectCls, "h-11 w-full sm:h-9 sm:w-auto")}
+            value={perVisit}
+            disabled={busy}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              act(() => setPopupsPerVisitAction(n), () => toast.success(n === 1 ? "One popup per visit" : `Up to ${n} popups per visit`));
+            }}
+          >
+            {Array.from({ length: PER_VISIT[1] }, (_, i) => i + PER_VISIT[0]).map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "1 popup per visit" : `Up to ${n} per visit`}
+              </option>
+            ))}
+          </select>
           {!allOff && (
             <Button variant="outline" size="lg" className="flex-1 sm:flex-none" onClick={() => setStopping(true)}>
               <Power className="size-4" aria-hidden /> Turn all off

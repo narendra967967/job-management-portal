@@ -2,6 +2,7 @@
 // Client-safe: the editor, the preview and the popup itself all read this.
 
 import type { CouponStatus } from "@/lib/coupons/model";
+import type { PieceData } from "./pieces";
 import type { PopupRules } from "./rules";
 
 export const NAME_MAX = 80;
@@ -188,6 +189,20 @@ export interface PopupResults {
   /** Paid orders that used its code, before GST. Null without a code. */
   sales: { orders: number; paise: number } | null;
 }
+
+/** What the site needs to show one, and nothing about why this person got it. */
+export interface SitePopup {
+  id: string;
+  design: PopupDesign;
+  content: PopupContent;
+  open: PopupRules["open"];
+  often: PopupRules["often"];
+  close: PopupRules["close"];
+  data: PieceData;
+}
+
+/** [fewest, most] different popups that may open by themselves in one visit. */
+export const PER_VISIT = [1, 5] as const;
 
 export const isBar = (d: Pick<PopupDesign, "type">) => d.type === "top-bar" || d.type === "bottom-bar";
 export const layoutOf = (d: Pick<PopupDesign, "type" | "layout">): Layout => (LAYOUTS_FOR[d.type].includes(d.layout) ? d.layout : "text");

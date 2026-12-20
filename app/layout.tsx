@@ -6,8 +6,10 @@ import { share } from "@/lib/share";
 import { isIndexable, siteUrl } from "@/lib/site-url";
 import { Suspense } from "react";
 import { CouponLinkCatcher } from "@/components/coupons/code-box";
+import { PopupGate } from "@/components/popups/popup-gate";
 import { getCouponConfig } from "@/lib/coupons/config";
 import { DEFAULT_COUPON_CONFIG } from "@/lib/coupons/model";
+import { popupsRunning } from "@/lib/popups/serve";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -43,6 +45,11 @@ async function LinkCodeCatcher() {
   return <CouponLinkCatcher enabled={c.linksEnabled} days={c.linkDays} />;
 }
 
+/** Popups (docs/popups/plan.md). With none live, the page loads and asks for nothing more. */
+async function Popups() {
+  return <PopupGate live={await popupsRunning()} />;
+}
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -65,6 +72,9 @@ export default function RootLayout({
           <LinkCodeCatcher />
         </Suspense>
         {children}
+        <Suspense fallback={null}>
+          <Popups />
+        </Suspense>
       </body>
     </html>
   );

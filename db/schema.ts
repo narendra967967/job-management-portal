@@ -3284,17 +3284,19 @@ export const popupCounts = pgTable(
   ],
 );
 
-/** The switch that stops every popup at once. One row. */
+/** The switch that stops every popup at once, and the limit for one visit. One row. */
 export const popupSettings = pgTable(
   "popup_settings",
   {
     id: text("id").primaryKey().default("app"),
     allOff: boolean("all_off").notNull().default(false),
+    // How many different popups may open by themselves in one visit.
+    perVisit: integer("per_visit").notNull().default(1),
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [check("popup_settings_one_ck", sql`${t.id} = 'app'`)],
+  (t) => [check("popup_settings_one_ck", sql`${t.id} = 'app'`), check("popup_settings_visit_ck", sql`${t.perVisit} between 1 and 5`)],
 );

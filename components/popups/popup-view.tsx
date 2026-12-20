@@ -61,6 +61,8 @@ export function PopupView({
   onLink,
   play = 0,
   preview = false,
+  live = false,
+  touch = false,
 }: {
   design: PopupDesign;
   /** Its HTML must already be cleaned (lib/popups/clean.ts). */
@@ -79,6 +81,10 @@ export function PopupView({
   play?: number;
   /** In the editor: a missing picture shows where it would be. */
   preview?: boolean;
+  /** On the site: Esc closes it, and one that covers the page takes the focus. */
+  live?: boolean;
+  /** On a phone: every button is big enough for a finger. */
+  touch?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const behind = useRef<HTMLDivElement>(null);
@@ -135,6 +141,18 @@ export function PopupView({
   // What the text's own links and pieces call, always the newest.
   const latest = useRef<PieceHandlers>({ onMain: main, onClose: close, onLink: () => {} });
   latest.current = { onMain: main, onClose: close, onLink: (e, href) => onLink?.(e, href) };
+  const covers = d.backdrop.kind !== "none";
+  useEffect(() => {
+    if (!live) return;
+    if (covers) box.current?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      // A menu or window of the page's own gets Esc first.
+      if (e.key === "Escape" && !document.querySelector("[data-base-ui-inert]")) latest.current.onClose();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [live, covers]);
+
   const own = c.mode === "html";
   const bodyRef = useRef<HTMLDivElement>(null);
   const body = useMemo(() => (own ? "" : fillPieces(c.body, data)), [own, c.body, data]);
@@ -219,7 +237,7 @@ export function PopupView({
 
   const pad = BUTTON_PAD[d.button.size];
   const fontSize = BUTTON_TEXT[d.button.size];
-  const common: Css = { minHeight: bar || d.button.size === "sm" ? 36 : 44, padding: pad, fontSize, fontWeight: 600, lineHeight: 1.2, borderRadius: d.button.radius, cursor: "pointer", fontFamily: "inherit" };
+  const common: Css = { minHeight: !touch && (bar || d.button.size === "sm") ? 36 : 44, padding: pad, fontSize, fontWeight: 600, lineHeight: 1.2, borderRadius: d.button.radius, cursor: "pointer", fontFamily: "inherit" };
   const buttons = (c.button.label || c.second.label) && (
     <div
       style={{
@@ -265,9 +283,10 @@ export function PopupView({
       <div
         ref={box}
         role="dialog"
-        aria-modal={d.backdrop.kind !== "none" || undefined}
+        tabIndex={-1}
+        aria-modal={covers || undefined}
         {...(own || !c.heading ? { "aria-label": fillText(c.heading, data) || "Message" } : { "aria-labelledby": headingId })}
-        style={{ position: "relative", pointerEvents: "auto", width: "100%", maxWidth: bar ? "none" : d.type === "sheet" ? Math.max(widthOf(d), 560) : widthOf(d), maxHeight: "100%", display: "flex" }}
+        style={{ position: "relative", pointerEvents: "auto", outline: "none", width: "100%", maxWidth: bar ? "none" : d.type === "sheet" ? Math.max(widthOf(d), 560) : widthOf(d), maxHeight: "100%", display: "flex" }}
       >
         {closeButton}
         <div
@@ -276,6 +295,7 @@ export function PopupView({
             width: "100%",
             maxHeight: "100%",
             overflowY: "auto",
+            overscrollBehavior: "contain",
             boxSizing: "border-box",
             background: fill,
             borderRadius: radius,
@@ -294,12 +314,12 @@ export function PopupView({
                 <>
                   {picture({ position: "absolute", inset: 0, width: "100%", height: "100%" })}
                   <span aria-hidden style={{ position: "absolute", inset: 0, background: `rgb(15 23 42 / ${d.image.shade / 100})` }} />
-            </>
-          )}
-          <div style={inner}>
-            {words}
-            {buttons}
-          </div>
+                </>
+              )}
+              <div style={inner}>
+                {words}
+                {buttons}
+              </div>
             </>
           )}
         </div>

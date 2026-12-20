@@ -11,10 +11,10 @@ export const dynamic = "force-dynamic";
 export default async function AdminPopupsPage() {
   await requireAdmin();
   if (!POPUPS_PREVIEW) notFound();
-  const { rows, allOff } = await listPopups();
+  const { rows, allOff, perVisit } = await listPopups();
   return (
     <Suspense>
-      <PopupsList popups={rows} allOff={allOff} />
+      <PopupsList popups={rows} allOff={allOff} perVisit={perVisit} />
     </Suspense>
   );
 }

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fillPieces, startPieces, type PieceData, type PieceHandlers } from "@/lib/popups/pieces";
 
 const POLICY = "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; font-src https: data:";
-const BASE_CSS = "*{box-sizing:border-box}html,body{margin:0}body{display:flow-root;overflow:hidden;font-family:ui-sans-serif,system-ui,'Helvetica Neue',Arial,sans-serif;line-height:1.5}img{max-width:100%}";
+const BASE_CSS = "*{box-sizing:border-box}html,body{margin:0}body{display:flow-root;overflow:hidden;font-family:ui-sans-serif,system-ui,'Helvetica Neue',Arial,sans-serif;line-height:1.5}img{max-width:100%}@media (pointer:coarse){[data-popup-copy]{min-height:44px!important}}";
 
 export function PopupFrame({ html, css, data, title, on }: { html: string; css: string; data: PieceData; title: string; on: PieceHandlers }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -38,8 +38,14 @@ export function PopupFrame({ html, css, data, title, on }: { html: string; css: 
       onClose: () => handlers.current.onClose(),
       onLink: (e, href) => handlers.current.onLink(e, href),
     });
+    // Keys pressed inside a frame don't reach the page around it.
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handlers.current.onClose();
+    };
+    body.ownerDocument.addEventListener("keydown", key);
     stop.current = () => {
       ro.disconnect();
+      body.ownerDocument.removeEventListener("keydown", key);
       end();
     };
   }, [data]);

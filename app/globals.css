@@ -464,3 +464,9 @@
     scroll-behavior: auto !important;
   }
 }
+/* Its Copy button, big enough for a finger. */
+@media (pointer: coarse) {
+  .popup-body [data-popup-copy] {
+    min-height: 44px !important;
+  }
+}

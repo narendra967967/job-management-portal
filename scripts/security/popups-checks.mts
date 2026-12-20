@@ -7,7 +7,8 @@
 
 import { cleanBody, cleanCss, cleanOwn, hasScript } from "../../lib/popups/clean.ts";
 import { contrast, forPhone, hardToRead, layoutOf, type CodeInfo, type Popup } from "../../lib/popups/model.ts";
-import { LINK_PAGES, POPUP_PAGES } from "../../lib/popups/pages.ts";
+import { isFor, mayShow, openNow, showsOn, type Account, type Visitor } from "../../lib/popups/match.ts";
+import { LINK_PAGES, pageOf, POPUP_PAGES } from "../../lib/popups/pages.ts";
 import { countdownText, fillPieces, fillText, type PieceData } from "../../lib/popups/pieces.ts";
 import { PRESETS } from "../../lib/popups/presets.ts";
 import { DEFAULT_RULES, describe, fromIndiaInput, isLink, problems, toIndiaInput, type Condition, type ConditionKey, type RuleNames } from "../../lib/popups/rules.ts";
@@ -121,6 +122,58 @@ check("P89", "every page on the button's list works, and is there once", LINK_PA
 check("P88", "a popup that waits for its code's start is fine", texts(popup({ code: "LATER", startsAt: "2027-01-05T00:00:00.000Z" })).length === 0);
 check("P90", "one group that can match is enough", texts(popup({}, { groups: [[is("login", true), is("paid")], [is("paid", true)]] })).length === 0);
 check("P91", "a countdown to its code's end is fine", texts(popup({ ...body({ body: "<p>{{countdown}}</p>" }), code: "NEWYEAR20" })).length === 0);
+
+const apply = body({ button: { label: "Go", action: "apply", href: "/pricing" } });
+check("P92", "a button that fills in the code needs discount links on, and a page of ours", problems(popup({ ...apply, code: "ALWAYS" }), { ...NAMES, linksOff: true }, NOW).some((x) => /discount links are off/.test(x.text)) && texts(popup({ ...apply, code: "ALWAYS" })).length === 0 && texts(popup({ ...body({ button: { label: "Go", action: "apply", href: "https://example.com" } }), code: "ALWAYS" })).some((t) => /page of ours/.test(t)));
+check("P93", "people who aren't logged in never joined, so no account age can match them", texts(popup({}, { groups: [[is("login", true), is("age", true)]] })).some((t) => /Nobody can match/.test(t)));
+
+/* ---- where ---- */
+const on = (area: Popup["area"], pages: object, path: string) => showsOn(popup({ area }, { pages }), path);
+check("W1", "never where it would get in the way", ["/login", "/signup", "/forgot-password", "/reset-password", "/privacy", "/terms", "/refunds", "/cancellation", "/renew", "/unsubscribe", "/jmp-admin/popups", "/influencer", "/mock-interviews/ai/session/abc", "/mock-interviews/ai/prepare/abc", "/nowhere", "pricing", "//evil.example"].every((x) => pageOf(x) === null && !on("both", {}, x)), ["/login", "/renew", "//evil.example"].map((x) => JSON.stringify(pageOf(x))).join());
+check("W2", "every page that can be chosen is known, and counts for itself", POPUP_PAGES.every((p) => pageOf(p.path)?.page === p.path && pageOf(p.path)?.area === p.area && on(p.area, { mode: "some", list: [p.path] }, p.path)));
+check("W3", "a page includes the pages under it, and Home is only Home", on("public", { mode: "some", list: ["/career-advice"] }, "/career-advice/resume-tips") && !on("public", { mode: "some", list: ["/"] }, "/pricing") && on("public", { mode: "some", list: ["/"] }, "/") && !on("dashboard", { mode: "some", list: ["/outreach"] }, "/outreached"));
+check("W4", "each part of the site keeps to itself", !on("public", {}, "/leads") && !on("dashboard", {}, "/pricing") && on("both", {}, "/leads") && on("both", {}, "/pricing") && on("dashboard", {}, "/support"));
+check("W5", "pages left out, and text in the address", !on("public", { except: ["/pricing"] }, "/pricing") && on("public", { except: ["/pricing"] }, "/about") && on("public", { mode: "some", contains: ["SALARY"] }, "/career-advice/salary-talk") && !on("public", { mode: "some", contains: ["salary"] }, "/about"));
+check("W6", "numbers are kept for a page, not for each address under it", pageOf("/career-advice/resume-tips")?.page === "/career-advice" && pageOf("/mock-interviews/report/123")?.page === "/mock-interviews" && pageOf("/mock-interviews/ai/new")?.page === "/mock-interviews/ai");
+
+/* ---- hours, in India ---- */
+const monday9 = Date.parse("2026-12-21T09:00:00+05:30");
+const hours = (days: number[], from = "", to = "") => ({ days, from, to });
+check("T1", "days and hours are India's", openNow(hours([1], "09:00", "18:00"), monday9) && !openNow(hours([1], "09:00", "18:00"), monday9 - 1000) && !openNow(hours([0]), monday9) && openNow(hours([]), monday9));
+check("T2", "it closes on the hour, and late Sunday in London is Monday here", !openNow(hours([], "09:00", "18:00"), Date.parse("2026-12-21T18:00:00+05:30")) && openNow(hours([1]), Date.parse("2026-12-20T20:00:00Z")));
+
+/* ---- who ---- */
+const account = (over: Partial<Account> = {}): Account => ({ plan: { id: "pro", free: false }, planEndsAt: new Date(NOW + 5 * 86_400_000), joinedAt: new Date(NOW - 10 * 86_400_000), paid: true, interview: false, ...over });
+const visitor = (over: Partial<Visitor> = {}): Visitor => ({ device: "computer", campaign: "", from: "", account: null, usedCode: false, ...over });
+const match = (g: Condition[][], v: Partial<Visitor>) => isFor(g, visitor(v), NOW);
+const me = { account: account() };
+const free = { account: account({ plan: { id: "free", free: true }, paid: false }) };
+const over = { account: account({ planEndsAt: new Date(NOW - 1000) }) };
+const people: [string, boolean][] = [
+  ["no conditions is everyone", match([], {}) && match([[]], me)],
+  ["logged in, and not", match([[is("login")]], me) && !match([[is("login")]], {}) && match([[is("login", true)]], {}) && !match([[is("login", true)]], me)],
+  ["free, paid, a certain plan", match([[is("plan", false, "free")]], free) && !match([[is("plan", false, "free")]], me) && match([[is("plan", false, "paid")]], me) && match([[is("plan", false, "pro")]], me) && !match([[is("plan", false, "pro")]], free)],
+  ["an ended plan is only 'ended'", match([[is("plan", false, "ended")]], over) && !match([[is("plan", false, "paid")]], over) && !match([[is("plan", false, "pro")]], over) && !match([[is("plan", false, "ended")]], me)],
+  ["a visitor is on no plan", !match([[is("plan", false, "free")]], {}) && match([[is("plan", true, "pro")]], {})],
+  ["new and older accounts", match([[is("age", false, "", 10)]], me) && !match([[is("age", false, "", 9)]], me) && match([[is("age", true, "", 9)]], me)],
+  ["a visitor has no account age, either way", !match([[is("age", false, "", 30)]], {}) && !match([[is("age", true, "", 30)]], {})],
+  ["a plan ending soon", match([[is("planEnds", false, "", 5)]], me) && !match([[is("planEnds", false, "", 4)]], me) && !match([[is("planEnds", false, "", 30)]], over) && !match([[is("planEnds", false, "", 30)]], { account: account({ planEndsAt: null }) })],
+  ["has paid, taken an interview, used the code", match([[is("paid")]], me) && match([[is("paid", true)]], free) && match([[is("interview", true)]], me) && match([[is("usedCode")]], { ...me, usedCode: true }) && match([[is("usedCode", true)]], me)],
+  ["device, campaign and site", match([[is("device", false, "phone")]], { device: "phone" }) && !match([[is("device", false, "phone")]], {}) && match([[is("campaign", false, "New-Year")]], { campaign: "new-year" }) && !match([[is("campaign", false, "new")]], { campaign: "new-year" }) && match([[is("from", false, "google.")]], { from: "www.google.co.in" })],
+  ["everything in a group, any one group", !match([[is("login"), is("paid")]], free) && match([[is("login"), is("paid")], [is("plan", false, "free")]], free)],
+  ["an empty condition matches nobody", !match([[is("campaign")]], { campaign: "" }) && !match([[is("from")]], { from: "x.com" })],
+];
+for (const [i, [name, ok]] of people.entries()) check(`M${i + 1}`, name, ok);
+
+/* ---- how often ---- */
+const DAYS = 86_400_000;
+const often = (kind: "always" | "visit" | "days" | "once", o = {}) => ({ kind, days: 7, max: null, stopAfterClick: true, ...o });
+const was = (o = {}) => ({ times: 1, at: NOW - 3 * DAYS, clicked: false, visit: 1, ...o });
+check("O1", "never seen, always allowed", (["always", "visit", "days", "once"] as const).every((k) => mayShow(often(k), undefined, 1, NOW)));
+check("O2", "once ever, and every time", !mayShow(often("once"), was(), 2, NOW) && mayShow(often("always"), was(), 1, NOW));
+check("O3", "once per visit", !mayShow(often("visit"), was(), 1, NOW) && mayShow(often("visit"), was(), 2, NOW) && mayShow(often("visit"), was(), null, NOW));
+check("O4", "every so many days, to the second", !mayShow(often("days"), was(), 2, NOW) && !mayShow(often("days"), was({ at: NOW - 7 * DAYS + 1000 }), 2, NOW) && mayShow(often("days"), was({ at: NOW - 7 * DAYS }), 2, NOW));
+check("O5", "a limit on the total, and it stops after a click", !mayShow(often("always", { max: 3 }), was({ times: 3 }), 2, NOW) && mayShow(often("always", { max: 3 }), was({ times: 2 }), 2, NOW) && !mayShow(often("always"), was({ clicked: true }), 2, NOW) && mayShow(often("always", { stopAfterClick: false }), was({ clicked: true }), 2, NOW));
 
 /* ---- dates and design ---- */
 check("D1", "dates are typed and kept in India time", fromIndiaInput("2026-12-31T23:59") === "2026-12-31T18:29:00.000Z" && toIndiaInput("2026-12-31T18:29:00.000Z") === "2026-12-31T23:59" && fromIndiaInput("nonsense") === null);

@@ -100,9 +100,10 @@ Each is a recommendation. Say so if you'd rather have it another way.
 
 1. **No JavaScript in popups.** It would run in every visitor's browser, and in a logged-in person's dashboard, so one bad
    paste could expose accounts. The ready-made pieces cover what people usually need it for.
-2. **Where we remember it.** You asked about cache or session. "Once per visit" uses the browser's session memory. "Once
-   every so many days" uses the browser's storage for people who aren't logged in, and our database for people who are,
-   so closing it on the phone also counts on the computer.
+2. **Where we remember it.** You asked about cache or session. It's the browser's storage, plus our database for people who
+   are logged in, so closing it on the phone also counts on the computer. A visit ends after half an hour away. (Changed
+   while building step 4: the browser's session memory is separate for each tab, so "once per visit" would have shown the
+   popup again in every new tab.)
 3. **One popup at a time,** the highest priority first, and one per visit unless you raise the limit. Popups opened by a
    click don't count.
 4. **The server decides who matches.** Plan, payments and account age never go to the browser just to choose a popup.
@@ -137,8 +138,8 @@ Design first, then database, then linking, as usual. You approve each one before
 |---|---|
 | **1. Design tab** (done, approved December 20, 2026) | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
 | **2. Content and Rules tabs** (done, approved December 20, 2026) | Both ways of writing content, the ready-made pieces, all the rules with the summary sentence, and the Results tab with sample numbers |
-| **3. Database** (built December 20, 2026, waiting for approval) | Tables for popups, their pictures, what each logged-in person has seen, and daily counts. Saving, duplicating, pausing and scheduling work |
-| **4. Linking** | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |
+| **3. Database** (done, approved December 20, 2026) | Tables for popups, their pictures, what each logged-in person has seen, and daily counts. Saving, duplicating, pausing and scheduling work |
+| **4. Linking** (built December 20, 2026, waiting for approval) | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |
 | **5. Checks and help** | Tests for every rule, safety and speed, phone checks, the knowledge base and the Privacy Policy line |
 
 ## 7. Left for later

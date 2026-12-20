@@ -7,9 +7,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Monitor, Play, Smartphone, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ExternalLink, Monitor, Play, Smartphone, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
-import { Button } from "@/components/admin/ui/button";
+import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { Input } from "@/components/admin/ui/input";
 import { toast } from "@/components/admin/ui/toast";
@@ -22,6 +22,7 @@ import { RulesTab } from "@/components/admin/popups/rules-tab";
 import { savePopupAction } from "@/actions/admin-popups";
 import { cleanBody, cleanCss, cleanOwn } from "@/lib/popups/clean";
 import { hardToRead, NAME_MAX, POPUP_STATUS, type Popup, type PopupContent, type PopupDesign } from "@/lib/popups/model";
+import { pagesFor } from "@/lib/popups/pages";
 import type { PieceData } from "@/lib/popups/pieces";
 import { blankPopup, type Preset } from "@/lib/popups/presets";
 import { problems, type RuleNames } from "@/lib/popups/rules";
@@ -31,7 +32,7 @@ const TABS = ["Design", "Content", "Rules", "Results"] as const;
 type Tab = (typeof TABS)[number];
 
 /** `popup` is null when there's no such popup, and left out for a new one. */
-export function PopupEditor({ popup, names }: { popup?: Popup | null; names: RuleNames }) {
+export function PopupEditor({ popup, names, preview = "" }: { popup?: Popup | null; names: RuleNames; preview?: string }) {
   if (popup === null) {
     return (
       <div className="mx-auto max-w-md rounded-xl border bg-card p-8 text-center text-sm">
@@ -42,7 +43,7 @@ export function PopupEditor({ popup, names }: { popup?: Popup | null; names: Rul
       </div>
     );
   }
-  return <Editor key={popup?.id ?? "new"} start={popup} names={names} />;
+  return <Editor key={popup?.id ?? "new"} start={popup} names={names} preview={preview} />;
 }
 
 /** The text as it will really be kept, a moment after typing stops: a frame that reloads on every key flickers. */
@@ -55,7 +56,13 @@ function useCleaned(c: PopupContent): PopupContent {
   return useMemo(() => ({ ...late, body: cleanBody(late.body), html: cleanOwn(late.html), css: cleanCss(late.css) }), [late]);
 }
 
-function Editor({ start, names }: { start?: Popup; names: RuleNames }) {
+/** Somewhere on the site it's meant for. */
+function previewPage(p: Popup): string {
+  const pages = pagesFor(p.area).map((x) => x.path);
+  return p.rules.pages.list.find((x) => p.rules.pages.mode === "some" && pages.includes(x)) ?? (p.area === "dashboard" ? "/leads" : "/");
+}
+
+function Editor({ start, names, preview }: { start?: Popup; names: RuleNames; preview: string }) {
   const router = useRouter();
   const isNew = !start;
   const [popup, setPopup] = useState(() => start ?? blankPopup());
@@ -311,9 +318,20 @@ function Editor({ start, names }: { start?: Popup; names: RuleNames }) {
                     </button>
                   ))}
                 </div>
-                <Button variant="outline" size="lg" className="ml-auto" onClick={replay}>
-                  <Play className="size-4" aria-hidden /> {open ? "Play again" : "Open it"}
-                </Button>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <Button variant="outline" size="lg" onClick={replay}>
+                    <Play className="size-4" aria-hidden /> {open ? "Play again" : "Open it"}
+                  </Button>
+                  {preview && !dirty ? (
+                    <a href={`${previewPage(popup)}?popup-preview=${preview}`} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                      <ExternalLink className="size-4" aria-hidden /> On the site
+                    </a>
+                  ) : (
+                    <Button variant="outline" size="lg" disabled title="Save it first">
+                      <ExternalLink className="size-4" aria-hidden /> On the site
+                    </Button>
+                  )}
+                </div>
               </div>
               {/* The closing rules run here only while they're being set, so a popup that closes itself doesn't vanish during design work. */}
               <PopupStage design={popup.design} content={content} data={data} closing={tab === "Rules" ? popup.rules.close : undefined} device={device} maxHeight={device === "phone" ? 620 : undefined} play={play} open={open} onClose={() => setOpen(false)} />

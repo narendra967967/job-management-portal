@@ -1,2 +1,2 @@
-/** Popups don't open on the site until step 4 (docs/popups/plan.md), so their admin screens show only while developing. */
+/** Popups, on the site and in admin, work only while developing, until the last step is approved (docs/popups/plan.md). */
 export const POPUPS_PREVIEW = process.env.NODE_ENV !== "production";

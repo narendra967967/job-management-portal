@@ -46,5 +46,26 @@ export const POPUP_PAGES: PopupPage[] = [
 /** Where a popup's button can go: the same pages, and two that popups never show on. */
 export const LINK_PAGES: PopupPage[] = [...POPUP_PAGES, page("public", "/signup", "Sign up"), page("public", "/login", "Log in")];
 
+const roots = (area: PopupPage["area"]) => new Set([...POPUP_PAGES.filter((p) => p.area === area).map((p) => p.path.split("/")[1]), ...(area === "dashboard" ? ["support"] : [])]);
+const PUBLIC = roots("public");
+const DASHBOARD = roots("dashboard");
+/** Nothing may open over an interview, or the screen that gets it ready. */
+const NEVER = ["/mock-interviews/ai/session/", "/mock-interviews/ai/prepare/"];
+
+/**
+ * Which part of the site an address belongs to, and the page its numbers count
+ * for. Null = popups never show there: paying, log in and sign up, the policy
+ * pages, a live interview, admin and partner areas, and anything not known here.
+ */
+export function pageOf(path: string): { area: PopupPage["area"]; page: string } | null {
+  if (!path.startsWith("/") || NEVER.some((x) => path.startsWith(x))) return null;
+  const root = path.split("/")[1];
+  if (!root && path !== "/") return null;
+  const area = PUBLIC.has(root) ? "public" : DASHBOARD.has(root) ? "dashboard" : null;
+  if (!area) return null;
+  const listed = POPUP_PAGES.filter((p) => p.area === area && (path === p.path || (p.path !== "/" && path.startsWith(`${p.path}/`)))).sort((a, b) => b.path.length - a.path.length)[0];
+  return { area, page: listed?.path ?? `/${root}` };
+}
+
 export const pagesFor = (area: PopupArea) => POPUP_PAGES.filter((p) => area === "both" || p.area === area);
 export const pageLabel = (path: string) => POPUP_PAGES.find((p) => p.path === path)?.label ?? path;

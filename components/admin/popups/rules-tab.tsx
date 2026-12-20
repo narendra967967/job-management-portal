@@ -237,7 +237,7 @@ function OnClick({ popup: p, onChange }: { popup: Popup; onChange: (selector: st
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <span className={labelCls}>Use this link in a guide, an article, a broadcast or another popup</span>
+        <span className={labelCls}>Use this link in a guide, an article or another popup</span>
         {link ? (
           <div className="flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-lg border bg-muted/40 px-3 py-2 text-xs">{link}</code>

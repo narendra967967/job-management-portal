@@ -142,6 +142,8 @@ export interface RuleNames {
   plans: Record<string, string>;
   /** By the code itself. */
   codes: Record<string, CodeInfo>;
+  /** Links that carry a code are turned off in Settings, so no button can fill one in. */
+  linksOff?: boolean;
 }
 
 /** The whole rule set in one sentence. */
@@ -215,6 +217,8 @@ export function problems(p: Pick<Popup, "area" | "startsAt" | "endsAt" | "code" 
   if (usesMain && !isLink(c.button.href)) add("Content", "The main button needs a page to open.");
   if (!own && c.second.label.trim() && c.second.action === "open" && !isLink(c.second.href)) add("Content", "The second button needs a page to open.");
   if (usesMain && c.button.action === "apply" && !p.code) add("Content", "The main button uses a discount code, so choose one.");
+  if (usesMain && c.button.action === "apply" && names.linksOff) add("Content", "The main button can't fill in the code while discount links are off in Settings → Coupons & discounts.");
+  if (usesMain && c.button.action === "apply" && c.button.href && !c.button.href.startsWith("/")) add("Content", "The main button can fill in the code only on a page of ours.");
   if (all.includes(TOKENS.code) && !p.code) add("Content", "It shows a discount code, so choose one.");
   const code = names.codes[p.code];
   const codeEnds = code?.endsAt ?? null;
@@ -231,8 +235,8 @@ export function problems(p: Pick<Popup, "area" | "startsAt" | "endsAt" | "code" 
   const groups = r.groups.filter((g) => g.length);
   const never = (g: Condition[]) => {
     const out = g.some((x) => x.key === "login" && x.not);
-    // Logged out people have no account to check, and the dashboard needs a login.
-    return out && (p.area === "dashboard" || g.some((x) => (x.key === "login" && !x.not) || (CONDITIONS[x.key].account && !x.not)));
+    // Logged out people have no account to check, nor a date they joined, and the dashboard needs a login.
+    return out && (p.area === "dashboard" || g.some((x) => x.key === "age" || (x.key === "login" && !x.not) || (CONDITIONS[x.key].account && !x.not)));
   };
   if (groups.length && groups.every(never)) add("Rules", p.area === "dashboard" ? "Nobody can match: the dashboard is only for people who are logged in." : "Nobody can match: people who aren't logged in have no account to check.");
   if (r.open.kind === "exit" && groups.length && groups.every((g) => g.some((x) => x.key === "device" && !x.not && x.value !== "computer"))) add("Rules", "“When leaving” works only on computers.");

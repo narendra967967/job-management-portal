@@ -136,7 +136,7 @@ const GROUPS: Group[] = [
     label: "Engagement",
     items: [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
-      // Nothing opens on the site until step 4 (docs/popups/plan.md), so it's here only on a developer's machine.
+      // Only on a developer's machine until the last step is approved (docs/popups/plan.md).
       { href: "/jmp-admin/popups", label: "Popups", icon: AppWindow, soon: !POPUPS_PREVIEW },
       {
         label: "Referrals",

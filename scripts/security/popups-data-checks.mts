@@ -21,6 +21,7 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 const { popupInputSchema } = await import("../../lib/popups/schema.ts");
 const { blankPopup, PRESETS } = await import("../../lib/popups/presets.ts");
 const data = await import("../../lib/popups/data.ts");
+const site = await import("../../lib/popups/serve.ts");
 type Popup = import("../../lib/popups/model.ts").Popup;
 
 let failures = 0;
@@ -57,7 +58,7 @@ const save = (over: Partial<Popup> = {}, as: "keep" | "live" | "paused" = "keep"
 const read = async (id: string) => (await data.getPopup(id, await data.popupNames()))!;
 
 const before = await q<{ id: string; priority: number }>("select id, priority from popups");
-const [settings] = await q<{ all_off: boolean; updated_by: string | null; updated_at: Date }>("select * from popup_settings");
+const [settings] = await q<{ all_off: boolean; per_visit: number; updated_by: string | null; updated_at: Date }>("select * from popup_settings");
 
 /** Uses of a code can't be deleted, by design, so this test's own go the way the other checks' do. */
 async function dropUses() {
@@ -80,7 +81,7 @@ async function clean() {
   await dropUses();
   await q(`delete from coupons where code like $1`, [`${CODE}%`]);
   await q(`delete from popup_settings`);
-  if (settings) await q(`insert into popup_settings (id, all_off, updated_by, updated_at) values ('app', $1, $2, $3)`, [settings.all_off, settings.updated_by, settings.updated_at]);
+  if (settings) await q(`insert into popup_settings (id, per_visit, all_off, updated_by, updated_at) values ('app', $4, $1, $2, $3)`, [settings.all_off, settings.updated_by, settings.updated_at, settings.per_visit]);
   for (const p of before) await q(`update popups set priority = $2 where id = $1 and priority <> $2`, [p.id, p.priority]);
   await q(`delete from "user" where id = any($1)`, [[ADMIN, USER]]);
 }
@@ -210,15 +211,104 @@ try {
     await q("update popups set coupon_id = null where id = $1", [changed.id]);
   } else console.log("SKIP  H4   no paid order with a code in this database");
 
+  /* ---- on the site ---- */
+  const as = (id: string | null) => async () => id;
+  const ask = async (path: string, id: string | null = null, over = {}) => {
+    site.forgetLive();
+    const x = await site.popupsFor({ path, device: "computer", campaign: "", from: "", ...over }, as(id));
+    return { ...x, popups: x.popups.filter((p) => p.id === shown.id) };
+  };
+  const rules = (over: Record<string, unknown>) => ({ ...structuredClone(r), ...over }) as Popup["rules"];
+  const when = (key: string, not = false, value = "", n = 30) => ({ id: key, key, not, value, n }) as Popup["rules"]["groups"][number][number];
+  const some = { mode: "some", list: ["/pricing", "/leads"], contains: [], except: [] };
+  const shown = must(await save({ name: `ZZ ${RUN} site`, area: "both", code: CODE, rules: rules({ pages: some }) }, "live"));
+  const [first] = (await ask("/pricing")).popups;
+  check("L1", "a live popup is there for a visitor, on its page only", !!first && !(await ask("/about")).popups.length && !(await ask("/login")).popups.length);
+  check("L2", "with its words and its code, and nothing about who it's for", first.data.code === CODE && first.content.heading === "Hello" && !/groups|couponId|priority|name"/.test(JSON.stringify({ ...first, data: 0 })), Object.keys(first));
+  const [mine] = (await ask("/pricing", USER)).popups;
+  check("L3", "someone logged in is greeted by name, a visitor isn't", mine.data.firstName === "Pop" && first.data.firstName === null);
+  await data.pausePopups([shown.id], ADMIN);
+  check("L4", "paused: gone at once", !(await ask("/pricing")).popups.length);
+  await data.resumePopup(shown.id, ADMIN);
+  await q("update coupons set paused = true where id = $1", [coupon.id]);
+  check("L5", "its code is paused: gone too", !(await ask("/pricing")).popups.length);
+  await q("update coupons set paused = false where id = $1", [coupon.id]);
+  await data.savePopupSettings({ allOff: true }, ADMIN);
+  check("L6", "all popups off: nothing, and no page loads the code for them", !(await ask("/pricing")).popups.length && !(await site.popupsRunning()));
+  await data.savePopupSettings({ allOff: false }, ADMIN);
+  await data.savePopupSettings({ perVisit: 3 }, ADMIN);
+  check("L7", "the limit for one visit goes along", (await ask("/pricing")).perVisit === 3);
+  await data.savePopupSettings({ perVisit: 1 }, ADMIN);
+  const set = (o: Record<string, unknown>) => save({ area: "both", code: CODE, rules: rules({ pages: some, ...o }) }, "keep", shown.id).then(must);
+  await set({ groups: [[when("login", true)]] });
+  check("L8", "for people who aren't logged in", (await ask("/pricing")).popups.length === 1 && !(await ask("/pricing", USER)).popups.length);
+  await set({ groups: [[when("paid", true), when("interview", true), when("age", false, "", 1)]] });
+  check("L9", "for a new account that has never paid or practiced", (await ask("/pricing", USER)).popups.length === 1 && !(await ask("/pricing")).popups.length);
+  await set({ groups: [[when("usedCode")]] });
+  const before10 = (await ask("/pricing", USER)).popups.length;
+  await q(`insert into coupon_redemptions (coupon_id, code, user_id, target, price_paise, discount_paise, status, used_at) values ($1, $2, $3, 'plans', 100, 20, 'used', now())`, [coupon.id, CODE, USER]);
+  check("L10", "for people who used its code", before10 === 0 && (await ask("/pricing", USER)).popups.length === 1);
+  await dropUses();
+  await set({});
+
+  const counts = () => q("select page, shown, closed, clicked from popup_counts where popup_id = $1 order by page", [shown.id]);
+  const event = async (e: "shown" | "closed" | "clicked", path: string, id: string | null = null, popupId = shown.id) => (site.forgetLive(), site.countEvent(popupId, e, path, as(id)));
+  await event("shown", "/pricing");
+  await Promise.all([event("shown", "/pricing"), event("shown", "/pricing"), event("closed", "/pricing"), event("clicked", "/leads")]);
+  check("L11", "events are counted by page, also at the same moment", JSON.stringify(await counts()) === JSON.stringify([{ page: "/leads", shown: 0, closed: 0, clicked: 1 }, { page: "/pricing", shown: 3, closed: 1, clicked: 0 }]), await counts());
+  check("L12", "nothing is kept about a visitor", (await q("select 1 from popup_seen where popup_id = $1", [shown.id])).length === 0);
+  const total12 = JSON.stringify(await counts());
+  await event("shown", "/about");
+  await event("shown", "/login");
+  await event("shown", "/pricing", null, changed.id);
+  check("L13", "nothing counts where it can't show, or for a draft", JSON.stringify(await counts()) === total12 && (await q("select 1 from popup_counts where popup_id = $1 and day > '2026-12-10'", [changed.id])).length === 0);
+
+  await event("shown", "/pricing", USER);
+  check("L14", "once every 7 days: someone logged in isn't asked again, on any device", !(await ask("/pricing", USER)).popups.length && (await ask("/pricing")).popups.length === 1);
+  await q("update popup_seen set last_at = now() - interval '8 days' where user_id = $1", [USER]);
+  check("L15", "and is after 8 days", (await ask("/pricing", USER)).popups.length === 1);
+  await event("clicked", "/pricing", USER);
+  check("L16", "after a click it stops for good", !(await ask("/pricing", USER)).popups.length);
+  await set({ open: { ...r.open, kind: "click" } });
+  check("L17", "one opened by a click stays available, whatever they've seen", (await ask("/pricing", USER)).popups.length === 1);
+  const times = async () => (await q<{ times: number }>("select times from popup_seen where user_id = $1 and popup_id = $2", [USER, shown.id]))[0].times;
+  const t17 = await times();
+  await event("shown", "/pricing", USER);
+  check("L18", "and isn't remembered against them", (await times()) === t17);
+  await set({});
+  await q("delete from popup_seen where user_id = $1", [USER]);
+  await q("insert into user_settings (user_id, tour_version) values ($1, 0) on conflict (user_id) do update set tour_version = 0", [USER]);
+  check("L19", "the first-time tour comes first", !(await ask("/leads", USER)).popups.length);
+  await q("update user_settings set tour_version = 99 where user_id = $1", [USER]);
+  check("L20", "and popups after it", (await ask("/leads", USER)).popups.length === 1);
+
+  /* ---- the address itself ---- */
+  const post = (body: string, headers: Record<string, string> = {}) => fetch(`${APP}/api/popups`, { method: "POST", body, headers: { "Content-Type": "application/json", ...headers } }).then((x) => x.status);
+  const good = JSON.stringify({ id: shown.id, event: "shown", path: "/about" });
+  const codes = [await post(good), await post(good, { Origin: "https://evil.example" }), await post("{}", { Origin: APP }), await post(JSON.stringify({ id: shown.id, event: "state = 'x'", path: "/" }), { Origin: APP }), await post("x".repeat(2000), { Origin: APP }), await post(good, { Origin: APP })];
+  check("L21", "counting: only from our own pages, only what makes sense", codes.join() === "403,403,400,400,413,204", codes);
+  const get = await fetch(`${APP}/api/popups?path=/pricing`);
+  check("L22", "the answer is never kept by anything in between", get.status === 200 && /no-store/.test(get.headers.get("cache-control") ?? ""), get.headers.get("cache-control"));
+
+  /* ---- the private preview link ---- */
+  const token = site.previewToken(changed.id);
+  const seeIt = (t: string) => fetch(`${APP}/api/popups?preview=${encodeURIComponent(t)}`).then((x) => x.json() as Promise<{ popups: { id: string }[] }>);
+  check("L23", "a preview link shows its draft", (await seeIt(token)).popups[0]?.id === changed.id);
+  const other = token.replace(changed.id, shown.id);
+  const late = token.replace(/\.(\d{10})\./, (_, n: string) => `.${Number(n) + 999}.`);
+  check("L24", "it can't be turned into another popup's, or made to last longer", !(await seeIt(other)).popups.length && !(await seeIt(late)).popups.length && !(await seeIt("x")).popups.length);
+  check("L25", "it's good for a week", site.previewId(token, Date.now() + 6.9 * DAY) === changed.id && site.previewId(token, Date.now() + 7.1 * DAY) === null);
+  check("L26", "previews never count", (await q("select 1 from popup_counts where popup_id = $1 and day > '2026-12-10'", [changed.id])).length === 0);
+
   /* ---- ending, people, everything off ---- */
   await q("insert into popup_seen (user_id, popup_id) values ($1, $2), ($1, $3)", [USER, live.id, changed.id]);
   await q("insert into popup_counts (popup_id, day, page, shown) values ($1, '2026-12-01', '/', 4)", [live.id]);
   check("I1", "ending it forgets who saw it and keeps the totals", (await data.endPopup(live.id, ADMIN)).ok && (await q("select 1 from popup_seen where popup_id = $1", [live.id])).length === 0 && (await read(live.id)).shown === 4 && (await read(live.id)).final);
   check("I2", "ended by an admin is for good", !(await save({ code: CODE }, "live", live.id)).ok && !(await data.resumePopup(live.id, ADMIN)).ok && !(await data.endPopup(live.id, ADMIN)).ok && (await data.pausePopups([live.id], ADMIN)) === 0 && (await read(live.id)).status === "ended");
   check("I3", "its name can still be corrected", must(await save({ name: `ZZ ${RUN} corrected` }, "keep", live.id)).status === "ended");
-  await data.setAllOff(true, ADMIN);
+  await data.savePopupSettings({ allOff: true }, ADMIN);
   const off = (await data.listPopups()).allOff;
-  await data.setAllOff(false, ADMIN);
+  await data.savePopupSettings({ allOff: false }, ADMIN);
   check("I4", "everything off and on again", off && !(await data.listPopups()).allOff);
   await q(`delete from "user" where id = $1`, [USER]);
   check("I5", "deleting an account deletes what it has seen", (await q("select 1 from popup_seen where user_id = $1", [USER])).length === 0);
@@ -239,7 +329,7 @@ try {
   /* ---- who can do this ---- */
   const src = readFileSync("actions/admin-popups.ts", "utf8");
   const actions = src.split(/^export async function /m).slice(1);
-  check("K1", "every action checks for an admin first", actions.length === 9 && actions.every((x) => /\{\r?\n\s+(const adminId = )?await requireAdmin\(\);/.test(x)), actions.length);
+  check("K1", "every action checks for an admin first", actions.length === 10 && actions.every((x) => /\{\r?\n\s+(const adminId = )?await requireAdmin\(\);/.test(x)), actions.length);
   const page = await fetch(`${APP}/jmp-admin/popups`, { redirect: "manual" });
   check("K2", "the screen isn't open to someone who isn't logged in", page.status >= 300 && page.status < 400, page.status);
 } catch (e) {

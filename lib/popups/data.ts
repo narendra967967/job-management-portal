@@ -6,6 +6,7 @@ import "server-only";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { couponRedemptions, coupons, paymentOrders, plans, popupCounts, popupImages, popups, popupSeen, popupSettings } from "@/db/schema";
+import { getCouponConfig } from "@/lib/coupons/config";
 import { NOT_REFERRAL, toCoupon } from "@/lib/coupons/data";
 import { statusOf as couponStatus, TARGET_LABELS, valueLabel } from "@/lib/coupons/model";
 import { imageType } from "@/lib/image-type";
@@ -26,7 +27,8 @@ const ENDED = "This popup has ended. Duplicate it to run it again.";
 
 /** Every discount code an admin could choose (not partners' referral codes), and every paid plan. */
 export async function popupNames(): Promise<RuleNames> {
-  const [codes, uses, paid] = await Promise.all([
+  const [config, codes, uses, paid] = await Promise.all([
+    getCouponConfig(),
     db.select().from(coupons).where(NOT_REFERRAL).orderBy(asc(coupons.code)),
     db
       .select({ id: couponRedemptions.couponId, n: sql<number>`count(*)::int` })
@@ -38,9 +40,11 @@ export async function popupNames(): Promise<RuleNames> {
   const used = new Map(uses.map((u) => [u.id, u.n]));
   const info = (row: (typeof codes)[number]): CodeInfo => {
     const c = toCoupon(row, { uses: used.get(row.id) ?? 0, revenuePaise: 0, discountPaise: 0 });
-    return { status: couponStatus(c), startsAt: c.startsAt, endsAt: c.endsAt, about: c.kind === "free_interview" ? valueLabel(c) : `${valueLabel(c)} on ${c.targets.map((t) => TARGET_LABELS[t]).join(", ")}` };
+    const status = couponStatus(c);
+    // With all codes off in Settings, none works, so none can be promised.
+    return { status: !config.couponsEnabled && status === "active" ? "paused" : status, startsAt: c.startsAt, endsAt: c.endsAt, about: c.kind === "free_interview" ? valueLabel(c) : `${valueLabel(c)} on ${c.targets.map((t) => TARGET_LABELS[t]).join(", ")}` };
   };
-  return { plans: Object.fromEntries(paid.map((p) => [p.id, p.name])), codes: Object.fromEntries(codes.map((c) => [c.code, info(c)])) };
+  return { plans: Object.fromEntries(paid.map((p) => [p.id, p.name])), codes: Object.fromEntries(codes.map((c) => [c.code, info(c)])), linksOff: !config.linksEnabled };
 }
 
 /* ---------------- reading ---------------- */
@@ -78,7 +82,7 @@ function head(r: { id: string; name: string; state: string; area: string; priori
   };
 }
 
-export async function listPopups(): Promise<{ rows: PopupRow[]; allOff: boolean }> {
+export async function listPopups(): Promise<{ rows: PopupRow[]; allOff: boolean; perVisit: number }> {
   const [rows, names, [settings]] = await Promise.all([
     db
       .select({ ...HEAD, type: sql<PopupRow["type"]>`${popups.design}->>'type'` })
@@ -86,9 +90,9 @@ export async function listPopups(): Promise<{ rows: PopupRow[]; allOff: boolean 
       .leftJoin(coupons, eq(coupons.id, popups.couponId))
       .orderBy(asc(popups.priority), asc(popups.createdAt)),
     popupNames(),
-    db.select({ allOff: popupSettings.allOff }).from(popupSettings),
+    db.select().from(popupSettings),
   ]);
-  return { rows: rows.map((r) => ({ ...head(r, names), type: r.type })), allOff: settings?.allOff ?? false };
+  return { rows: rows.map((r) => ({ ...head(r, names), type: r.type })), allOff: settings?.allOff ?? false, perVisit: settings?.perVisit ?? 1 };
 }
 
 export async function getPopup(id: string, names: RuleNames): Promise<Popup | null> {
@@ -253,8 +257,8 @@ export async function movePopup(id: string, to: string): Promise<Done> {
   });
 }
 
-export async function setAllOff(allOff: boolean, adminId: string): Promise<void> {
-  await db.insert(popupSettings).values({ id: "app", allOff, updatedBy: adminId }).onConflictDoUpdate({ target: popupSettings.id, set: { allOff, updatedBy: adminId, updatedAt: new Date() } });
+export async function savePopupSettings(set: { allOff: boolean } | { perVisit: number }, adminId: string): Promise<void> {
+  await db.insert(popupSettings).values({ id: "app", ...set, updatedBy: adminId }).onConflictDoUpdate({ target: popupSettings.id, set: { ...set, updatedBy: adminId, updatedAt: new Date() } });
 }
 
 /* ---------------- results ---------------- */

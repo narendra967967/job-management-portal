@@ -7,9 +7,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/current-user";
-import { deleteDraft, duplicatePopup, endPopup, GONE, movePopup, pausePopups, popupResults, resumePopup, savePopup, setAllOff } from "@/lib/popups/data";
-import { NAME_MAX, type Popup, type PopupResults } from "@/lib/popups/model";
+import { deleteDraft, duplicatePopup, endPopup, GONE, movePopup, pausePopups, popupResults, resumePopup, savePopup, savePopupSettings } from "@/lib/popups/data";
+import { NAME_MAX, PER_VISIT, type Popup, type PopupResults } from "@/lib/popups/model";
 import { popupInputSchema } from "@/lib/popups/schema";
+import { forgetLive } from "@/lib/popups/serve";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -17,6 +18,7 @@ const zId = z.string().uuid();
 const gone = { ok: false, error: GONE } as const;
 const fresh = <T extends { ok: boolean }>(r: T): T => {
   if (r.ok) {
+    forgetLive(); // the site follows at once
     revalidatePath("/jmp-admin/popups");
     revalidatePath("/jmp-admin/popups/[id]", "page");
   }
@@ -88,7 +90,15 @@ export async function setPopupsOffAction(allOff: boolean): Promise<Result> {
   const adminId = await requireAdmin();
   const p = z.boolean().safeParse(allOff);
   if (!p.success) return { ok: false, error: "Reload the page and try again." };
-  await setAllOff(p.data, adminId);
+  await savePopupSettings({ allOff: p.data }, adminId);
+  return fresh({ ok: true });
+}
+
+export async function setPopupsPerVisitAction(n: number): Promise<Result> {
+  const adminId = await requireAdmin();
+  const p = z.number().int().min(PER_VISIT[0]).max(PER_VISIT[1]).safeParse(n);
+  if (!p.success) return { ok: false, error: "Reload the page and try again." };
+  await savePopupSettings({ perVisit: p.data }, adminId);
   return fresh({ ok: true });
 }
 

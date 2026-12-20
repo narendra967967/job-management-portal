@@ -1,0 +1,2 @@
+ALTER TABLE "popup_settings" ADD COLUMN "per_visit" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "popup_settings" ADD CONSTRAINT "popup_settings_visit_ck" CHECK ("popup_settings"."per_visit" between 1 and 5);

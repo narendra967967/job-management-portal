@@ -743,6 +743,13 @@
       "when": 1797751911220,
       "tag": "0105_popups",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797752665704,
+      "tag": "0106_popups_per_visit",
+      "breakpoints": true
     }
   ]
 }

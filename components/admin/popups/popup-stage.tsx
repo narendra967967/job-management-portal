@@ -89,7 +89,7 @@ export function PopupStage({
         <div className={cn("relative overflow-hidden border bg-white", device === "phone" ? "rounded-[1.6rem] border-4 border-slate-800" : "rounded-xl")} style={{ width: w * scale + (device === "phone" ? 8 : 2), height: h * scale + (device === "phone" ? 8 : 2) }}>
           <div className="absolute top-0 left-0 origin-top-left" style={{ width: w, height: h, transform: `scale(${scale})` }}>
             <FakePage device={device} />
-            {open && <PopupView design={device === "phone" ? forPhone(design) : design} content={content} data={data} closing={closing} play={play} onClose={onClose} onLink={stay} preview />}
+            {open && <PopupView design={device === "phone" ? forPhone(design) : design} content={content} data={data} closing={closing} play={play} onClose={onClose} onLink={stay} preview touch={device === "phone"} />}
           </div>
         </div>
       )}
