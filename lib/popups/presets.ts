@@ -39,12 +39,18 @@ export interface Preset {
   content: PopupContent;
 }
 
-const OFFER: PopupContent = {
-  heading: "20% off Pro until December 31",
-  text: "Use the code NEWYEAR20 when you pay, monthly or yearly.",
-  button: "See the plans",
-  second: "Not now",
-};
+/** Words to start with: a heading, a line of text, a main button and a way out. */
+export const content = (heading: string, text: string, button: string, href: string, second = ""): PopupContent => ({
+  mode: "editor",
+  heading,
+  body: `<p>${text}</p>`,
+  button: { label: button, action: "open", href },
+  second: { label: second, action: "close", href: "" },
+  html: "",
+  css: "",
+});
+
+const OFFER = content("20% off Pro until December 31", "Use the code NEWYEAR20 when you pay, monthly or yearly.", "See the plans", "/pricing", "Not now");
 
 export const PRESETS: Preset[] = [
   { id: "clean", name: "Clean white", design: design({}), content: OFFER },
@@ -65,12 +71,7 @@ export const PRESETS: Preset[] = [
     id: "split",
     name: "Picture beside the text",
     design: design({ layout: "image-left", size: "lg", align: "left", motion: { kind: "fade" }, close: { style: "circle" } }),
-    content: {
-      heading: "Practice before the real interview",
-      text: "Answer questions for the job you want, out loud, and read your report a minute later.",
-      button: "Try a mock interview",
-      second: "",
-    },
+    content: content("Practice before the real interview", "Answer questions for the job you want, out loud, and read your report a minute later.", "Try a mock interview", "/ai-mock-interviews"),
   },
   {
     id: "cover",
@@ -102,7 +103,7 @@ export const PRESETS: Preset[] = [
       motion: { kind: "slide", ms: 350 },
       phone: { headingSize: 18 },
     }),
-    content: { heading: "Is your resume ready?", text: "Check it against a job you want. It takes about a minute.", button: "Check my resume", second: "Later" },
+    content: content("Is your resume ready?", "Check it against a job you want. It takes about a minute.", "Check my resume", "/ats-reports", "Later"),
   },
   {
     id: "top-bar",
@@ -120,7 +121,7 @@ export const PRESETS: Preset[] = [
       motion: { kind: "slide", ms: 300 },
       phone: { type: "top-bar", headingSize: 15 },
     }),
-    content: { heading: "20% off Pro until December 31.", text: "Use the code NEWYEAR20.", button: "See the plans", second: "" },
+    content: content("20% off Pro until December 31.", "Use the code NEWYEAR20.", "See the plans", "/pricing"),
   },
   {
     id: "bottom-bar",
@@ -136,7 +137,7 @@ export const PRESETS: Preset[] = [
       motion: { kind: "slide", ms: 300 },
       phone: { type: "bottom-bar", headingSize: 15 },
     }),
-    content: { heading: "New: interviews you can talk to.", text: "Answer out loud and get a report.", button: "Try one", second: "" },
+    content: content("New: interviews you can talk to.", "Answer out loud and get a report.", "Try one", "/mock-interviews/ai"),
   },
   {
     id: "night",

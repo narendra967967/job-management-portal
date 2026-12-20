@@ -204,6 +204,25 @@
 /* How-to guide body (admin-authored HTML): readable article typography, used by
    the user /guides page and the admin editor's Visual view so they match. */
 @layer components {
+  /* A popup's text (components/popups/popup-view.tsx). Size and color come from its design. */
+  .popup-body > :first-child { margin-top: 0; }
+  .popup-body > :last-child { margin-bottom: 0; }
+  .popup-body p, .popup-body div { margin: 0.6em 0; }
+  .popup-body h2 { font-size: 1.35em; line-height: 1.3; font-weight: 700; margin: 0.8em 0 0.4em; }
+  .popup-body h3 { font-size: 1.15em; line-height: 1.35; font-weight: 600; margin: 0.8em 0 0.4em; }
+  .popup-body h4 { font-size: 1em; font-weight: 600; margin: 0.8em 0 0.4em; }
+  .popup-body ul, .popup-body ol { margin: 0.6em 0; padding-left: 1.4em; text-align: left; }
+  .popup-body ul { list-style: disc; }
+  .popup-body ol { list-style: decimal; }
+  .popup-body li { margin: 0.25em 0; }
+  .popup-body a { text-decoration: underline; text-underline-offset: 2px; }
+  .popup-body strong, .popup-body b { font-weight: 700; }
+  .popup-body img { max-width: 100%; height: auto; margin: 0.6em auto; border-radius: 8px; }
+  .popup-body hr { margin: 1em 0; border-color: currentColor; opacity: 0.25; }
+  /* In a bar everything sits on one line. */
+  .popup-body-bar p, .popup-body-bar div { display: inline; margin: 0; }
+  .popup-body-bar p + p::before { content: " "; }
+
   .guide-content {
     font-size: 0.9375rem;
     line-height: 1.7;

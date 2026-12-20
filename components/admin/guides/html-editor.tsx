@@ -65,12 +65,21 @@ export function HtmlEditor({
   onChange,
   placeholder = "Start writing your guide…",
   label = "Guide",
+  pieces,
+  video = true,
+  short = false,
 }: {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
   /** What screen readers call it: "<label> content" and "<label> HTML". */
   label?: string;
+  /** Ready-made text to drop in where the cursor is, such as {{code}} in a popup. */
+  pieces?: { label: string; text: string }[];
+  /** Offer videos and other frames. */
+  video?: boolean;
+  /** For a few lines, not a whole guide. */
+  short?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>("visual");
   const [code, setCode] = useState("");
@@ -79,6 +88,7 @@ export function HtmlEditor({
   const [block, setBlock] = useState("p");
   const ref = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
+  const codeBox = useRef<HTMLTextAreaElement>(null);
 
   // Keep the Visual DOM in sync with outside changes (initial load, after save)
   // without clobbering the caret while typing.
@@ -149,6 +159,19 @@ export function HtmlEditor({
     emit();
   }
 
+  function insertPiece(text: string) {
+    if (mode === "visual") return insertHtml(esc(text));
+    const el = codeBox.current;
+    const at = el?.selectionStart ?? code.length;
+    const next = code.slice(0, at) + text + code.slice(el?.selectionEnd ?? at);
+    setCode(next);
+    onChange(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at + text.length, at + text.length);
+    });
+  }
+
   function switchMode(next: Mode) {
     if (next === mode) return;
     if (next === "code") {
@@ -191,9 +214,20 @@ export function HtmlEditor({
           ))}
         </div>
         <span className="hidden pb-2 text-[11px] text-muted-foreground sm:block">
-          {mode === "visual" ? "Formatting toolbar · Ctrl+B / I / U" : "Raw HTML · iframes and video tags allowed"}
+          {mode === "visual" ? "Formatting toolbar · Ctrl+B / I / U" : video ? "Raw HTML · iframes and video tags allowed" : "Raw HTML"}
         </span>
       </div>
+
+      {pieces && pieces.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b px-3 py-2" onMouseDown={(e) => e.preventDefault()}>
+          <span className="text-xs text-muted-foreground">Add</span>
+          {pieces.map((p) => (
+            <button key={p.text} type="button" onClick={() => insertPiece(p.text)} className="min-h-11 rounded-full border px-3 text-xs font-medium hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-7">
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {mode === "visual" ? (
         <>
@@ -231,7 +265,7 @@ export function HtmlEditor({
             <Tool icon={Code} label="Inline code" onClick={inlineCode} />
             <Tool icon={Minus} label="Horizontal line" onClick={() => exec("insertHorizontalRule")} />
             <Tool icon={ImageIcon} label="Insert image" on={insert === "image"} onClick={() => { saveSelection(); setInsert(insert === "image" ? null : "image"); }} />
-            <Tool icon={Video} label="Embed video" on={insert === "video"} onClick={() => { saveSelection(); setInsert(insert === "video" ? null : "video"); }} />
+            {video && <Tool icon={Video} label="Embed video" on={insert === "video"} onClick={() => { saveSelection(); setInsert(insert === "video" ? null : "video"); }} />}
             <Sep />
             <Tool icon={Undo2} label="Undo" onClick={() => exec("undo")} />
             <Tool icon={Redo2} label="Redo" onClick={() => exec("redo")} />
@@ -282,13 +316,15 @@ export function HtmlEditor({
             onKeyUp={saveSelection}
             onMouseUp={saveSelection}
             className={cn(
-              "guide-content min-h-80 max-h-[70vh] overflow-y-auto px-4 py-3 outline-none",
+              "guide-content max-h-[70vh] overflow-y-auto px-4 py-3 outline-none",
+              short ? "min-h-36" : "min-h-80",
               "empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]",
             )}
           />
         </>
       ) : (
         <textarea
+          ref={codeBox}
           aria-label={`${label} HTML`}
           value={code}
           spellCheck={false}
@@ -296,9 +332,9 @@ export function HtmlEditor({
             setCode(e.target.value);
             onChange(e.target.value);
           }}
-          className="block min-h-80 w-full resize-y bg-transparent px-4 py-3 font-mono text-[13px] leading-relaxed outline-none"
-          style={{ height: "60vh" }}
-          placeholder={'<h2>Section title</h2>\n<p>Text…</p>\n<iframe src="https://www.youtube.com/embed/VIDEO_ID"></iframe>'}
+          className={cn("block w-full resize-y bg-transparent px-4 py-3 font-mono text-[13px] leading-relaxed outline-none", short ? "min-h-36" : "min-h-80")}
+          style={{ height: short ? "14rem" : "60vh" }}
+          placeholder={video ? '<h2>Section title</h2>\n<p>Text…</p>\n<iframe src="https://www.youtube.com/embed/VIDEO_ID"></iframe>' : "<p>Text…</p>"}
         />
       )}
     </div>

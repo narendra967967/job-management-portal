@@ -9,9 +9,12 @@
 // here, the window on the site. Styles are inline, so the page around it and
 // the design can't affect each other.
 
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImageIcon, X } from "lucide-react";
+import { PopupFrame } from "@/components/popups/popup-frame";
 import { isBar, layoutOf, SHADOWS, widthOf, type PopupContent, type PopupDesign } from "@/lib/popups/model";
+import { fillPieces, fillText, startPieces, type PieceData, type PieceHandlers } from "@/lib/popups/pieces";
+import type { PopupRules } from "@/lib/popups/rules";
 
 type Css = React.CSSProperties;
 
@@ -51,16 +54,27 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 export function PopupView({
   design: d,
   content: c,
+  data,
+  closing,
   onClose,
-  onButton,
+  onMain,
+  onLink,
   play = 0,
   preview = false,
 }: {
   design: PopupDesign;
+  /** Its HTML must already be cleaned (lib/popups/clean.ts). */
   content: PopupContent;
+  /** What the pieces in the text turn into. Keep the same object between renders. */
+  data: PieceData;
+  /** Leave out to have only the close button. */
+  closing?: PopupRules["close"];
   /** Called once it has finished leaving the screen. */
   onClose?: () => void;
-  onButton?: () => void;
+  /** The main button. It closes the popup after this when the rules say so. */
+  onMain?: () => void;
+  /** Any other link in it. */
+  onLink?: PieceHandlers["onLink"];
   /** Change it to run the opening movement again. */
   play?: number;
   /** In the editor: a missing picture shows where it would be. */
@@ -83,13 +97,51 @@ export function PopupView({
     return () => running.forEach((a) => a?.cancel());
   }, [play]);
 
+  // The cross can wait a few seconds, counted from each opening.
+  const delay = closing?.delay ?? 0;
+  const [canClose, setCanClose] = useState(delay === 0);
+  useEffect(() => {
+    setCanClose(delay === 0);
+    if (!delay) return;
+    const t = setTimeout(() => setCanClose(true), delay * 1000);
+    return () => clearTimeout(t);
+  }, [delay, play]);
+  const auto = closing?.auto ?? null;
+  useEffect(() => {
+    if (auto === null) return;
+    const t = setTimeout(() => latest.current.onClose(), auto * 1000);
+    return () => clearTimeout(t);
+  }, [auto, play]);
+
+  function main() {
+    onMain?.();
+    if (closing?.onButton) close();
+  }
+
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+  }, [play]);
   function close() {
-    if (!onClose) return;
+    // Two ways out at once, such as a click just as its time runs out, count once.
+    if (!onClose || left.current) return;
+    left.current = true;
     if (still(d) || !box.current) return onClose();
     const timing = { duration: Math.min(d.motion.ms, 300), easing: "ease-in", fill: "forwards" as const };
     behind.current?.animate([{ opacity: 1 }, { opacity: 0 }], timing);
     box.current.animate([SHOWN, hidden(d)], timing).finished.then(onClose, () => {});
   }
+
+  // What the text's own links and pieces call, always the newest.
+  const latest = useRef<PieceHandlers>({ onMain: main, onClose: close, onLink: () => {} });
+  latest.current = { onMain: main, onClose: close, onLink: (e, href) => onLink?.(e, href) };
+  const own = c.mode === "html";
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const body = useMemo(() => (own ? "" : fillPieces(c.body, data)), [own, c.body, data]);
+  useEffect(() => {
+    if (!bodyRef.current) return;
+    return startPieces(bodyRef.current, data, { onMain: () => latest.current.onMain(), onClose: () => latest.current.onClose(), onLink: (e, href) => latest.current.onLink(e, href) });
+  }, [body, data]);
 
   const picture = (style: Css) =>
     d.image.url ? (
@@ -105,7 +157,7 @@ export function PopupView({
   const radius = d.type === "sheet" ? `${d.box.radius}px ${d.box.radius}px 0 0` : d.box.radius;
   const sideways = layout === "image-left" || layout === "image-right";
 
-  const closeButton = (
+  const closeButton = canClose && (
     <button
       type="button"
       aria-label="Close"
@@ -151,17 +203,24 @@ export function PopupView({
     <div style={bar ? { flex: "1 1 220px", minWidth: 0 } : undefined}>
       {c.heading && (
         <p id={headingId} role="heading" aria-level={2} style={{ margin: 0, fontSize: d.heading.size, lineHeight: 1.25, fontWeight: 700, color: d.heading.color, overflowWrap: "anywhere", ...beside, ...(bar ? { display: "inline", marginRight: 8 } : {}) }}>
-          {c.heading}
+          {fillText(c.heading, data)}
         </p>
       )}
-      {c.text && <p style={{ margin: bar ? 0 : "10px 0 0", fontSize: d.text.size, lineHeight: 1.55, color: d.text.color, overflowWrap: "anywhere", ...(bar ? { display: "inline" } : {}) }}>{c.text}</p>}
+      {body && (
+        <div
+          ref={bodyRef}
+          className={bar ? "popup-body popup-body-bar" : "popup-body"}
+          style={{ margin: bar || !c.heading ? 0 : "10px 0 0", fontSize: d.text.size, lineHeight: 1.55, color: d.text.color, overflowWrap: "anywhere", ...(bar ? { display: "inline" } : {}) }}
+          dangerouslySetInnerHTML={{ __html: body }}
+        />
+      )}
     </div>
   );
 
   const pad = BUTTON_PAD[d.button.size];
   const fontSize = BUTTON_TEXT[d.button.size];
   const common: Css = { minHeight: bar || d.button.size === "sm" ? 36 : 44, padding: pad, fontSize, fontWeight: 600, lineHeight: 1.2, borderRadius: d.button.radius, cursor: "pointer", fontFamily: "inherit" };
-  const buttons = (c.button || c.second) && (
+  const buttons = (c.button.label || c.second.label) && (
     <div
       style={{
         display: "flex",
@@ -170,20 +229,20 @@ export function PopupView({
         ...(bar ? { flex: "0 0 auto" } : { marginTop: 20, justifyContent: d.align === "center" ? "center" : "flex-start", ...(d.button.full ? { flexDirection: "column" } : {}) }),
       }}
     >
-      {c.button && (
-        <button type="button" onClick={onButton} style={{ ...common, border: 0, background: d.button.color, color: d.button.textColor }}>
-          {c.button}
+      {c.button.label && (
+        <button type="button" onClick={main} style={{ ...common, border: 0, background: d.button.color, color: d.button.textColor }}>
+          {fillText(c.button.label, data)}
         </button>
       )}
-      {c.second && (
-        <button type="button" onClick={close} style={{ ...common, background: "transparent", color: d.second.color, border: d.second.style === "outline" ? `1px solid ${d.second.color}` : "1px solid transparent" }}>
-          {c.second}
+      {c.second.label && (
+        <button type="button" onClick={(e) => (c.second.action === "open" ? onLink?.(e.nativeEvent, c.second.href) : close())} style={{ ...common, background: "transparent", color: d.second.color, border: d.second.style === "outline" ? `1px solid ${d.second.color}` : "1px solid transparent" }}>
+          {fillText(c.second.label, data)}
         </button>
       )}
     </div>
   );
 
-  const body: Css = bar
+  const inner: Css = bar
     ? { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: d.box.padding, [d.close.side === "right" ? "paddingRight" : "paddingLeft"]: d.box.padding + 40, maxWidth: 1200, margin: "0 auto" }
     : { position: "relative", flex: "1 1 0", minWidth: 0, alignSelf: "center", padding: d.box.padding, textAlign: d.align };
 
@@ -193,6 +252,7 @@ export function PopupView({
         <div
           ref={behind}
           aria-hidden
+          onClick={closing?.outside ? close : undefined}
           style={{
             position: "absolute",
             inset: 0,
@@ -206,7 +266,7 @@ export function PopupView({
         ref={box}
         role="dialog"
         aria-modal={d.backdrop.kind !== "none" || undefined}
-        aria-labelledby={c.heading ? headingId : undefined}
+        {...(own || !c.heading ? { "aria-label": fillText(c.heading, data) || "Message" } : { "aria-labelledby": headingId })}
         style={{ position: "relative", pointerEvents: "auto", width: "100%", maxWidth: bar ? "none" : d.type === "sheet" ? Math.max(widthOf(d), 560) : widthOf(d), maxHeight: "100%", display: "flex" }}
       >
         {closeButton}
@@ -221,21 +281,27 @@ export function PopupView({
             borderRadius: radius,
             border: d.box.borderWidth ? `${d.box.borderWidth}px solid ${d.box.borderColor}` : 0,
             boxShadow: SHADOWS[d.box.shadow],
-            ...(sideways ? { display: "flex", flexDirection: layout === "image-right" ? "row-reverse" : "row" } : {}),
+            ...(sideways && !own ? { display: "flex", flexDirection: layout === "image-right" ? "row-reverse" : "row" } : {}),
           }}
         >
-          {layout === "image-top" && picture({ width: "100%", height: d.image.height })}
-          {sideways && picture({ width: "42%", minHeight: d.image.height, flex: "0 0 42%" })}
-          {layout === "image-bg" && (
+          {own ? (
+            <PopupFrame html={c.html} css={c.css} data={data} title={fillText(c.heading, data) || "Message"} on={{ onMain: main, onClose: close, onLink: (e, href) => onLink?.(e, href) }} />
+          ) : (
             <>
-              {picture({ position: "absolute", inset: 0, width: "100%", height: "100%" })}
-              <span aria-hidden style={{ position: "absolute", inset: 0, background: `rgb(15 23 42 / ${d.image.shade / 100})` }} />
+              {layout === "image-top" && picture({ width: "100%", height: d.image.height })}
+              {sideways && picture({ width: "42%", minHeight: d.image.height, flex: "0 0 42%" })}
+              {layout === "image-bg" && (
+                <>
+                  {picture({ position: "absolute", inset: 0, width: "100%", height: "100%" })}
+                  <span aria-hidden style={{ position: "absolute", inset: 0, background: `rgb(15 23 42 / ${d.image.shade / 100})` }} />
             </>
           )}
-          <div style={body}>
+          <div style={inner}>
             {words}
             {buttons}
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

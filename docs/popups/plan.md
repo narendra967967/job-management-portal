@@ -135,8 +135,8 @@ Design first, then database, then linking, as usual. You approve each one before
 
 | Step | What you get |
 |---|---|
-| **1. Design tab** (built December 20, 2026, waiting for approval) | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
-| **2. Content and Rules tabs** | Both ways of writing content, the ready-made pieces, all the rules with the summary sentence, and the Results tab with sample numbers |
+| **1. Design tab** (done, approved December 20, 2026) | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
+| **2. Content and Rules tabs** (built December 20, 2026, waiting for approval) | Both ways of writing content, the ready-made pieces, all the rules with the summary sentence, and the Results tab with sample numbers |
 | **3. Database** | Tables for popups, their pictures, what each logged-in person has seen, and daily counts. Saving, duplicating, pausing and scheduling work |
 | **4. Linking** | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |
 | **5. Checks and help** | Tests for every rule, safety and speed, phone checks, the knowledge base and the Privacy Policy line |

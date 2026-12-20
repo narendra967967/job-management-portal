@@ -6,10 +6,16 @@
 import { useEffect, useRef, useState } from "react";
 import { PopupView } from "@/components/popups/popup-view";
 import { forPhone, type PopupContent, type PopupDesign } from "@/lib/popups/model";
+import type { PieceData } from "@/lib/popups/pieces";
+import type { PopupRules } from "@/lib/popups/rules";
 import { cn } from "@/lib/utils";
 
 export type Device = "computer" | "phone";
 const SCREEN: Record<Device, { w: number; h: number }> = { computer: { w: 1280, h: 760 }, phone: { w: 375, h: 700 } };
+
+const SAMPLE_DATA: PieceData = { firstName: "Priya", planName: "Pro", code: "NEWYEAR20", endsAt: "2026-12-31T18:29:00.000Z" };
+/** Links in a preview don't take the admin away from their work. */
+const stay = (e: Event) => e.preventDefault();
 
 /** A plain page behind the popup, enough to judge it against. */
 function FakePage({ device }: { device: Device }) {
@@ -45,24 +51,24 @@ function FakePage({ device }: { device: Device }) {
 export function PopupStage({
   design,
   content,
+  data = SAMPLE_DATA,
+  closing,
   device,
   maxHeight,
   play,
   open = true,
   onClose,
-  page = true,
-  className,
 }: {
   design: PopupDesign;
   content: PopupContent;
+  data?: PieceData;
+  closing?: PopupRules["close"];
   device: Device;
   /** The tallest it may get, in px. */
   maxHeight?: number;
   play?: number;
   open?: boolean;
   onClose?: () => void;
-  page?: boolean;
-  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
@@ -78,12 +84,12 @@ export function PopupStage({
   const scale = Math.min(1, room / w, maxHeight ? maxHeight / h : 1);
 
   return (
-    <div ref={ref} className={cn("flex w-full justify-center", className)}>
+    <div ref={ref} className="flex w-full justify-center">
       {room > 0 && (
         <div className={cn("relative overflow-hidden border bg-white", device === "phone" ? "rounded-[1.6rem] border-4 border-slate-800" : "rounded-xl")} style={{ width: w * scale + (device === "phone" ? 8 : 2), height: h * scale + (device === "phone" ? 8 : 2) }}>
           <div className="absolute top-0 left-0 origin-top-left" style={{ width: w, height: h, transform: `scale(${scale})` }}>
-            {page && <FakePage device={device} />}
-            {open && <PopupView design={device === "phone" ? forPhone(design) : design} content={content} play={play} onClose={onClose} preview />}
+            <FakePage device={device} />
+            {open && <PopupView design={device === "phone" ? forPhone(design) : design} content={content} data={data} closing={closing} play={play} onClose={onClose} onLink={stay} preview />}
           </div>
         </div>
       )}

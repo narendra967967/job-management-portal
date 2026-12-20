@@ -1,6 +1,8 @@
 // Popups (docs/popups/plan.md): how one looks, and the limits on each setting.
 // Client-safe: the editor, the preview and the popup itself all read this.
 
+import type { PopupRules } from "./rules";
+
 export const POPUP_TYPES = {
   center: "Center box",
   slide: "Corner slide-in",
@@ -102,13 +104,22 @@ export const LIMITS = {
   ms: [100, 1000],
 } as const satisfies Record<string, readonly [number, number]>;
 
-/** Written out until the Content tab (step 2). */
 export interface PopupContent {
+  /** Written in the editor, or someone's own HTML and CSS in a closed frame. */
+  mode: "editor" | "html";
+  /** Also what screen readers call the popup. */
   heading: string;
-  text: string;
-  button: string;
-  second: string;
+  /** HTML from the editor. */
+  body: string;
+  /** "apply" opens the page with the popup's discount code filled in. */
+  button: { label: string; action: "open" | "apply"; href: string };
+  second: { label: string; action: "close" | "open"; href: string };
+  html: string;
+  css: string;
 }
+
+/** The longest each may be. */
+export const CONTENT_MAX = { heading: 120, body: 10_000, label: 40, href: 500, html: 60_000, css: 30_000 } as const;
 
 export const POPUP_STATUS = { draft: "Draft", scheduled: "Scheduled", active: "Active", paused: "Paused", ended: "Ended" } as const;
 export type PopupStatus = keyof typeof POPUP_STATUS;
@@ -125,10 +136,13 @@ export interface Popup {
   priority: number;
   startsAt: string | null; // ISO
   endsAt: string | null;
+  /** The discount code it's about, or "". The popup ends when the code does. */
+  code: string;
   shown: number;
   clicked: number;
   design: PopupDesign;
   content: PopupContent;
+  rules: PopupRules;
 }
 
 export const isBar = (d: Pick<PopupDesign, "type">) => d.type === "top-bar" || d.type === "bottom-bar";

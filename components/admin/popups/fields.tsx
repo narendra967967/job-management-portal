@@ -115,3 +115,46 @@ export function Color({ label, value, onChange }: { label: string; value: string
 }
 
 export const Pair = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
+
+/** A whole number, put back inside its limits when you leave the box. */
+export function Num({ label, value, range, suffix, onChange, className }: { label: string; value: number; range: readonly [number, number]; suffix?: string; onChange: (v: number) => void; className?: string }) {
+  const id = useId();
+  const [typed, setTyped] = useState(String(value));
+  useEffect(() => setTyped(String(value)), [value]);
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      <label htmlFor={id} className={labelCls}>
+        {label}
+      </label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          inputMode="numeric"
+          value={typed}
+          onChange={(e) => {
+            const text = e.target.value.replace(/\D/g, "").slice(0, 4);
+            setTyped(text);
+            const n = Number(text);
+            if (text && n >= range[0] && n <= range[1]) onChange(n);
+          }}
+          onBlur={() => {
+            const n = typed ? Math.min(Math.max(Number(typed), range[0]), range[1]) : value;
+            setTyped(String(n));
+            onChange(n);
+          }}
+          className="h-11 w-24 tabular-nums sm:h-9"
+        />
+        {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-8">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 cursor-pointer rounded border-input accent-primary" />
+      <span className="min-w-0">{children}</span>
+    </label>
+  );
+}
