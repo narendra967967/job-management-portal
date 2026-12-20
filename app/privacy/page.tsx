@@ -269,7 +269,7 @@ export default async function PrivacyPage() {
       <p>Your pay details and your answers to the optional questions are never sent.</p>
       <p>
         The provider uses this only to produce the result we show you, under its terms with us. We send
-        nothing else, and we never use your data to train AI models.
+        nothing else.
       </p>
       <p>
         For each AI request we keep a short record: which feature it was for, the model, how much text went
@@ -289,7 +289,7 @@ export default async function PrivacyPage() {
             run the interview and write your report, we send it the interview setup, your resume text, the job
             description, the same parts of your career profile as for fit scores, and the questions and answers so
             far. The provider processes them only to produce your interview and report, under its terms with us. We
-            send nothing else, and we never use your interviews to train AI models.
+            send nothing else.
           </p>
           <p>
             <strong>Who can read an interview:</strong> you, and our team. Our team can read a finished interview,

@@ -32,7 +32,7 @@ Changing the wording means a code change. When you do, update that page's date i
 - Disputes: "governed by Indian law and the applicable state law", with no city or court named.
 - AI providers aren't named; Razorpay is, because its terms apply to buyers.
 - No advertising or tracking cookies today. If ad tracking is added for campaigns, the Cookies section has to change first.
-- "We never use your interviews to train AI models" stays until research use is decided (docs/privacy-policy-points.md).
+- AI training isn't mentioned for interviews or for the AI features, neither yes nor no (December 20, 2026). The one line about it is in the Google user data section, about Gmail data only. Google's Limited Use rules ask for it, so keep it.
 
 ## Site map, sitemap.xml and robots.txt
 

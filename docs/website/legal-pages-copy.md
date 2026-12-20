@@ -39,7 +39,7 @@ Draft 1, December 18, 2026. Nothing is changed yet. Covers Terms, Privacy Policy
 
 **Edits:**
 1. **Who can read an AI mock interview** **NEW** (privacy points 1 to 4, the part that's already true): *"Our team can read a finished interview, its report, and the resume and job description used for it, to support you and improve the Service. Each time someone opens one, we record who and when. Employers never can."*
-2. **Training stays as it is today:** "we never use your interviews to train AI models" is still true, so it stays until you decide on research use (privacy decisions A to E, still open).
+2. **Training:** the lines saying we never use interviews or data to train AI models were removed on December 20, 2026. The policy says nothing about it either way, except for Gmail data, where Google's rules ask for it.
 3. **How we store and protect your data:** "We restrict who can reach your data" gains *"only our team, and every look at an interview is recorded"*.
 4. **Cookies** **NEW** section: *"We use only the cookies the Service needs: one that keeps you logged in, one that holds a resume check while you sign up, and the security check's own (Google reCAPTCHA). We don't use advertising or tracking cookies."* *(True today. If you add ad tracking for your campaigns, this section changes first.)*
 5. **Where data is processed** **NEW**: *"Some of the providers we use process data outside India. We share only what each needs, under their terms with us."*

@@ -11,7 +11,7 @@ interviews are the owner's own.
 
 | # | Where | What it says | What changed |
 |---|---|---|---|
-| 1 | Privacy Policy, AI mock interviews | "we never use your interviews to train AI models" | The owner wants interviews for research and for improving the system and the AI. The sentence has to change before any interview is used that way. |
+| 1 | Privacy Policy, AI mock interviews | Nothing. "We never use your interviews to train AI models" was removed on December 20, 2026 | The owner doesn't want AI training mentioned, yes or no. Interviews still aren't used that way (rules below), and the policy has to say so before they are: see point 3 and decisions A to C. |
 | 2 | Privacy Policy, AI mock interviews | Says the interview goes to our AI provider, and nothing about people | Admins can read finished interviews: the conversation, the report, the resume text and the job description. |
 | 3 | AI mock interviews page, question about what happens to answers | The interview and report stay in the candidate's account | Same as 2. |
 | 4 | Privacy Policy, How we store and protect your data | "We restrict who can reach your data" | Still true, but it should say who: our admins, with each look recorded. |
