@@ -10,6 +10,9 @@ import type { PieceData } from "@/lib/popups/pieces";
 import type { PopupRules } from "@/lib/popups/rules";
 import { cn } from "@/lib/utils";
 
+/** The editor's own header, buttons and spacing above and below the screen, in px. */
+const AROUND = 340;
+
 export type Device = "computer" | "phone";
 const SCREEN: Record<Device, { w: number; h: number }> = { computer: { w: 1280, h: 760 }, phone: { w: 375, h: 700 } };
 
@@ -80,8 +83,16 @@ export function PopupStage({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Short windows get a smaller screen, so what's under it stays in view.
+  const [tallest, setTallest] = useState(Infinity);
+  useEffect(() => {
+    const set = () => setTallest(Math.max(300, window.innerHeight - AROUND));
+    set();
+    window.addEventListener("resize", set);
+    return () => window.removeEventListener("resize", set);
+  }, []);
   const { w, h } = SCREEN[device];
-  const scale = Math.min(1, room / w, maxHeight ? maxHeight / h : 1);
+  const scale = Math.min(1, room / w, maxHeight ? Math.min(maxHeight, tallest) / h : 1);
 
   return (
     <div ref={ref} className="flex w-full justify-center">

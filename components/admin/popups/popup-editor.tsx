@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ExternalLink, Monitor, Play, Smartphone, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Monitor, Play, Smartphone, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/admin/ui/badge";
 import { Button, buttonVariants } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
@@ -60,6 +60,28 @@ function useCleaned(c: PopupContent): PopupContent {
 function previewPage(p: Popup): string {
   const pages = pagesFor(p.area).map((x) => x.path);
   return p.rules.pages.list.find((x) => p.rules.pages.mode === "some" && pages.includes(x)) ?? (p.area === "dashboard" ? "/leads" : "/");
+}
+
+/** Back and Next through the tabs. */
+function Steps({ tab, onGo, className }: { tab: Tab; onGo: (t: Tab) => void; className?: string }) {
+  const at = TABS.indexOf(tab);
+  const [back, next] = [TABS[at - 1], TABS[at + 1]] as (Tab | undefined)[];
+  return (
+    <nav aria-label="Steps" className={cn("flex items-center justify-between gap-2", className)}>
+      {back ? (
+        <Button variant="outline" size="lg" className="h-11 sm:h-9" onClick={() => onGo(back)}>
+          <ArrowLeft className="size-4" aria-hidden /> Back<span className="sr-only"> to {back}</span>
+        </Button>
+      ) : (
+        <span />
+      )}
+      {next && (
+        <Button size="lg" className="h-11 sm:h-9" onClick={() => onGo(next)}>
+          Next: {next} <ArrowRight className="size-4" aria-hidden />
+        </Button>
+      )}
+    </nav>
+  );
 }
 
 function Editor({ start, names, preview }: { start?: Popup; names: RuleNames; preview: string }) {
@@ -179,6 +201,13 @@ function Editor({ start, names, preview }: { start?: Popup; names: RuleNames; pr
     if (isNew) router.replace(`/jmp-admin/popups/${r.popup.id}`);
   }
 
+  function go(t: Tab) {
+    setTab(t);
+    setPane("settings");
+    // The next step starts at its top, however far down the last one was.
+    document.getElementById("popup-name")?.closest("main")?.scrollTo({ top: 0 });
+  }
+
   const unreadable = hardToRead(popup.design);
   const live = popup.status === "active" || popup.status === "scheduled";
   const count = (t: Tab) => issues.filter((x) => x.tab === t).length;
@@ -260,6 +289,7 @@ function Editor({ start, names, preview }: { start?: Popup; names: RuleNames; pr
       {tab === "Results" ? (
         <div role="tabpanel" id="popup-panel" aria-labelledby="popup-tab-Results">
           <ResultsTab id={popup.id} code={popup.code} />
+          <Steps tab={tab} onGo={go} className="mt-4" />
         </div>
       ) : (
         <>
@@ -334,15 +364,18 @@ function Editor({ start, names, preview }: { start?: Popup; names: RuleNames; pr
                 </div>
               </div>
               {/* The closing rules run here only while they're being set, so a popup that closes itself doesn't vanish during design work. */}
-              <PopupStage design={popup.design} content={content} data={data} closing={tab === "Rules" ? popup.rules.close : undefined} device={device} maxHeight={device === "phone" ? 620 : undefined} play={play} open={open} onClose={() => setOpen(false)} />
+              <PopupStage design={popup.design} content={content} data={data} closing={tab === "Rules" ? popup.rules.close : undefined} device={device} maxHeight={620} play={play} open={open} onClose={() => setOpen(false)} />
               {unreadable.length > 0 && popup.content.mode === "editor" && (
                 <p role="status" className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
                   The {unreadable.length > 1 ? `${unreadable.slice(0, -1).join(", ")} and ${unreadable[unreadable.length - 1]} are` : `${unreadable[0]} is`} hard to read: the color is too close to what&apos;s behind it.
                 </p>
               )}
+              <Steps tab={tab} onGo={go} className="mt-3 hidden border-t pt-3 lg:flex" />
             </section>
           </div>
+          {/* On small screens the preview takes turns with the settings, so the buttons sit under both. */}
+          <Steps tab={tab} onGo={go} className="lg:hidden" />
         </>
       )}
 
