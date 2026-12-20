@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AiComingSoon } from "@/components/mock-interviews/coming-soon";
 import { NewInterviewForm } from "@/components/mock-interviews/new-interview-form";
@@ -26,22 +27,24 @@ export default async function NewAiInterviewPage({
   const level = DIFFICULTIES.find((d) => d === sp.level) as Difficulty | undefined;
   const length = Number(sp.length);
   return (
-    <NewInterviewForm
-      allowance={allowance}
-      options={{
-        categories: settings.categories,
-        categoryIcons: settings.categoryIcons,
-        durations: settings.durations,
-        minutesPerQuestion: settings.minutesPerQuestion,
-        wrapUpMinutes: settings.wrapUpMinutes,
-        pricing: settings.pricing,
-      }}
-      leadId={sp.lead}
-      resumeId={sp.resume}
-      editing={editing ?? undefined}
-      // Unused AI interview package credits, so the form can say one covers it (P17–P18).
-      credits={credits}
-      initialType={level && settings.durations.includes(length) ? { difficulty: level, durationMin: length } : undefined}
-    />
+    <Suspense>
+      <NewInterviewForm
+        allowance={allowance}
+        options={{
+          categories: settings.categories,
+          categoryIcons: settings.categoryIcons,
+          durations: settings.durations,
+          minutesPerQuestion: settings.minutesPerQuestion,
+          wrapUpMinutes: settings.wrapUpMinutes,
+          pricing: settings.pricing,
+        }}
+        leadId={sp.lead}
+        resumeId={sp.resume}
+        editing={editing ?? undefined}
+        // Unused AI interview package credits, so the form can say one covers it (P17–P18).
+        credits={credits}
+        initialType={level && settings.durations.includes(length) ? { difficulty: level, durationMin: length } : undefined}
+      />
+    </Suspense>
   );
 }
