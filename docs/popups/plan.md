@@ -1,6 +1,7 @@
 # Popups: what I found and the plan
 
-Draft 1, December 20, 2026. Nothing is built yet. Read it, change what you like, and building starts after your yes.
+**Approved December 20, 2026** with every recommendation in it ("go with your suggestions"). The four questions in section 8
+are settled that way: no JavaScript, own HTML in a closed frame, one popup per visit, nothing from "Left for later" yet.
 
 **What we're making:** a place in admin (Engagement → Popups) where you design a popup, write what it says, and set the
 rules for where it shows, who sees it, when it opens, how often and when it closes. It works on the public site and in
@@ -134,7 +135,7 @@ Design first, then database, then linking, as usual. You approve each one before
 
 | Step | What you get |
 |---|---|
-| **1. Design tab** | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
+| **1. Design tab** (built December 20, 2026, waiting for approval) | Popups in the admin menu, the list, ready-made designs, every design setting and the live computer and phone preview, on sample data |
 | **2. Content and Rules tabs** | Both ways of writing content, the ready-made pieces, all the rules with the summary sentence, and the Results tab with sample numbers |
 | **3. Database** | Tables for popups, their pictures, what each logged-in person has seen, and daily counts. Saving, duplicating, pausing and scheduling work |
 | **4. Linking** | Popups really open on the public site and dashboard, following the rules, with discount codes, results and a private preview link |

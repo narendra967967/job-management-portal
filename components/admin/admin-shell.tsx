@@ -38,6 +38,7 @@ import {
   UserRound,
   ListPlus,
   Archive,
+  AppWindow,
   CalendarCheck,
   Wallet,
   Package,
@@ -51,6 +52,7 @@ import { AdminNotesFloating } from "@/components/admin/notes/admin-notes-floatin
 import { AdminBackdrop } from "@/components/admin/admin-backdrop";
 import { Toaster } from "@/components/admin/ui/toast";
 import { FreshPage, freshNavigation } from "@/lib/nav-reset";
+import { POPUPS_PREVIEW } from "@/lib/popups/preview";
 
 interface Item {
   href?: string;
@@ -134,6 +136,8 @@ const GROUPS: Group[] = [
     label: "Engagement",
     items: [
       { href: "/jmp-admin/broadcasts", label: "Broadcasts", icon: Megaphone },
+      // Sample data until step 3 (docs/popups/plan.md), so it opens only on a developer's machine.
+      { href: "/jmp-admin/popups", label: "Popups", icon: AppWindow, soon: !POPUPS_PREVIEW },
       {
         label: "Referrals",
         icon: Gift,
@@ -179,6 +183,8 @@ const TITLES: Record<string, string> = {
   "/jmp-admin/knowledge-base": "Knowledge base",
   "/jmp-admin/broadcasts": "Broadcasts",
   "/jmp-admin/broadcasts/new": "New broadcast",
+  "/jmp-admin/popups": "Popups",
+  "/jmp-admin/popups/new": "New popup",
   "/jmp-admin/email-templates": "Email templates",
   "/jmp-admin/mock-interviews/ai": "AI interview sessions",
   "/jmp-admin/mock-interviews/settings": "Interview settings",
@@ -382,6 +388,8 @@ export function AdminShell({
           ? "AI interview package"
         : pathname.startsWith("/jmp-admin/broadcasts/")
           ? "Broadcast"
+          : pathname.startsWith("/jmp-admin/popups/")
+            ? "Popup"
           : pathname.startsWith("/jmp-admin/email-templates/")
             ? "Email template"
             : "Admin");
