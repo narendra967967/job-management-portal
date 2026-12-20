@@ -129,6 +129,10 @@ would miss it. If not, leave it out. This goes for every screen: public site, ap
 
 ## Working style
 
+- **Plan first, every task.** Before starting any task, research included, tell me what you're
+  going to do in short numbered steps and wait for my approval. Reading code to write the plan is
+  fine; nothing else happens before my yes. An approved plan covers all its steps. If the work has
+  to go beyond it, stop and show me the change first.
 - Ask before: adding a new dependency, changing the schema in a way that touches multiple
   tables, or any decision that's hard to reverse and isn't already settled in the FRD/TRD.
 - Don't ask about small implementation details you can reasonably decide yourself — use your
