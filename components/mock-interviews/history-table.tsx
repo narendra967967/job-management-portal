@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bot, Briefcase, Clock3, FileText, Hourglass, PlayCircle, Plus, RotateCcw, Search, Trophy, UserRound, type LucideIcon } from "lucide-react";
+import { Archive, Bot, Briefcase, Clock3, FileText, Hourglass, PlayCircle, Plus, RotateCcw, Search, Trophy, UserRound, type LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -21,7 +21,11 @@ import { useMounted } from "@/lib/use-mounted";
 import { useLimitedMode } from "@/lib/access-mode";
 import { LeadLink } from "@/components/mock-interviews/lead-link";
 import { InterviewHelpButton } from "@/components/support/interview-help-button";
+import { ARCHIVE_PREVIEW, SAMPLE_ARCHIVES } from "@/lib/interview-archive/sample";
 import { cn } from "@/lib/utils";
+
+// Step 1 of the interview archive: the sample count, on a developer's machine only.
+const ARCHIVED = ARCHIVE_PREVIEW ? SAMPLE_ARCHIVES.reduce((n, a) => n + a.interviews.length, 0) : 0;
 
 // Interview history (spec D49, D53): every AI and human interview, newest first,
 // with its score and report. Records can't be deleted (owner, November 17,
@@ -100,6 +104,12 @@ export function HistoryTable({ interviews }: { interviews: InterviewSummary[] })
             </span>
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight">Interview history</h1>
+              {ARCHIVED > 0 && (
+                <Link href="/settings?tab=account" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-1.5 h-11 sm:h-7")}>
+                  <Archive className="size-3.5" aria-hidden />
+                  {ARCHIVED} archived
+                </Link>
+              )}
             </div>
           </div>
           <dl className="grid grid-cols-3 gap-2 rounded-xl border bg-white/70 p-2 text-center md:w-[26rem]">

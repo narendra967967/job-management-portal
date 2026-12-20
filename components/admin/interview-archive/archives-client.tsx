@@ -1,0 +1,302 @@
+"use client";
+
+// Admin → Mock interviews → Interview archives (docs/interview-archive/spec.md
+// V11–V13): every archive by user, what's in it, and restoring one for a user
+// who asked in a support ticket. Step 1: runs on sample data, kept here.
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArchiveRestore, Download, Eye, LifeBuoy, Search, User } from "lucide-react";
+import { Badge } from "@/components/admin/ui/badge";
+import { Button, buttonVariants } from "@/components/admin/ui/button";
+import {
+  BulkBar,
+  RowActions,
+  RowCheckbox,
+  SelectAllCheckbox,
+  StatBox,
+  TableBox,
+  TablePagination,
+  tableSelectCls,
+  usePagination,
+  useRowSelection,
+} from "@/components/admin/ui/data-table";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/admin/ui/dialog";
+import { DropdownMenuItem } from "@/components/admin/ui/dropdown-menu";
+import { Input } from "@/components/admin/ui/input";
+import { toast } from "@/components/admin/ui/toast";
+import { RestoreDialog } from "@/components/admin/interview-archive/restore-dialog";
+import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
+import { downloadCsv } from "@/lib/csv";
+import { interviewsText, stateOf, type AdminArchive, type ArchiveState, type ArchiveTicket } from "@/lib/interview-archive/model";
+import { ticketRef } from "@/lib/tickets-model";
+import { useMounted } from "@/lib/use-mounted";
+import { cn, formatDateTime } from "@/lib/utils";
+
+const STATE: Record<ArchiveState, { label: string; variant: "success" | "warning" }> = {
+  archived: { label: "Archived", variant: "warning" },
+  user: { label: "Restored by user", variant: "success" },
+  admin: { label: "Restored by admin", variant: "success" },
+};
+const STATES = Object.keys(STATE) as ArchiveState[];
+const nameOf = (a: AdminArchive) => a.name || "No name";
+const ticketHref = (n: number) => `/jmp-admin/tickets?q=${ticketRef(n)}`;
+
+export function ArchivesClient({ initial, tickets, adminName }: { initial: AdminArchive[]; tickets: ArchiveTicket[]; adminName: string }) {
+  const router = useRouter();
+  const mounted = useMounted();
+  const sp = useInitialQuery();
+  const [rows, setRows] = useState(initial);
+  const [query, setQuery] = useState(sp.get("q") ?? "");
+  const [state, setState] = useState<"all" | ArchiveState>(() => pick(sp.get("state"), ["all", ...STATES], "all"));
+  const [viewing, setViewing] = useState<AdminArchive | null>(null);
+  const [restoring, setRestoring] = useState<AdminArchive | null>(null);
+  useQuerySync({ q: query.trim(), state }, { state: "all" });
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return rows
+      .filter(
+        (a) =>
+          (state === "all" || stateOf(a) === state) &&
+          (!needle || [a.user.name, a.user.email, a.name, a.restored?.by === "admin" ? ticketRef(a.restored.ticket) : ""].some((v) => v.toLowerCase().includes(needle))),
+      )
+      .sort((a, b) => b.archivedAt.localeCompare(a.archivedAt));
+  }, [rows, query, state]);
+  const selection = useRowSelection(filtered.map((a) => a.id));
+  const paging = usePagination(filtered, `${query}|${state}`);
+
+  function exportSelected() {
+    downloadCsv(
+      "interview-archives.csv",
+      ["Archived", "Name", "Email", "Archive", "Interviews", "Status", "Restored", "Restored by", "Ticket", "Note"],
+      filtered
+        .filter((a) => selection.isSelected(a.id))
+        .map((a) => {
+          const r = a.restored;
+          const byAdmin = r?.by === "admin" ? r : null;
+          return [
+            a.archivedAt,
+            a.user.name,
+            a.user.email,
+            a.name,
+            a.interviews.length,
+            STATE[stateOf(a)].label,
+            r?.at ?? "",
+            byAdmin ? byAdmin.admin : r ? a.user.name : "",
+            byAdmin ? ticketRef(byAdmin.ticket) : "",
+            byAdmin?.note ?? "",
+          ];
+        }),
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {STATES.map((s) => (
+          <StatBox key={s} label={STATE[s].label} value={String(rows.filter((a) => stateOf(a) === s).length)} active={state === s} onClick={() => setState(state === s ? "all" : s)} />
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="relative w-full sm:w-auto sm:max-w-sm sm:min-w-64 sm:flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, email, archive or ticket" aria-label="Search archives" className="h-11 pl-8 sm:h-9" />
+        </div>
+        <select aria-label="Status" className={cn(tableSelectCls, "h-11 sm:h-9")} value={state} onChange={(e) => setState(e.target.value as typeof state)}>
+          <option value="all">All statuses</option>
+          {STATES.map((s) => (
+            <option key={s} value={s}>
+              {STATE[s].label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <BulkBar selection={selection}>
+        <Button variant="outline" size="sm" onClick={exportSelected}>
+          <Download className="size-4" /> Export CSV
+        </Button>
+      </BulkBar>
+
+      <TableBox minWidth={900}>
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <th className="w-10 px-3 py-2.5">
+              <SelectAllCheckbox selection={selection} />
+            </th>
+            <th className="px-4 py-2.5 font-medium">Archived</th>
+            <th className="px-4 py-2.5 font-medium">User</th>
+            <th className="px-4 py-2.5 font-medium">Archive</th>
+            <th className="px-4 py-2.5 text-right font-medium">Interviews</th>
+            <th className="px-4 py-2.5 font-medium">Status</th>
+            <th className="px-4 py-2.5 font-medium">Ticket</th>
+            <th className="px-4 py-2.5 text-right font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paging.paged.map((a) => {
+            const st = stateOf(a);
+            const ticket = a.restored?.by === "admin" ? a.restored.ticket : null;
+            return (
+              <tr key={a.id} className={cn("border-b border-border align-top last:border-0 hover:bg-muted/40", selection.isSelected(a.id) && "bg-primary/5")}>
+                <td className="px-3 py-3">
+                  <RowCheckbox selection={selection} id={a.id} label={`${a.user.name}, ${nameOf(a)}`} />
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(a.archivedAt) : ""}</td>
+                <td className="max-w-[14rem] px-4 py-2.5">
+                  <span className="block truncate">{a.user.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{a.user.email}</span>
+                </td>
+                <td className="max-w-[14rem] px-4 py-2.5">
+                  <button type="button" onClick={() => setViewing(a)} className={cn("block max-w-full truncate text-left hover:underline", a.name ? "font-medium" : "text-muted-foreground")}>
+                    {nameOf(a)}
+                  </button>
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{a.interviews.length}</td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  <Badge variant={STATE[st].variant}>{STATE[st].label}</Badge>
+                  {a.restored && <span className="mt-1 block text-xs text-muted-foreground">{mounted ? formatDateTime(a.restored.at) : ""}</span>}
+                </td>
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  {ticket === null ? (
+                    "–"
+                  ) : (
+                    <Link href={ticketHref(ticket)} className="font-medium text-primary hover:underline">
+                      {ticketRef(ticket)}
+                    </Link>
+                  )}
+                </td>
+                <td className="px-4 py-2 text-right">
+                  <RowActions label={`${a.user.name}, ${nameOf(a)}`}>
+                    {st === "archived" && (
+                      <DropdownMenuItem onClick={() => setRestoring(a)}>
+                        <ArchiveRestore /> Restore for user
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={() => setViewing(a)}>
+                      <Eye /> Open archive
+                    </DropdownMenuItem>
+                    {ticket !== null && (
+                      <DropdownMenuItem onClick={() => router.push(ticketHref(ticket))}>
+                        <LifeBuoy /> Open ticket
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={() => router.push(`/jmp-admin/users?q=${encodeURIComponent(a.user.email)}`)}>
+                      <User /> View user
+                    </DropdownMenuItem>
+                  </RowActions>
+                </td>
+              </tr>
+            );
+          })}
+          {filtered.length === 0 && (
+            <tr>
+              <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {rows.length ? "No archives match these filters." : "Nobody has archived their interviews yet."}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </TableBox>
+      <TablePagination paging={paging} />
+
+      <ArchiveDialog
+        archive={viewing}
+        mounted={mounted}
+        onClose={() => setViewing(null)}
+        onRestore={(a) => {
+          setViewing(null);
+          setRestoring(a);
+        }}
+      />
+      {restoring && (
+        <RestoreDialog
+          key={restoring.id}
+          archive={restoring}
+          tickets={tickets}
+          onClose={() => setRestoring(null)}
+          onRestore={(ticket, note) => {
+            setRows((all) => all.map((a) => (a.id === restoring.id ? { ...a, restored: { at: new Date().toISOString(), by: "admin", admin: adminName, ticket, note } } : a)));
+            toast.success("Interviews restored", `${interviewsText(restoring.interviews.length)} back on ${restoring.user.name}'s dashboard.`);
+            setRestoring(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What's in an archive, and who restored it. */
+function ArchiveDialog({ archive: a, mounted, onClose, onRestore }: { archive: AdminArchive | null; mounted: boolean; onClose: () => void; onRestore: (a: AdminArchive) => void }) {
+  const facts: [string, string][] = [];
+  if (a) {
+    const r = a.restored;
+    facts.push(["User", `${a.user.name}, ${a.user.email}`], ["Archived", mounted ? formatDateTime(a.archivedAt) : ""]);
+    if (r) facts.push(["Restored", `${mounted ? formatDateTime(r.at) : ""} by ${r.by === "admin" ? r.admin : "the user"}`]);
+    if (r?.by === "admin") facts.push(["Ticket", ticketRef(r.ticket)]);
+    if (r?.by === "admin" && r.note) facts.push(["Note", r.note]);
+  }
+  return (
+    <Dialog open={a !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        {a && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="pr-8 break-words">{a.name || interviewsText(a.interviews.length)}</DialogTitle>
+            </DialogHeader>
+            <dl className="space-y-1 text-sm">
+              {facts.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="break-words">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <TableBox minWidth={560}>
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Interview</th>
+                  <th className="px-3 py-2 font-medium">Date</th>
+                  <th className="px-3 py-2 text-right font-medium">Score</th>
+                  <th className="px-3 py-2 text-right font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.interviews.map((i) => (
+                  <tr key={i.id} className="border-b border-border align-top last:border-0">
+                    <td className="px-3 py-2">
+                      <span className="block font-medium break-words">{i.role}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {i.category} · {i.difficulty} · {i.durationMin} min
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{mounted ? formatDateTime(i.date) : ""}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{i.overall ?? "–"}</td>
+                    <td className="px-3 py-1.5 text-right">
+                      <Link href={`/jmp-admin/mock-interviews/ai/${i.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-11 sm:h-8")}>
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableBox>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>
+                Close
+              </Button>
+              {!a.restored && (
+                <Button onClick={() => onRestore(a)}>
+                  <ArchiveRestore className="size-4" /> Restore for user
+                </Button>
+              )}
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
