@@ -4,6 +4,7 @@ import { asc, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiKeys, aiModelPrices, aiPriceSync, aiUsageLog } from "@/db/schema";
 import type { AiPriceSource, AiPriceSyncSummary } from "@/lib/ai-price-sync-model";
+import { voiceProvider } from "@/lib/mock-interviews/voices";
 import { AI_PROVIDER_DEFAULT_MODEL, type AiProvider } from "@/lib/types";
 
 // Admin → Settings → AI model prices: the price list used to estimate the cost
@@ -71,9 +72,9 @@ export async function loadAiPrices(): Promise<AiPricesData> {
   const unpriced = new Map<string, UnpricedModel>();
   for (const u of used) {
     // Voices are charged by the character, with their price in Interview settings → Conversation mode.
-    if (u.provider === "sarvam") continue;
+    if (voiceProvider(u.provider)) continue;
     const k = `${u.provider}:${u.model}`;
-    if (!priced.has(k)) unpriced.set(k, { provider: u.provider, model: u.model, calls: u.calls });
+    if (!priced.has(k)) unpriced.set(k, { provider: u.provider as AiProvider, model: u.model, calls: u.calls });
   }
   // Models set up on the central keys (every group, primary and backup), even before their first call.
   for (const c of keys) {

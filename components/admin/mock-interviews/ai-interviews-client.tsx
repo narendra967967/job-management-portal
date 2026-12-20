@@ -36,7 +36,7 @@ import { GiveBackDialog, PAY_LABEL, STATUS, STATUSES, canGiveBack, payText, prof
 import { InfoTip } from "@/components/ui/info-tip";
 import { clockLabel, costOf, exact, profitOf, type AdminSession, type AdminSessionStatus, type VoiceUse } from "@/lib/mock-interviews/admin-model";
 import { DIFFICULTIES, type Difficulty } from "@/lib/mock-interviews/model";
-import { VOICE_PROVIDERS } from "@/lib/mock-interviews/voices";
+import { VOICE_GST_PERCENT, voiceProviderName } from "@/lib/mock-interviews/voices";
 import { cn, formatDateTime } from "@/lib/utils";
 import { dateParam, pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { useMounted } from "@/lib/use-mounted";
@@ -66,7 +66,6 @@ const COST_SERIES: Series[] = [
   { key: "voice", label: "Voice, with GST", color: BLUE },
   { key: "ai", label: "AI", color: ORANGE },
 ];
-const provider = VOICE_PROVIDERS[0];
 
 function downloadCsv(name: string, header: string[], lines: string[][]) {
   const cell = (v: string) => {
@@ -198,9 +197,17 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
     const add = (label: string, list: VoiceUse[]) => {
       const sum = (f: (v: VoiceUse) => number) => list.reduce((n, v) => n + f(v), 0);
       const paise = sum((v) => v.paise);
-      return { label, calls: sum((v) => v.calls), failed: sum((v) => v.failed), chars: sum((v) => v.chars), paise, gst: (paise * provider.gstPercent) / 100 };
+      return { label, calls: sum((v) => v.calls), failed: sum((v) => v.failed), chars: sum((v) => v.chars), paise, gst: (paise * VOICE_GST_PERCENT) / 100 };
     };
-    return used.length ? [add("Interviews", used.filter((v) => !v.sample)), add("Samples", used.filter((v) => v.sample)), add("Total", used)] : [];
+    if (!used.length) return [];
+    const companies = [...new Set(used.map((v) => v.provider))].sort();
+    return [
+      ...companies.flatMap((id) => {
+        const list = used.filter((v) => v.provider === id);
+        return [add(`${voiceProviderName(id)}, interviews`, list.filter((v) => !v.sample)), add(`${voiceProviderName(id)}, samples`, list.filter((v) => v.sample))].filter((r) => r.calls);
+      }),
+      add("Total", used),
+    ];
   }, [voiceUse, range, mounted]);
 
   function exportSelected() {
@@ -344,7 +351,7 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
           value={exact(totals.income)}
           note="Before GST: what candidates paid, plus each package credit's share of its package. Interviews included in a plan add nothing here, because the plan's price covers them."
         />
-        <Money label="Voice cost" value={exact(totals.voice)} note={`${provider.name}, with ${provider.gstPercent}% GST.`} />
+        <Money label="Voice cost" value={exact(totals.voice)} note={`With ${VOICE_GST_PERCENT}% GST. By company under Charts and costs.`} />
         <Money label="AI cost" value={exact(totals.ai)} note="Question plans, replies and reports, from the tokens used." />
         <Money
           label="Profit"
@@ -452,17 +459,17 @@ export function AiInterviewsClient({ rows: initialRows, capped, voiceUse }: { ro
           {voiceRows.length > 0 && (
             <section>
               <h2 className="mb-2 flex items-center gap-1 text-sm font-semibold">
-                {provider.name} check
-                <InfoTip label={`About ${provider.name} check`}>
-                  Everything we asked {provider.name} for in these dates, whatever the other filters say. Compare it with Settings → Usage in your {provider.name} account. Samples are the Listen buttons in Interview settings and the sample
-                  candidates play before an interview. Anything made in {provider.name}&apos;s own site isn&apos;t here.
+                Voice services
+                <InfoTip label="About voice services">
+                  Everything we asked each company for in these dates, whatever the other filters say. Compare it with the usage page in your account there. Samples are the Listen buttons in Interview settings and the sample
+                  candidates play before an interview. Anything made on a company&apos;s own site isn&apos;t here.
                 </InfoTip>
               </h2>
               <TableBox minWidth={620}>
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-4 py-2.5 text-left font-medium">Used for</th>
-                    {["Times", "Characters", "Cost", `GST ${provider.gstPercent}%`, "Total"].map((h) => (
+                    {["Times", "Characters", "Cost", `GST ${VOICE_GST_PERCENT}%`, "Total"].map((h) => (
                       <th key={h} className="px-4 py-2.5 text-right font-medium">
                         {h}
                       </th>

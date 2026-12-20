@@ -15,7 +15,7 @@ import { GiveBackDialog, STATUS, canGiveBack, payText, profitTone, scoreFill, sc
 import { InfoTip } from "@/components/ui/info-tip";
 import { clockLabel, costOf, exact, profitOf, type AdminSession, type AdminSessionDetail } from "@/lib/mock-interviews/admin-model";
 import { METRICS, scoreBand, type ReportPoint, type ReportWriting } from "@/lib/mock-interviews/model";
-import { VOICE_PROVIDERS } from "@/lib/mock-interviews/voices";
+import { VOICE_GST_PERCENT } from "@/lib/mock-interviews/voices";
 import { useMounted } from "@/lib/use-mounted";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -30,6 +30,7 @@ const EVENT_DOT: Record<string, string> = {
   followup: "bg-violet-500",
   disconnect: "bg-amber-500",
   voice_missed: "bg-amber-500",
+  voice_changed: "bg-amber-500",
   resume: "bg-teal-500",
   wrapup: "bg-amber-400",
   end: "bg-foreground/60",
@@ -58,6 +59,7 @@ export function InterviewDetail({ detail: d }: { detail: AdminSessionDetail }) {
     ...(d.endedAt ? ([["Ended", mounted ? formatDateTime(d.endedAt) : ""]] as [string, string][]) : []),
     ["Time away", d.awaySeconds ? clockLabel(d.awaySeconds) : "None"],
     ["Answers", s.spoken ? "Spoken" : "Typed"],
+    ...(d.voice ? ([["Interviewer's voice", d.voice]] as [string, string][]) : []),
     ...(s.voice.missed ? ([["Voice failed", `${s.voice.missed} ${s.voice.missed === 1 ? "message" : "messages"}; the browser's voice said ${s.voice.missed === 1 ? "it" : "them"}`]] as [string, string][]) : []),
     ["Paid by", payText(s) + (d.planName && s.payment.kind === "plan" ? `: ${d.planName}` : "")],
     ["AI model", d.model ?? "–"],
@@ -179,11 +181,15 @@ export function InterviewDetail({ detail: d }: { detail: AdminSessionDetail }) {
 
 /* ---------------- words and cost ---------------- */
 
+/** What each voice company charged, from the usage log while it's kept, or one sum without it. */
+function voiceSums(d: AdminSessionDetail): { by: string; chars: number; paise: number }[] {
+  const steps = d.steps.filter((x) => x.voiceBy && x.chars > 0).map((x) => ({ by: x.voiceBy!, chars: x.chars, paise: x.paise }));
+  return steps.length ? steps : [{ by: "", chars: d.session.voice.chars, paise: d.session.voice.paise }];
+}
+
 function Numbers({ d }: { d: AdminSessionDetail }) {
   const s = d.session;
   const { interviewer, candidate } = s.said;
-  const name = VOICE_PROVIDERS[0].name;
-  const { per1kPaise, gstPercent } = d.voicePrice;
   const perMinute = (n: number) => (s.usedSeconds >= 60 ? whole(n / (s.usedSeconds / 60)) : "–");
   const kept = d.steps.length > 0;
   const rows = kept
@@ -214,16 +220,19 @@ function Numbers({ d }: { d: AdminSessionDetail }) {
       {s.voice.chars > 0 && (
         <section>
           <Head
-            info={`${name} charges for each character, spaces included, and doesn't round up to the next 1,000. This can differ a little from the interviewer's total above: spaces between two parts of a message aren't sent, a question heard again after a reload is charged again, and one the voice missed isn't charged.`}
+            info="Voice companies charge for each character, spaces included, and don't round up to the next 1,000. This can differ a little from the interviewer's total above: spaces between two parts of a message aren't sent, a question heard again after a reload is charged again, and one the voice missed isn't charged."
           >
-            {`${name} calculation`}
+            Voice calculation
           </Head>
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm tabular-nums">
+            {voiceSums(d).map((v) => (
+              <p key={v.by} className="mb-1.5 break-words">
+                {v.by && `${v.by}: `}
+                {whole(v.chars)} characters ÷ 1,000 × {exact((v.paise / v.chars) * 1000)} = <strong>{exact(v.paise)}</strong>
+              </p>
+            ))}
             <p className="break-words">
-              {whole(s.voice.chars)} characters ÷ 1,000 × {exact(per1kPaise)} = <strong>{exact(s.voice.paise)}</strong>
-            </p>
-            <p className="mt-1.5 break-words">
-              {exact(s.voice.paise)} + {gstPercent}% GST ({exact(s.voice.gstPaise)}) = <strong>{exact(s.voice.paise + s.voice.gstPaise)}</strong>
+              {exact(s.voice.paise)} + {VOICE_GST_PERCENT}% GST ({exact(s.voice.gstPaise)}) = <strong>{exact(s.voice.paise + s.voice.gstPaise)}</strong>
             </p>
           </div>
         </section>

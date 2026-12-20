@@ -26,7 +26,9 @@ interviews are the owner's own.
 4. **Exports.** Interviews may be exported in groups later. Say who can, what's left out, where the files are kept and
    when they're deleted.
 5. **The interviewer's voice.** The interviewer's words go to a company that turns them into speech, never the
-   candidate's answers. *Already in the policy; it shows by itself while such a voice is in use.*
+   candidate's answers. *Already in the policy; it shows by itself while such a voice is in use.* Since December 20,
+   2026 that can be up to three companies: Murf, Sarvam and Gnani. Only Sarvam has confirmed it doesn't train on what we
+   send. Murf and Gnani are switched off until an admin turns them on, so settle this before doing that in production.
 6. **Speech to text.** The browser's maker does it, and we never receive audio. *Already in the policy.*
 7. **How long we keep interviews,** and that deleting the account deletes them. The policy should cover exported copies
    and anything used for research too.

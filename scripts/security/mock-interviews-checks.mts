@@ -78,6 +78,10 @@ const aiReplies: string[] = []; // queued AI reply texts; empty = a reply that i
 const aiCalls: { url: string; auth: string; body: string }[] = [];
 const voiceCalls: { url: string; auth: string; text: string; body: Record<string, unknown> }[] = [];
 let voiceStatus = 200;
+/** Murf and Gnani: the error they answer with (0 = they work), and how many requests they had at the same time. */
+const voiceDown = { murf: 0, gnani: 0 };
+const voiceNow = { murf: 0, gnani: 0 };
+const voiceMost = { murf: 0, gnani: 0 };
 const razorpayOrders: { amount: number }[] = [];
 const strayCalls: string[] = [];
 
@@ -94,6 +98,16 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       content: [{ text }],
       usage: { prompt_tokens: 1000, completion_tokens: 200, input_tokens: 1000, output_tokens: 200 },
     });
+  }
+  if (host === "in.api.murf.ai" || host === "api.vachana.ai") {
+    const by = host === "in.api.murf.ai" ? "murf" : "gnani";
+    const body = JSON.parse(String(init?.body ?? "{}")) as { text: string };
+    voiceCalls.push({ url, body, auth: headers.get("api-key") ?? headers.get("x-api-key-id") ?? "", text: body.text });
+    voiceNow[by]++;
+    voiceMost[by] = Math.max(voiceMost[by], voiceNow[by]);
+    await sleep(15);
+    voiceNow[by]--;
+    return voiceDown[by] ? new Response(null, { status: voiceDown[by] }) : new Response("sound", { headers: { "content-type": "audio/mpeg" } });
   }
   if (host === "api.sarvam.ai") {
     const body = JSON.parse(String(init?.body ?? "{}")) as { text: string };
@@ -1118,7 +1132,7 @@ async function main() {
 
       // Spoken, whatever this database has; the original switch comes back right after.
       const [was] = await q<{ talk_on: boolean }>("select talk_on from mock_interview_config where id = 'app'");
-      const hello = async () => (await realFetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { "content-type": "application/json", cookie: userCookie }, body: JSON.stringify({ voice: "zarina", sample: "hello" }) })).status;
+      const hello = async () => (await realFetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { "content-type": "application/json", cookie: userCookie }, body: JSON.stringify({ interview: "00000000-0000-4000-8000-000000000000", sample: "hello" }) })).status;
       await q("update mock_interview_config set talk_on = false where id = 'app'");
       const typed = await hello();
       const { candidateTalk } = await import("../../lib/mock-interviews/config.ts");
@@ -1126,23 +1140,44 @@ async function main() {
       await q("update mock_interview_config set talk_on = $1 where id = 'app'", [was.talk_on]);
       check("S6", "Conversation mode off → interviews are typed and candidates get no voice", offConfig === null && typed === 404, String(typed));
 
+      const { storedServices } = await import("../../lib/mock-interviews/voice-sound.ts");
       const base = { ...V.TALK_DEFAULTS, on: true };
-      const c = V.talkConfig({ ...base, voices: ["shubh", "simran", "nobody"], defaultVoice: "zarina", sound: { ...V.SOUND_DEFAULTS, pace: 1.3 }, silenceSec: 6, countdownSec: 0 });
+      const withSarvam = (x: object) => base.services.map((s) => (s.id === "sarvam" ? { ...s, ...x } : s)) as typeof base.services;
+      const c = V.talkConfig({ ...base, services: withSarvam({ sound: { ...V.SOUND_DEFAULTS, pace: 1.3 } }), silenceSec: 6, countdownSec: 0 });
+      const whole = storedServices([{ id: "gnani", on: true, voices: ["priya", "nobody", "zarina"], sound: { speed: "odd" } }, { id: "goonj", on: true }]);
       check(
         "S7",
-        "candidates get only the voices, pace and timing admin set, and a provider that isn't there offers none",
-        c?.voices.map((x) => x.id).join() === "simran,shubh" && c.defaultVoice === "simran" && c.speed === 1.3 && c.silenceMs === 6000 && c.countdown === 0 && V.talkConfig({ ...base, provider: "goonj" })?.voices.length === 0 && V.talkConfig(V.TALK_DEFAULTS) === null,
+        "candidates get only the pace and timing, never who speaks or who makes it, and odd stored settings are made whole",
+        JSON.stringify(c) === JSON.stringify({ service: true, speed: 1.3, silenceMs: 6000, countdown: 0 }) &&
+          V.talkConfig(V.TALK_DEFAULTS) === null &&
+          V.activeServices({ services: storedServices([]) }).map((s) => s.id).join() === "sarvam" &&
+          whole.map((s) => `${s.id}:${s.on}:${s.voices.length}`).join() === "gnani:true:1,murf:false:5,sarvam:false:2" && (whole[0].sound as { speed: string }).speed === "normal",
       );
       const save = (x: object) => action("saveModuleSettingsAction", [{ section: "talk", ...base, ...x }], adminCookie);
       const before = JSON.stringify(await q("select * from mock_interview_config where id = 'app'"));
-      const tries = [await save({ voices: [] }), await save({ voices: ["nobody"], defaultVoice: "nobody" }), await save({ provider: "goonj" }), await save({ defaultVoice: "simran" }), await save({ silenceSec: 0 }), await save({ sound: { ...V.SOUND_DEFAULTS, pace: 9 } }), await action("saveModuleSettingsAction", [{ section: "talk", ...base }], userCookie)];
+      const tries = [
+        await save({ services: withSarvam({ voices: [] }) }),
+        await save({ services: withSarvam({ voices: ["zarina", "simran"] }) }),
+        await save({ services: withSarvam({ voices: ["zarina", "shubh", "anisha"] }) }),
+        await save({ services: withSarvam({ id: "goonj" }) }),
+        await save({ services: [base.services[1], base.services[1], base.services[2]] }),
+        await save({ services: base.services.slice(1) }),
+        await save({ services: base.services.map((s) => ({ ...s, on: false })) }),
+        await save({ interviewers: { "HR interview": "robot" } }),
+        await save({ silenceSec: 0 }),
+        await save({ services: withSarvam({ sound: { ...V.SOUND_DEFAULTS, pace: 9 } }) }),
+        await action("saveModuleSettingsAction", [{ section: "talk", ...base }], userCookie),
+      ];
       const untouched = JSON.stringify(await q("select * from mock_interview_config where id = 'app'")) === before;
-      check("S8", "no voice, an unknown one, an unknown provider, odd timing or an odd sound is refused, and only an admin can save", tries.every((t) => (t.value as { ok?: boolean })?.ok !== true) && untouched, tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 24)).join(" | "));
-
+      check("S8", "a service without a woman and a man, an unknown or missing one, none on, odd timing or an odd sound is refused, and only an admin can save", tries.every((t) => (t.value as { ok?: boolean })?.ok !== true) && untouched, tries.map((t) => String((t.value as { error?: string })?.error ?? t.status).slice(0, 24)).join(" | "));
 
       const shown = V.INTERVIEWER_VOICES.map((v) => v.name).join(" ");
-      const women = V.INTERVIEWER_VOICES.filter((v) => v.who === "woman").length;
-      check("S5", "there's a woman's and a man's voice, and no maker or model name is shown", women > 0 && women < V.INTERVIEWER_VOICES.length && !/microsoft|google|kokoro|goonj|sarvam|bulbul/i.test(shown) && new Set(V.INTERVIEWER_VOICES.map((v) => v.id)).size === V.INTERVIEWER_VOICES.length && V.VOICE_PROVIDERS.every((p) => p.starts.every((id) => V.interviewerVoice(id)?.provider === p.id)), shown);
+      check(
+        "S5",
+        "every service starts with a woman and a man, and no maker or model name is shown",
+        V.VOICE_PROVIDERS.every((p) => !V.serviceError(V.startService(p.id)) && p.starts.every((id) => V.interviewerVoice(id)?.provider === p.id)) && !/microsoft|google|kokoro|goonj|sarvam|bulbul|murf|falcon|gnani|timbre/i.test(shown) && new Set(V.INTERVIEWER_VOICES.map((v) => v.id)).size === V.INTERVIEWER_VOICES.length,
+        shown,
+      );
     }
 
     /* ---- Y: a paid voice service (lib/mock-interviews/voice-service.ts). Never the real one. ---- */
@@ -1150,7 +1185,7 @@ async function main() {
       const V = await import("../../lib/mock-interviews/voices.ts");
       const VS = await import("../../lib/mock-interviews/voice-service.ts");
       const keysBefore = await q<Row>("select * from voice_provider_keys");
-      const [talkBefore] = await q<Row>("select talk_on, voice_provider, voices, default_voice from mock_interview_config where id = 'app'");
+      const [talkBefore] = await q<Row>("select talk_on, voice_services, interviewer_by_kind from mock_interview_config where id = 'app'");
       const zarina = V.interviewerVoice("zarina")!;
       const FAKE = "sk_sec_test_voice_key_not_real_7788";
       try {
@@ -1166,11 +1201,19 @@ async function main() {
         const none = !(await VS.hasVoiceKey("sarvam"));
         voiceStatus = 200;
         const good = await VS.saveVoiceKey("sarvam", { key: FAKE, pricePer1kPaise: 200 }, u.id);
-        const [stored] = await q<{ key_ciphertext: string; key_last4: string }>("select key_ciphertext, key_last4 from voice_provider_keys");
-        check("Y2", "a key the service refuses isn't stored; a working one is stored encrypted", !bad.ok && none && good.ok && !stored.key_ciphertext.includes(FAKE) && decryptSecret(stored.key_ciphertext) === FAKE && stored.key_last4 === "7788");
+        const [storedKey] = await q<{ key_ciphertext: string; key_last4: string }>("select key_ciphertext, key_last4 from voice_provider_keys");
+        check("Y2", "a key the service refuses isn't stored; a working one is stored encrypted", !bad.ok && none && good.ok && !storedKey.key_ciphertext.includes(FAKE) && decryptSecret(storedKey.key_ciphertext) === FAKE && storedKey.key_last4 === "7788");
 
         // Spoken with the service; the route must refuse all of these before asking it for anything.
-        await q("update mock_interview_config set talk_on = true, voice_provider = 'sarvam', voices = '{zarina,shubh}', default_voice = 'zarina' where id = 'app'");
+        /** Conversation mode on, with these services in this order and everything else as it starts. */
+        const talkWith = (...ids: string[]): (typeof V)["TALK_DEFAULTS"] => ({
+          ...V.TALK_DEFAULTS,
+          on: true,
+          services: [...ids.map((id) => ({ ...V.startService(id as "murf"), on: true })), ...V.VOICE_PROVIDERS.filter((p) => !ids.includes(p.id)).map((p) => ({ ...V.startService(p.id), on: false }))] as (typeof V)["TALK_DEFAULTS"]["services"],
+        });
+        const onlySarvam = talkWith("sarvam");
+        const stored = async (t: (typeof V)["TALK_DEFAULTS"]) => q("update mock_interview_config set talk_on = true, voice_services = $1, interviewer_by_kind = $2 where id = 'app'", [JSON.stringify(t.services), JSON.stringify(t.interviewers)]);
+        await stored(onlySarvam);
         const say = async (id: string, seq: number, sender: string, text: string) =>
           (await q<{ id: string }>("insert into ai_interview_messages (interview_id, seq, sender, kind, text) values ($1, $2, $3, $4, $5) returning id", [id, seq, sender, sender === "ai" ? "question" : "answer", text]))[0].id;
         const TEXT = "Your résumé mentions a budget of 4 crore. How did you resume the project after the delay?";
@@ -1182,19 +1225,19 @@ async function main() {
         const send = async (body: object, headers: Record<string, string> = { cookie: userCookie }) =>
           (await realFetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).status;
         const got = [
-          await send({ voice: "zarina", interview: mine, message: ask }, {}),
-          await send({ voice: "zarina", interview: mine, message: ask }, { cookie: userCookie, origin: "https://evil.example" }),
+          await send({ interview: mine, message: ask }, {}),
+          await send({ interview: mine, message: ask }, { cookie: userCookie, origin: "https://evil.example" }),
           await send({ voice: "zarina", text: "Say anything I like" }),
-          await send({ voice: "zarina", interview: theirs, message: theirAsk }),
-          await send({ voice: "zarina", interview: mine, message: theirAsk }),
-          await send({ voice: "zarina", interview: mine, message: answer }),
-          await send({ voice: "simran", interview: mine, message: ask }),
+          await send({ interview: theirs, message: theirAsk }),
+          await send({ interview: mine, message: theirAsk }),
+          await send({ interview: mine, message: answer }),
+          await send({ interview: theirs, sample: "hello" }),
           await send({ voice: "simran", sample: "question", sound: V.SOUND_DEFAULTS }),
         ];
-        check("Y3", "the voice route speaks only the interviewer's words in your own interview, in a voice on offer", got.join() === "401,403,400,404,404,404,404,404", got.join(" / "));
+        check("Y3", "the voice route speaks only the interviewer's words in your own interview, and only admins hear a voice they name", got.join() === "401,403,400,404,404,404,404,404", got.join(" / "));
 
         voiceCalls.length = 0;
-        const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS)) ?? [])).length;
+        const parts = (await Promise.all((await VS.speakMessage(u.id, mine, ask, onlySarvam)) ?? [])).length;
         await sleep(300);
         const [cost] = await q<{ voice_chars: number; ai_cost_paise: number }>("select voice_chars, ai_cost_paise from ai_interviews where id = $1", [mine]);
         const [row] = await q<{ n: number; cost: number }>("select count(*)::int n, sum(cost_paise)::float8 cost from ai_usage_log where feature = 'interview_voice' and provider = 'sarvam' and ok and user_id = $1 and created_at >= $2 and interview_id = $3 and chars = $4", [u.id, startedAt, mine, TEXT.length - 1]);
@@ -1216,7 +1259,7 @@ async function main() {
         const same48 = a.body.pace === 1.2 && a.body.loudness === 1.5 && a.body.pitch === -0.2 && a.body.output_audio_codec === "aac" && b.body.loudness === 1.5 && b.body.speech_sample_rate === 48000;
         const tries = [];
         for (const x of [{ pace: 2.1 }, { loudness: 0 }, { pitch: 0.6 }, { rate: 12345 }, { codec: "mulaw" }, { bitrate: "999k" }, { codec: "opus", rate: 22050 }])
-          tries.push(await action("saveModuleSettingsAction", [{ section: "talk", ...V.TALK_DEFAULTS, on: true, provider: "sarvam", voices: ["zarina"], defaultVoice: "zarina", sound: { ...V.SOUND_DEFAULTS, ...x } }], adminCookie));
+          tries.push(await action("saveModuleSettingsAction", [{ section: "talk", ...onlySarvam, services: onlySarvam.services.map((s) => (s.id === "sarvam" ? { ...s, sound: { ...V.SOUND_DEFAULTS, ...x } } : s)) }], adminCookie));
         check(
           "Y7",
           "every voice setting reaches the service, bitrate only where it counts, and one it would refuse can't be saved",
@@ -1227,45 +1270,139 @@ async function main() {
         // 15 minutes × 500 characters.
         await q("update ai_interviews set voice_chars = 7490 where id = $1", [mine]);
         voiceCalls.length = 0;
-        const over = await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS);
-        const others = await VS.speakMessage(u.id, theirs, theirAsk, zarina, V.SOUND_DEFAULTS);
+        const over = await VS.speakMessage(u.id, mine, ask, onlySarvam);
+        const others = await VS.speakMessage(u.id, theirs, theirAsk, onlySarvam);
         check("Y5", "an interview can't use more than its share of the voice, and nobody else's is spoken", over === null && others === null && voiceCalls.length === 0);
 
         // Out of credit. alert_at is set so this run never emails the admins.
         await q("update ai_interviews set voice_chars = 0, voice_missed = 0 where id = $1", [mine]);
         await q("update voice_provider_keys set failing_at = null, failing_reason = null, alert_at = now()");
         voiceStatus = 402;
-        const broken = await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS);
+        const broken = await VS.speakMessage(u.id, mine, ask, onlySarvam);
         await Promise.allSettled(broken ?? []);
         await sleep(400);
-        const trouble = await VS.voiceTrouble("sarvam");
+        const trouble = await VS.voiceTrouble(onlySarvam);
         const [hurt] = await q<{ voice_missed: number; voice_chars: number; noted: number }>(
           "select voice_missed, voice_chars, (select count(*)::int from ai_interview_events e where e.interview_id = i.id and e.kind = 'voice_missed' and e.detail like '%out of credit%') noted from ai_interviews i where id = $1",
           [mine],
         );
         voiceStatus = 200;
-        await Promise.allSettled((await VS.speakMessage(u.id, mine, ask, zarina, V.SOUND_DEFAULTS)) ?? []);
+        await Promise.allSettled((await VS.speakMessage(u.id, mine, ask, onlySarvam)) ?? []);
         await sleep(400);
         check(
           "Y8",
           "a voice out of credit raises the alert, marks the interview, charges nothing, and clears once it speaks again",
-          trouble?.reason === "http_402" && hurt.voice_missed === 1 && hurt.voice_chars === 0 && hurt.noted === 1 && (await VS.voiceTrouble("sarvam")) === null,
-          `${trouble?.reason} / missed ${hurt.voice_missed} / characters ${hurt.voice_chars}`,
+          trouble?.failing[0].reason === "http_402" && trouble.instead === null && hurt.voice_missed === 1 && hurt.voice_chars === 0 && hurt.noted === 1 && (await VS.voiceTrouble(onlySarvam)) === null,
+          `${trouble?.failing[0].reason} / missed ${hurt.voice_missed} / characters ${hurt.voice_chars}`,
         );
+
+        /* Who speaks: admin's order, at random inside a service, and the next service when one fails. */
+        const keyed = [await VS.saveVoiceKey("murf", { key: FAKE, pricePer1kPaise: 93 }, u.id), await VS.saveVoiceKey("gnani", { key: FAKE, pricePer1kPaise: 180 }, u.id)];
+        await q("update voice_provider_keys set alert_at = now()");
+        check("Y9", "Murf and Gnani keys are tried on their own service, with the key in its own header", keyed.every((r) => r.ok) && voiceCalls.slice(-2).map((c) => new URL(c.url).hostname).join() === "in.api.murf.ai,api.vachana.ai" && voiceCalls.slice(-2).every((c) => c.auth === FAKE));
+
+        const all3 = talkWith("murf", "sarvam", "gnani");
+        await stored(all3);
+        const voiceOf = async (id: string) => V.interviewerVoice((await q<{ voice_id: string | null }>("select voice_id from ai_interviews where id = $1", [id]))[0].voice_id);
+        // The interviews the checks above spoke don't count as "last time".
+        await q("update ai_interviews set voice_id = null where user_id = $1", [u.id]);
+        const fresh = await insertInterview(u.id, MARK, "ready");
+        const kind = (await q<{ category: string }>("select category from ai_interviews where id = $1", [fresh]))[0].category;
+        const got9: Record<string, number> = {};
+        for (let n = 0; n < 80; n++) {
+          await q("update ai_interviews set voice_id = null where id = $1", [fresh]);
+          const name = await VS.interviewerName(u.id, fresh, all3);
+          got9[name ?? "none"] = (got9[name ?? "none"] ?? 0) + 1;
+        }
+        check("Y10", "a new interview gets one of the first service's voices at random, and every one of them is used", Object.keys(got9).sort().join() === "Anisha,Kavya,Nimisha,Pranav,Samar", JSON.stringify(got9));
+
+        const asked = { ...all3, interviewers: { [kind]: "woman" as const } };
+        const names = new Set<string>();
+        for (let n = 0; n < 30; n++) {
+          await q("update ai_interviews set voice_id = null where id = $1", [fresh]);
+          names.add((await VS.interviewerName(u.id, fresh, asked))!);
+        }
+        await q("update ai_interviews set voice_id = 'kavya', started_at = now() where id = $1", [mine]);
+        const notAgain = new Set<string>();
+        for (let n = 0; n < 30; n++) {
+          await q("update ai_interviews set voice_id = null where id = $1", [fresh]);
+          notAgain.add((await VS.interviewerName(u.id, fresh, asked))!);
+        }
+        const twice = [await VS.interviewerName(u.id, fresh, asked), await VS.interviewerName(u.id, fresh, asked), (await voiceOf(fresh))!.name];
+        check("Y11", "a kind set to Woman only gets women, not the voice from last time, and the interview keeps the one it got", [...names].sort().join() === "Anisha,Kavya,Nimisha" && [...notAgain].sort().join() === "Anisha,Nimisha" && new Set(twice).size === 1 && (await VS.interviewerName(other.id, fresh, asked)) === null, [...names, "/", ...notAgain].join(" "));
+
+        // Murf is down: the same kind of voice from Sarvam takes over, for good.
+        await q("update ai_interviews set voice_id = 'samar', voice_chars = 0, voice_missed = 0, voice_cost_paise = 0, question_plan = '[{\"question\":\"x\"}]' where id = $1", [mine]);
+        voiceDown.murf = 500;
+        voiceCalls.length = 0;
+        const moved = await Promise.all((await VS.speakMessage(u.id, mine, ask, all3)) ?? []);
+        await sleep(400);
+        const after = await voiceOf(mine);
+        voiceDown.murf = 0;
+        voiceCalls.length = 0;
+        await Promise.all((await VS.speakMessage(u.id, mine, ask, all3)) ?? []);
+        await sleep(400);
+        const stays = voiceCalls.every((c) => c.url.includes("sarvam")) && voiceCalls.length === 2;
+        const [sum] = await q<{ voice_missed: number; voice_cost_paise: number; noted: number }>("select voice_missed, voice_cost_paise, (select count(*)::int from ai_interview_events e where e.interview_id = i.id and e.kind = 'voice_changed' and e.detail like 'Shubh (Sarvam) took over from Samar: Murf failed%') noted from ai_interviews i where id = $1", [mine]);
+        check(
+          "Y12",
+          "when a service fails, a voice like it from the next one says the message, stays on, is charged at its own price, and the event log says so",
+          moved.length === 2 && after?.id === "shubh" && stays && sum.voice_missed === 0 && sum.noted === 1 && Math.abs(Number(sum.voice_cost_paise) - 2 * want) < 1,
+          `${after?.name}, ${Number(sum.voice_cost_paise).toFixed(1)} paise`,
+        );
+
+        // Refused for credit: left alone at once, so the next interview starts with Sarvam, and the dashboard says who speaks.
+        voiceDown.murf = 402;
+        await q("update ai_interviews set voice_id = 'anisha' where id = $1", [mine]);
+        await Promise.all((await VS.speakMessage(u.id, mine, ask, all3)) ?? []);
+        await sleep(400);
+        await q("update ai_interviews set voice_id = null where id = $1", [fresh]);
+        await VS.interviewerName(u.id, fresh, all3);
+        const next = await voiceOf(fresh);
+        const said = await VS.voiceTrouble(all3);
+        voiceDown.murf = 0;
+        await VS.speakSample(V.interviewerVoice("anisha")!, "question", V.PROVIDER_SOUNDS.murf);
+        await sleep(300);
+        await q("update ai_interviews set voice_id = null where id = $1", [fresh]);
+        await VS.interviewerName(u.id, fresh, all3);
+        check("Y13", "a service out of credit is skipped at once, the dashboard names it and who speaks instead, and admin's Listen brings it back", next?.provider === "sarvam" && said?.failing.map((x) => `${x.name} ${x.reason}`).join() === "Murf http_402" && said.instead === "Sarvam" && (await voiceOf(fresh))?.provider === "murf" && (await VS.voiceTrouble(all3)) === null);
+
+        // All down: the browser's own voice, and nothing is charged.
+        voiceDown.murf = voiceDown.gnani = voiceStatus = 500;
+        await q("update ai_interviews set voice_id = 'anisha', voice_chars = 0, voice_missed = 0 where id = $1", [mine]);
+        const none3 = await Promise.allSettled((await VS.speakMessage(u.id, mine, ask, all3)) ?? []);
+        await sleep(400);
+        const [silent] = await q<{ voice_missed: number; voice_chars: number }>("select voice_missed, voice_chars from ai_interviews where id = $1", [mine]);
+        voiceDown.murf = voiceDown.gnani = 0;
+        voiceStatus = 200;
+        check("Y14", "with every service down the browser's own voice speaks once for the message, and no characters count", none3.length === 2 && none3.every((x) => x.status === "rejected") && silent.voice_missed === 1 && silent.voice_chars === 0);
+
+        // Gnani answers one request at a time on our account, and takes other speeds for each model.
+        voiceMost.gnani = 0;
+        voiceCalls.length = 0;
+        await q("update ai_interviews set voice_id = null where id = $1", [mine]);
+        const onlyGnani = talkWith("gnani");
+        const many = await Promise.all(Array.from({ length: 4 }, async () => Promise.all((await VS.speakMessage(u.id, mine, ask, onlyGnani)) ?? [])));
+        const quick = { speed: "faster", loudness: 1.5 } as const;
+        const [p, s25] = [await VS.speakSample(V.interviewerVoice("priya")!, "question", quick), await VS.speakSample(V.interviewerVoice("shlok")!, "question", quick)];
+        check("Y15", "Gnani gets one request at a time, its own speeds, and a loudness the browser applies", many.every((x) => x.length === 2) && voiceMost.gnani === 1 && voiceCalls.slice(-2).map((c) => c.body.speed).join() === "1.2,1.15" && p?.gain === 3.36 && s25?.gain === 0.99, `at once ${voiceMost.gnani}`);
+        await sleep(300);
+        await stored(onlySarvam);
 
         const leaks: string[] = [];
         for (const [who, p] of [["admin", "/jmp-admin/mock-interviews/settings?section=talk"], ["user", "/mock-interviews/ai"]] as const) {
           const r = await page(p, who === "admin" ? adminCookie : userCookie);
-          if (r.html.includes(FAKE) || r.html.includes(stored.key_ciphertext) || (who === "user" && /sarvam|bulbul/i.test(r.html))) leaks.push(p);
+          if (r.html.includes(FAKE) || r.html.includes(storedKey.key_ciphertext) || (who === "user" && /sarvam|bulbul|murf|gnani/i.test(r.html))) leaks.push(p);
         }
         const policy = (await page("/privacy", "")).html;
         check("Y6", "the voice key is in no page, and the Privacy Policy says the interviewer's words go to a voice company", leaks.length === 0 && /company that turns them into speech/.test(policy), leaks.join(", "));
       } finally {
         voiceStatus = 200;
+        voiceDown.murf = voiceDown.gnani = 0;
         await q("delete from voice_provider_keys");
         for (const k of keysBefore)
           await q(`insert into voice_provider_keys (${Object.keys(k).join(", ")}) values (${Object.keys(k).map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(k));
-        await q("update mock_interview_config set talk_on = $1, voice_provider = $2, voices = $3, default_voice = $4 where id = 'app'", [talkBefore.talk_on, talkBefore.voice_provider, talkBefore.voices, talkBefore.default_voice]);
+        await q("update mock_interview_config set talk_on = $1, voice_services = $2, interviewer_by_kind = $3 where id = 'app'", [talkBefore.talk_on, JSON.stringify(talkBefore.voice_services), JSON.stringify(talkBefore.interviewer_by_kind)]);
       }
     }
 
@@ -1299,7 +1436,7 @@ async function main() {
       check(
         "X3",
         "words, characters, the voice's GST and the cost by step add up",
-        s.said.interviewer.words === 3 && s.said.interviewer.chars === 14 && s.said.candidate.words === 4 && s.said.candidate.chars === SECRET.length && s.spoken && s.aiPaise === 50 && s.voice.paise === 400 && s.voice.gstPaise === 72 && costOf(s) === 522 && steps + s.voice.gstPaise === costOf(s) && done!.voicePrice.per1kPaise === 200,
+        s.said.interviewer.words === 3 && s.said.interviewer.chars === 14 && s.said.candidate.words === 4 && s.said.candidate.chars === SECRET.length && s.spoken && s.aiPaise === 50 && s.voice.paise === 400 && s.voice.gstPaise === 72 && costOf(s) === 522 && steps + s.voice.gstPaise === costOf(s) && done!.steps.some((x) => x.voiceBy === "Sarvam" && x.chars === 2000) && done!.voice === null,
         `cost ${costOf(s)} paise`,
       );
 

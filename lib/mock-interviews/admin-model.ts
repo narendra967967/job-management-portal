@@ -75,6 +75,8 @@ export interface SessionEvent {
 export interface CostStep {
   feature: string;
   label: string;
+  /** For the voice: the company that made it. */
+  voiceBy: string | null;
   calls: number;
   failed: number;
   tokensIn: number;
@@ -107,8 +109,8 @@ export interface AdminSessionDetail {
   awaySeconds: number;
   model: string | null;
   planName: string | null;
-  /** The voice's price behind its cost, in paise per 1,000 characters, and the GST on top. */
-  voicePrice: { per1kPaise: number; gstPercent: number };
+  /** Who spoke, at the end if it changed, and the company. Null when typed, or before December 20, 2026. */
+  voice: string | null;
   /** Empty when the calls weren't kept by interview yet, or their log has been cleared. */
   steps: CostStep[];
   messages: SessionMessage[];
@@ -121,6 +123,8 @@ export interface AdminSessionDetail {
 /** What a voice service was asked for in half an hour, interviews and samples apart. */
 export interface VoiceUse {
   at: string; // ISO
+  /** The voice company's id. */
+  provider: string;
   sample: boolean;
   calls: number;
   failed: number;

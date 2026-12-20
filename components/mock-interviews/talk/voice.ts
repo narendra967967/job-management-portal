@@ -12,16 +12,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { sayNaturally, stopVoice, voiceLevel, type SpokenRef } from "./natural-voice";
 
-const VOICE_KEY = "jobtiva:talk-voice";
-
-/** The voice this person picked, if it's still offered, or the one admin puts first. */
-export function savedVoice(talk: TalkConfig): string {
-  try {
-    const kept = localStorage.getItem(VOICE_KEY);
-    if (talk.voices.some((v) => v.id === kept)) return kept!;
-  } catch {}
-  return talk.defaultVoice;
-}
 /**
  * Chrome cuts an utterance off at about 15 seconds, so speech goes out in short
  * pieces. Measured on Windows: 79 letters take about 7 seconds, so 140 is about 12.
@@ -89,15 +79,9 @@ export type SpeakEnd =
 
 export function useInterviewerVoice(talk: TalkConfig | null) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [chosen, setChosen] = useState(talk?.defaultVoice ?? "");
-  const pick = useRef(chosen);
-  useEffect(() => {
-    pick.current = chosen;
-  }, [chosen]);
   const config = useRef(talk);
   useEffect(() => {
     config.current = talk;
-    if (talk) setChosen(savedVoice(talk));
   }, [talk]);
   // Each speak() has a number. Cancelling moves it on, so nothing an old one
   // still reports can move the interview along.
@@ -122,14 +106,6 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
   useEffect(() => {
     latest.current = current;
   }, [current]);
-
-  const setVoice = useCallback((id: string) => {
-    setChosen(id);
-    pick.current = id;
-    try {
-      localStorage.setItem(VOICE_KEY, id);
-    } catch {}
-  }, []);
 
   const cancel = useCallback(() => {
     run.current++;
@@ -207,10 +183,9 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
 
   const speak = useCallback(
     (text: string, ref: SpokenRef, onEnd: (how: SpeakEnd) => void, onStart: () => void = () => {}) => {
-      const v = config.current?.voices.find((x) => x.id === pick.current);
-      if (!v) return speakPlainly(text, onEnd, onStart);
+      if (!config.current?.service) return speakPlainly(text, onEnd, onStart);
       const id = ++run.current;
-      void sayNaturally(text, v, ref, onStart).then((how) => {
+      void sayNaturally(ref, onStart).then((how) => {
         if (run.current !== id || how === "stopped") return;
         if (how === "failed") return speakPlainly(text, onEnd, onStart);
         run.current++;
@@ -240,10 +215,6 @@ export function useInterviewerVoice(talk: TalkConfig | null) {
 
   return {
     level,
-    /** To choose from. Empty when only the browser's own voice works: it picks the best one itself. */
-    voices: talk?.voices ?? [],
-    voice: chosen,
-    setVoice,
     speak,
     cancel,
   };

@@ -13,9 +13,10 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/current-user";
 import { aiInterviews } from "@/db/schema";
-import { aiInterviewsOpen, candidateTalk, getModuleSettings } from "@/lib/mock-interviews/config";
+import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { bookAiInterview, material, parseForm, type BookingResult } from "@/lib/mock-interviews/booking";
 import { endInterview, heartbeat, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
+import { interviewerName } from "@/lib/mock-interviews/voice-service";
 import { suggestTopicsForLead, type TopicSuggestion } from "@/lib/mock-interviews/topic-suggest";
 
 type Result = BookingResult;
@@ -99,12 +100,13 @@ async function interviewGate(id: unknown): Promise<{ userId: string; id: string 
 }
 
 /** Start a ready booking (the AI writes the question plan), or resume one (D13a, D13e). */
-export async function startInterviewAction(id: unknown, voice?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startInterviewAction(id: unknown, spoken?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const g = await interviewGate(id);
   if ("error" in g) return { ok: false, error: g.error };
-  // Only the name of a voice admin offers goes into the greeting, never text from the browser.
-  const talk = typeof voice === "string" ? await candidateTalk() : null;
-  const r = await startInterview(g.userId, g.id, talk?.voices.find((v) => v.id === voice)?.name);
+  // The browser only says whether it can speak. Who speaks, and the name in the greeting, are picked here.
+  const { talk } = await getModuleSettings();
+  const name = spoken === true && talk.on ? await interviewerName(g.userId, g.id, talk) : null;
+  const r = await startInterview(g.userId, g.id, name ?? undefined);
   revalidatePath("/mock-interviews", "layout");
   return r;
 }

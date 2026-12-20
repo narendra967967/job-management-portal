@@ -5,6 +5,7 @@ import { aiModelPrices, aiUsageLog } from "@/db/schema";
 import { aiCostPaise, type AiFeature, type AiKeyKind } from "@/lib/ai-usage-model";
 import { addFreeTokens } from "@/lib/ai-allowance";
 import type { AiProvider } from "@/lib/types";
+import type { VoiceProviderId } from "@/lib/mock-interviews/voices";
 
 // Writes one ai_usage_log row per AI call (admin Monitoring → AI usage). Called
 // by the shared AI functions in lib/ai.ts after every provider call, whether it
@@ -15,7 +16,7 @@ export interface AiUsageEntry {
   feature: AiFeature;
   keyKind: AiKeyKind;
   userId?: string | null;
-  provider: AiProvider | "sarvam";
+  provider: AiProvider | VoiceProviderId;
   model: string;
   tokensIn: number;
   tokensCached: number;

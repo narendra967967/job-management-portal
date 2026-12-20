@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { interviewCredits, interviewPackageItems, interviewPackagePurchases, interviewPackages, mockInterviewConfig } from "@/db/schema";
 import { getModuleSettings } from "./config";
 import { DIFFICULTIES, type Difficulty } from "./model";
-import { talkConfig, VOICE_PROVIDERS } from "./voices";
+import { talkConfig, VOICE_GST_PERCENT } from "./voices";
 import {
   PACKAGE_DEFAULTS,
   sortItems,
@@ -53,11 +53,11 @@ export async function getPackageSettings(): Promise<PackageSettings> {
  * minutes booked, for the "typical" case.
  */
 export async function getRealLevelCosts(): Promise<RealCosts> {
-  const spoken = !!talkConfig((await getModuleSettings()).talk)?.voices.length;
+  const spoken = !!talkConfig((await getModuleSettings()).talk)?.service;
   const rows = await db.execute<{ difficulty: string; n: number; ppm: number | null; share: number | null }>(sql`
     with mine as (
       select difficulty, status, active_seconds, duration_min,
-             ai_cost_paise + voice_cost_paise * ${VOICE_PROVIDERS[0].gstPercent}::float8 / 100 as paise
+             ai_cost_paise + voice_cost_paise * ${VOICE_GST_PERCENT}::float8 / 100 as paise
         from ai_interviews
        where status in ('completed', 'stopped')
          and ended_at >= now() - interval '30 days'

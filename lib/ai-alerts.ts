@@ -72,13 +72,14 @@ async function notifyAdmins(area: AiArea, kind: AiAlertKind, reason: string): Pr
 /**
  * The interviewer's voice stopped working (lib/mock-interviews/voice-service.ts).
  * Kept on the provider's key for the dashboard until it works again; the email
- * goes out at most once every 6 hours.
+ * goes out at most once every 6 hours for each service. `tell`: its name and the
+ * service that speaks instead, or null when interviews don't use it.
  */
-export async function onVoiceFailing(provider: string, reason: string): Promise<void> {
+export async function onVoiceFailing(provider: string, reason: string, tell: { name: string; instead: string | null } | null): Promise<void> {
   try {
     const [row] = await db.select().from(voiceProviderKeys).where(eq(voiceProviderKeys.provider, provider));
     if (!row) return;
-    const told = row.alertAt && Date.now() - row.alertAt.getTime() < THROTTLE_MS;
+    const told = !tell || (row.alertAt && Date.now() - row.alertAt.getTime() < THROTTLE_MS);
     await db
       .update(voiceProviderKeys)
       .set({ failingReason: reason, failingAt: row.failingAt ?? new Date(), ...(told ? {} : { alertAt: new Date() }) })
@@ -87,7 +88,7 @@ export async function onVoiceFailing(provider: string, reason: string): Promise<
     console.warn(`[ai-alerts] voice (${provider}) isn't working: ${reason}`);
     for (const to of await adminEmails()) {
       try {
-        await sendTemplateEmail("voice_failing", { to, values: { reason: aiReasonText(reason) }, buttonUrl: `${siteUrl()}/jmp-admin/mock-interviews/settings?section=talk` });
+        await sendTemplateEmail("voice_failing", { to, values: { service: tell.name, reason: aiReasonText(reason), now_speaking: tell.instead ?? "The browser's own voice" }, buttonUrl: `${siteUrl()}/jmp-admin/mock-interviews/settings?section=talk` });
       } catch (e) {
         console.error("[ai-alerts] couldn't email an admin:", e instanceof Error ? e.message : e);
       }

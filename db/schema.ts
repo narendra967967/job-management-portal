@@ -44,7 +44,7 @@ import type { AiKeyTestResult } from "../lib/central-ai-model";
 import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 import type { PackageItem, PackageSnapshot } from "../lib/mock-interviews/packages-model";
 import type { AiProvider } from "@/lib/types";
-import type { VoiceSound } from "@/lib/mock-interviews/voices";
+import type { VoiceProviderId, VoiceServiceSettings, VoiceSound, Who } from "@/lib/mock-interviews/voices";
 
 // Raw bytes column (node-postgres returns/accepts a Buffer).
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -107,6 +107,8 @@ export const aiProvider = pgEnum("ai_provider", [
   "openrouter",
   // Voices only (ai_usage_log): never an AI key or a model price.
   "sarvam",
+  "murf",
+  "gnani",
 ]);
 export const resumeFileType = pgEnum("resume_file_type", ["pdf", "doc", "docx"]);
 export const planStatus = pgEnum("plan_status", ["active", "inactive"]);
@@ -1354,7 +1356,7 @@ export const aiUsageLog = pgTable(
     feature: text("feature").notNull(),
     keyKind: text("key_kind").notNull(), // user | admin | module
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-    provider: aiProvider("provider").$type<AiProvider | "sarvam">().notNull(),
+    provider: aiProvider("provider").$type<AiProvider | VoiceProviderId>().notNull(),
     model: text("model").notNull(),
     tokensIn: integer("tokens_in").notNull().default(0),
     tokensCached: integer("tokens_cached").notNull().default(0),
@@ -2169,6 +2171,13 @@ export const mockInterviewConfig = pgTable(
     packageMinSample: integer("package_min_sample").notNull().default(10),
     // Conversation mode: spoken interviews (lib/mock-interviews/voices.ts TalkSettings).
     talkOn: boolean("talk_on").notNull().default(false),
+    // The voice companies in the order they're tried, each with its voices and sound.
+    // Read through storedServices(): an empty list means the built-in start.
+    voiceServices: jsonb("voice_services").$type<VoiceServiceSettings[]>().notNull().default(sql`'[]'::jsonb`),
+    // Kinds of interview that always get a woman's or a man's voice, by name. The rest get either.
+    interviewerByKind: jsonb("interviewer_by_kind").$type<Record<string, Who>>().notNull().default(sql`'{}'::jsonb`),
+    // voice_provider, voices, default_voice and voice_sound are UNUSED since December 20,
+    // 2026 (voice_services has them). Kept so a rollback still works; drop in a later release.
     voiceProvider: text("voice_provider").notNull().default("sarvam"),
     voices: text("voices").array().notNull().default(sql`'{zarina,shubh}'::text[]`),
     defaultVoice: text("default_voice").notNull().default("zarina"),
@@ -2328,6 +2337,9 @@ export const aiInterviews = pgTable(
     voiceCostPaise: real("voice_cost_paise").notNull().default(0),
     // Messages the voice service couldn't say, so the browser's own voice did.
     voiceMissed: integer("voice_missed").notNull().default(0),
+    // Who speaks now (INTERVIEWER_VOICES id): picked at the sound check or the start,
+    // and changed only when that voice's company stops working. Null while typed.
+    voiceId: text("voice_id"),
     // The archive it's in now; null = on the user's screens. It changes nothing
     // else: the interview still counts for allowances, payments, costs and admin.
     archiveId: uuid("archive_id").references(() => interviewArchives.id, { onDelete: "set null" }),

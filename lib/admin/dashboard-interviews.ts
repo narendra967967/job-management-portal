@@ -6,7 +6,7 @@ import { candidateAiOpen } from "@/lib/mock-interviews/config";
 import { MAX_EVALUATION_TRIES } from "@/lib/mock-interviews/model";
 import type { DayRange, InterviewsDashboard } from "@/lib/admin/dashboard-model";
 import type { Point } from "@/components/admin/ui/charts";
-import { VOICE_PROVIDERS } from "@/lib/mock-interviews/voices";
+import { VOICE_GST_PERCENT } from "@/lib/mock-interviews/voices";
 
 // The admin dashboard's interview blocks (docs/ai-usage/spec.md, phase 4):
 // activity, revenue against AI cost, health, and the most-booked setups. Counted
@@ -71,7 +71,7 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
       group by 1 order by 1`),
     rows(sql`
       with mine as (
-        select i.ai_cost_paise - i.voice_cost_paise as ai, i.voice_cost_paise * ${1 + VOICE_PROVIDERS[0].gstPercent / 100}::float8 as voice,
+        select i.ai_cost_paise - i.voice_cost_paise as ai, i.voice_cost_paise * ${1 + VOICE_GST_PERCENT / 100}::float8 as voice,
           o.base_amount as paid, c.value_paise as credit
         from ai_interviews i
         left join payment_orders o on o.ai_interview_id = i.id and o.kind = 'ai_interview' and o.status = 'paid' and o.mode = 'live'
@@ -108,7 +108,7 @@ export async function loadInterviewsDashboard(range: DayRange, tz: string): Prom
         (select count(*)::int from unreported where tries < ${MAX_EVALUATION_TRIES}) as pending,
         (select count(*)::int from unreported where tries >= ${MAX_EVALUATION_TRIES}) as failed,
         (select count(*)::int from ai_interviews where status = 'interrupted') as paused,
-        (select count(*)::int from ai_usage_log l where l.key_kind = 'module' and l.provider <> 'sarvam' and not l.ok and ${within(sql`l.created_at`, range, tz)}) as ai_failures,
+        (select count(*)::int from ai_usage_log l where l.key_kind = 'module' and l.feature not in ('interview_voice', 'interview_voice_sample') and not l.ok and ${within(sql`l.created_at`, range, tz)}) as ai_failures,
         (select count(*)::int from ai_interviews i where i.voice_missed > 0 and ${within(sql`i.started_at`, range, tz)}) as voice_missed`),
     rows(sql`select i.category as label, count(*)::int as n from ai_interviews i where i.status <> 'pending_payment' and ${created} group by 1 order by 2 desc, 1 limit 5`),
     rows(sql`select i.difficulty as label, count(*)::int as n from ai_interviews i where i.status <> 'pending_payment' and ${created} group by 1 order by 2 desc, 1`),

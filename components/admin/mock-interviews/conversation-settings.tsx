@@ -1,11 +1,13 @@
 "use client";
 
 // Interview settings → Conversation mode: whether AI interviews are spoken, and
-// how. Off, they're typed. Candidates only ever pick a voice from the ones ticked
-// here; the provider, pace and timing are the admin's.
+// how. Off, they're typed. Candidates choose nothing here: the voice services
+// stand in the order they're tried, and each interview gets one of the ticked
+// voices at random (lib/mock-interviews/voice-service.ts).
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Play, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, Play, Square } from "lucide-react";
+import { Badge } from "@/components/admin/ui/badge";
 import { Button } from "@/components/admin/ui/button";
 import { ConfirmDialog } from "@/components/admin/ui/confirm-dialog";
 import { Input } from "@/components/admin/ui/input";
@@ -14,24 +16,34 @@ import { Field, SubHead } from "@/components/admin/settings/form-bits";
 import { InfoTip } from "@/components/ui/info-tip";
 import { sayNaturally, stopVoice } from "@/components/mock-interviews/talk/natural-voice";
 import { removeVoiceKeyAction, saveVoiceKeyAction } from "@/actions/admin-mock-interviews";
+import { aiReasonText } from "@/lib/central-ai-model";
 import {
+  activeServices,
   bitrateApplies,
   COUNTDOWN_RANGE,
+  GNANI_SPEEDS,
   INTERVIEWER_VOICES,
-  sampleText,
+  LOUDNESS_RANGE,
+  MURF_RANGES,
+  PROVIDER_SOUNDS,
+  serviceError,
   SILENCE_RANGE,
   SOUND_BITRATES,
   SOUND_CODECS,
-  SOUND_DEFAULTS,
   SOUND_RANGES,
   SOUND_RATES,
   soundError,
   TOP_STREAM_RATE,
-  VOICE_PROVIDERS,
+  voiceProvider,
+  voiceProviderName,
+  type GnaniSound,
   type InterviewerVoice,
+  type MurfSound,
   type TalkSettings,
   type VoiceKeyStatus,
+  type VoiceServiceSettings,
   type VoiceSound,
+  type Who,
 } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
@@ -40,15 +52,21 @@ const within = (n: number, [min, max]: readonly [number, number]) => Number.isIn
 /** Why it can't be saved yet, if it can't. */
 export function talkError(t: TalkSettings, keys: Record<string, VoiceKeyStatus>): string | undefined {
   if (!t.on) return undefined;
-  if (keys[t.provider] && !keys[t.provider].last4) return "Save the provider's API key first.";
-  if (!t.voices.length) return "Offer at least one voice.";
-  if (soundError(t.sound)) return soundError(t.sound);
+  const used = activeServices(t);
+  if (!used.length) return "Switch on at least one voice service.";
+  for (const s of used) {
+    if (!keys[s.id]?.last4) return `Save the ${voiceProviderName(s.id)} API key first.`;
+    const wrong = serviceError(s);
+    if (wrong) return wrong;
+  }
+  for (const s of t.services) if (s.id === "sarvam" && soundError(s.sound)) return soundError(s.sound);
   if (!within(t.silenceSec, SILENCE_RANGE)) return `The pause before sending is ${SILENCE_RANGE[0]} to ${SILENCE_RANGE[1]} seconds.`;
   if (!within(t.countdownSec, COUNTDOWN_RANGE)) return `The countdown is ${COUNTDOWN_RANGE[0]} to ${COUNTDOWN_RANGE[1]} seconds.`;
 }
 
 export function ConversationSettings({
   talk,
+  kinds,
   onChange,
   keys,
   onKeys,
@@ -56,22 +74,28 @@ export function ConversationSettings({
   save,
 }: {
   talk: TalkSettings;
+  /** The kinds of interview candidates can book. */
+  kinds: string[];
   onChange: (t: TalkSettings) => void;
   /** Voice services' keys (last 4 characters) and prices, by provider. */
   keys: Record<string, VoiceKeyStatus>;
   onKeys: (k: Record<string, VoiceKeyStatus>) => void;
-  /** This month's use and cost, under the key. */
+  /** This month's use and cost, under the services. */
   use?: ReactNode;
   save: ReactNode;
 }) {
   const patch = (p: Partial<TalkSettings>) => onChange({ ...talk, ...p });
-  const provider = VOICE_PROVIDERS.find((p) => p.id === talk.provider) ?? VOICE_PROVIDERS[0];
-  const list = INTERVIEWER_VOICES.filter((v) => v.provider === provider.id);
-
-  function offer(id: string, on: boolean) {
-    // Kept in the list's own order, so the dropdown doesn't depend on the order of ticking.
-    const voices = list.map((v) => v.id).filter((v) => (v === id ? on : talk.voices.includes(v)));
-    patch({ voices, defaultVoice: voices.includes(talk.defaultVoice) ? talk.defaultVoice : (voices[0] ?? talk.defaultVoice) });
+  const setService = (next: VoiceServiceSettings) => patch({ services: talk.services.map((s) => (s.id === next.id ? next : s)) });
+  function move(from: number, to: number) {
+    const services = [...talk.services];
+    services.splice(to, 0, ...services.splice(from, 1));
+    patch({ services });
+  }
+  function setWho(kind: string, who: Who | "either") {
+    const interviewers = { ...talk.interviewers };
+    if (who === "either") delete interviewers[kind];
+    else interviewers[kind] = who;
+    patch({ interviewers });
   }
 
   return (
@@ -84,45 +108,46 @@ export function ConversationSettings({
             are always typed. An interview already under way changes the next time its page opens.
           </InfoTip>
         </h2>
-        <Choice label="Conversation mode" value={talk.on ? "on" : "off"} onChange={(v) => patch({ on: v === "on" })} options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]} />
+        <Choice label="Conversation mode" value={talk.on ? "on" : "off"} onChange={(v) => patch({ on: v === "on" })} options={ON_OFF} />
       </div>
 
       {talk.on && (
         <>
-          <SubHead>Voice provider</SubHead>
-          <div role="radiogroup" aria-label="Voice provider" className={cn("grid gap-2", VOICE_PROVIDERS.length > 1 && "sm:grid-cols-2")}>
-            {VOICE_PROVIDERS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={talk.provider === p.id}
-                onClick={() => {
-                  if (p.id === talk.provider) return;
-                  patch({ provider: p.id, voices: p.starts, defaultVoice: p.starts[0] ?? "" });
-                }}
-                className={cn(
-                  "rounded-xl border p-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  talk.provider === p.id ? "border-primary bg-primary/5" : "hover:bg-muted/50",
-                )}
-              >
-                <span className="block font-medium">{p.name}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{p.about}</span>
-              </button>
+          <SubHead>
+            <span className="inline-flex items-center gap-1">
+              Voice services
+              <InfoTip label="About voice services">
+                Each interview gets a voice from the first service that works, picked at random among the voices ticked for it. If that service stops, the next one takes over, a woman&apos;s voice with a woman&apos;s and a
+                man&apos;s with a man&apos;s. If none works, candidates hear their browser&apos;s own voice.
+              </InfoTip>
+            </span>
+          </SubHead>
+          <ol className="space-y-3">
+            {talk.services.map((s, n) => (
+              <ServiceCard
+                key={s.id}
+                service={s}
+                place={n + 1}
+                status={keys[s.id]}
+                onChange={setService}
+                onStatus={(st) => onKeys({ ...keys, [s.id]: st })}
+                onUp={n > 0 ? () => move(n, n - 1) : undefined}
+                onDown={n < talk.services.length - 1 ? () => move(n, n + 1) : undefined}
+              />
             ))}
-          </div>
-
-          {keys[provider.id] && (
-            <ServiceKey key={provider.id} id={provider.id} name={provider.name} status={keys[provider.id]} onStatus={(st) => onKeys({ ...keys, [provider.id]: st })} />
-          )}
+          </ol>
 
           {use}
 
-          {/* Above the voices, so each change can be heard with Listen right below. */}
-          <SoundSettings sound={talk.sound} onChange={(sound) => patch({ sound })} />
-
-          <SubHead>Voices candidates can pick</SubHead>
-          <VoiceList list={list} talk={talk} onOffer={offer} onDefault={(id) => patch({ defaultVoice: id })} />
+          <SubHead>Interviewer for each kind</SubHead>
+          <ul className="divide-y rounded-xl border">
+            {kinds.map((kind) => (
+              <li key={kind} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                <span className="min-w-0 break-words">{kind}</span>
+                <Choice label={`Interviewer for ${kind}`} value={talk.interviewers[kind] ?? "either"} onChange={(v) => setWho(kind, v)} options={WHO} />
+              </li>
+            ))}
+          </ul>
 
           <SubHead>Sending an answer</SubHead>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -133,6 +158,85 @@ export function ConversationSettings({
       )}
       {save}
     </section>
+  );
+}
+
+const ON_OFF = [
+  { id: "on", label: "On" },
+  { id: "off", label: "Off" },
+] as const;
+const WHO = [
+  { id: "either", label: "Either" },
+  { id: "woman", label: "Woman" },
+  { id: "man", label: "Man" },
+] as const;
+
+/** One voice service: its place in the order, and behind Set up its key, sound and voices. */
+function ServiceCard({
+  service,
+  place,
+  status,
+  onChange,
+  onStatus,
+  onUp,
+  onDown,
+}: {
+  service: VoiceServiceSettings;
+  place: number;
+  status: VoiceKeyStatus;
+  onChange: (s: VoiceServiceSettings) => void;
+  onStatus: (s: VoiceKeyStatus) => void;
+  onUp?: () => void;
+  onDown?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { name, about } = voiceProvider(service.id)!;
+  const list = INTERVIEWER_VOICES.filter((v) => v.provider === service.id);
+  // Kept in the list's own order, so saving doesn't depend on the order of ticking.
+  const offer = (id: string, on: boolean) => onChange({ ...service, voices: list.map((v) => v.id).filter((v) => (v === id ? on : service.voices.includes(v))) });
+  const panel = `voice-service-${service.id}`;
+  return (
+    <li className={cn("rounded-xl border p-3", service.on && "border-primary/40")}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums", service.on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")} aria-label={`Place ${place}`}>
+          {place}
+        </span>
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {name}
+            {!status.last4 ? <Badge variant="neutral">No key</Badge> : status.failing ? <Badge variant="danger">Not working</Badge> : null}
+          </p>
+          <p className="text-xs text-muted-foreground">{status.last4 && status.failing ? `What went wrong: ${aiReasonText(status.failing)}` : about}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="ghost" size="icon" className="size-11 sm:size-8" onClick={onUp} disabled={!onUp} aria-label={`Move ${name} up`}>
+            <ChevronUp className="size-4" aria-hidden />
+          </Button>
+          <Button variant="ghost" size="icon" className="size-11 sm:size-8" onClick={onDown} disabled={!onDown} aria-label={`Move ${name} down`}>
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+          <Choice label={`Use ${name}`} value={service.on ? "on" : "off"} onChange={(v) => onChange({ ...service, on: v === "on" })} options={ON_OFF} />
+          <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={panel}>
+            {open ? "Close" : "Set up"}
+          </Button>
+        </div>
+      </div>
+      {open && (
+        <div id={panel}>
+          <ServiceKey id={service.id} name={name} status={status} onStatus={onStatus} />
+          {/* Above the voices, so each change can be heard with Listen right below. */}
+          {service.id === "sarvam" ? (
+            <SarvamSettings sound={service.sound} onChange={(sound) => onChange({ ...service, sound })} />
+          ) : service.id === "murf" ? (
+            <MurfSettings sound={service.sound} onChange={(sound) => onChange({ ...service, sound })} />
+          ) : (
+            <GnaniSettings sound={service.sound} onChange={(sound) => onChange({ ...service, sound })} />
+          )}
+          <SubHead>Voices</SubHead>
+          <VoiceList list={list} service={service} onOffer={offer} onWorks={() => status.failing && onStatus({ ...status, failing: null })} />
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -147,7 +251,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
           aria-checked={value === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            "min-h-11 rounded-md px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8",
+            "min-h-11 min-w-11 rounded-md px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8",
             value !== o.id ? "text-muted-foreground hover:text-foreground" : o.id === "on" ? "bg-emerald-600 text-white" : "bg-card text-foreground shadow-sm",
           )}
         >
@@ -181,21 +285,64 @@ function Seconds({ label, hint, value, range, onChange }: { label: string; hint:
 
 const selectCls = "h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:h-9";
 
-/** How a voice service's voices sound, for every candidate. Listen plays what's set here, saved or not. */
-function SoundSettings({ sound, onChange }: { sound: VoiceSound; onChange: (s: VoiceSound) => void }) {
-  const set = (p: Partial<VoiceSound>) => onChange({ ...sound, ...p });
-  const error = soundError(sound);
-  const usual = JSON.stringify(sound) === JSON.stringify({ ...sound, ...SOUND_DEFAULTS });
+/** "Voice settings", with the way back to the defaults while something is changed. */
+function SoundHead<T extends object>({ sound, usual, onReset }: { sound: T; usual: T; onReset: (s: T) => void }) {
+  const changed = JSON.stringify(sound) !== JSON.stringify({ ...sound, ...usual });
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <SubHead>Voice settings</SubHead>
+      {changed && (
+        <Button variant="ghost" size="sm" className="mt-2 h-11 sm:h-8" onClick={() => onReset(usual)}>
+          Reset to default
+        </Button>
+      )}
+    </div>
+  );
+}
+
+const times = (n: number) => `${n.toFixed(1)}x`;
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function MurfSettings({ sound, onChange }: { sound: MurfSound; onChange: (s: MurfSound) => void }) {
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <SubHead>Voice settings</SubHead>
-        {!usual && (
-          <Button variant="ghost" size="sm" className="mt-2 h-11 sm:h-8" onClick={() => onChange(SOUND_DEFAULTS)}>
-            Reset to default
-          </Button>
-        )}
+      <SoundHead sound={sound} usual={PROVIDER_SOUNDS.murf} onReset={onChange} />
+      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Slider label="Speed" value={sound.rate} range={MURF_RANGES.rate} show={signed(sound.rate)} ends={["Slower", "Faster"]} onChange={(rate) => onChange({ ...sound, rate })} />
+        <Slider label="Loudness" value={sound.loudness} range={LOUDNESS_RANGE} show={times(sound.loudness)} ends={["Quieter", "Louder"]} onChange={(loudness) => onChange({ ...sound, loudness })} />
+        <Slider label="Pitch" value={sound.pitch} range={MURF_RANGES.pitch} show={signed(sound.pitch)} ends={["Deeper", "Sharper"]} onChange={(pitch) => onChange({ ...sound, pitch })} />
       </div>
+    </>
+  );
+}
+
+function GnaniSettings({ sound, onChange }: { sound: GnaniSound; onChange: (s: GnaniSound) => void }) {
+  return (
+    <>
+      <SoundHead sound={sound} usual={PROVIDER_SOUNDS.gnani} onReset={onChange} />
+      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
+        <Field label="Speed">
+          <select className={selectCls} value={sound.speed} onChange={(e) => onChange({ ...sound, speed: e.target.value as GnaniSound["speed"] })}>
+            {GNANI_SPEEDS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Slider label="Loudness" value={sound.loudness} range={LOUDNESS_RANGE} show={times(sound.loudness)} ends={["Quieter", "Louder"]} onChange={(loudness) => onChange({ ...sound, loudness })} />
+      </div>
+    </>
+  );
+}
+
+/** Listen plays what's set here, saved or not. */
+function SarvamSettings({ sound, onChange }: { sound: VoiceSound; onChange: (s: VoiceSound) => void }) {
+  const set = (p: Partial<VoiceSound>) => onChange({ ...sound, ...p });
+  const error = soundError(sound);
+  return (
+    <>
+      <SoundHead sound={sound} usual={PROVIDER_SOUNDS.sarvam} onReset={onChange} />
       <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
         <Slider label="Pace" value={sound.pace} range={SOUND_RANGES.pace} show={`${sound.pace.toFixed(2)}x`} ends={["Slower", "Faster"]} onChange={(pace) => set({ pace })} />
         <Slider label="Loudness" value={sound.loudness} range={SOUND_RANGES.loudness} show={`${sound.loudness.toFixed(1)}x`} ends={["Quieter", "Louder"]} onChange={(loudness) => set({ loudness })} />
@@ -282,7 +429,7 @@ function ServiceKey({ id, name, status, onStatus }: { id: string; name: string; 
     setRemove(false);
     const r = await removeVoiceKeyAction(id).catch(() => null);
     if (!r?.ok) return toast.error("Not removed", r?.error ?? "Something went wrong. Try again.");
-    onStatus({ ...status, last4: null });
+    onStatus({ ...status, last4: null, failing: null });
     toast.success("Key removed");
   }
 
@@ -306,12 +453,12 @@ function ServiceKey({ id, name, status, onStatus }: { id: string; name: string; 
           </Button>
         )}
       </div>
-      <ConfirmDialog open={remove} onOpenChange={setRemove} title={`Remove the ${name} key?`} description={`Its voices stop working until you add a key again.`} confirmLabel="Remove key" onConfirm={() => void drop()} />
+      <ConfirmDialog open={remove} onOpenChange={setRemove} title={`Remove the ${name} key?`} description="Its voices stop working until you add a key again." confirmLabel="Remove key" onConfirm={() => void drop()} />
     </div>
   );
 }
 
-function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[]; talk: TalkSettings; onOffer: (id: string, on: boolean) => void; onDefault: (id: string) => void }) {
+function VoiceList({ list, service, onOffer, onWorks }: { list: InterviewerVoice[]; service: VoiceServiceSettings; onOffer: (id: string, on: boolean) => void; onWorks: () => void }) {
   const [playing, setPlaying] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const turn = useRef(0);
@@ -329,8 +476,9 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
     if (playing === v.id) return setPlaying(null);
     setPlaying(v.id);
     setFailed(false);
-    const ok = await sayNaturally(sampleText(v, "question"), v, { sample: "question", sound: talk.sound }, () => {});
+    const ok = await sayNaturally({ voice: v.id, sample: "question", sound: service.sound }, () => {});
     if (turn.current !== mine) return;
+    if (ok === "ended") onWorks();
     setPlaying(null);
     setFailed(ok === "failed");
   }
@@ -341,32 +489,26 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-2 py-2 font-medium first:pl-3 sm:px-3">Offer</th>
+              <th className="px-2 py-2 font-medium first:pl-3 sm:px-3">Use</th>
               <th className="px-2 py-2 font-medium first:pl-3 sm:px-3">Name</th>
-              <th className="px-2 py-2 font-medium first:pl-3 sm:px-3">Picked first</th>
               <th className="py-2 pr-3 pl-2 text-right font-medium">Sample</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {list.map((v) => {
-              const on = talk.voices.includes(v.id);
+              const on = service.voices.includes(v.id);
               return (
                 <tr key={v.id}>
                   <td className="pl-3">
                     <label className="flex size-11 cursor-pointer items-center sm:size-9">
-                      <input type="checkbox" checked={on} onChange={(e) => onOffer(v.id, e.target.checked)} aria-label={`Offer ${v.name}`} className="size-4 cursor-pointer accent-primary" />
+                      <input type="checkbox" checked={on} onChange={(e) => onOffer(v.id, e.target.checked)} aria-label={`Use ${v.name}`} className="size-4 cursor-pointer accent-primary" />
                     </label>
                   </td>
                   <td className="px-2 py-1 sm:px-3">
                     {v.name} <span className="text-xs text-muted-foreground">{v.who}</span>
                   </td>
-                  <td className="px-2 sm:px-3">
-                    <label className={cn("flex size-11 items-center sm:size-9", on ? "cursor-pointer" : "opacity-40")}>
-                      <input type="radio" name="first-voice" checked={on && talk.defaultVoice === v.id} disabled={!on} onChange={() => onDefault(v.id)} aria-label={`${v.name} is picked first`} className="size-4 accent-primary" />
-                    </label>
-                  </td>
                   <td className="py-1 pr-3 pl-2 text-right">
-                    <Button variant="outline" size="sm" className="h-11 sm:h-8" onClick={() => void listen(v)} aria-label={playing === v.id ? `Stop ${v.name}` : `Listen to ${v.name}`}>
+                    <Button variant="outline" size="sm" className="h-11 min-w-11 sm:h-8" onClick={() => void listen(v)} aria-label={playing === v.id ? `Stop ${v.name}` : `Listen to ${v.name}`}>
                       {playing === v.id ? <Square className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
                       <span className="max-sm:hidden">{playing === v.id ? "Stop" : "Listen"}</span>
                     </Button>
@@ -379,7 +521,7 @@ function VoiceList({ list, talk, onOffer, onDefault }: { list: InterviewerVoice[
       </div>
       {failed && (
         <p role="alert" className="mt-2 text-xs text-destructive">
-          The voice didn&apos;t play. Check the API key above and the credits in the provider&apos;s account. Candidates hear their browser&apos;s own voice until then.
+          The voice didn&apos;t play. Check the API key above and the credits in your {voiceProviderName(service.id)} account.
         </p>
       )}
     </>

@@ -22,7 +22,7 @@ export interface PromptValues {
   career_profile: string;
   /** The company of the lead it was booked for, or NO_COMPANY. */
   company: string;
-  /** The name of the voice they picked, so the greeting introduces it. Only for spoken interviews. */
+  /** The name of the voice this interview got, so the greeting introduces it. Only for spoken interviews. */
   interviewer?: string;
 }
 

@@ -53,7 +53,7 @@ export async function aiInterviewsInPrivacyPolicy(): Promise<boolean> {
 export async function voiceServiceInPrivacyPolicy(): Promise<boolean> {
   try {
     const s = await getModuleSettings();
-    return !!talkConfig(s.talk)?.voices.length;
+    return !!talkConfig(s.talk)?.service;
   } catch {
     return false;
   }

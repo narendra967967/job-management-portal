@@ -2,7 +2,7 @@
 title: AI mock interviews (Interview settings, sessions and giving one back)
 category: AI
 summary: Admin → Mock interviews holds the module's settings and every AI interview session. A booking keeps the settings it was made under, so changes only affect new ones. The Availability switch alone decides what candidates see.
-keywords: conversation mode, interview words, characters used, interview report admin, read transcript, interview profit, sarvam bill, spoken interview, voice provider, sarvam, zarina, shubh, voice api key, voice cost, interviewer voice, pace, loudness, pitch, sample rate, codec, bitrate, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
+keywords: conversation mode, interview words, characters used, interview report admin, read transcript, interview profit, sarvam bill, spoken interview, voice provider, voice service, voice order, voice priority, murf, gnani, sarvam, zarina, shubh, anisha, woman or man interviewer, voice api key, voice cost, interviewer voice, pace, loudness, pitch, sample rate, codec, bitrate, talk or type, mock interview, ai interview packages, package credits, compare interview prompt, interview prompt test, sample interview, interview prep, practice interview, credit, refund interview, give back, allowance, interview price, coming soon, module settings, module settings, interview settings, ai interview sessions
 ---
 
 AI mock interviews live under **Admin → Mock interviews**. There are two screens today: **Interview settings** and **AI interview sessions**. Expert interviewers, Expert bookings and Expert payouts are for the expert interview release and show "soon".
@@ -59,7 +59,7 @@ Each section has its own **Save changes** button and only saves that section.
 | Availability | Open or Coming soon for AI interviews and for expert interviews. Changing the AI switch asks you to confirm. Interviewer applications and Pause new bookings are for the expert interview release |
 | AI service | The Mock interviews AI keys (primary and backup, with a model each), the same card as in Settings → AI, and below it the price of each key's model, read from Settings → AI model prices (read only here, with the same **Update now**). See the AI keys article for how the backup takes over and what **Test key** shows |
 | Interview rules | Kinds of interview, the lengths candidates can pick (15, 30, 45, 60 minutes), minutes per question (sets the most questions an interview can have), wrap-up extension, **Time away allowed** (in total, across every disconnection) and the pace grace period |
-| Conversation mode | Whether interviews are spoken or typed, and for spoken ones the voice provider, the voices candidates can pick, the pace and the timing (below) |
+| Conversation mode | Whether interviews are spoken or typed, and for spoken ones the voice services and their order, who interviews for each kind, and the timing (below) |
 | Pricing | A rate per minute for Easy, Medium and Hard, each with its own discount switch and percentage. Under each length: what candidates pay, the most it can cost us (AI and voice, with the voice's GST) and what's left after the gateway fee |
 | Bookings | How many days a booking stays valid, and how many days before expiry the reminder goes out (0 sends none) |
 | Scoring | The weight of each of the five skills in the overall score. They must add up to 100% |
@@ -73,35 +73,46 @@ Each section has its own **Save changes** button and only saves that section.
 
 | Setting | What it does |
 |---|---|
-| Voice provider | Who makes the voice. Sarvam is the only one today, and it charges about ₹6 to ₹8 for 15 minutes, with GST. Candidates never see its name |
-| Voices candidates can pick | Tick the ones to offer. Zarina and Shubh are the usual two. **Listen** plays each one. **Picked first** is the one selected to begin with. With a single voice, candidates see no dropdown |
+| Voice services | Murf, Sarvam and Gnani, in the order they're tried. The arrows change the order, **On** and **Off** decide who takes part, and **Set up** opens a service's key, sound and voices |
+| Interviewer for each kind | **Either**, **Woman** or **Man** for each kind of interview. Every kind starts on Either |
 | Pause before the countdown | How long the candidate is quiet before their answer starts to send (2 to 10 seconds, 4 to start). Too short cuts off people who stop to think. A very short answer waits twice as long |
 | Countdown | The last seconds before it sends (0 to 5). Talking again cancels it |
 
-Candidates only choose the voice, under **Check your sound** on the page before the interview, where they can also test their microphone.
+**How an interview gets its voice.** Candidates don't choose. The kind of interview says woman, man or either, and for either we toss a coin. Then one of the ticked voices is picked at random from the first service that works, and not the one that person had last time when there's another. The sound check, the greeting and every question use that voice. On **Check your sound**, before the interview, candidates hear it and test their microphone.
 
-**Setting up Sarvam.** Paste the key from your Sarvam account, check the price per 1,000 characters and choose **Save key and price**. The key is tried first, so a wrong one is never stored, and afterwards you only see its last four characters. Then **Listen** to the voices and **Save changes**. You can't remove the key while interviews use it: turn Conversation mode off and save first.
+**When a service stops during an interview,** the next one in the order takes over in the middle of the conversation, a woman's voice for a woman's and a man's for a man's, and it stays to the end. The interviewer keeps the name from the greeting. If every service fails, the candidate's own browser speaks, and that voice may not match. The event log has a line for each change, such as "Zarina (Sarvam) took over from Anisha".
 
-**Voice settings.** These are Sarvam's own controls, and they apply to every candidate. **Listen** plays the settings on screen, saved or not, so you can try things freely. **Reset to default** puts them all back.
+| Service | Voices ticked to begin with | Price before GST | Worth knowing |
+|---|---|---|---|
+| Murf | Anisha, Kavya, Nimisha, Samar, Pranav | About ₹0.93 for 1,000 characters | The cheapest and the quickest to start. It charges in dollars, so check the price when the rate moves. Answers 5 requests at the same time, and the app keeps to that |
+| Sarvam | Zarina, Shubh | ₹2 for 1,000 characters | 14 voices to choose from |
+| Gnani | Priya, Sunaina, Shlok | ₹1.80 for 1,000 characters | Answers one request at a time for the whole account, so keep it last. When it's busy the next service speaks |
 
-| Setting | What it changes |
-|---|---|
-| Pace | 0.5 to 2 times the normal speed. Around 1 suits an interview; much faster is hard to follow |
-| Loudness | 0.1 to 2.5. Candidates still have their own volume |
-| Pitch | -0.5 (deeper) to 0.5 (sharper) |
-| Sample rate | How much detail the sound has. 24k is the starting value, 48k is the clearest, and 8k sounds like a phone call |
-| Audio codec | The file type. Stay on MP3 unless you have a reason: it plays in every browser. Opus works only at 8k, 16k, 24k and 48k. Sarvam's phone-system formats aren't listed, because browsers can't play them |
-| Audio bitrate | Less saves the candidate data and sounds rougher. It applies to MP3, AAC and Opus up to 24k; above that Sarvam sets it |
+Only Sarvam is on in a new environment. Each service that's on needs a key and at least one woman and one man ticked. Candidates never see a service's name.
 
-None of these changes the cost. If the voice doesn't play after a change, go back to the defaults first.
+**Setting up a service.** Choose **Set up**, paste the key from your account there, check the price per 1,000 characters and choose **Save key and price**. The key is tried first, so a wrong one is never stored, and afterwards you only see its last four characters. Then **Listen** to the voices, switch the service **On** and **Save changes**. To remove a key, switch that service off and save first.
 
-**What it costs.** Each thing the interviewer says is added to that interview's AI cost, and it's listed under Monitoring → AI usage as **Interviewer's voice**. Those lines have no tokens, because Sarvam charges by the character, and the price is the one saved beside the key, not the one in AI model prices. Samples count too, though each is made only once until the server restarts. An interview can use at most 500 characters per booked minute, more than twice what one needs. After that, or if Sarvam is down or out of credits, the candidate hears their browser's own voice and the interview carries on.
+**Voice settings.** Each service has its own, and they apply to every candidate. **Listen** plays the settings on screen, saved or not, so you can try things freely. **Reset to default** puts them all back.
 
-**When the voice stops.** If Sarvam refuses the key, the account runs out of credit, or it fails three times in a row, every admin gets an email ("Interviewer's voice not working", at most once every 6 hours) and the dashboard's Needs attention says so until the voice works again. Interviews carry on in the browser's own voice. The ones it happened to show **Voice failed** in the list, and their event log says why. To fix it, top up the Sarvam account or save a new key, then press **Listen** beside a voice: the first sound clears the warning.
+| Setting | Service | What it changes |
+|---|---|---|
+| Pace | Sarvam | 0.5 to 2 times the normal speed. Around 1 suits an interview; much faster is hard to follow |
+| Speed | Murf, Gnani | -50 to 50 for Murf. Gnani only has slower, normal and faster |
+| Loudness | All | 0.1 to 2.5, on the same scale for all three, so give them the same number and a change of voice isn't a change of volume. Candidates still have their own volume |
+| Pitch | Sarvam, Murf | Below 0 is deeper, above 0 is sharper |
+| Sample rate | Sarvam | How much detail the sound has. 24k is the starting value, 48k is the clearest, and 8k sounds like a phone call |
+| Audio codec | Sarvam | The file type. Stay on MP3 unless you have a reason: it plays in every browser. Opus works only at 8k, 16k, 24k and 48k |
+| Audio bitrate | Sarvam | Less saves the candidate data and sounds rougher. It applies to MP3, AAC and Opus up to 24k |
+
+None of these changes the cost. If a voice doesn't play after a change, go back to the defaults first.
+
+**What it costs.** Each thing the interviewer says is added to that interview's AI cost, and it's listed under Monitoring → AI usage as **Interviewer's voice** with the service that said it. Those lines have no tokens, because voices are charged by the character, and the price is the one saved beside the key, not the one in AI model prices. Samples count too, though each is made only once until the server restarts. An interview can use at most 500 characters per booked minute, more than twice what one needs. After that the candidate hears their browser's own voice and the interview carries on.
+
+**When a service stops.** If it refuses the key, runs out of credit, or fails three times in a row, every admin gets an email ("Interviewer's voice not working", at most once every 6 hours for each service) saying who speaks instead, and the dashboard's Needs attention shows it until the service works again. New interviews leave it alone and try it again every 5 minutes. Messages the browser had to say show **Voice failed** in the list. To fix it, top up the account or save a new key, then press **Listen** beside one of its voices: the first sound clears the warning.
 
 This month's characters and cost, for interviews and for samples, are in the box under the key, with what a spoken interview costs a minute.
 
-**Training and license.** Our Sarvam account is opted out of training, and Sarvam has confirmed that Bulbul v4 Flash may be used in a paid product (December 13, 2026). Keep that confirmation on file. If you ever switch to a key from another Sarvam account, opt that one out too before saving its key: otherwise Sarvam may train on what the interviewer says, and a question can mention someone's resume. Candidates' answers are never sent. While a Sarvam voice is on offer and AI interviews are open, the Privacy Policy says by itself that the interviewer's words go to a company that turns them into speech.
+**Before you switch Murf or Gnani on in production.** The interviewer's words go to the service, and a question can mention someone's resume. Candidates' answers are never sent. Our Sarvam account is opted out of training, and Sarvam has confirmed that Bulbul v4 Flash may be used in a paid product (December 13, 2026); keep that confirmation on file, and opt out any other Sarvam account before saving its key. Murf and Gnani haven't confirmed in writing whether they train on what's sent, and neither says if free credit may be used in a paid product. Murf's terms do allow its voices for commercial use, and both sell them for live voice agents (read on December 20, 2026). While a service is on and AI interviews are open, the Privacy Policy says by itself that the interviewer's words go to a company that turns them into speech.
 
 ### Comparing an interview prompt with the built-in one
 
@@ -174,7 +185,7 @@ Each row shows the score, the time used against the time booked, what each side 
 | Table | What it's for |
 |---|---|
 | By level and length | What an average Easy 15-minute or Hard 60-minute interview costs and earns, so you can see whether its price is right |
-| Sarvam check | Every character we asked Sarvam for in the dates, for interviews and for samples, with the cost and GST. Compare it with Settings → Usage in the Sarvam account. Anything made on Sarvam's own site isn't in it |
+| Voice services | Every character we asked each service for in the dates, for interviews and for samples, with the cost and GST. Compare it with the usage page in your account there. Anything made on a service's own site isn't in it |
 
 **Archived by user** under a status means the user cleared it from their own screens. It's still here, and in every total. The interview archive article covers restoring one for them.
 
@@ -182,7 +193,7 @@ Each row shows the score, the time used against the time booked, what each side 
 
 Choose an interview's role, or **Open interview** in its Action menu.
 
-- **Words and cost** counts the words and characters of the interviewer and the candidate, shows the Sarvam sum (characters ÷ 1,000 × price, plus GST) and splits the cost into the question plan, the replies, the report and the voice.
+- **Words and cost** counts the words and characters of the interviewer and the candidate, shows the sum for each voice service (characters ÷ 1,000 × price, plus GST) and splits the cost into the question plan, the replies, the report and the voice.
 - **Report** is the report the candidate got.
 - **Conversation** is everything said, with the time and the characters of each message.
 - **Resume and job** is the resume text and job description the AI was given.
@@ -194,7 +205,7 @@ The report, conversation, resume and job description open only once the intervie
 
 | Number | How |
 |---|---|
-| Voice cost | Sarvam charges ₹2 for 1,000 characters and 18% GST on top. Every character counts, spaces too, but it doesn't round up to the next 1,000, so 2,734 characters cost ₹5.47, or ₹6.45 with GST |
+| Voice cost | The characters each service spoke, at the price saved beside its key, and 18% GST on top. Every character counts, spaces too, but nothing is rounded up to the next 1,000: at Sarvam's ₹2, 2,734 characters cost ₹5.47, or ₹6.45 with GST |
 | AI cost | The tokens of every AI call at the prices in Settings → AI model prices |
 | Income | Before GST: what was paid for the interview, or the package credit's share of its package. Free ones count as 0. Plan interviews show **Plan** and no profit, because the plan's price covers them with everything else |
 | Profit | Income less the voice (with GST) and the AI. Razorpay's fees and voice samples aren't taken off |

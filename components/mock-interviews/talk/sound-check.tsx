@@ -11,7 +11,7 @@ import { CheckCircle2, CircleAlert, Headphones, Loader2, Mic, Play, Square, Volu
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/components/mock-interviews/dictation";
 import { talkSupported, useInterviewerVoice } from "@/components/mock-interviews/talk/voice";
-import { sampleText, type TalkConfig } from "@/lib/mock-interviews/voices";
+import type { TalkConfig } from "@/lib/mock-interviews/voices";
 import { cn } from "@/lib/utils";
 
 type MicCheck = "off" | "on" | "ok" | "blocked" | "no-mic" | "silent";
@@ -28,7 +28,7 @@ const TEST_MS = 10_000;
 /** Stop this long after their last word. */
 const TEST_PAUSE_MS = 1800;
 
-export function SoundCheck({ talk }: { talk: TalkConfig }) {
+export function SoundCheck({ talk, interviewId }: { talk: TalkConfig; interviewId: string }) {
   const [supported, setSupported] = useState(false);
   const voice = useInterviewerVoice(talk);
   const [playing, setPlaying] = useState(false);
@@ -79,8 +79,8 @@ export function SoundCheck({ talk }: { talk: TalkConfig }) {
     stop();
     if (mic === "on") setMic("off");
     setPlaying(true);
-    const name = voice.voices.find((v) => v.id === voice.voice)?.name;
-    voice.speak(name ? sampleText({ name }, "hello") : SAMPLE, { sample: "hello" }, (how) => {
+    // In the voice this interview gets. SAMPLE is for the browser's own.
+    voice.speak(SAMPLE, { interview: interviewId, sample: "hello" }, (how) => {
       setPlaying(false);
       if (how === "ended") setPlayed(true);
     });
@@ -118,24 +118,6 @@ export function SoundCheck({ talk }: { talk: TalkConfig }) {
             )}
             {playing ? "Stop" : played ? "Play again" : "Play a sample"}
           </Button>
-          {voice.voices.length > 1 && (
-            <select
-              aria-label="Interviewer's voice"
-              value={voice.voice}
-              onChange={(e) => {
-                voice.cancel();
-                setPlaying(false);
-                voice.setVoice(e.target.value);
-              }}
-              className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9"
-            >
-              {voice.voices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name} ({v.who})
-                </option>
-              ))}
-            </select>
-          )}
         </Step>
         <Step done={mic === "ok"} icon={Mic} title="Say a sentence about yourself">
           <Button variant="outline" className={cn("h-11 sm:h-9", mic === "on" && "border-teal-300 text-teal-700")} onClick={testMic}>

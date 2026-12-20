@@ -13,7 +13,7 @@ import {
   type InterviewSettingsSnapshot,
   type ModuleSettings,
 } from "./model";
-import { storedSound } from "./voice-sound";
+import { storedServices } from "./voice-sound";
 import { TALK_DEFAULTS, talkConfig, type TalkConfig } from "./voices";
 
 // Admin → Mock interviews → Module settings, read on the server. The single
@@ -67,10 +67,8 @@ function toSettings(r: ConfigRow | undefined): ModuleSettings {
     },
     talk: {
       on: r.talkOn,
-      provider: r.voiceProvider,
-      voices: r.voices,
-      defaultVoice: r.defaultVoice,
-      sound: storedSound(r.voiceSound),
+      services: storedServices(r.voiceServices),
+      interviewers: r.interviewerByKind ?? {},
       silenceSec: r.talkSilenceSec,
       countdownSec: r.talkCountdownSec,
     },

@@ -160,7 +160,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
   const aiHealthP = loadAiHealth();
   // Only while interviews are spoken: a key nobody uses can wait.
   const voiceP = getModuleSettings()
-    .then(({ talk }) => (talk.on ? voiceTrouble(talk.provider) : null))
+    .then(({ talk }) => (talk.on ? voiceTrouble(talk) : null))
     .catch(() => null);
   const prev = previousRange(range);
   const now = Date.now();
@@ -491,11 +491,9 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
   const voice = await voiceP;
   add(!!voice, {
     key: "voice-failing",
-    severity: "critical",
-    count: 1,
-    text: voice?.reason
-      ? `The interviewer's voice isn't working: ${aiReasonText(voice.reason)}. Candidates hear their browser's voice`
-      : "The interviewer's voice has no API key, so candidates hear their browser's voice",
+    severity: voice?.instead ? "warning" : "critical",
+    count: voice?.failing.length ?? 0,
+    text: `The interviewer's voice: ${voice?.failing.map((f) => `${f.name} isn't working (${f.reason ? aiReasonText(f.reason) : "no API key"})`).join(", ")}. ${voice?.instead ? `${voice.instead} speaks instead` : "Candidates hear their browser's voice"}`,
     href: links.voiceSettings(),
   });
   // Each job has its own line, opening the page where its work shows (AI model

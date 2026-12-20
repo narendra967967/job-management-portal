@@ -35,7 +35,7 @@ import { toast } from "@/components/ui/toast";
 import { startInterviewAction } from "@/actions/mock-interviews";
 import { SoundCheck } from "@/components/mock-interviews/talk/sound-check";
 import type { TalkConfig } from "@/lib/mock-interviews/voices";
-import { savedVoice, talkSupported } from "@/components/mock-interviews/talk/voice";
+import { talkSupported } from "@/components/mock-interviews/talk/voice";
 import { LevelTag } from "@/components/mock-interviews/visual-kit";
 import { useCountdown } from "@/components/mock-interviews/use-countdown";
 import { CtaGlow, ctaClass } from "@/components/mock-interviews/cta";
@@ -177,7 +177,7 @@ export function InterviewBriefing({ data, talk }: { data: BriefingData; /** Conv
             </section>
           )}
 
-          {talk && <SoundCheck talk={talk} />}
+          {talk && <SoundCheck talk={talk} interviewId={booking.id} />}
 
           {/* What to expect */}
           <section className="rounded-2xl border bg-card p-4 shadow-sm md:p-5">
@@ -353,7 +353,7 @@ function StartButton({ resuming, href, talk, compact }: { resuming: boolean; hre
     if (busy) return;
     setBusy(true);
     try {
-      const r = await startInterviewAction(id, talk && talkSupported() ? savedVoice(talk) : undefined);
+      const r = await startInterviewAction(id, !!talk && talkSupported());
       if (!r.ok) {
         toast.error(resuming ? "Couldn't resume" : "Couldn't start", r.error);
         setBusy(false);

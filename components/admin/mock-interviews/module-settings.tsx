@@ -50,7 +50,7 @@ import {
   type PartState,
 } from "@/lib/mock-interviews/model";
 import { exact, type VoiceUse } from "@/lib/mock-interviews/admin-model";
-import { VOICE_PROVIDERS, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
+import { VOICE_GST_PERCENT, voiceProviderName, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 
@@ -140,7 +140,7 @@ export function ModuleSettingsClient({
           )}
           {active === "rules" && <Rules s={s} set={set} />}
           {active === "talk" && (
-            <ConversationSettings talk={s.talk} onChange={(t) => set("talk", t)} keys={keys} onKeys={setKeys} use={<VoiceUseNote use={voiceUse} real={realCosts} />} save={<Save error={talkError(s.talk, keys)} payload={() => ({ section: "talk", ...s.talk })} />} />
+            <ConversationSettings talk={s.talk} kinds={s.categories} onChange={(t) => set("talk", t)} keys={keys} onKeys={setKeys} use={<VoiceUseNote use={voiceUse} real={realCosts} />} save={<Save error={talkError(s.talk, keys)} payload={() => ({ section: "talk", ...s.talk })} />} />
           )}
           {active === "pricing" && <Pricing s={s} set={set} basis={costBasis(realCosts, packageSettings)} feePercent={packageSettings.gatewayFeePercent} />}
           {active === "packages" && <PackagesSettings initial={packageSettings} />}
@@ -632,11 +632,11 @@ function VoiceUseNote({ use, real }: { use: VoiceUse[]; real: RealCosts }) {
     const d = new Date(v.at);
     return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
   });
-  const line = (sample: boolean) => {
-    const list = month.filter((v) => v.sample === sample);
-    const paise = list.reduce((n, v) => n + v.paise, 0) * (1 + VOICE_PROVIDERS[0].gstPercent / 100);
+  const line = (list: VoiceUse[]) => {
+    const paise = list.reduce((n, v) => n + v.paise, 0) * (1 + VOICE_GST_PERCENT / 100);
     return `${list.reduce((n, v) => n + v.chars, 0).toLocaleString("en-IN")} characters, ${exact(paise)}`;
   };
+  const companies = [...new Set(month.map((v) => v.provider))].sort();
   return (
     <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
       <p className="flex items-center gap-1 text-xs font-semibold">
@@ -645,9 +645,10 @@ function VoiceUseNote({ use, real }: { use: VoiceUse[]; real: RealCosts }) {
       </p>
       <dl className="mt-1.5 grid gap-x-4 gap-y-1 tabular-nums sm:grid-cols-3">
         {[
-          ["Interviews", line(false)],
-          ["Samples", line(true)],
+          ["Interviews", line(month.filter((v) => !v.sample))],
+          ["Samples", line(month.filter((v) => v.sample))],
           ["A spoken interview costs", real.all ? `${exact(real.all.paisePerMin)} a minute, with the AI` : "Not known yet"],
+          ...(companies.length > 1 ? companies.map((id) => [voiceProviderName(id), line(month.filter((v) => v.provider === id))]) : []),
         ].map(([k, v]) => (
           <div key={k}>
             <dt className="text-xs text-muted-foreground">{k}</dt>

@@ -6,8 +6,8 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { COUNTDOWN_RANGE, interviewerVoice, SILENCE_RANGE, VOICE_PROVIDERS, type VoiceKeyStatus } from "@/lib/mock-interviews/voices";
-import { soundSchema } from "@/lib/mock-interviews/voice-sound";
+import { activeServices, COUNTDOWN_RANGE, serviceError, SILENCE_RANGE, VOICE_PROVIDERS, voiceProviderName, type VoiceKeyStatus, type VoiceProviderId } from "@/lib/mock-interviews/voices";
+import { servicesSchema } from "@/lib/mock-interviews/voice-sound";
 import { hasVoiceKey, removeVoiceKey, saveVoiceKey, voiceKeyStatuses } from "@/lib/mock-interviews/voice-service";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -76,19 +76,14 @@ const sectionSchema = z.discriminatedUnion("section", [
       weights: z.object(Object.fromEntries(METRICS.map((m) => [m.key, whole(0, 100, m.label)])) as Record<(typeof METRICS)[number]["key"], z.ZodNumber>),
     })
     .refine((v) => Object.values(v.weights).reduce((a, b) => a + b, 0) === 100, { message: "The weights must add up to 100%." }),
-  z
-    .object({
-      section: z.literal("talk"),
-      on: z.boolean(),
-      provider: z.string().refine((id) => VOICE_PROVIDERS.some((p) => p.id === id), "That voice provider isn't connected yet."),
-      voices: z.array(z.string().max(40)).min(1, "Offer at least one voice.").max(50),
-      defaultVoice: z.string().max(40),
-      sound: soundSchema,
-      silenceSec: whole(SILENCE_RANGE[0], SILENCE_RANGE[1], "Pause before the countdown"),
-      countdownSec: whole(COUNTDOWN_RANGE[0], COUNTDOWN_RANGE[1], "Countdown"),
-    })
-    .refine((v) => v.voices.every((id) => interviewerVoice(id)?.provider === v.provider), { message: "One of those voices doesn't belong to this provider." })
-    .refine((v) => v.voices.includes(v.defaultVoice), { message: "The voice picked first must be one you offer." }),
+  z.object({
+    section: z.literal("talk"),
+    on: z.boolean(),
+    services: servicesSchema,
+    interviewers: z.record(z.string().max(40), z.enum(["woman", "man"])),
+    silenceSec: whole(SILENCE_RANGE[0], SILENCE_RANGE[1], "Pause before the countdown"),
+    countdownSec: whole(COUNTDOWN_RANGE[0], COUNTDOWN_RANGE[1], "Countdown"),
+  }),
   z.object({
     section: z.literal("prompts"),
     questionPlan: z.string().trim().min(20, "Each prompt needs at least 20 characters.").max(4000),
@@ -102,7 +97,7 @@ export async function saveVoiceKeyAction(input: unknown): Promise<{ ok: true; st
   const adminId = await requireAdmin();
   const p = z
     .object({
-      provider: z.string().refine((id) => VOICE_PROVIDERS.some((v) => v.id === id), "Pick a voice service."),
+      provider: z.enum(VOICE_PROVIDERS.map((v) => v.id) as [VoiceProviderId, ...VoiceProviderId[]], "Pick a voice service."),
       key: z.string().trim().max(500, "That key is too long.").refine((k) => k === "" || k.length >= 20, "That doesn't look like a full API key."),
       pricePer1kPaise: z.number().int().min(0, "The price can't be below 0.").max(100_000, "That price looks too high."),
     })
@@ -119,7 +114,7 @@ export async function removeVoiceKeyAction(provider: unknown): Promise<Result> {
   const id = z.string().max(40).safeParse(provider);
   if (!id.success) return { ok: false, error: "Pick a voice service." };
   const { talk } = await getModuleSettings();
-  if (talk.on && talk.provider === id.data) return { ok: false, error: "Interviews use this key now. Turn Conversation mode off and save first." };
+  if (talk.on && activeServices(talk).some((s) => s.id === id.data)) return { ok: false, error: `Interviews use this key now. Switch ${voiceProviderName(id.data)} off and save first.` };
   await removeVoiceKey(id.data);
   revalidatePath("/jmp-admin/mock-interviews/settings");
   return { ok: true };
@@ -166,10 +161,18 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     case "scoring":
       next.weights = v.weights;
       break;
-    case "talk":
-      if (v.on && !(await hasVoiceKey(v.provider))) return { ok: false, error: "Save the provider's API key first." };
-      next.talk = { on: v.on, provider: v.provider, voices: [...new Set(v.voices)], defaultVoice: v.defaultVoice, sound: v.sound, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
+    case "talk": {
+      const used = activeServices(v);
+      if (v.on && !used.length) return { ok: false, error: "Switch on at least one voice service." };
+      for (const s of v.on ? used : []) {
+        const wrong = serviceError(s) ?? ((await hasVoiceKey(s.id)) ? undefined : `Save the ${voiceProviderName(s.id)} API key first.`);
+        if (wrong) return { ok: false, error: wrong };
+      }
+      // Only kinds still in the list.
+      const interviewers = Object.fromEntries(Object.entries(v.interviewers).filter(([kind]) => cur.categories.includes(kind)));
+      next.talk = { on: v.on, services: v.services, interviewers, silenceSec: v.silenceSec, countdownSec: v.countdownSec };
       break;
+    }
     case "prompts":
       next.prompts = { questionPlan: v.questionPlan, interviewer: v.interviewer, evaluation: v.evaluation };
       break;
@@ -196,10 +199,8 @@ export async function saveModuleSettingsAction(input: unknown): Promise<Result> 
     promptInterviewer: next.prompts.interviewer === DEFAULT_PROMPTS.interviewer ? null : next.prompts.interviewer,
     promptEvaluation: next.prompts.evaluation === DEFAULT_PROMPTS.evaluation ? null : next.prompts.evaluation,
     talkOn: next.talk.on,
-    voiceProvider: next.talk.provider,
-    voices: next.talk.voices,
-    defaultVoice: next.talk.defaultVoice,
-    voiceSound: next.talk.sound,
+    voiceServices: next.talk.services,
+    interviewerByKind: next.talk.interviewers,
     talkSilenceSec: next.talk.silenceSec,
     talkCountdownSec: next.talk.countdownSec,
     updatedBy: adminId,

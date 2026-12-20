@@ -1,8 +1,8 @@
 // Public page for AI mock interviews (copy approved December 15, 2026:
 // docs/website/ai-mock-interviews-copy.md). It exists only while admin has AI
 // interviews switched to Open (Interview settings → Availability); on Coming
-// soon it's a 404 and every link to it is hidden. Kinds of interview, lengths,
-// prices and voices come from Interview settings, so the page always matches
+// soon it's a 404 and every link to it is hidden. Kinds of interview, lengths
+// and prices come from Interview settings, so the page always matches
 // what booking charges. Public copy says what we offer, never how it works.
 
 import Link from "next/link";
@@ -113,9 +113,8 @@ export default async function AiMockInterviewsPage() {
   const free = plans.find((p) => p.isFree && p.aiInterviewsIncluded > 0);
   const paidWithInterviews = plans.filter((p) => !p.isFree && (p.aiInterviewsIncluded > 0 || p.aiInterviewsIncludedYearly > 0));
   const lengthText = `${list(ai.durations.map(String), "or")} minutes`;
-  // Spoken interviews, and the voices on offer (Interview settings → Conversation mode).
-  const voices = talkConfig(settings.talk)?.voices.map((v) => v.name) ?? null;
-  const spoken = !!voices;
+  // Spoken interviews (Interview settings → Conversation mode).
+  const spoken = !!talkConfig(settings.talk);
 
   const PrimaryCta = ({ className = primary }: { className?: string }) => (
     <Link href={loggedIn ? BOOK : `/login?next=${encodeURIComponent(BOOK)}`} className={className}>
@@ -217,17 +216,7 @@ export default async function AiMockInterviewsPage() {
           <section id="listen" className="mx-auto grid max-w-6xl scroll-mt-28 items-center gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-2 lg:pb-24">
             <div>
               <h2 className={heading}><Phrases text="It sounds like | a real interview" /></h2>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">Pick the voice you find easiest to follow, and talk it through like you would on the day.</p>
-              {voices.length > 0 && (
-                <p className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">Interviewers:</span>
-                  {voices.map((v) => (
-                    <span key={v} className="rounded-full bg-white/70 px-3 py-1 font-medium ring-1 ring-white/80">
-                      {v}
-                    </span>
-                  ))}
-                </p>
-              )}
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">Talk it through like you would on the day.</p>
             </div>
             <InterviewerClip src={INTERVIEWER_CLIP.src} name={INTERVIEWER_CLIP.name} words={INTERVIEWER_CLIP.words} />
           </section>

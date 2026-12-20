@@ -8,7 +8,7 @@ import { aiFeatureLabel } from "@/lib/ai-usage-model";
 import { MAX_EVALUATION_TRIES } from "./model";
 import type { AdminSession, AdminSessionDetail, AdminSessionStatus, VoiceUse } from "./admin-model";
 import type { Difficulty } from "./model";
-import { VOICE_PROVIDERS } from "./voices";
+import { interviewerVoice, VOICE_GST_PERCENT, voiceProviderName } from "./voices";
 
 /** Newest started AI interviews for admin (the screen filters by date). */
 const MAX_ROWS = 2000;
@@ -22,8 +22,7 @@ const STATUS: Record<string, AdminSessionStatus> = {
   interrupted: "in_progress",
 };
 
-const provider = VOICE_PROVIDERS[0];
-const gstOn = (paise: number) => (paise * provider.gstPercent) / 100;
+const gstOn = (paise: number) => (paise * VOICE_GST_PERCENT) / 100;
 
 async function sessions(where: SQL | undefined, limit: number): Promise<AdminSession[]> {
   const replacement = alias(aiInterviews, "replacement");
@@ -113,6 +112,12 @@ async function sessions(where: SQL | undefined, limit: number): Promise<AdminSes
   });
 }
 
+/** "Anisha (Murf)", or null for a typed interview or one before voices were kept. */
+function voiceLabel(id: string | null): string | null {
+  const v = interviewerVoice(id);
+  return v ? `${v.name} (${voiceProviderName(v.provider)})` : null;
+}
+
 export async function loadAdminSessions(): Promise<{ rows: AdminSession[]; capped: boolean }> {
   const rows = await sessions(undefined, MAX_ROWS + 1);
   return { rows: rows.slice(0, MAX_ROWS), capped: rows.length > MAX_ROWS };
@@ -125,6 +130,7 @@ export async function loadVoiceUse(): Promise<VoiceUse[]> {
     .select({
       at,
       feature: aiUsageLog.feature,
+      provider: aiUsageLog.provider,
       calls: sql<number>`count(*)::int`,
       failed: sql<number>`count(*) filter (where not ${aiUsageLog.ok})::int`,
       chars: sql<number>`sum(${aiUsageLog.chars})::int`,
@@ -132,7 +138,7 @@ export async function loadVoiceUse(): Promise<VoiceUse[]> {
     })
     .from(aiUsageLog)
     .where(and(inArray(aiUsageLog.feature, VOICE_FEATURES), gte(aiUsageLog.createdAt, new Date(Date.now() - 400 * 86_400_000))))
-    .groupBy(at, aiUsageLog.feature);
+    .groupBy(at, aiUsageLog.feature, aiUsageLog.provider);
   return rows.map(({ feature, at, ...r }) => ({ ...r, at: new Date(at).toISOString(), sample: feature === "interview_voice_sample" }));
 }
 
@@ -151,6 +157,8 @@ export async function loadAdminSession(adminId: string, id: string): Promise<Adm
     db
       .select({
         feature: aiUsageLog.feature,
+        // Each voice company apart. The AI's steps stay one line whichever key made them.
+        provider: sql<string | null>`case when ${inArray(aiUsageLog.feature, VOICE_FEATURES)} then ${aiUsageLog.provider}::text end`.as("voice_by"),
         calls: sql<number>`count(*)::int`,
         failed: sql<number>`count(*) filter (where not ${aiUsageLog.ok})::int`,
         tokensIn: sql<number>`sum(${aiUsageLog.tokensIn})::int`,
@@ -160,7 +168,7 @@ export async function loadAdminSession(adminId: string, id: string): Promise<Adm
       })
       .from(aiUsageLog)
       .where(eq(aiUsageLog.interviewId, id))
-      .groupBy(aiUsageLog.feature)
+      .groupBy(aiUsageLog.feature, sql`voice_by`)
       .orderBy(sql`min(${aiUsageLog.createdAt})`),
     over ? db.select().from(aiInterviewMessages).where(eq(aiInterviewMessages.interviewId, id)).orderBy(asc(aiInterviewMessages.seq)) : [],
     over ? db.select().from(interviewEvaluations).where(and(eq(interviewEvaluations.aiInterviewId, id), eq(interviewEvaluations.status, "submitted"))) : [],
@@ -179,9 +187,8 @@ export async function loadAdminSession(adminId: string, id: string): Promise<Adm
     awaySeconds: i.awaySeconds,
     model: i.aiModel,
     planName: i.planName,
-    // From what was charged, so a later price change doesn't rewrite the sum.
-    voicePrice: { per1kPaise: i.voiceChars ? Math.round((i.voiceCostPaise / i.voiceChars) * 1000) : 0, gstPercent: provider.gstPercent },
-    steps: steps.map((s) => ({ ...s, label: aiFeatureLabel(s.feature) })),
+    voice: voiceLabel(i.voiceId),
+    steps: steps.map(({ provider, ...s }) => ({ ...s, voiceBy: provider && voiceProviderName(provider), label: provider ? `${aiFeatureLabel(s.feature)}, ${voiceProviderName(provider)}` : aiFeatureLabel(s.feature) })),
     messages: messages.map((m) => ({ id: m.id, from: m.sender === "ai" ? "interviewer" : "candidate", kind: m.kind, questionNo: m.questionNo, text: m.text, spoken: m.spoken, clockSeconds: m.clockSeconds })),
     resumeText: over ? i.resumeText : "",
     jobDescription: over ? i.jobDescription : "",

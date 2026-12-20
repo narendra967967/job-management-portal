@@ -113,5 +113,5 @@ stores each order's tax details, with GST off.
 
 Prices include GST, and while we aren't registered all of it is ours. Once registered, 18/118 of each price goes to the
 government, so these must take it off first: package margin and guardrails (`lib/mock-interviews/packages-model.ts` margin),
-the loss warnings on codes (`lib/coupons/profit.ts`) and "left" under each price in Interview settings → Pricing. Sarvam's
-GST could then be claimed back, so it would stop being a cost.
+the loss warnings on codes (`lib/coupons/profit.ts`) and "left" under each price in Interview settings → Pricing. The voice
+services' GST could then be claimed back, so it would stop being a cost.

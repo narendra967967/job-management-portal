@@ -2,21 +2,24 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getSessionAdminId, getSessionUserId } from "@/lib/current-user";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
-import { speakMessage, speakSample, type SpeechPart } from "@/lib/mock-interviews/voice-service";
-import { soundSchema } from "@/lib/mock-interviews/voice-sound";
+import { speakHello, speakMessage, speakSample, type SpeechPart } from "@/lib/mock-interviews/voice-service";
+import { parseSound } from "@/lib/mock-interviews/voice-sound";
 import { interviewerVoice, talkConfig } from "@/lib/mock-interviews/voices";
 import { siteUrl } from "@/lib/site-url";
 
 // The interviewer's voice from a paid service (lib/mock-interviews/voice-service.ts).
-// The browser says which message of which interview, never the words, so nobody can
-// spend the credits on text of their own. Answers with one JSON line per part as
+// The browser says which message of which interview, never the words or the voice, so
+// nobody can spend the credits on text of their own. Answers with one JSON line per part as
 // each is ready: how many there are, then the sound.
 
 export const dynamic = "force-dynamic";
 
 const schema = z.union([
-  z.object({ voice: z.string().max(40), interview: z.string().uuid(), message: z.union([z.string().uuid(), z.literal("closing")]) }),
-  z.object({ voice: z.string().max(40), sample: z.enum(["hello", "question"]), sound: soundSchema.optional() }),
+  z.object({ interview: z.string().uuid(), message: z.union([z.string().uuid(), z.literal("closing")]) }),
+  // The sound check before an interview.
+  z.object({ interview: z.string().uuid(), sample: z.literal("hello") }),
+  // Admin's Listen buttons.
+  z.object({ voice: z.string().max(40), sample: z.literal("question"), sound: z.unknown() }),
 ]);
 
 const no = (status: number) => new NextResponse(null, { status });
@@ -26,21 +29,22 @@ export async function POST(request: NextRequest) {
   if (origin && origin !== new URL(siteUrl()).origin && origin !== request.nextUrl.origin) return no(403);
   const p = schema.safeParse(await request.json().catch(() => null));
   const s = await getModuleSettings();
-  const talk = aiInterviewsOpen(s) ? talkConfig(s.talk) : null;
   const userId = await getSessionUserId();
-  // Admins hear any voice's sample with any settings; candidates only what's offered, with the settings saved.
-  const admin = p.success && "sample" in p.data && p.data.sound !== undefined && !!(await getSessionAdminId());
+  // Admins hear any voice's sample with any settings, saved or not.
+  const admin = p.success && "voice" in p.data && !!(await getSessionAdminId());
   if (!userId && !admin) return no(401);
   if (!p.success) return no(400);
-  const voice = admin ? interviewerVoice(p.data.voice) : talk?.voices.find((v) => v.id === p.data.voice);
-  if (!voice) return no(404);
 
-  let parts: Promise<SpeechPart>[] | null;
-  if ("sample" in p.data) {
-    const one = await speakSample(voice, p.data.sample, (admin && p.data.sound) || s.talk.sound).catch(() => null);
-    parts = one && [Promise.resolve(one)];
-  } else {
-    parts = await speakMessage(userId!, p.data.interview, p.data.message, voice, s.talk.sound);
+  let parts: Promise<SpeechPart>[] | null = null;
+  const alone = (one: SpeechPart | null) => one && [Promise.resolve(one)];
+  if ("voice" in p.data) {
+    const voice = admin ? interviewerVoice(p.data.voice) : undefined;
+    if (!voice) return no(404);
+    const sound = parseSound(voice.provider, p.data.sound);
+    if (!sound.ok) return no(400);
+    parts = alone(await speakSample(voice, p.data.sample, sound.sound).catch(() => null));
+  } else if (userId && aiInterviewsOpen(s) && talkConfig(s.talk)?.service) {
+    parts = "sample" in p.data ? alone(await speakHello(userId, p.data.interview, s.talk)) : await speakMessage(userId, p.data.interview, p.data.message, s.talk);
   }
   if (!parts) return no(404);
 
@@ -51,8 +55,8 @@ export async function POST(request: NextRequest) {
       out.enqueue(line({ parts: list.length }));
       try {
         for (const part of list) {
-          const { audio, pause } = await part;
-          out.enqueue(line({ audio: audio.toString("base64"), pause }));
+          const { audio, pause, gain } = await part;
+          out.enqueue(line({ audio: audio.toString("base64"), pause, gain }));
         }
       } catch {
         out.enqueue(line({ error: true }));
