@@ -4,7 +4,7 @@
 
 export const LEGAL_PAGES = {
   "/terms": { title: "Terms & conditions", updated: "December 18, 2026" },
-  "/privacy": { title: "Privacy policy", updated: "December 18, 2026" },
+  "/privacy": { title: "Privacy policy", updated: "December 20, 2026" },
   "/refunds": { title: "Refund & return policy", updated: "December 18, 2026" },
   "/cancellation": { title: "Cancellation policy", updated: "December 18, 2026" },
   "/delivery": { title: "Shipping & delivery policy", updated: "December 18, 2026" },

@@ -388,6 +388,12 @@ export default async function PrivacyPage() {
           Delete all your leads and everything attached to them at any time (Settings → Account → Reset
           leads), after downloading a copy if you wish.
         </li>
+        {interviews && (
+          <li>
+            Archive your AI mock interviews to clear them from your own screens, and restore them at any time
+            (Settings → Account → Interview archive). Archiving doesn&rsquo;t delete them.
+          </li>
+        )}
         <li>
           Request deletion of your account and all associated data from Settings → Account, or by contacting
           us. When it&rsquo;s done we delete everything, including stored resume files, and email you; we keep
@@ -414,7 +420,7 @@ export default async function PrivacyPage() {
         and the history of automatic status changes on your leads after {days(retention.autoActionDays)}, except
         changes you undid, which stay with the lead.
         {interviews
-          ? ` AI mock interviews and their reports stay in your account until it's deleted; the log of each interview's events is deleted after ${days(retention.aiInterviewEventDays)}.`
+          ? ` AI mock interviews and their reports, including ones you've archived, stay in your account until it's deleted; the log of each interview's events is deleted after ${days(retention.aiInterviewEventDays)}.`
           : ""}
         {gmailOn ? " Disconnecting Google stops all further reading of your mailbox." : ""}
         {retention.unconfirmedSignupDays > 0

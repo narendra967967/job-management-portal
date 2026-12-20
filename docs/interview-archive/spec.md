@@ -46,4 +46,5 @@ your own sends none.
    `scripts/security/interview-archive-checks.mts`, part of the release check.
 3. The screens on real data, every user screen leaving archived interviews out, the admin label, the knowledge base.
    **Done.**
-4. User guide, Privacy Policy.
+4. User guide (`docs/guides/interview-progress.html`, `account.html`) and Privacy Policy. **Written, waiting for the
+   owner's approval.**
