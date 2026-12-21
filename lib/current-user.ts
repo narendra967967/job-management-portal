@@ -34,9 +34,13 @@ export async function getSessionUserId(): Promise<string | null> {
  *  sign-in and treated as signed out here; the login page shows its form to an
  *  admin session instead of redirecting, so there's no loop. */
 export async function getCurrentUserId(): Promise<string> {
-  const id = await getSessionUserId();
-  if (!id) return redirectToLogin();
-  return id;
+  const u = await getSessionUser();
+  if (!u) return redirectToLogin();
+  // A deactivated account uses nothing, even moving between pages of one section in
+  // a tab that's already open, where no layout check runs (pentest M1). /deactivated
+  // and its reactivation request read the session themselves.
+  if (u.status === "inactive") redirect("/deactivated");
+  return u.id;
 }
 
 export interface SessionUser {
@@ -86,6 +90,27 @@ export function allowedInLimitedMode(pathname: string): boolean {
   return LIMITED_MODE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/** What a deactivated account is told when it tries to use something. */
+export const DEACTIVATED_ERROR = "This account is deactivated.";
+
+/**
+ * Signed in and not deactivated, for features that stay open when a plan has
+ * ended (Mock interviews, interview packages and archives): an expired plan
+ * passes, a deactivated account doesn't (security pentest round 1, M1).
+ */
+export async function enabledUser(): Promise<{ userId: string } | { error: string }> {
+  const u = await getSessionUser();
+  if (!u) return redirectToLogin();
+  return u.status === "inactive" ? { error: DEACTIVATED_ERROR } : { userId: u.id };
+}
+
+/** The same, throwing instead, for actions whose answer has no room for an error. */
+export async function getEnabledUserId(): Promise<string> {
+  const u = await enabledUser();
+  if ("error" in u) throw new Error(u.error);
+  return u.userId;
+}
+
 /** The signed-in user's id for FEATURE actions (leads, AI, notes…): refuses
  *  when the plan has expired (limited mode) or the account is deactivated.
  *  Account, help and payment actions use getCurrentUserId / getSessionUser. */
@@ -94,7 +119,7 @@ export async function getActiveUserId(): Promise<string> {
   if (!u) return redirectToLogin();
   const state = accessState(u);
   if (state === "expired") throw new Error("Your plan has ended. Pick a plan on Upgrade Plan to keep going.");
-  if (state === "deactivated") throw new Error("This account is deactivated.");
+  if (state === "deactivated") throw new Error(DEACTIVATED_ERROR);
   return u.id;
 }
 

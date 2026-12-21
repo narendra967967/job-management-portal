@@ -6,7 +6,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentUserId } from "@/lib/current-user";
+import { getEnabledUserId } from "@/lib/current-user";
 import { archiveContents, archiveInterviews, archiveScreen, restoreArchives } from "@/lib/interview-archive/data";
 import type { ArchivedInterview, ArchiveScreen } from "@/lib/interview-archive/model";
 
@@ -16,18 +16,18 @@ const uuid = z.string().uuid();
 type Changed = { ok: true; interviews: number; screen: ArchiveScreen } | { ok: false; error: string };
 
 export async function getInterviewArchivesAction(): Promise<ArchiveScreen> {
-  return archiveScreen(await getCurrentUserId());
+  return archiveScreen(await getEnabledUserId());
 }
 
 /** What's in one of the user's archives. */
 export async function interviewArchiveContentsAction(id: unknown): Promise<ArchivedInterview[] | null> {
-  const userId = await getCurrentUserId();
+  const userId = await getEnabledUserId();
   const p = uuid.safeParse(id);
   return p.success ? archiveContents(p.data, userId) : null;
 }
 
 export async function archiveInterviewsAction(name: unknown): Promise<Changed> {
-  const userId = await getCurrentUserId();
+  const userId = await getEnabledUserId();
   const p = z.string().max(500).safeParse(name);
   if (!p.success) return { ok: false, error: "Check the name and try again." };
   try {
@@ -42,7 +42,7 @@ export async function archiveInterviewsAction(name: unknown): Promise<Changed> {
 }
 
 export async function restoreInterviewArchivesAction(ids: unknown): Promise<Changed> {
-  const userId = await getCurrentUserId();
+  const userId = await getEnabledUserId();
   const p = z.array(uuid).min(1).max(200).safeParse(ids);
   if (!p.success) return { ok: false, error: "Choose an archive to restore." };
   try {

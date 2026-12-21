@@ -34,3 +34,5 @@ The old /renew address still works and forwards to Upgrade Plan.
 ## Deactivated is different
 
 An admin can also deactivate a user. Deactivated users don't get limited mode. They see a separate page explaining it, with a way to ask an admin to reactivate them, which arrives as a support ticket.
+
+Deactivation takes effect at once, even in a tab they already have open: every page, Mock interviews and Settings included, sends them to that page, and an AI interview under way stops answering, speaking and counting time. They can't book interviews or buy packages either.

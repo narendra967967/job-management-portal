@@ -6,7 +6,7 @@
 // lib/payments/package-orders.ts.
 
 import { z } from "zod";
-import { getCurrentUserId } from "@/lib/current-user";
+import { enabledUser } from "@/lib/current-user";
 import { startPackageCheckout } from "@/lib/payments/package-orders";
 import type { AiCheckoutStart } from "@/lib/payments/ai-interview-orders";
 
@@ -15,7 +15,9 @@ export type PackageCheckoutResult = { ok: true; checkout: AiCheckoutStart } | { 
 const codeSchema = z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/).optional();
 
 export async function startPackageCheckoutAction(packageId: unknown, couponCode?: unknown): Promise<PackageCheckoutResult> {
-  const userId = await getCurrentUserId();
+  const me = await enabledUser();
+  if ("error" in me) return { ok: false, error: me.error };
+  const { userId } = me;
   const p = z.string().uuid().safeParse(packageId);
   if (!p.success) return { ok: false, error: "That AI interview package isn't on sale right now." };
   // A discount code (coupons spec C16); checked and priced on the server.

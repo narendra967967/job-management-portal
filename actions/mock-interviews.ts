@@ -11,7 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/current-user";
+import { enabledUser } from "@/lib/current-user";
 import { aiInterviews } from "@/db/schema";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { bookAiInterview, material, parseForm, type BookingResult } from "@/lib/mock-interviews/booking";
@@ -26,7 +26,9 @@ type Result = BookingResult;
  * that waits for its payment.
  */
 export async function bookAiInterviewAction(form: FormData): Promise<Result> {
-  const userId = await getCurrentUserId();
+  const me = await enabledUser();
+  if ("error" in me) return { ok: false, error: me.error };
+  const { userId } = me;
   const r = await bookAiInterview(userId, form);
   if (r.ok && !r.checkout) revalidatePath("/mock-interviews", "layout");
   // A free interview code was used: a link's saved copy shouldn't fill in again (C17).
@@ -39,7 +41,9 @@ export async function bookAiInterviewAction(form: FormData): Promise<Result> {
  * since they set the price; everything else can change.
  */
 export async function updateAiBookingAction(id: unknown, form: FormData): Promise<Result> {
-  const userId = await getCurrentUserId();
+  const me = await enabledUser();
+  if ("error" in me) return { ok: false, error: me.error };
+  const { userId } = me;
   const bookingId = z.string().uuid().safeParse(id);
   if (!bookingId.success) return { ok: false, error: "That booking isn't available." };
   const settings = await getModuleSettings();
@@ -79,7 +83,9 @@ async function aiInterviewsOpenNow(): Promise<boolean> {
 /** "Suggest topics" on the booking form, for a lead's job (roadmap item 9). Uses
  *  the candidate's own AI key if they have one, keyword matching otherwise. */
 export async function suggestTopicsAction(leadId: unknown, category: unknown): Promise<TopicSuggestion> {
-  const userId = await getCurrentUserId();
+  const me = await enabledUser();
+  if ("error" in me) return { ok: false, error: me.error };
+  const { userId } = me;
   const p = z.object({ leadId: z.string().uuid(), category: z.string().trim().max(40) }).safeParse({ leadId, category });
   if (!p.success) return { ok: false, error: "Pick a lead first." };
   if (!(await aiInterviewsOpenNow())) return { ok: false, error: "AI interviews aren't open right now." };
@@ -92,7 +98,10 @@ const interviewId = z.string().uuid();
 const MAX_ANSWER = 4000;
 
 async function interviewGate(id: unknown): Promise<{ userId: string; id: string } | { error: string }> {
-  const userId = await getCurrentUserId();
+  // A deactivated account can't run an interview, even in a tab that's already open (pentest M1).
+  const me = await enabledUser();
+  if ("error" in me) return me;
+  const { userId } = me;
   const p = interviewId.safeParse(id);
   if (!p.success) return { error: "That interview isn't available." };
   if (!(await aiInterviewsOpenNow())) return { error: "AI interviews aren't open right now." };

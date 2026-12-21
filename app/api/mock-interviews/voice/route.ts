@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getSessionAdminId, getSessionUserId } from "@/lib/current-user";
+import { getSessionAdminId, getSessionUser } from "@/lib/current-user";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { speakHello, speakMessage, speakSample, type SpeechPart } from "@/lib/mock-interviews/voice-service";
 import { parseSound } from "@/lib/mock-interviews/voice-sound";
@@ -29,7 +29,10 @@ export async function POST(request: NextRequest) {
   if (origin && origin !== new URL(siteUrl()).origin && origin !== request.nextUrl.origin) return no(403);
   const p = schema.safeParse(await request.json().catch(() => null));
   const s = await getModuleSettings();
-  const userId = await getSessionUserId();
+  const me = await getSessionUser();
+  // A deactivated account gets no voice, even in a tab that's already open (pentest M1).
+  if (me?.status === "inactive") return no(403);
+  const userId = me?.id ?? null;
   // Admins hear any voice's sample with any settings, saved or not.
   const admin = p.success && "voice" in p.data && !!(await getSessionAdminId());
   if (!userId && !admin) return no(401);

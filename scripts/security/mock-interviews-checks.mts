@@ -286,7 +286,7 @@ async function restoreRow(table: string, key: string, row: Row) {
 
 /* ---------------- static checks ---------------- */
 
-const AUTH_CALLS = ["requireAdmin(", "getCurrentUserId(", "getSessionUser(", "getSessionUserId("];
+const AUTH_CALLS = ["requireAdmin(", "getCurrentUserId(", "getSessionUser(", "getSessionUserId(", "enabledUser(", "getEnabledUserId("];
 function unguardedActions(file: string): { total: number; unguarded: string[] } {
   const src = readFileSync(file, "utf8");
   const fns = [...src.matchAll(/^(export )?async function (\w+)/gm)].map((m, i, all) => ({

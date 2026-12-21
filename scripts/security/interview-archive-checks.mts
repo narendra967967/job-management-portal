@@ -212,7 +212,7 @@ async function main() {
     const admins = exported("actions/admin-interview-archives.ts");
     const users = exported("actions/interview-archive.ts");
     check("G1", "every admin action checks for an admin first", admins.length === 5 && admins.every((f) => /\{\n  (?:const adminId = )?await requireAdmin\(\);/.test(f)), `${admins.length} actions`);
-    check("G2", "every user action works on the signed-in user only", users.length === 4 && users.every((f) => f.includes("await getCurrentUserId()")), `${users.length} actions`);
+    check("G2", "every user action works on the signed-in user only, never a deactivated one", users.length === 4 && users.every((f) => f.includes("await getEnabledUserId()")), `${users.length} actions`);
 
     /* ---- the database's own guards ---- */
     const bad = (cols: string, vals: string) => refused(`insert into interview_archives (user_id, interview_ids${cols}) values ($1, array['${randomUUID()}']::uuid[]${vals})`, [uid("one")]);

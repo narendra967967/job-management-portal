@@ -69,7 +69,7 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   const guarded = admin.match(/^export async function \w+\([^)]*\)[^{]*\{\n\s+const adminId = await requireAdmin\(\);|^export async function \w+\([^)]*\)[^{]*\{\n\s+await requireAdmin\(\);/gm) ?? [];
   check("S1", "every admin package action starts with requireAdmin", exported.length > 0 && guarded.length === exported.length, `${guarded.length}/${exported.length}`);
   const buyer = read("actions/packages.ts");
-  check("S1", "the buyer's checkout needs a session and takes only a package id and a code, never a price", /await getCurrentUserId\(\)/.test(buyer) && /startPackageCheckout\(userId, p\.data, c\.data\)/.test(buyer) && !/(price|amount|paise)\w*:/i.test(buyer));
+  check("S1", "the buyer's checkout needs a session that isn't deactivated, and takes only a package id and a code, never a price", /const me = await enabledUser\(\);\s*if \("error" in me\) return/.test(buyer) && /startPackageCheckout\(userId, p\.data, c\.data\)/.test(buyer) && !/(price|amount|paise)\w*:/i.test(buyer));
   const orders = read("lib/payments/package-orders.ts");
   check("S2", "the price is worked out on the server from the package and today's rates", /packagePrices\(pk\.items, moduleSettings\.pricing, pk\.discountPercent\)/.test(orders));
   check("S2", "the payment is checked against the order's own amount", /payment\.amount !== order\.totalAmount/.test(orders));
