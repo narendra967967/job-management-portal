@@ -134,6 +134,10 @@ export const auth = betterAuth({
       scope: ["https://www.googleapis.com/auth/gmail.readonly"],
       accessType: "offline",
       prompt: "consent",
+      // Google only links Gmail to an account that already exists; it never makes
+      // one (security pentest round 1, H1). Login is by email and password or code.
+      disableSignUp: true,
+      disableImplicitSignUp: true,
     },
   },
   emailVerification: {
@@ -239,6 +243,8 @@ export const auth = betterAuth({
         const role = await roleByEmail(ctx.body?.email);
         if (role !== null && !roleAllowed(role, "user")) throw new APIError("BAD_REQUEST", { message: "Invalid OTP", code: "INVALID_OTP" });
       }
+      // Nobody signs in with Google: it's for linking Gmail from Settings only (pentest H1).
+      if (ctx.path === "/sign-in/social" || ctx.path === "/sign-in/oauth2") throw new APIError("NOT_FOUND");
       if (ctx.path !== "/link-social" && !ctx.path.startsWith("/callback/")) return;
       if (!(await gmailLinkingAllowed())) {
         throw new APIError("FORBIDDEN", { message: "Connect Gmail is turned off." });
@@ -256,6 +262,10 @@ export const auth = betterAuth({
     },
     user: {
       create: {
+        // Accounts are made by sign-up (actions/signup.ts) and by admins
+        // (actions/admin-users.ts), which write them directly. Better Auth itself
+        // never makes one, whatever route reaches it (pentest H1).
+        before: async () => false,
         // Give every newly created user their default settings rows.
         after: async (u) => {
           await provisionUserDefaults(u.id);

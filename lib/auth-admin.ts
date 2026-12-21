@@ -118,6 +118,8 @@ export const authAdmin = betterAuth({
     updateAge: SESSION_SECONDS,
   },
   databaseHooks: {
+    // Admin accounts are made in the admin panel (actions/admin-users.ts), never by Better Auth.
+    user: { create: { before: async () => false } },
     session: {
       create: {
         // Backstop for every sign-in route: no admin-panel session for a user account.

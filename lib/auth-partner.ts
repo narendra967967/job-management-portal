@@ -80,6 +80,8 @@ export const authPartner = betterAuth({
     updateAge: SESSION_SECONDS,
   },
   databaseHooks: {
+    // Partners are added by admins, never made by Better Auth.
+    user: { create: { before: async () => false } },
     session: {
       create: {
         after: async (s) => {

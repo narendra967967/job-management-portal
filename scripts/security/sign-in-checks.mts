@@ -125,6 +125,33 @@ async function main() {
     const ureuse = await post("/api/auth/sign-in/email-otp", { email: USER_EMAIL, otp: ucode });
     check("U8", "a user code works once", ureuse.status === 400);
 
+    /* ---------------- Google: linking Gmail only, never an account (pentest H1) ---------------- */
+
+    const social = await post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/leads" });
+    const socialUrl = (social.json as { url?: string }).url ?? "";
+    check("G1", "signing in with Google is refused: it would open Google's sign-in and make an account", social.status >= 400 && !socialUrl, `${social.status}${socialUrl ? " with a Google address" : ""}`);
+    // Better Auth's own sign-up stays shut, and its user creation refuses everything as a
+    // backstop (sign-up and admin write the account themselves). lib/auth.ts has a
+    // top-level await, so a script can't load it: the backstop is read from the source.
+    const stray = `no-signup-${Date.now()}@jobtiva.test`;
+    const up = await post("/api/auth/sign-up/email", { email: stray, password: "Long-enough-9", name: "Stray" });
+    const strayRows = (await pool.query(`select count(*)::int n from "user" where lower(email) = $1`, [stray])).rows[0].n;
+    await pool.query(`delete from "user" where lower(email) = $1`, [stray]);
+    const authSrc = readFileSync("lib/auth.ts", "utf8");
+    const backstop = /user: \{\s*create: \{[\s\S]{0,600}?before: async \(\) => false/.test(authSrc) && /google: \{[\s\S]{0,500}disableSignUp: true,[\s\S]{0,80}disableImplicitSignUp: true/.test(authSrc);
+    check("G2", "Better Auth can't create a user account on the user side; sign-up and admin create them", up.status >= 400 && strayRows === 0 && backstop, `sign-up ${up.status}, ${strayRows} made, backstop ${backstop}`);
+    // Linking Gmail from Settings still starts, with Connect Gmail switched on for this one check.
+    const [gmailWas] = (await pool.query(`select gmail_oauth_enabled from email_intake_config where id = 'app'`)).rows;
+    let link: Awaited<ReturnType<typeof post>>;
+    try {
+      if (gmailWas) await pool.query(`update email_intake_config set gmail_oauth_enabled = true where id = 'app'`);
+      link = await post("/api/auth/link-social", { provider: "google", callbackURL: "/settings" }, uok.cookies.join("; "));
+    } finally {
+      if (gmailWas) await pool.query(`update email_intake_config set gmail_oauth_enabled = $1 where id = 'app'`, [gmailWas.gmail_oauth_enabled]);
+    }
+    const linkUrl = (link.json as { url?: string }).url ?? "";
+    check("G3", "linking Gmail from Settings still starts at Google", link.status === 200 && linkUrl.startsWith("https://accounts.google.com/"), String(link.status));
+
     /* ---------------- wiring ---------------- */
 
     const auth = readFileSync("lib/auth.ts", "utf8");
