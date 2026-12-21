@@ -757,6 +757,13 @@
       "when": 1797778815540,
       "tag": "0107_voice_services",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797872747556,
+      "tag": "0108_user_status_check",
+      "breakpoints": true
     }
   ]
 }

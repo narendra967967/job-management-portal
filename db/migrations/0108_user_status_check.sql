@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD CONSTRAINT "user_status_ck" CHECK ("user"."status" in ('active', 'inactive'));

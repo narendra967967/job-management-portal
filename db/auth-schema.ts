@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, bigint, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, index, bigint, integer, check } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -51,6 +51,8 @@ export const user = pgTable("user", {
   // Admin looks people up by mobile number, stored as typed ("+91 98765 43210"):
   // the last 10 digits. Keep in step with lib/interview-archive/admin-data.ts.
   index("user_mobile_digits_idx").on(sql`right(regexp_replace(${table.mobile}, '[^0-9]', '', 'g'), 10)`),
+  // Anything else would count as active (accessState checks for 'inactive'), pentest round 1 I1.
+  check("user_status_ck", sql`${table.status} in ('active', 'inactive')`),
 ]);
 
 export const session = pgTable(

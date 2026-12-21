@@ -200,6 +200,9 @@ try {
   const voice = await fetch(`${APP}/api/mock-interviews/voice`, { method: "POST", headers: { cookie, origin: APP, "content-type": "application/json" }, body: JSON.stringify({ interview: live?.id ?? "00000000-0000-4000-8000-000000000000", sample: "hello" }) });
   const leave = await fetch(`${APP}/api/mock-interviews/${live?.id ?? "00000000-0000-4000-8000-000000000000"}/leave`, { method: "POST", headers: { cookie, origin: APP } });
   check("D4", "the interviewer's voice and the leave signal refuse a deactivated account", voice.status === 403 && leave.status === 403, `voice ${voice.status}, leave ${leave.status}`);
+  // A status that isn't one of the two can't be stored, because it would count as active (pentest I1).
+  const odd = await q(`update "user" set status = 'deactivated' where id = $1`, [me.id]).then(() => "stored", (e: Error) => e.message);
+  check("D5", "a user's status can only be active or inactive", /user_status_ck/.test(odd), odd.slice(0, 80));
 } finally {
   await q(`update "user" set plan_expires_at = $2, status = $3 where id = $1`, [me.id, me.plan_expires_at, me.status]);
   if (liveId) await q("delete from ai_interviews where id = $1", [liveId]);
