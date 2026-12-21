@@ -520,7 +520,7 @@ async function main() {
     /* ---- L: limited mode (expired plan) ---- */
     await q(`update "user" set plan_expires_at = now() - interval '1 day' where id = $1`, [u.id]);
     {
-      const locked = ["/leads", "/todo", "/contacts", "/outreach", "/outreached", "/reminders", "/archive", "/ready", "/notifications"];
+      const locked = ["/leads", "/todo", "/contacts", "/outreach", "/outreached", "/reminders", "/archive", "/ready", "/notifications", "/ats-reports"];
       const bad: string[] = [];
       for (const p of locked) {
         const res = await fetch(`${APP}${p}`, { headers: { cookie: userCookie }, redirect: "manual" });
@@ -536,9 +536,11 @@ async function main() {
       check("L2", "Upgrade Plan, Settings, guides and Mock interviews stay open", open.length === 0, open.join(", "));
       const spoof = await fetch(`${APP}/leads`, { headers: { cookie: userCookie, "x-pathname": "/upgrade" }, redirect: "manual" });
       check("L3", "a spoofed x-pathname header doesn't unlock a page", (spoof.headers.get("location") ?? "").includes("/upgrade"), String(spoof.status));
-      const rsc = await fetch(`${APP}/leads`, { headers: { cookie: userCookie, rsc: "1" }, redirect: "manual" });
+      // As a click from Upgrade Plan sends it: the shared layout is kept, so only the page's own check can stop it.
+      const kept = encodeURIComponent(JSON.stringify(["", { children: ["(dashboard)", { children: ["upgrade", { children: ["__PAGE__", {}] }] }] }, null, null, true]));
+      const rsc = await fetch(`${APP}/leads`, { headers: { cookie: userCookie, rsc: "1", "next-router-state-tree": kept }, redirect: "manual" });
       const rscBody = await rsc.text();
-      check("L4", "client-side navigation (RSC) to a locked page is redirected too", rscBody.includes("/upgrade") || (rsc.headers.get("location") ?? "").includes("/upgrade"), String(rsc.status));
+      check("L4", "client-side navigation (RSC) to a locked page is redirected too", /NEXT_REDIRECT[^"\n]*\/upgrade/.test(rscBody) || (rsc.headers.get("location") ?? "").includes("/upgrade"), String(rsc.status));
       const leadsBefore = (await q<{ n: number }>("select count(*)::int n from job_leads where user_id = $1", [u.id]))[0].n;
       const add = await action(
         "createLeadAction",

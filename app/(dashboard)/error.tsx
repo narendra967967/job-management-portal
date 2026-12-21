@@ -6,6 +6,7 @@ import { ArrowLeft, LifeBuoy, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useContactSupport } from "@/components/support/contact-support";
 import { ErrorReference, useLogError, type PageError } from "@/components/errors/error-bits";
+import { useLimitedMode } from "@/lib/access-mode";
 import { LEADS_HOME, MOCK_INTERVIEWS_HOME } from "@/lib/nav-area";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +18,9 @@ export default function DashboardError({ error, reset }: { error: PageError; res
   const path = usePathname() ?? "";
   const support = useContactSupport();
   const inInterviews = path.startsWith("/mock-interviews");
-  const back = inInterviews ? { href: MOCK_INTERVIEWS_HOME, label: "AI mock interviews" } : { href: LEADS_HOME, label: "Back to leads" };
+  // With the plan ended the leads are locked, so the way back is Upgrade Plan.
+  const limited = useLimitedMode();
+  const back = inInterviews ? { href: MOCK_INTERVIEWS_HOME, label: "AI mock interviews" } : limited ? { href: "/upgrade", label: "Upgrade Plan" } : { href: LEADS_HOME, label: "Back to leads" };
 
   function tellSupport() {
     support.open({

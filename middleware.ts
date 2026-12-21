@@ -49,5 +49,6 @@ export const config = {
     "/upgrade/:path*",
     "/mock-interviews/:path*",
     "/orders/:path*",
+    "/ats-reports/:path*",
   ],
 };

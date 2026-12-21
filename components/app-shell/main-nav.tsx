@@ -339,10 +339,13 @@ function activeGroupIndex(groups: NavGroupDef[], pathname: string): number {
 /** The two main menus. Each opens its area's first page; the open one is
  *  highlighted and its groups are listed below. */
 function MainMenu({ area }: { area: NavArea }) {
+  const limited = useLimitedMode();
   return (
     <div data-tour="main-menu" className="space-y-1 rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-1">
-      {MAIN_MENUS.map(({ area: a, href, label, icon: Icon }) => {
+      {MAIN_MENUS.map(({ area: a, href: home, label, icon: Icon }) => {
         const current = a === area;
+        // With the plan ended, Lead management is locked: Upgrade Plan stands in for it.
+        const href = limited && a === "leads" ? "/upgrade" : home;
         return (
           <Link
             key={a}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, LayoutGrid, SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useLimitedMode } from "@/lib/access-mode";
 import { LEADS_HOME, MOCK_INTERVIEWS_HOME } from "@/lib/nav-area";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,9 @@ import { cn } from "@/lib/utils";
 export default function DashboardNotFound() {
   const path = usePathname() ?? "";
   const inInterviews = path.startsWith("/mock-interviews");
-  const back = inInterviews ? { href: MOCK_INTERVIEWS_HOME, label: "AI mock interviews" } : { href: LEADS_HOME, label: "Back to leads" };
+  // With the plan ended the leads are locked, so the way back is Upgrade Plan.
+  const limited = useLimitedMode();
+  const back = inInterviews ? { href: MOCK_INTERVIEWS_HOME, label: "AI mock interviews" } : limited ? { href: "/upgrade", label: "Upgrade Plan" } : { href: LEADS_HOME, label: "Back to leads" };
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-2 py-12 text-center">
       <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -29,7 +32,7 @@ export default function DashboardNotFound() {
           <ArrowLeft className="size-4" aria-hidden />
           {back.label}
         </Link>
-        {inInterviews && (
+        {inInterviews && !limited && (
           <Link href={LEADS_HOME} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full sm:w-auto")}>
             <LayoutGrid className="size-4" aria-hidden />
             Go to leads

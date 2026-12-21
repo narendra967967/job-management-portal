@@ -11,14 +11,15 @@ The free trial is once only. Users can't pick a free plan for themselves, so aft
 
 ## Limited mode
 
-The day the expiry passes, the user can still sign in, but everything under **Lead management** is locked. The lock isn't just the menu: opening a locked page by its address sends them back to Upgrade Plan, and actions like adding a lead or using AI are refused on the server.
+The day the expiry passes, the user can still sign in, but everything under **Lead management** is locked, Resume ATS reports included. The **Lead management** button itself opens Upgrade Plan. The lock isn't just the menu: any way into a locked page, by its address or by a link inside the app, sends them to Upgrade Plan, and actions like adding a lead or using AI are refused on the server.
 
 What stays open:
 
 - **Upgrade Plan**, which lists every paid plan
 - Help & support and the guides
 - Settings, showing only the Help and Account tabs
-- **Mock interviews**, which stays open whatever the plan (for now its pages all say Coming soon)
+- **Mock interviews**, which stays open whatever the plan
+- Orders & payments, so invoices can still be downloaded
 
 The Upgrade Plan page is headed "Your plan has ended" and tells them their leads, contacts and settings are safe. Nothing is deleted while a user is in limited mode.
 
