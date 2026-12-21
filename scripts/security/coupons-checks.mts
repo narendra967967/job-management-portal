@@ -81,7 +81,7 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   check("S2", "a checkout that can't start releases its hold", Object.values(starts).every((s) => /await releaseForOrder\(order\.id\)/.test(s) && /releaseHold\(hold\.redemptionId\)/.test(s)));
   const data = read("lib/coupons/data.ts");
   check("S3", "a hold locks the code's row while counting", /holdCoupon[\s\S]*?\.for\("update"\)/.test(data) && /claimFreeInterviewCode[\s\S]*?\.for\("update"\)/.test(data));
-  check("S3", "checkout applies the guessing limit too", /holdCoupon[\s\S]*?tooManyWrongCodes\(a\.userId\)/.test(data) && /claimFreeInterviewCode[\s\S]*?tooManyWrongCodes\(a\.userId\)/.test(data));
+  check("S3", "checkout and booking apply the guessing limit too, under the same lock", /holdCoupon[\s\S]*?lockTries\(tx, a\.userId\);\s*if \(await tooManyWrongCodes\(a\.userId, tx\)\)/.test(data) && /claimFreeInterviewCode[\s\S]*?lockTries\(tx, a\.userId\);\s*if \(await tooManyWrongCodes\(a\.userId, tx\)\)/.test(data));
   const booking = read("lib/mock-interviews/booking.ts");
   check("S4", "a free interview code is only tried after the plan and package credits", booking.indexOf('coverage = "pack"') > 0 && booking.indexOf('coverage = "pack"') < booking.indexOf("claimFreeInterviewCode(tx"));
   const retention = read("lib/retention.ts");
@@ -271,6 +271,30 @@ if (!tu) {
       await startPackageCheckout(tu.id, pkgId, "CHK-NOSUCH");
       const [logged] = await q(`select reason from coupon_attempts where user_id = $1 and code = 'CHK-NOSUCH'`, [tu.id]);
       check("G2", "a code that doesn't exist, tried at checkout, is logged", logged?.reason === "not_found");
+
+      // Pentest round 1, M3 and L1: the limit can't be switched off from the browser, and a burst can't slip past it.
+      const coupons = await import("../../lib/coupons/data.ts");
+      const typed = (coupons as Record<string, unknown>).checkTypedCode as undefined | ((u: string, code: string, ctx: unknown, explicit: boolean) => Promise<{ ok: boolean; message?: string }>);
+      const { getCouponConfig } = await import("../../lib/coupons/config.ts");
+      const most = (await getCouponConfig()).wrongTriesPerHour;
+      const wrongNow = async () => Number((await q(`select count(*)::int n from coupon_attempts where user_id = $1 and reason = 'not_found' and created_at > now() - interval '1 hour'`, [tu.id]))[0].n);
+      const ctx = { target: "packages", pricePaise: price };
+      await q(`delete from coupon_attempts where user_id = $1 and created_at >= $2`, [tu.id, started]);
+      let stopped = 0;
+      for (let i = 0; i < most + 5; i++) {
+        const r = typed ? await typed(tu.id, `NOSUCH-A${i}`, ctx, false) : null;
+        if (r && !r.ok && r.message === TOO_MANY) stopped++;
+      }
+      check("G3", "codes checked without pressing Apply count too: the limit stops them", !!typed && stopped === 5 && (await wrongNow()) === most, typed ? `${stopped} stopped, ${await wrongNow()} logged` : "no checkTypedCode");
+      await q(`delete from coupon_attempts where user_id = $1 and created_at >= $2`, [tu.id, started]);
+      const burst = typed ? await Promise.all(Array.from({ length: 40 }, (_, i) => typed(tu.id, `NOSUCH-B${i}`, ctx, true))) : [];
+      const through = burst.filter((r) => r.message !== TOO_MANY).length;
+      check("G4", "40 codes sent at the same moment: no more than the hourly limit are checked", !!typed && through === most, `${through} checked of 40, limit ${most}`);
+      await q(`delete from coupon_attempts where user_id = $1 and created_at >= $2`, [tu.id, started]);
+      const rush = await Promise.all(Array.from({ length: most + 6 }, (_, i) => startPackageCheckout(tu.id, pkgId, `NOSUCH-C${i}`)));
+      const rushed = rush.filter((r) => !r.ok && r.error !== TOO_MANY).length;
+      check("G5", "the same burst at checkout: no more than the limit are tried", rushed === most && (await wrongNow()) === most, `${rushed} tried, ${await wrongNow()} logged`);
+      await q(`delete from coupon_attempts where user_id = $1 and created_at >= $2`, [tu.id, started]);
 
       // U: scoping.
       const forOther = await checkCodeFor(tu.id, "CHK-OTHER", { target: "packages", pricePaise: price });

@@ -17,7 +17,7 @@ import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/confi
 import { DIFFICULTIES, aiInterviewQuote } from "@/lib/mock-interviews/model";
 import { getPackageForAdmin } from "@/lib/mock-interviews/packages-data";
 import { packagePrices } from "@/lib/mock-interviews/packages-model";
-import { TOO_MANY, checkCodeFor, logAttempt, tooManyWrongCodes, type CheckCtx } from "@/lib/coupons/data";
+import { checkTypedCode, type CheckCtx } from "@/lib/coupons/data";
 import { shownPrice, type CouponCheck } from "@/lib/coupons/model";
 
 const code = z.string().trim().regex(/^[A-Za-z0-9-]{3,30}$/);
@@ -50,8 +50,9 @@ async function contextFor(userId: string, r: z.infer<typeof schema>): Promise<Ch
 
 /**
  * Check a code for what's being bought. `explicit` is true when the person
- * typed it and pressed Apply: only then is it logged and counted towards the
- * guessing limit (re-checks when they change level or plan aren't).
+ * typed it and pressed Apply, and only decides whether a code that exists is
+ * logged. A code that doesn't exist always counts towards the guessing limit,
+ * whatever the browser says (pentest M3; lib/coupons/data.ts checkTypedCode).
  */
 export async function checkCouponAction(raw: unknown): Promise<CouponCheck> {
   const u = await getSessionUser();
@@ -59,10 +60,7 @@ export async function checkCouponAction(raw: unknown): Promise<CouponCheck> {
   const p = schema.safeParse(raw);
   if (!p.success) return refused("Use 3 to 30 letters, digits or hyphens.");
   const r = p.data;
-  if (r.explicit && (await tooManyWrongCodes(u.id))) return refused(TOO_MANY);
   const ctx = await contextFor(u.id, r);
   if (typeof ctx === "string") return refused(ctx);
-  const result = await checkCodeFor(u.id, r.code, ctx);
-  if (r.explicit) await logAttempt(u.id, r.code, r.target, result);
-  return result;
+  return checkTypedCode(u.id, r.code, ctx, r.explicit);
 }

@@ -57,9 +57,11 @@ A free AI interview code is only taken when the booking would otherwise be paid.
 or a package credit already covers that interview, the form says the code stays unused, and
 they keep it for later.
 
-People who type codes that don't exist get stopped after 10 in an hour (also a setting). Codes
-that exist but don't apply don't count towards that, and neither does a code filled in from a
-link.
+People who try codes that don't exist get stopped after 10 in an hour (also a setting). Every
+code that doesn't exist counts, wherever it was tried: the "Have a code?" box, checkout or the
+booking form, Apply pressed or not, and many sent at the same moment are counted one by one
+(since December 21, 2026). Codes that exist but don't apply don't count, so a code filled in
+from a link that's real never stops anyone.
 
 ## Links that carry a code
 

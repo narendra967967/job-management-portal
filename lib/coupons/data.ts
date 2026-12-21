@@ -113,11 +113,13 @@ async function facts(x: Exec, userId: string, couponId: string | null) {
 
 export type CheckCtx = Omit<CouponContext, "user" | "usesSoFar">;
 
-/** Check a code for this buyer and purchase, without holding anything. */
-export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx): Promise<CouponCheck> {
-  const [row] = await db.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
-  const [f, limits] = await Promise.all([facts(db, userId, row?.id ?? null), getCodeLimits()]);
-  const blocked = row ? await referralBlock(db, row, f.user.email) : null;
+/** Check a code for this buyer and purchase, without holding anything. `x`: the transaction holding lockTries, if any. */
+export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx, x: Exec = db): Promise<CouponCheck> {
+  const [row] = await x.select().from(coupons).where(eq(coupons.code, normalizeCode(code)));
+  // One after the other: inside a transaction they share its one connection.
+  const f = await facts(x, userId, row?.id ?? null);
+  const limits = await getCodeLimits(x);
+  const blocked = row ? await referralBlock(x, row, f.user.email) : null;
   if (blocked) return blocked;
   return checkCoupon(row ? toCoupon(row) : null, { ...ctx, limits, user: f.user, usesSoFar: f.usesSoFar });
 }
@@ -126,10 +128,19 @@ export async function checkCodeFor(userId: string, code: string, ctx: CheckCtx):
 
 export const TOO_MANY = "Too many codes that don't exist in the last hour. Try again later.";
 
+/**
+ * One person's code tries, one at a time: held until the transaction ends, so a
+ * burst sent at once is counted try by try and can't all slip under the limit
+ * (security pentest round 1, L1). Every path that checks a typed code takes it.
+ */
+async function lockTries(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`coupon-tries:${userId}`}))`);
+}
+
 /** Settings → Coupons & discounts sets how many codes that don't exist a person may try in an hour (C8). */
-export async function tooManyWrongCodes(userId: string): Promise<boolean> {
-  const { wrongTriesPerHour } = await getCouponConfig();
-  const [{ n }] = await db
+export async function tooManyWrongCodes(userId: string, x: Exec = db): Promise<boolean> {
+  const { wrongTriesPerHour } = await getCouponConfig(x);
+  const [{ n }] = await x
     .select({ n: sql<number>`count(*)::int` })
     .from(couponAttempts)
     .where(
@@ -143,13 +154,31 @@ export async function tooManyWrongCodes(userId: string): Promise<boolean> {
   return n >= wrongTriesPerHour;
 }
 
-export async function logAttempt(userId: string, code: string, target: CouponTarget, result: CouponCheck): Promise<void> {
-  await db.insert(couponAttempts).values({
+export async function logAttempt(userId: string, code: string, target: CouponTarget, result: CouponCheck, x: Exec = db): Promise<void> {
+  await x.insert(couponAttempts).values({
     userId,
     code: normalizeCode(code).slice(0, 40),
     target,
     accepted: result.ok,
     reason: result.ok ? null : result.reason,
+  });
+}
+
+/**
+ * A code typed into "Have a code?" (C16–C20). Every code that doesn't exist is
+ * logged and counts towards the guessing limit, whether or not the person
+ * pressed Apply: `explicit` only decides whether a code that does exist is logged
+ * too (pentest M3). Checked under the per-person lock (L1), with every query on
+ * the transaction's own connection: one waiting for a second connection while
+ * the others hold the pool would never get it.
+ */
+export async function checkTypedCode(userId: string, code: string, ctx: CheckCtx, explicit: boolean): Promise<CouponCheck> {
+  return db.transaction(async (tx) => {
+    await lockTries(tx, userId);
+    if (await tooManyWrongCodes(userId, tx)) return { ok: false, reason: "not_found", message: TOO_MANY } as const;
+    const result = await checkCodeFor(userId, code, ctx, tx);
+    if (explicit || (!result.ok && result.reason === "not_found")) await logAttempt(userId, code, ctx.target, result, tx);
+    return result;
   });
 }
 
@@ -170,11 +199,13 @@ export async function holdCoupon(a: {
   totals: (discountPaise: number) => { before: number; after: number };
   mode: "test" | "live";
 }): Promise<Hold> {
-  // The guessing limit applies here too, so checkout can't be used to try codes (C20).
-  if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
   const limits = await getCodeLimits();
-  const held: Hold = await db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<Hold> => {
+    // The guessing limit applies here too, so checkout can't be used to try codes (C20), one try at a time (L1).
+    await lockTries(tx, a.userId);
+    if (await tooManyWrongCodes(a.userId, tx)) return { ok: false, error: TOO_MANY };
     const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
+    if (!row) await logWrongCode(tx, a.userId, a.code, a.ctx.target);
     const f = await facts(tx, a.userId, row?.id ?? null);
     const blocked = row ? await referralBlock(tx, row, f.user.email) : null;
     if (blocked && !blocked.ok) return { ok: false, error: blocked.message } as const;
@@ -200,14 +231,11 @@ export async function holdCoupon(a: {
       .returning({ id: couponRedemptions.id });
     return { ok: true, redemptionId: use.id, couponId: row.id, code: row.code, discountPaise: r.discountPaise } as const;
   });
-  if (!held.ok) await logWrongCode(a.userId, a.code, a.ctx.target);
-  return held;
 }
 
-/** Log a code that doesn't exist (only those count towards the guessing limit). */
-async function logWrongCode(userId: string, code: string, target: CouponTarget): Promise<void> {
-  const [row] = await db.select({ id: coupons.id }).from(coupons).where(eq(coupons.code, normalizeCode(code)));
-  if (!row) await db.insert(couponAttempts).values({ userId, code: normalizeCode(code).slice(0, 40), target, accepted: false, reason: "not_found" });
+/** Log a code that doesn't exist (only those count towards the guessing limit). Inside the transaction holding lockTries. */
+async function logWrongCode(tx: Tx, userId: string, code: string, target: CouponTarget): Promise<void> {
+  await tx.insert(couponAttempts).values({ userId, code: normalizeCode(code).slice(0, 40), target, accepted: false, reason: "not_found" });
 }
 
 /** Link a held use to the order it's for. */
@@ -296,9 +324,10 @@ export async function claimFreeInterviewCode(
   tx: Tx,
   a: { userId: string; code: string; difficulty: Difficulty; durationMin: number; pricePaise: number },
 ): Promise<{ ok: true; free: true; couponId: string; code: string; name: string; email: string } | { ok: true; free: false } | { ok: false; error: string }> {
-  if (await tooManyWrongCodes(a.userId)) return { ok: false, error: TOO_MANY };
+  await lockTries(tx, a.userId);
+  if (await tooManyWrongCodes(a.userId, tx)) return { ok: false, error: TOO_MANY };
   const [row] = await tx.select().from(coupons).where(eq(coupons.code, normalizeCode(a.code))).for("update");
-  if (!row) await logWrongCode(a.userId, a.code, "ai_interviews");
+  if (!row) await logWrongCode(tx, a.userId, a.code, "ai_interviews");
   const f = await facts(tx, a.userId, row?.id ?? null);
   const r = checkCoupon(row ? toCoupon(row) : null, {
     limits: await getCodeLimits(tx),
