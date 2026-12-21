@@ -17,6 +17,7 @@ import pg from "pg";
 const APP = process.env.APP_URL ?? "http://localhost:3000";
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const USER_EMAIL = process.env.LOCAL_TEST_EMAIL ?? "";
+const USER_PASSWORD = process.env.LOCAL_TEST_PASSWORD ?? "";
 const ADMIN_EMAIL = process.env.LOCAL_TEST_ADMIN_EMAIL ?? "";
 const ADMIN_PASSWORD = process.env.LOCAL_TEST_ADMIN_PASSWORD ?? "";
 
@@ -151,6 +152,22 @@ async function main() {
     }
     const linkUrl = (link.json as { url?: string }).url ?? "";
     check("G3", "linking Gmail from Settings still starts at Google", link.status === 200 && linkUrl.startsWith("https://accounts.google.com/"), String(link.status));
+
+    /* ---------------- a forgotten-password reset signs out other sessions (pentest M2) ---------------- */
+
+    const before = await post("/api/auth/sign-in/email", { email: USER_EMAIL, password: USER_PASSWORD });
+    const other = before.cookies.join("; ");
+    // The emailed link's token, made the way Better Auth makes it, so no email is needed.
+    const token = `sec-reset-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    await pool.query(`insert into verification (id, identifier, value, expires_at, created_at, updated_at) values ($1, $2, $3, now() + interval '10 minutes', now(), now())`, [`sec-${token}`, `reset-password:${token}`, usr.id]);
+    // The same password again, so the test account keeps working.
+    const reset = await post("/api/auth/reset-password", { newPassword: USER_PASSWORD, token });
+    const still = await fetch(`${APP}/api/auth/get-session`, { headers: { cookie: other } }).then((r) => r.json()).catch(() => null);
+    await pool.query(`delete from verification where identifier = $1`, [`reset-password:${token}`]);
+    if (still?.user) opened.push({ path: "/api/auth/sign-out", cookie: other });
+    check("P1", "resetting a forgotten password signs out the sessions already open", hasSession(before.cookies) && reset.status === 200 && !still?.user, `reset ${reset.status}, old session ${still?.user ? "still signed in" : "ended"}`);
+    const passAuth = readFileSync("lib/auth-admin.ts", "utf8") + readFileSync("lib/auth-partner.ts", "utf8");
+    check("P2", "the admin and partner sign-ins do the same", (passAuth.match(/revokeSessionsOnPasswordReset: true/g) ?? []).length === 2);
 
     /* ---------------- wiring ---------------- */
 

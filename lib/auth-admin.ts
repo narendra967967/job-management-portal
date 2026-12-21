@@ -68,6 +68,8 @@ export const authAdmin = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
+    // A reset is often because someone else got in: end every other session (pentest M2).
+    revokeSessionsOnPasswordReset: true,
     minPasswordLength: 8,
     // The welcome "set your password" link for a NEW admin (created in admin
     // Users), landing on /jmp-admin/set-password. Only for an admin account

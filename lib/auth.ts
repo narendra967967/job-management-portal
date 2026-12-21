@@ -78,6 +78,8 @@ export const auth = betterAuth({
     // too, and setting their password from the welcome link verifies them.
     disableSignUp: true,
     requireEmailVerification: true,
+    // A reset is often because someone else got in: end every other session (pentest M2).
+    revokeSessionsOnPasswordReset: true,
     // A password set through an emailed link proves the user owns the address.
     onPasswordReset: async ({ user: who }) => {
       if (!who.emailVerified) {

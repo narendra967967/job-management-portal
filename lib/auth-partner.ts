@@ -45,6 +45,8 @@ export const authPartner = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
+    // A reset is often because someone else got in: end every other session (pentest M2).
+    revokeSessionsOnPasswordReset: true,
     minPasswordLength: 8,
     // The longest an invite can last; Settings → Referrals shortens it per email (R8, below).
     resetPasswordTokenExpiresIn: 168 * 60 * 60,

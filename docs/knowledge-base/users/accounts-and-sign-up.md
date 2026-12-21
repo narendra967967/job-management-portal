@@ -21,7 +21,9 @@ No account can sign in until its email is verified, and how that happens depends
 
 If a welcome link runs out before someone uses it, open admin **Users**, the row's **⋯** menu, and choose **Send set-password email**. It only appears for accounts that have never signed in. For anyone who has, use **Reset password** to type one for them.
 
-Anyone who lost or let a link run out only has to sign in again. With the right password, they're told their email isn't confirmed and a fresh link goes out, at most one every few minutes. Setting a new password through **Forgot password** verifies them too, since that link also proves they own the address.
+Anyone who lost or let a link run out only has to sign in again. With the right password, they're told their email isn't confirmed and a fresh link goes out, at most one every few minutes. Setting a new password through **Forgot password** verifies them too, since that link also proves they own the address. It also signs them out everywhere else, in case someone else had got in (since December 21, 2026). The same goes for admins and partners.
+
+Nobody signs in with Google. Google is only for connecting Gmail from Settings, and it can never create an account: accounts come from the sign-up page or from an admin.
 
 An account made on the sign-up page that is never confirmed and never used is deleted automatically after 30 days (admin **Settings → Data retention → Unconfirmed sign-ups**; full rules in the Data retention article). Plan reminder emails skip unconfirmed addresses.
 
