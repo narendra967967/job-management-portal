@@ -66,6 +66,24 @@ async function main() {
     "plan descriptions are cleaned on save and again when read",
     /description: sanitizeRichText\(v\.description/.test(plansAction) && /description: sanitizeRichText\(r\.description/.test(plansData),
   );
+
+  // Pentest round 1, L3: a tag left open at the end used to survive, and the ">" of the
+  // ticket email's </div> finished it. Now no "<" is left except the allowed tags' own.
+  const open = [
+    "<img src=x onerror=alert(1)",
+    "<p>ok</p><svg onload=alert(1)",
+    '<a href="javascript:alert(1)"',
+    "<scr<script>ipt>alert(1)",
+    "<!-- left open",
+    "<<img src=x onerror=alert(1)>>",
+    "<b>bold</b><iframe src=//evil.example",
+  ];
+  const tagOnly = /<(?!\/?(?:p|div|br|b|strong|i|em|u|ul|ol|li)>)/;
+  const stray = open.map((x) => sanitizeRichText(x)).filter((x) => tagOnly.test(x) || tagOnly.test(`<div>${x}</div>`));
+  check("P3", "an unclosed tag can't survive cleaning, even with a closing tag after it", stray.length === 0, stray.join(" | ").slice(0, 160));
+  check("P4", "what was written still reads the same", sanitizeRichText("<p>1 &lt; 2 and <b>bold</b><br></p>") === "<p>1 &lt; 2 and <b>bold</b><br></p>" && sanitizeRichText("a < b") === "a &lt; b");
+  const support = readFileSync("actions/support.ts", "utf8");
+  check("P5", "the ticket email only ever gets the cleaned text", /const safeHtml = sanitizeRichText\(v\.message\)/.test(support) && /\$\{safeHtml\}<\/div>/.test(support));
 }
 
 main()
