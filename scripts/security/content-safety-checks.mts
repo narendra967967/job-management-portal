@@ -84,6 +84,27 @@ async function main() {
   check("P4", "what was written still reads the same", sanitizeRichText("<p>1 &lt; 2 and <b>bold</b><br></p>") === "<p>1 &lt; 2 and <b>bold</b><br></p>" && sanitizeRichText("a < b") === "a &lt; b");
   const support = readFileSync("actions/support.ts", "utf8");
   check("P5", "the ticket email only ever gets the cleaned text", /const safeHtml = sanitizeRichText\(v\.message\)/.test(support) && /\$\{safeHtml\}<\/div>/.test(support));
+
+  // Pentest round 1, L2: every spreadsheet export neutralises formulas.
+  const csv = await import("../../lib/csv.ts");
+  const csvCell = (csv as Record<string, unknown>).csvCell as undefined | ((v: unknown) => string);
+  const tests: [unknown, string][] = [
+    ['=HYPERLINK("https://evil.example","Open")', `"'=HYPERLINK(""https://evil.example"",""Open"")"`],
+    ["+91 98765", "'+91 98765"],
+    ["-cmd", "'-cmd"],
+    ["@SUM(A1)", "'@SUM(A1)"],
+    ["\t=1+1", "'\t=1+1"],
+    [-12.5, "-12.5"],
+    ["-40", "-40"],
+    ["Ann, Lee", '"Ann, Lee"'],
+    [null, ""],
+  ];
+  const wrong = csvCell ? tests.filter(([v, want]) => csvCell(v) !== want).map(([v]) => String(v)) : ["no csvCell in lib/csv.ts"];
+  check("C1", "a cell that starts like a formula gets an apostrophe; numbers and plain text stay as they are", wrong.length === 0, wrong.join(" | "));
+  const { readdirSync, statSync } = await import("node:fs");
+  const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(`${d}/${n}`).isDirectory() ? walk(`${d}/${n}`) : /\.(ts|tsx)$/.test(n) ? [`${d}/${n}`] : []));
+  const own = ["app", "components", "actions", "lib"].flatMap(walk).filter((f) => f !== "lib/csv.ts" && /(function csvCell|const csvCell)\b/.test(readFileSync(f, "utf8")));
+  check("C2", "no export writes CSV cells with a helper of its own", own.length === 0, own.join(", "));
 }
 
 main()

@@ -39,6 +39,7 @@ import {
 } from "@/actions/admin-renewals";
 import { cn, formatDateTime } from "@/lib/utils";
 import { pick, replaceQuery, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
+import { csvCell } from "@/lib/csv";
 
 const DAY_MS = 86_400_000;
 
@@ -67,11 +68,6 @@ function relative(iso: string): string {
   if (days === 1) return "within a day";
   const ago = Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS);
   return ago < 1 ? "today" : ago === 1 ? "1 day ago" : `${ago} days ago`;
-}
-
-function csvCell(v: string | number | null | undefined): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function downloadCsv(name: string, header: string[], lines: (string | number | null | undefined)[][]) {

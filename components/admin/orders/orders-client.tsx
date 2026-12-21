@@ -37,6 +37,7 @@ import {
 import { listOrdersAction } from "@/actions/admin-payments";
 import { dateParam, pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
 import { cn, formatDateTime } from "@/lib/utils";
+import { csvCell } from "@/lib/csv";
 
 const STATUS_VARIANT: Record<OrderStatus, "success" | "danger" | "warning" | "neutral"> = {
   paid: "success",
@@ -64,11 +65,6 @@ function defaultRange() {
   const from = new Date();
   from.setDate(from.getDate() - 6); // today + the 6 days before = 7 days
   return { from: ymd(from), to: ymd(to) };
-}
-
-function csvCell(v: string | number | null | undefined): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function OrdersClient() {

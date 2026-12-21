@@ -34,6 +34,7 @@ import {
 } from "@/lib/email-intake-model";
 import { useMounted } from "@/lib/use-mounted";
 import { formatDateTime } from "@/lib/utils";
+import { csvCell } from "@/lib/csv";
 
 const STATUS_VARIANT: Record<InboundStatus, "success" | "danger" | "warning" | "neutral"> = {
   accepted: "success",
@@ -59,11 +60,6 @@ export interface InboundLogFilters {
   q: string;
   page: number;
   size: number;
-}
-
-function csvCell(v: string | number | null | undefined): string {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function InboundLogClient({

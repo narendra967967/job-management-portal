@@ -1,13 +1,17 @@
-// Download rows as a CSV file in the browser (the data table rule's Export).
-// Cells that start like a formula (= + - @) get a leading apostrophe, so a
-// spreadsheet never runs them.
+// CSV for every export (the data table rule's Export, and the lead backup).
+// Cells that start like a formula (= + - @, or a tab or line break before one)
+// get a leading apostrophe, so a spreadsheet never runs them. Plain numbers,
+// negative ones too, stay numbers. Use csvCell for every cell: a page with its
+// own helper is what security pentest round 1 (L2) found.
+
+export function csvCell(v: unknown): string {
+  const raw = v == null ? "" : String(v);
+  const s = /^-?\d+(\.\d+)?$/.test(raw) ? raw : raw.replace(/^[=+\-@\t\r]/, "'$&");
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
 
 export function downloadCsv(fileName: string, header: string[], rows: (string | number)[][]): void {
-  const cell = (v: string | number) => {
-    const s = String(v).replace(/^[=+\-@]/, "'$&");
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [header, ...rows].map((r) => r.map(cell).join(",")).join("\n");
+  const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = fileName;

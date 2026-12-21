@@ -29,6 +29,7 @@ import { listOtherAnswersAction, markOtherAnswersAction, type OtherAnswerRow } f
 import { OTHER_FIELDS, OTHER_FIELD_KEYS, OTHER_STATUS_LABELS, type OtherField, type OtherStatus } from "@/lib/other-answers-model";
 import { cn } from "@/lib/utils";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
+import { csvCell } from "@/lib/csv";
 
 type StatusFilter = "all" | OtherStatus;
 
@@ -37,11 +38,6 @@ const rowId = (r: Pick<OtherAnswerRow, "field" | "key">) => `${r.field}|${r.key}
 const dateOnly = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 const STATUS_BADGE: Record<OtherStatus, "neutral" | "success" | "warning"> = { new: "warning", added: "success", not_adding: "neutral" };
-
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 function downloadCsv(rows: OtherAnswerRow[]) {
   const lines = [

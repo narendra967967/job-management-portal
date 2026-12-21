@@ -31,15 +31,12 @@ import { listExpertWaitlistAction, removeFromExpertWaitlistAction, sendExpertOpe
 import type { WaitlistRow } from "@/lib/expert-waitlist";
 import { cn } from "@/lib/utils";
 import { pick, useInitialQuery, useQuerySync } from "@/lib/admin/url-filters";
+import { csvCell } from "@/lib/csv";
 
 type Role = "all" | "interviewer" | "candidate";
 type Sent = "all" | "waiting" | "sent";
 
 const dateOnly = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-
-function csvCell(v: string): string {
-  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-}
 
 function downloadCsv(rows: WaitlistRow[]) {
   const lines = [

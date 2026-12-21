@@ -25,6 +25,7 @@ import {
 import { issueActionCode, verifyActionCode } from "@/lib/action-codes";
 import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
+import { csvCell } from "@/lib/csv";
 
 export interface ResetSummary {
   leads: number;
@@ -48,11 +49,6 @@ export async function getResetSummaryAction(): Promise<ResetSummary> {
   const [leads, c, o, r, t] = await Promise.all([n(jobLeads), n(contacts), n(outreachMessages), n(reminders), n(tasks)]);
   return { leads, contacts: c, outreach: o, reminders: r, tasks: t };
 }
-
-const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /** All the user's leads as CSV — the backup offered before a reset. */
 export async function exportLeadsCsvAction(): Promise<{ filename: string; csv: string }> {
