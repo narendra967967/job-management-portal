@@ -150,7 +150,7 @@ const paymentEvent = (event: string, entity: Record<string, unknown>) => ({ even
 
 /* ---------------- static audit: every Server Action checks its caller ---------------- */
 
-const AUTH_CALLS = ["getPartnerId(", "requirePartner(", "requireAdmin(", "getSessionUser(", "getSessionUserId(", "getCurrentUserId(", "getActiveUserId("];
+const AUTH_CALLS = ["getPartnerId(", "requirePartner(", "requireAdmin(", "getSessionUser(", "getSessionUserId(", "getCurrentUserId(", "getActiveUserId(", "enabledUser(", "getEnabledUserId("];
 // Public by design: sign-up (behind the admin switch + rate limit), password
 // reset (needs the emailed token) and one-click unsubscribe (HMAC-signed token,
 // checked in constant time in lib/unsubscribe.ts).
