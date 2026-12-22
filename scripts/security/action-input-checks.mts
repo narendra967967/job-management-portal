@@ -8,6 +8,7 @@
 // crash the action. Signs in as the local test user and test admin; nothing it
 // sends is valid, so nothing is changed.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { adminSignIn } from "./admin-sign-in.mts";
@@ -93,13 +94,36 @@ const ID_ACTIONS: [string, (bad: string) => unknown[], "user" | "admin"][] = [
 const bads = ["'", "x".repeat(200_000), "../../etc/passwd"];
 const leaked: string[] = [];
 const missing: string[] = [];
+// The development server shows the refusal's text; a production build hides any
+// thrown error's text (pentest R2-I4). So the proof that nothing reached the
+// database is the database's own log: no id error in it while these calls ran.
+const dbLogFrom = new Date(Date.now() - 1000).toISOString();
+let shown = 0;
 for (const [name, args, who] of ID_ACTIONS)
   for (const b of bads) {
     const r = await call(name, args(b), who === "user" ? user : admin);
     if (r.status === 0) missing.push(name);
-    else if (reachedDb(r.text) || !/isn't there anymore/.test(r.text)) leaked.push(`${name}(${b.length > 20 ? "long" : b}) ${r.status}`);
+    else if (reachedDb(r.text)) leaked.push(`${name}(${b.length > 20 ? "long" : b}) ${r.status}`);
+    else if (/isn't there anymore/.test(r.text)) shown++;
   }
-check("I1", "an id that isn't an id is refused by the validation, never sent to the database", leaked.length === 0 && missing.length === 0, [...new Set(missing)].map((m) => `${m} not found`).concat(leaked).slice(0, 6).join(" | ") || `${ID_ACTIONS.length * bads.length} calls`);
+const dbLog = (() => {
+  try {
+    return execFileSync("docker", ["logs", "--since", dbLogFrom, process.env.DB_CONTAINER ?? "jmp-postgres"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  } catch (e) {
+    // docker logs writes Postgres's output to stderr.
+    const err = e as { stdout?: string; stderr?: string };
+    return err.stderr || err.stdout ? `${err.stdout ?? ""}${err.stderr ?? ""}` : null;
+  }
+})();
+const idErrors = dbLog === null ? null : dbLog.split("\n").filter((l) => /ERROR:.*(invalid input syntax for type uuid|value too long|invalid input value)/.test(l));
+// On the dev server every reply must also say so; a production build may hide it.
+const dev = shown > 0 || !/^https?:\/\/(127\.0\.0\.1|localhost):3100/.test(APP);
+check(
+  "I1",
+  "an id that isn't an id is refused by the validation, never sent to the database",
+  leaked.length === 0 && missing.length === 0 && (idErrors === null ? shown === ID_ACTIONS.length * bads.length : idErrors.length === 0) && (!dev || shown === ID_ACTIONS.length * bads.length),
+  [...new Set(missing)].map((m) => `${m} not found`).concat(leaked).slice(0, 6).join(" | ") || `${ID_ACTIONS.length * bads.length} calls, ${shown} with the message, database log ${idErrors === null ? "not readable" : `${idErrors.length} id errors`}`,
+);
 const intake = read("actions/admin-email-intake.ts");
 check("I2", "the one action that takes a user id (not a UUID) checks it as a user id", /resetForwarding\(parseInput\(zUserId, userId\)\)/.test(intake) && /export const zId = z\.string\(\)\.trim\(\)\.uuid\(/.test(read("lib/schemas.ts")));
 
