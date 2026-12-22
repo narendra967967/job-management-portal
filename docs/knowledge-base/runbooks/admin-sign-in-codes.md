@@ -26,6 +26,10 @@ Use the server switch. `ADMIN_2FA_FORCE_OFF=true` makes admin sign-in skip the c
    `sed -i '/^ADMIN_2FA_FORCE_OFF=/d' env/prod.env`, then `docker compose up -d --no-deps app-prod`.
 6. Sign out and back in to check the code arrives. The next admin sign-in switches the code back on by itself.
 
+## "Too many wrong passwords for this email"
+
+After 10 wrong passwords for an admin's email in 15 minutes, that admin's sign-in pauses for 15 minutes, right password included. Usually waiting is enough, or another admin resets the password in **Users**. If someone keeps it paused on purpose and there's no other admin, clear it from the server: `docker compose exec -T postgres psql -U postgres -d jmp_prod -c "delete from sign_in_failures where side = 'admin'"`. Then sign in straight away, and change the password if it might be known.
+
 Anyone with the server can do this, so the server login is what really protects admin access. Keep SSH keys and the env files private.
 
 For local development, put `ADMIN_2FA_FORCE_OFF="true"` in `.env.local` and restart `npm run dev`. On a local machine, codes for `.test` addresses are also printed in the dev server's log, since no email goes out for them.

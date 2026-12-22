@@ -18,6 +18,7 @@ import { greetingName } from "@/lib/email-templates-model";
 import { SMTP_NOT_CONFIGURED } from "@/lib/email";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { getSessionLengthSeconds } from "@/lib/session-length";
+import { endPasswordTry, PAUSED_CODE, PAUSED_MESSAGE, startPasswordTry } from "@/lib/sign-in-guard";
 import { refuseWrongSide, roleAllowed, roleById } from "@/lib/auth-role-guard";
 
 // Same session length as the user side (Settings → Security), read once at init
@@ -51,11 +52,22 @@ export const authAdmin = betterAuth({
         await refuseWrongSide(ctx.body?.email, "admin");
         // ...and every one of them needs the emailed code after the password.
         await requireAdminCode(ctx.body?.email);
+        // A limit per address on wrong passwords (lib/sign-in-guard.ts, pentest R2-L6). Last for this
+        // path: the try it counts is only cleared by the after hook, so nothing may throw after it.
+        if (!(await startPasswordTry("admin", ctx.body?.email))) throw new APIError("TOO_MANY_REQUESTS", { message: PAUSED_MESSAGE.admin, code: PAUSED_CODE });
       }
       if (ctx.path.startsWith("/two-factor/")) {
         if (!TWO_FACTOR_OPEN.has(ctx.path)) throw new APIError("NOT_FOUND");
         if (ctx.body?.trustDevice) throw new APIError("BAD_REQUEST", { message: "Admin sign-in can't remember devices." });
       }
+    }),
+    // A wrong password leaves its try counted; a right one (the code is asked next) clears them.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const r = ctx.context.returned;
+      if (!(r instanceof APIError)) return endPasswordTry("admin", ctx.body?.email, false);
+      if (r.statusCode === 401) return endPasswordTry("admin", ctx.body?.email, true);
+      if (r.statusCode !== 429 && (r.body as { code?: string } | undefined)?.code !== PAUSED_CODE) return endPasswordTry("admin", ctx.body?.email, false);
     }),
   },
   rateLimit: {

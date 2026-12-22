@@ -21,7 +21,7 @@ import { siteUrl } from "@/lib/site-url";
 //    answer whatever the password, so guessing gets nowhere. A user can still
 //    log in with an emailed code. The account's owner is emailed once a pause.
 
-export type SignInSide = "user" | "partner";
+export type SignInSide = "user" | "partner" | "admin";
 
 export const MAX_WRONG_PASSWORDS = 10;
 export const WRONG_PASSWORD_WINDOW_MS = 15 * 60_000;
@@ -30,6 +30,8 @@ export const PAUSED_CODE = "PASSWORD_SIGN_IN_PAUSED";
 export const PAUSED_MESSAGE: Record<SignInSide, string> = {
   user: "Too many wrong passwords for this email, so password log-in is paused for 15 minutes. You can log in with an emailed code instead.",
   partner: "Too many wrong passwords for this email, so sign-in is paused for 15 minutes. Try again after that.",
+  // Admins have no emailed-code sign-in and no Forgot password: another admin resets it (pentest R2-L6).
+  admin: "Too many wrong passwords for this email, so sign-in is paused for 15 minutes. Try again after that, or ask another admin to reset your password in Users.",
 };
 
 function emailHash(email: string): string {
@@ -93,6 +95,12 @@ async function tellOwner(side: SignInSide, email: string): Promise<void> {
     const [u] = await db.select({ name: user.name, email: user.email, role: user.role }).from(user).where(sql`lower(${user.email}) = ${email}`);
     if (!u || !roleAllowed(u.role, "user")) return;
     await sendTemplateEmail("sign_in_attempts", { to: u.email, values: { user_name: greetingName(u.name), user_email: u.email }, buttonUrl: `${siteUrl()}/forgot-password` });
+    return;
+  }
+  if (side === "admin") {
+    const [a] = await db.select({ name: user.name, email: user.email, role: user.role }).from(user).where(sql`lower(${user.email}) = ${email}`);
+    if (!a || !roleAllowed(a.role, "admin")) return;
+    await sendTemplateEmail("admin_sign_in_attempts", { to: a.email, values: { user_name: greetingName(a.name), user_email: a.email } });
     return;
   }
   const [p] = await db.select({ name: referralPartners.name, email: referralPartners.email }).from(referralPartners).where(sql`lower(${referralPartners.email}) = ${email}`);

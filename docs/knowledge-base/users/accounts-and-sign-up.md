@@ -62,7 +62,7 @@ A few rules keep this safe:
 | Too many wrong passwords for this email | 10 wrong passwords for that address in 15 minutes paused password log-in for 15 minutes. They can log in with an emailed code meanwhile, and the account's owner was emailed "Someone tried to log in" |
 | No code arrives | Check spam, then admin **Sent emails** and Settings → Email delivery. They can always use their password instead |
 
-Signing in has its own limit of 5 attempts a minute from one address. Each account also has one: after 10 wrong passwords in 15 minutes, from any number of connections, password log-in for that email pauses for 15 minutes, right password included, and the owner gets one email about it. An address with no account is treated the same, so the answer never shows whether one exists. Partners have the same limit, without the code option (since December 22, 2026).
+Signing in has its own limit of 5 attempts a minute from one address. Each account also has one: after 10 wrong passwords in 15 minutes, from any number of connections, password log-in for that email pauses for 15 minutes, right password included, and the owner gets one email about it. An address with no account is treated the same, so the answer never shows whether one exists. Partners have the same limit, without the code option (since December 22, 2026). So do admins: after 10 wrong passwords their sign-in pauses for 15 minutes, and the message says to ask another admin to reset the password in Users, since admins have no Forgot password. The admin is emailed "Admin: someone tried to sign in".
 
 ## Admin accounts and user accounts stay apart
 

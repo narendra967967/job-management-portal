@@ -2771,8 +2771,8 @@ export const couponAttempts = pgTable(
   (t) => [index("coupon_attempts_user_idx").on(t.userId, t.createdAt.desc()), index("coupon_attempts_created_idx").on(t.createdAt.desc())],
 );
 
-/** Password sign-ins on the user and partner side, per address (security pentest
- *  round 2, R2-M1; lib/sign-in-guard.ts). A "try" is written before the password
+/** Password sign-ins on the user, partner and admin sides, per address (security
+ *  pentest round 2, R2-M1 and R2-L6; lib/sign-in-guard.ts). A "try" is written before the password
  *  is checked and removed by a sign-in that works, so what's left are the wrong
  *  ones; 10 in 15 minutes pause password sign-in for that address. "alerted"
  *  marks the email to the owner. The address is an HMAC, never stored as typed,
@@ -2789,7 +2789,7 @@ export const signInFailures = pgTable(
   (t) => [
     index("sign_in_failures_lookup_idx").on(t.side, t.emailHash, t.createdAt.desc()),
     index("sign_in_failures_created_idx").on(t.createdAt),
-    check("sign_in_failures_side_ck", sql`${t.side} in ('user', 'partner')`),
+    check("sign_in_failures_side_ck", sql`${t.side} in ('user', 'partner', 'admin')`),
     check("sign_in_failures_kind_ck", sql`${t.kind} in ('try', 'alerted')`),
   ],
 );

@@ -50,6 +50,7 @@ export type EmailTemplateKey =
   | "verify_email"
   | "sign_in_code"
   | "admin_sign_in_code"
+  | "admin_sign_in_attempts"
   | "admin_welcome_set_password"
   | "welcome_set_password"
   | "reset_password"
@@ -152,6 +153,24 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
         "<p>It works once, for the next {{minutes}} minutes.</p>",
       buttonLabel: null,
       footerNote: "Didn't ask for a code? You can ignore this email. Nobody can sign in without it.",
+    },
+  },
+  {
+    key: "admin_sign_in_attempts",
+    group: "Sign-in",
+    name: "Admin: someone tried to sign in",
+    trigger: "10 wrong passwords for an admin's email in 15 minutes; admin sign-in pauses for 15 minutes",
+    recipient: "admin",
+    placeholders: [APP, NAME, EMAIL],
+    defaults: {
+      subject: "Someone tried to sign in to your {{app_name}} admin account",
+      heading: "Several wrong passwords",
+      bodyHtml: p(
+        "Hi {{user_name}}, someone typed the wrong password for {{user_email}} on the admin sign-in several times in a few minutes, so we've paused it for 15 minutes.",
+        "If it wasn't you, ask another admin to reset your password in Users. Nobody can get in with the password alone: every admin sign-in also needs the code we email you.",
+      ),
+      buttonLabel: null,
+      footerNote: "If it was you, wait a bit and try again.",
     },
   },
   {

@@ -225,6 +225,26 @@ async function main() {
       for (let i = 0; i < 10; i++) pw.push((await tryPw("/api/partner-auth", partnerMail, `wrong-${i}-password`)).status);
       const pw11 = await tryPw("/api/partner-auth", partnerMail, "wrong-11-password");
       check("B7", "partner sign-in pauses after 10 wrong passwords too", pw.every((s) => s === 401) && pw11.code === "PASSWORD_SIGN_IN_PAUSED", `${pw.join(",")} | ${pw11.status} ${pw11.code}`);
+      // The admin sign-in has the same limit (pentest R2-L6), tried on a throwaway admin, since
+      // the test admin's emailed code is part of every other script.
+      const { hashPassword } = await import("../../lib/password.ts");
+      const tempAdmin = { id: `sec-admin-${Date.now()}`, email: `sec-admin-${Date.now()}@jobtiva.test`, password: `Right-Pass-${Math.random().toString(36).slice(2)}9` };
+      try {
+        await pool.query(`insert into "user" (id, name, email, email_verified, role, status, created_at, updated_at) values ($1, 'Pentest Admin', $2, true, 'admin', 'active', now(), now())`, [tempAdmin.id, tempAdmin.email]);
+        await pool.query(`insert into account (id, account_id, provider_id, user_id, password, created_at, updated_at) values ($1, $2, 'credential', $2, $3, now(), now())`, [`${tempAdmin.id}-acc`, tempAdmin.id, await hashPassword(tempAdmin.password)]);
+        const aw: number[] = [];
+        for (let i = 0; i < 10; i++) aw.push((await tryPw("/api/admin-auth", tempAdmin.email, `wrong-${i}-password`)).status);
+        const a11 = await tryPw("/api/admin-auth", tempAdmin.email, "wrong-11-password");
+        const aRight = await tryPw("/api/admin-auth", tempAdmin.email, tempAdmin.password);
+        const alerted = (await pool.query(`select count(*)::int n from sign_in_failures where side = 'admin' and email_hash = $1 and kind = 'alerted'`, [hashOf(tempAdmin.email)])).rows[0].n;
+        check("B9", "admin sign-in pauses after 10 wrong passwords too, right password included, and points to a reset by another admin", aw.every((s) => s === 401) && a11.code === "PASSWORD_SIGN_IN_PAUSED" && aRight.code === "PASSWORD_SIGN_IN_PAUSED" && /ask another admin/.test(a11.message) && alerted === 1, `${aw.join(",")} | ${a11.status} ${a11.code} | right ${aRight.code} | alerted ${alerted}`);
+        await pool.query(`delete from sign_in_failures where email_hash = $1`, [hashOf(tempAdmin.email)]);
+        const aOk = await tryPw("/api/admin-auth", tempAdmin.email, tempAdmin.password);
+        check("B10", "once the pause is over, the right admin password still goes on to the emailed code", aOk.status === 200 && !hasSession(aOk.cookies), String(aOk.status));
+      } finally {
+        await pool.query(`delete from verification where identifier like '2fa-otp-%' and created_at >= $1`, [started2]).catch(() => undefined);
+        await pool.query(`delete from "user" where id = $1`, [tempAdmin.id]);
+      }
       const hashed = (await pool.query(`select count(*)::int n from sign_in_failures where created_at >= $1 and (email_hash like '%@%' or length(email_hash) <> 64)`, [started2])).rows[0].n;
       check("B8", "no address is stored as typed", hashed === 0);
     } finally {

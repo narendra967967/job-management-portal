@@ -1,0 +1,2 @@
+ALTER TABLE "sign_in_failures" DROP CONSTRAINT "sign_in_failures_side_ck";--> statement-breakpoint
+ALTER TABLE "sign_in_failures" ADD CONSTRAINT "sign_in_failures_side_ck" CHECK ("sign_in_failures"."side" in ('user', 'partner', 'admin'));
