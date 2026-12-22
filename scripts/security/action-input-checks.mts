@@ -117,7 +117,9 @@ const dbLog = (() => {
 })();
 const idErrors = dbLog === null ? null : dbLog.split("\n").filter((l) => /ERROR:.*(invalid input syntax for type uuid|value too long|invalid input value)/.test(l));
 // On the dev server every reply must also say so; a production build may hide it.
-const dev = shown > 0 || !/^https?:\/\/(127\.0\.0\.1|localhost):3100/.test(APP);
+// The production container for these checks runs on :3100; there, a thrown message is hidden but a
+// returned one stays, so only the database log can prove nothing got through.
+const dev = !/^https?:\/\/(127\.0\.0\.1|localhost):3100/.test(APP);
 check(
   "I1",
   "an id that isn't an id is refused by the validation, never sent to the database",
