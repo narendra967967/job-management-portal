@@ -736,10 +736,15 @@ async function main() {
         const b = await priceOf(easy.id);
         const [{ n }] = await q<{ n: number }>("select count(*)::int n from payment_orders where ai_interview_id = $1", [easy.id]);
         // A real test address gets the receipt through the live email service, which only the log shows.
-        const [{ logged }] = await q<{ logged: number }>(
-          "select count(*)::int logged from sent_email_log where lower(to_address) = lower($1) and sent_at >= $2 and status = 'sent' and subject like 'Payment received%'",
-          [USER.email, mailFrom],
-        );
+        // The receipt goes out in the background after the invoice is made: wait for it, up to 20 seconds.
+        let logged = 0;
+        for (let waited = 0; waited < 20_000 && Math.max(sentMail.slice(mailBefore).length, logged) === 0; waited += 500) {
+          [{ logged }] = await q<{ logged: number }>(
+            "select count(*)::int logged from sent_email_log where lower(to_address) = lower($1) and sent_at >= $2 and status = 'sent' and subject like 'Payment received%'",
+            [USER.email, mailFrom],
+          );
+          if (!logged && sentMail.slice(mailBefore).length === 0) await sleep(500);
+        }
         const receipts = Math.max(sentMail.slice(mailBefore).length, logged);
         check(
           "D4",
