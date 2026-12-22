@@ -99,6 +99,9 @@ export async function setDefaultResumeAction(id: string) {
   const userId = await getActiveUserId();
   const resumeId = parseInput(zId, id);
   await db.transaction(async (tx) => {
+    // Only one of the user's own résumés: anyone else's id changes nothing (pentest R2-L4).
+    const [mine] = await tx.select({ id: resumesT.id }).from(resumesT).where(and(eq(resumesT.id, resumeId), eq(resumesT.userId, userId))).for("update");
+    if (!mine) throw new Error("That item isn't there anymore. Reload the page.");
     // Exactly one default per user (also enforced by a partial unique index).
     await tx
       .update(resumesT)

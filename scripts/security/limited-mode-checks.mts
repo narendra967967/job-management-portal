@@ -157,6 +157,30 @@ try {
   });
   check("L6", "signed out, every locked page goes to log in", signedOut.length === 0, signedOut.join(", "));
 
+  /* ---- the default résumé must be one of your own (pentest R2-L4) ---- */
+  await q(`update "user" set plan_expires_at = now() + interval '30 days' where id = $1`, [me.id]);
+  const [theirs] = await q<{ id: string }>("select id from resumes where user_id <> $1 limit 1", [me.id]);
+  const mineBefore = await q<{ id: string; is_default: boolean }>("select id, is_default from resumes where user_id = $1 order by id", [me.id]);
+  const [setBefore] = await q<{ default_resume_id: string | null }>("select default_resume_id from user_settings where user_id = $1", [me.id]);
+  try {
+    if (!theirs) check("R1", "another user's résumé can't be made your default", false, "no other user's résumé to try");
+    else {
+      for (const p of ["/settings"]) await fetch(`${APP}${p}`, { headers: { cookie } });
+      const r = await action("setDefaultResumeAction", [theirs.id]);
+      const [setAfter] = await q<{ default_resume_id: string | null }>("select default_resume_id from user_settings where user_id = $1", [me.id]);
+      const mineAfter = await q<{ id: string; is_default: boolean }>("select id, is_default from resumes where user_id = $1 order by id", [me.id]);
+      check(
+        "R1",
+        "another user's résumé can't be made your default, and your own default stays",
+        setAfter?.default_resume_id !== theirs.id && setAfter?.default_resume_id === setBefore?.default_resume_id && JSON.stringify(mineAfter) === JSON.stringify(mineBefore) && /isn't there anymore/.test(r.text),
+        `saved ${setAfter?.default_resume_id === theirs.id ? "theirs" : "unchanged"}`,
+      );
+    }
+  } finally {
+    for (const m of mineBefore) await q("update resumes set is_default = $2 where id = $1", [m.id, m.is_default]);
+    if (setBefore) await q("update user_settings set default_resume_id = $2 where user_id = $1", [me.id, setBefore.default_resume_id]);
+  }
+
   /* ---- a deactivated account (pentest M1) ---- */
   // An interview under way, copied from one with a question plan, for the clock check.
   const [live] = await q<{ id: string; active_seconds: number }>(
