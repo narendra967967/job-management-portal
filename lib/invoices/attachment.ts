@@ -23,8 +23,9 @@ export async function invoiceFile(orderId: string): Promise<InvoiceFile | null> 
   const [inv] = await db.select({ number: invoices.number, doc: invoices.doc }).from(invoices).where(eq(invoices.id, issued.id)).limit(1);
   if (!inv) return null;
   // Loaded only when a PDF is actually drawn: the payment code imports this
-  // file, and tsx-run check scripts can't load the PDF library (it's fine
-  // under Next.js). A failure here only drops the attachment; the email still goes.
+  // file, and the PDF library is heavy. Check scripts can load it too, through
+  // scripts/security/server-only-stub.cjs. A failure here only drops the
+  // attachment; the email still goes.
   const { renderInvoicePdf } = await import("@/lib/invoices/pdf");
   return {
     number: inv.number,
