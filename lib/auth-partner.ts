@@ -9,6 +9,8 @@
 // No "server-only" import: the Better Auth CLI loads the auth config files.
 
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { endPasswordTry, PAUSED_CODE, PAUSED_MESSAGE, startPasswordTry } from "@/lib/sign-in-guard";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
@@ -80,6 +82,21 @@ export const authPartner = betterAuth({
   session: {
     expiresIn: SESSION_SECONDS,
     updateAge: SESSION_SECONDS,
+  },
+  // A limit per address on wrong passwords (lib/sign-in-guard.ts, pentest R2-M1).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email" && !(await startPasswordTry("partner", ctx.body?.email))) {
+        throw new APIError("TOO_MANY_REQUESTS", { message: PAUSED_MESSAGE.partner, code: PAUSED_CODE });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const r = ctx.context.returned;
+      if (!(r instanceof APIError)) return endPasswordTry("partner", ctx.body?.email, false);
+      if (r.statusCode === 401) return endPasswordTry("partner", ctx.body?.email, true);
+      if (r.statusCode !== 429 && (r.body as { code?: string } | undefined)?.code !== PAUSED_CODE) return endPasswordTry("partner", ctx.body?.email, false);
+    }),
   },
   databaseHooks: {
     // Partners are added by admins, never made by Better Auth.

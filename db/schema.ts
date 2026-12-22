@@ -1334,6 +1334,8 @@ export const retentionConfig = pgTable("retention_config", {
   unconfirmedSignupDays: integer("unconfirmed_signup_days").notNull().default(30),
   // Discount codes typed at checkout (coupons spec C35); the uses themselves are kept.
   couponAttemptDays: integer("coupon_attempt_days").notNull().default(90),
+  // Wrong password sign-ins (sign_in_failures); only the last 15 minutes count.
+  signInFailureDays: integer("sign_in_failure_days").notNull().default(7),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()
@@ -2767,6 +2769,29 @@ export const couponAttempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("coupon_attempts_user_idx").on(t.userId, t.createdAt.desc()), index("coupon_attempts_created_idx").on(t.createdAt.desc())],
+);
+
+/** Password sign-ins on the user and partner side, per address (security pentest
+ *  round 2, R2-M1; lib/sign-in-guard.ts). A "try" is written before the password
+ *  is checked and removed by a sign-in that works, so what's left are the wrong
+ *  ones; 10 in 15 minutes pause password sign-in for that address. "alerted"
+ *  marks the email to the owner. The address is an HMAC, never stored as typed,
+ *  and unknown addresses count the same. Kept for Settings → Data retention days. */
+export const signInFailures = pgTable(
+  "sign_in_failures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    side: text("side").notNull(),
+    emailHash: text("email_hash").notNull(),
+    kind: text("kind").notNull().default("try"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("sign_in_failures_lookup_idx").on(t.side, t.emailHash, t.createdAt.desc()),
+    index("sign_in_failures_created_idx").on(t.createdAt),
+    check("sign_in_failures_side_ck", sql`${t.side} in ('user', 'partner')`),
+    check("sign_in_failures_kind_ck", sql`${t.kind} in ('try', 'alerted')`),
+  ],
 );
 
 /* ---------------- referrals (docs/referrals/spec.md) ---------------- */

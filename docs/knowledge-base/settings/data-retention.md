@@ -20,6 +20,7 @@ keywords: retention, data retention, delete logs, how long, notifications, email
 | Sent emails | Every email the app sent, shown in Monitoring → Sent emails. No content | 30 | 7 to 365 |
 | AI interview event logs | What happened during each mock interview, shown in Mock interviews → AI interview sessions. The interview and its report stay | 365 | 90 to 1095 |
 | AI usage log | One line per AI call, shown in Monitoring → AI usage. Never the prompt or the answer. Users' monthly AI limits are counted from it | 180 | 35 to 730 |
+| Wrong password sign-ins | Each wrong password for an email on the user and partner sign-ins, with the address scrambled. Only the last 15 minutes pause sign-in | 7 | 1 to 90 |
 | Unconfirmed sign-ups | Accounts, not logs: see below | 30 | 7 to 365, or 0 for off |
 
 Two have reasons behind their limits:

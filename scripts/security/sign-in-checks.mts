@@ -10,7 +10,7 @@
 // Uses LOCAL_TEST_EMAIL and LOCAL_TEST_ADMIN_EMAIL/_PASSWORD from .env.local.
 // Every setting it changes is put back; sessions it opens are signed out.
 
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 
@@ -168,6 +168,68 @@ async function main() {
     check("P1", "resetting a forgotten password signs out the sessions already open", hasSession(before.cookies) && reset.status === 200 && !still?.user, `reset ${reset.status}, old session ${still?.user ? "still signed in" : "ended"}`);
     const passAuth = readFileSync("lib/auth-admin.ts", "utf8") + readFileSync("lib/auth-partner.ts", "utf8");
     check("P2", "the admin and partner sign-ins do the same", (passAuth.match(/revokeSessionsOnPasswordReset: true/g) ?? []).length === 2);
+
+    /* ---------------- a limit per account on wrong passwords (pentest R2-M1) ---------------- */
+
+    const started2 = new Date(Date.now() - 1000);
+    const hashOf = (e: string) => createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(`sign-in:${e.trim().toLowerCase()}`).digest("hex");
+    let ip = 0;
+    // Every try from a new address, as an attacker with many would send them.
+    const tryPw = async (base: string, email: string, password: string) => {
+      const res = await fetch(`${APP}${base}/sign-in/email`, { method: "POST", headers: { "content-type": "application/json", origin: APP, "x-real-ip": `10.77.${Math.floor(++ip / 250)}.${ip % 250}` }, body: JSON.stringify({ email, password }) });
+      const json = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+      return { status: res.status, code: json.code ?? "", message: json.message ?? "", cookies: cookiesOf(res) };
+    };
+    try {
+      await pool.query(`delete from sign_in_failures where email_hash = $1`, [hashOf(USER_EMAIL)]);
+      const wrong: number[] = [];
+      for (let i = 0; i < 10; i++) wrong.push((await tryPw("/api/auth", USER_EMAIL, `wrong-${i}-password`)).status);
+      const eleventh = await tryPw("/api/auth", USER_EMAIL, "wrong-11-password");
+      const right = await tryPw("/api/auth", USER_EMAIL, USER_PASSWORD);
+      check("B1", "10 wrong passwords from 10 addresses, then sign-in is paused for that account, right password included", wrong.every((s) => s === 401) && eleventh.code === "PASSWORD_SIGN_IN_PAUSED" && right.code === "PASSWORD_SIGN_IN_PAUSED" && !hasSession(right.cookies), `${wrong.join(",")} | 11th ${eleventh.status} ${eleventh.code} | right ${right.status} ${right.code}`);
+      await new Promise((r) => setTimeout(r, 1500));
+      const told = (await pool.query(`select count(*)::int n from sent_email_log where lower(to_address) = lower($1) and template_key = 'sign_in_attempts' and sent_at >= $2`, [USER_EMAIL, started2])).rows[0].n;
+      check("B2", "the account's owner is emailed once", told === 1, `${told} emails`);
+      // While paused, an emailed code still works.
+      await post("/api/auth/email-otp/send-verification-otp", { email: USER_EMAIL, type: "sign-in" });
+      const pcode = "975310";
+      await pool.query(`update verification set value = $1 where identifier = $2`, [`${hashCode(pcode)}:0`, `sign-in-otp-${USER_EMAIL.toLowerCase()}`]);
+      const byCode = await post("/api/auth/sign-in/email-otp", { email: USER_EMAIL, otp: pcode });
+      if (hasSession(byCode.cookies)) opened.push({ path: "/api/auth/sign-out", cookie: byCode.cookies.join("; ") });
+      check("B3", "while paused, the user can still log in with an emailed code", byCode.status === 200 && hasSession(byCode.cookies), String(byCode.status));
+
+      // An address with no account gets exactly the same answers, and nobody is emailed.
+      const nobody = `nobody-${Date.now()}@jobtiva.test`;
+      const nob: number[] = [];
+      for (let i = 0; i < 10; i++) nob.push((await tryPw("/api/auth", nobody, `wrong-${i}-password`)).status);
+      const nob11 = await tryPw("/api/auth", nobody, "wrong-11-password");
+      check("B4", "an address with no account is counted and paused the same way, with the same message", nob.every((s) => s === 401) && nob11.code === eleventh.code && nob11.message === eleventh.message && nob11.status === eleventh.status);
+
+      // A burst: no more than 10 passwords get checked.
+      const burstMail = `burst-${Date.now()}@jobtiva.test`;
+      const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => tryPw("/api/auth", burstMail, `wrong-${i}-password`)));
+      const checked = burst.filter((r) => r.status === 401).length;
+      check("B5", "30 wrong passwords sent at the same moment: no more than 10 are checked", checked === 10 && burst.filter((r) => r.code === "PASSWORD_SIGN_IN_PAUSED").length === 20, `${checked} checked`);
+
+      // A right password clears the count.
+      await pool.query(`delete from sign_in_failures where email_hash = $1`, [hashOf(USER_EMAIL)]);
+      for (let i = 0; i < 3; i++) await tryPw("/api/auth", USER_EMAIL, `wrong-${i}-password`);
+      const ok = await tryPw("/api/auth", USER_EMAIL, USER_PASSWORD);
+      if (hasSession(ok.cookies)) opened.push({ path: "/api/auth/sign-out", cookie: ok.cookies.join("; ") });
+      const left = (await pool.query(`select count(*)::int n from sign_in_failures where email_hash = $1`, [hashOf(USER_EMAIL)])).rows[0].n;
+      check("B6", "signing in with the right password clears the wrong ones before it", ok.status === 200 && left === 0, `${ok.status}, ${left} left`);
+
+      // Partners have the same limit.
+      const partnerMail = `partner-${Date.now()}@jobtiva.test`;
+      const pw: number[] = [];
+      for (let i = 0; i < 10; i++) pw.push((await tryPw("/api/partner-auth", partnerMail, `wrong-${i}-password`)).status);
+      const pw11 = await tryPw("/api/partner-auth", partnerMail, "wrong-11-password");
+      check("B7", "partner sign-in pauses after 10 wrong passwords too", pw.every((s) => s === 401) && pw11.code === "PASSWORD_SIGN_IN_PAUSED", `${pw.join(",")} | ${pw11.status} ${pw11.code}`);
+      const hashed = (await pool.query(`select count(*)::int n from sign_in_failures where created_at >= $1 and (email_hash like '%@%' or length(email_hash) <> 64)`, [started2])).rows[0].n;
+      check("B8", "no address is stored as typed", hashed === 0);
+    } finally {
+      await pool.query(`delete from sign_in_failures where created_at >= $1`, [started2]);
+    }
 
     /* ---------------- wiring ---------------- */
 

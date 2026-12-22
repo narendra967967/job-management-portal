@@ -27,6 +27,7 @@ import { sendTemplateEmail } from "@/lib/email-templates";
 import { greetingName } from "@/lib/email-templates-model";
 import { getSessionLengthSeconds } from "@/lib/session-length";
 import { refuseWrongSide, roleAllowed, roleByEmail, roleById } from "@/lib/auth-role-guard";
+import { endPasswordTry, PAUSED_CODE, PAUSED_MESSAGE, startPasswordTry } from "@/lib/sign-in-guard";
 
 // Read once at init: drives BOTH the DB session expiry and the cookie max-age so
 // they always match. Changing Settings → Security applies on new logins after a
@@ -60,6 +61,13 @@ async function gmailLinkingAllowed(): Promise<boolean> {
     .from(emailIntakeConfig)
     .where(eq(emailIntakeConfig.id, "app"));
   return row ? row.on : true;
+}
+
+/** What a password sign-in came to: "wrong", "checked" (the password was right), or null when it never got that far (a pause, a rate limit). */
+function passwordOutcome(r: unknown): "wrong" | "checked" | null {
+  if (!(r instanceof APIError)) return "checked";
+  if (r.statusCode === 401) return "wrong";
+  return r.statusCode === 429 || (r.body as { code?: string } | undefined)?.code === PAUSED_CODE ? null : "checked";
 }
 
 export const auth = betterAuth({
@@ -224,7 +232,12 @@ export const auth = betterAuth({
       // reCAPTCHA on sign-in / forgot / reset (no-op while it's switched off).
       await captchaGuard(ctx, USER_CAPTCHA_PATHS);
       // Admin accounts sign in on the admin panel only (lib/auth-role-guard.ts).
-      if (ctx.path === "/sign-in/email") await refuseWrongSide(ctx.body?.email, "user");
+      if (ctx.path === "/sign-in/email") {
+        await refuseWrongSide(ctx.body?.email, "user");
+        // A limit per address on wrong passwords (lib/sign-in-guard.ts, pentest R2-M1). Last for this
+        // path: the try it counts is only cleared by the after hook, so nothing may throw after it.
+        if (!(await startPasswordTry("user", ctx.body?.email))) throw new APIError("TOO_MANY_REQUESTS", { message: PAUSED_MESSAGE.user, code: PAUSED_CODE });
+      }
       if (ctx.path === EMAIL_OTP_SEND) {
         if (ctx.body?.type !== "sign-in") throw new APIError("NOT_FOUND");
         // Say plainly when no customer account uses the address (owner, December
@@ -251,6 +264,12 @@ export const auth = betterAuth({
       if (!(await gmailLinkingAllowed())) {
         throw new APIError("FORBIDDEN", { message: "Connect Gmail is turned off." });
       }
+    }),
+    // A wrong password leaves its try counted; any other outcome of a password check clears them.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const outcome = passwordOutcome(ctx.context.returned);
+      if (outcome) await endPasswordTry("user", ctx.body?.email, outcome === "wrong");
     }),
   },
   databaseHooks: {

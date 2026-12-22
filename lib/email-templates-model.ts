@@ -76,6 +76,8 @@ export type EmailTemplateKey =
   | "ai_backup_used"
   | "ai_keys_failing"
   | "voice_failing"
+  | "sign_in_attempts"
+  | "partner_sign_in_attempts"
   | "partner_invite"
   | "partner_payout"
   | "partner_statement";
@@ -228,6 +230,25 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       ),
       buttonLabel: "Reset your password",
       footerNote: "If you didn't request this, you can safely ignore this email.",
+    },
+  },
+
+  {
+    key: "sign_in_attempts",
+    group: "Sign-in",
+    name: "Someone tried to log in",
+    trigger: "10 wrong passwords for the account's email in 15 minutes; password log-in pauses for 15 minutes",
+    recipient: "user",
+    placeholders: [APP, NAME, EMAIL],
+    defaults: {
+      subject: "Someone tried to log in to your {{app_name}} account",
+      heading: "Several wrong passwords",
+      bodyHtml: p(
+        "Hi {{user_name}}, someone typed the wrong password for {{user_email}} several times in a few minutes, so we've paused password log-in for 15 minutes.",
+        "If it was you, wait a bit, or log in with an emailed code instead. If it wasn't, choose a new password now. It signs out every device that's logged in.",
+      ),
+      buttonLabel: "Choose a new password",
+      footerNote: "Your account and everything in it are safe. Nobody got in with these tries.",
     },
   },
 
@@ -664,6 +685,24 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       ),
       buttonLabel: "Set your password",
       footerNote: "Weren't expecting this? Don't use the link, and let us know.",
+    },
+  },
+  {
+    key: "partner_sign_in_attempts",
+    group: "Referrals",
+    name: "Partner: someone tried to sign in",
+    trigger: "10 wrong passwords for a partner's email in 15 minutes; sign-in pauses for 15 minutes",
+    recipient: "user",
+    placeholders: [APP, NAME, EMAIL],
+    defaults: {
+      subject: "Someone tried to sign in to your {{app_name}} partner dashboard",
+      heading: "Several wrong passwords",
+      bodyHtml: p(
+        "Hi {{user_name}}, someone typed the wrong password for {{user_email}} on the partner dashboard several times in a few minutes, so we've paused sign-in for 15 minutes.",
+        "If it was you, wait a bit and try again. If it wasn't, let us know and we'll send you a link to set a new password.",
+      ),
+      buttonLabel: null,
+      footerNote: "Your dashboard and payouts are safe. Nobody got in with these tries.",
     },
   },
   {

@@ -59,9 +59,10 @@ A few rules keep this safe:
 | There's no account with … | No customer account uses that email: a typo, a different address, or they never signed up |
 | That code isn't right | A typo in the code, or an older code (only the newest works) |
 | That code has expired / Too many wrong tries | Codes last 5 minutes and allow 5 tries. They tap **send a new code** |
+| Too many wrong passwords for this email | 10 wrong passwords for that address in 15 minutes paused password log-in for 15 minutes. They can log in with an emailed code meanwhile, and the account's owner was emailed "Someone tried to log in" |
 | No code arrives | Check spam, then admin **Sent emails** and Settings → Email delivery. They can always use their password instead |
 
-Signing in has its own limit of 5 attempts a minute from one address.
+Signing in has its own limit of 5 attempts a minute from one address. Each account also has one: after 10 wrong passwords in 15 minutes, from any number of connections, password log-in for that email pauses for 15 minutes, right password included, and the owner gets one email about it. An address with no account is treated the same, so the answer never shows whether one exists. Partners have the same limit, without the code option (since December 22, 2026).
 
 ## Admin accounts and user accounts stay apart
 

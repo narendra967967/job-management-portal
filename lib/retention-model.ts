@@ -15,6 +15,7 @@ export type RetentionKey =
   | "aiInterviewEventDays"
   | "aiUsageLogDays"
   | "couponAttemptDays"
+  | "signInFailureDays"
   | "unconfirmedSignupDays";
 
 export type RetentionConfig = Record<RetentionKey, number>;
@@ -122,6 +123,14 @@ export const RETENTION_TYPES: RetentionType[] = [
     min: 2,
     max: 730,
     default: 90,
+  },
+  {
+    key: "signInFailureDays",
+    label: "Wrong password sign-ins",
+    hint: "Each wrong password for an email, user and partner sign-in, with no password or address in readable form · only the last 15 minutes pause sign-in, so a day is plenty",
+    min: 1,
+    max: 90,
+    default: 7,
   },
   {
     key: "unconfirmedSignupDays",
