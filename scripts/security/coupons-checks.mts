@@ -378,6 +378,8 @@ if (!tu) {
       );
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
       await c.query(`delete from coupons where code = any($1::text[])`, [codes]);
+      // Replica mode skips ON DELETE CASCADE: the package's items go first (pentest R2-L5).
+      if (pkgId) await c.query(`delete from interview_package_items where package_id = $1`, [pkgId]);
       if (pkgId) await c.query(`delete from interview_packages where id = $1`, [pkgId]);
       await c.query(`delete from invoice_counters`);
       for (const r of countersBefore) await c.query(`insert into invoice_counters (series, last_seq, updated_at) values ($1, $2, $3)`, [r.series, r.last_seq, r.updated_at]);

@@ -332,6 +332,8 @@ if (!tu) {
         [tu.id, started],
       );
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
+      // Replica mode skips ON DELETE CASCADE: the package's items go first (pentest R2-L5).
+      if (pkgId) await c.query(`delete from interview_package_items where package_id = $1`, [pkgId]);
       if (pkgId) await c.query(`delete from interview_packages where id = $1`, [pkgId]);
       await c.query(`delete from invoice_counters`);
       for (const r of countersBefore) await c.query(`insert into invoice_counters (series, last_seq, updated_at) values ($1, $2, $3)`, [r.series, r.last_seq, r.updated_at]);
@@ -357,5 +359,15 @@ if (!tu) {
 }
 
 await db.end();
+// Replica mode skips the foreign key's ON DELETE CASCADE, so a package's items must
+// be removed by hand; none may be left pointing at a package that's gone (pentest R2-L5).
+{
+  const o = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await o.connect();
+  const [{ n }] = (await o.query(`select count(*)::int n from interview_package_items i where not exists (select 1 from interview_packages p where p.id = i.package_id)`)).rows;
+  await o.end();
+  check("Z9", "no package items are left without their package", n === 0, `${n} orphans`);
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
 process.exit(failures ? 1 : 0);
