@@ -24,7 +24,7 @@ Every email that reaches a user's address gets a row in **Settings → Email log
 | We don't accept alerts from this site yet | **Ask us to add it** opens a support ticket, category Job site request, with the site filled in |
 | Hand-forwarded from a site we don't accept yet | Same as above |
 | Couldn't confirm it really came from the job site | Let the Gmail filter forward the alert as it arrived, or add the job by hand |
-| Couldn't check it yet; the job site will send it again shortly | Nothing. The check that it came from the job site couldn't run (a temporary lookup failure on our side), so we asked the sending server to try again, and it does by itself. A second line for the same alert, usually Accepted, follows |
+| Couldn't check it yet; we'll try again shortly | Nothing. The check that it came from the job site couldn't run (a temporary lookup failure on our side). Our mail receiver keeps the email and tries again by itself, for up to a day. A second line for the same alert, usually Accepted, follows |
 | Hand-forwarded · original sender not found | Forward the original alert, not a forward of a forward |
 | The email was too large, or couldn't be read | Add the job by hand |
 | Forwarding turned off | The user switched forwarding off in Settings → Email forwarding |

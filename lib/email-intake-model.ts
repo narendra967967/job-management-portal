@@ -108,7 +108,7 @@ export function userReason(status: InboundStatus, reason: string): string {
   const r = reason.replace(/\s*\([^)]*\)/g, "").trim();
   const plain: Record<string, string> = {
     "Signature check failed": "Couldn't confirm it really came from the job site",
-    "Couldn't check the signature, asked to retry": "Couldn't check it yet; the job site will send it again shortly",
+    "Couldn't check the signature, asked to retry": "Couldn't check it yet; we'll try again shortly",
     "Sender not allowed": "We don't accept alerts from this site yet",
     "Hand-forwarded from a site that isn't allowed": "Hand-forwarded from a site we don't accept yet",
     "Forwarding turned off": "Arrived while forwarding was turned off",
