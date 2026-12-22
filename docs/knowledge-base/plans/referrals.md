@@ -72,7 +72,7 @@ They get the same profile layout at /influencer: what they've earned, their code
 link** and **Copy code**, every sale, their payouts, charts, and a **Help** tab that explains how it
 all works. There are two ways in:
 
-- **Sign-in.** Press **Send sign-in invite** and they set a password from the email.
+- **Sign-in.** Press **Send sign-in invite** and they set a password from the email. They can also sign in with a 6-digit code emailed to them (**Email me a code instead**), which works once, for 5 minutes. A code never creates a partner, and only signs in: it can't reset a password. Partner sign-in off in Settings → Referrals closes codes too.
 - **Private link.** No password needed. It's shown once, when you make it, so copy it then. Making a
   new one stops the old one.
 

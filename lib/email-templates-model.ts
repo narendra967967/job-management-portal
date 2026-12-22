@@ -80,6 +80,7 @@ export type EmailTemplateKey =
   | "payment_refunded"
   | "sign_in_attempts"
   | "partner_sign_in_attempts"
+  | "partner_sign_in_code"
   | "partner_invite"
   | "partner_payout"
   | "partner_statement";
@@ -708,6 +709,26 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
     },
   },
   {
+    key: "partner_sign_in_code",
+    group: "Referrals",
+    name: "Partner: sign-in code",
+    trigger: "A partner picks Email me a code on the partner sign-in",
+    recipient: "user",
+    placeholders: [
+      APP,
+      NAME,
+      { key: "code", label: "The 6-digit code, shown large", sample: CODE_BLOCK, required: true, block: true },
+      { key: "minutes", label: "How long the code works, in minutes", sample: "5" },
+    ],
+    defaults: {
+      subject: "Your {{app_name}} partner sign-in code",
+      heading: "Your sign-in code",
+      bodyHtml: "<p>Hi {{user_name}}, here's your code to sign in to the {{app_name}} partner dashboard:</p>{{code}}" + "<p>It works once, for the next {{minutes}} minutes.</p>",
+      buttonLabel: null,
+      footerNote: "Didn't ask for a code? You can ignore this email. Nobody can sign in without it.",
+    },
+  },
+  {
     key: "partner_sign_in_attempts",
     group: "Referrals",
     name: "Partner: someone tried to sign in",
@@ -719,7 +740,7 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       heading: "Several wrong passwords",
       bodyHtml: p(
         "Hi {{user_name}}, someone typed the wrong password for {{user_email}} on the partner dashboard several times in a few minutes, so we've paused sign-in for 15 minutes.",
-        "If it was you, wait a bit and try again. If it wasn't, let us know and we'll send you a link to set a new password.",
+        "If it was you, wait a bit and try again, or sign in with an emailed code instead. If it wasn't, let us know and we'll send you a link to set a new password.",
       ),
       buttonLabel: null,
       footerNote: "Your dashboard and payouts are safe. Nobody got in with these tries.",

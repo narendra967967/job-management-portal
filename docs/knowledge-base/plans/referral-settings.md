@@ -69,5 +69,6 @@ A payout won't save: it's below the smallest payout or above what they have avai
 
 A partner can't sign in or their link says page not found: check both access switches, then
 whether their link was turned off or expired on their profile. "Too many wrong passwords" means 10
-wrong tries for that email in 15 minutes: sign-in pauses for 15 minutes, and the partner was emailed.
-If it wasn't them, send them a new sign-in email from their profile.
+wrong tries for that email in 15 minutes: password sign-in pauses for 15 minutes, and the partner was
+emailed. They can still sign in with **Email me a code instead**. If it wasn't them, send them a new
+sign-in email from their profile.

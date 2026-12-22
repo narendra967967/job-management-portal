@@ -245,6 +245,46 @@ async function main() {
         await pool.query(`delete from verification where identifier like '2fa-otp-%' and created_at >= $1`, [started2]).catch(() => undefined);
         await pool.query(`delete from "user" where id = $1`, [tempAdmin.id]);
       }
+      // Partners can sign in with an emailed code (pentest R2-I7), so a paused password can't lock them out.
+      const tempPartner = { id: `sec-partner-${Date.now()}`, email: `sec-partner-${Date.now()}@jobtiva.test` };
+      try {
+        await pool.query(`insert into referral_partners (id, name, email, note, status, hold_days, partner_type) values ($1, 'Pentest Partner', $2, '', 'active', 10, 'coach')`, [tempPartner.id, tempPartner.email]);
+        for (let i = 0; i < 10; i++) await tryPw("/api/partner-auth", tempPartner.email, `wrong-${i}-password`);
+        const paused = await tryPw("/api/partner-auth", tempPartner.email, "wrong-11-password");
+        const sendP = await post("/api/partner-auth/email-otp/send-verification-otp", { email: tempPartner.email, type: "sign-in" });
+        const [prow] = (await pool.query(`select value from partner_verification where identifier = $1`, [`sign-in-otp-${tempPartner.email}`])).rows;
+        const pcode2 = "246813";
+        if (prow) await pool.query(`update partner_verification set value = $1 where identifier = $2`, [`${hashCode(pcode2)}:0`, `sign-in-otp-${tempPartner.email}`]);
+        const wrongP = await post("/api/partner-auth/sign-in/email-otp", { email: tempPartner.email, otp: "000000" });
+        const inP = await post("/api/partner-auth/sign-in/email-otp", { email: tempPartner.email, otp: pcode2 });
+        if (hasSession(inP.cookies)) opened.push({ path: "/api/partner-auth/sign-out", cookie: inP.cookies.join("; ") });
+        check(
+          "B11",
+          "a partner whose password sign-in is paused can still sign in with an emailed code, stored hashed, and a wrong code is refused",
+          /emailed code/.test(paused.message) && sendP.status === 200 && !!prow && !/^\d{6}:/.test(prow.value) && wrongP.status === 400 && !hasSession(wrongP.cookies) && inP.status === 200 && hasSession(inP.cookies),
+          `send ${sendP.status}, stored ${prow ? "hashed" : "none"}, wrong ${wrongP.status}, right ${inP.status}`,
+        );
+        const nobodyP = `sec-nobody-${Date.now()}@jobtiva.test`;
+        const sendN = await post("/api/partner-auth/email-otp/send-verification-otp", { email: nobodyP, type: "sign-in" });
+        const nrows = (await pool.query(`select count(*)::int n from partner_verification where identifier = $1`, [`sign-in-otp-${nobodyP}`])).rows[0].n;
+        const madeP = await post("/api/partner-auth/sign-in/email-otp", { email: nobodyP, otp: "123456" });
+        const nobodyRows = (await pool.query(`select count(*)::int n from referral_partners where email = $1`, [nobodyP])).rows[0].n;
+        check("B12", "an address that isn't a partner gets the same answer, no code and no account", sendN.status === sendP.status && nrows === 0 && madeP.status >= 400 && nobodyRows === 0, `send ${sendN.status}, rows ${nrows}, sign-in ${madeP.status}`);
+        const closedP = await Promise.all(
+          [
+            ["/api/partner-auth/email-otp/send-verification-otp", { email: tempPartner.email, type: "forget-password" }],
+            ["/api/partner-auth/email-otp/send-verification-otp", { email: tempPartner.email, type: "email-verification" }],
+            ["/api/partner-auth/email-otp/reset-password", { email: tempPartner.email, otp: "1", password: "x" }],
+            ["/api/partner-auth/email-otp/verify-email", { email: tempPartner.email, otp: "1" }],
+            ["/api/partner-auth/forget-password/email-otp", { email: tempPartner.email }],
+          ].map(([p, b]) => post(p as string, b).then((r) => r.status)),
+        );
+        check("B13", "partner codes only sign in: no reset, verify or change by code", closedP.every((s) => s === 404), closedP.join(","));
+      } finally {
+        await pool.query(`delete from partner_verification where identifier like 'sign-in-otp-sec-%'`).catch(() => undefined);
+        await pool.query(`delete from partner_session where user_id = $1`, [tempPartner.id]).catch(() => undefined);
+        await pool.query(`delete from referral_partners where id = $1`, [tempPartner.id]);
+      }
       const hashed = (await pool.query(`select count(*)::int n from sign_in_failures where created_at >= $1 and (email_hash like '%@%' or length(email_hash) <> 64)`, [started2])).rows[0].n;
       check("B8", "no address is stored as typed", hashed === 0);
     } finally {

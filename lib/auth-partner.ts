@@ -13,6 +13,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { endPasswordTry, PAUSED_CODE, PAUSED_MESSAGE, startPasswordTry } from "@/lib/sign-in-guard";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { emailOTP } from "better-auth/plugins";
+import { sendSignInCode, SIGN_IN_CODE_MINUTES } from "@/lib/sign-in-codes";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { partnerAccount, partnerSession, partnerVerification, referralPartners } from "@/db/schema";
@@ -89,6 +91,9 @@ export const authPartner = betterAuth({
       if (ctx.path === "/sign-in/email" && !(await startPasswordTry("partner", ctx.body?.email))) {
         throw new APIError("TOO_MANY_REQUESTS", { message: PAUSED_MESSAGE.partner, code: PAUSED_CODE });
       }
+      // Codes only sign partners in (pentest R2-I7): no reset, verification or change by code.
+      if (ctx.path === "/email-otp/send-verification-otp" && ctx.body?.type !== "sign-in") throw new APIError("NOT_FOUND");
+      if (/^\/(email-otp\/(?!send-verification-otp$)|forget-password\/email-otp)/.test(ctx.path)) throw new APIError("NOT_FOUND");
     }),
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-in/email") return;
@@ -109,6 +114,24 @@ export const authPartner = betterAuth({
       },
     },
   },
-  // Must be the last plugin so Server Actions can set auth cookies.
-  plugins: [nextCookies()],
+  plugins: [
+    // An emailed sign-in code, so a partner whose password sign-in is paused can still get in
+    // (pentest round 2, R2-I7). It never creates a partner: an address that isn't one gets the
+    // same answer and no email, so it can't be used to find out who is a partner.
+    emailOTP({
+      otpLength: 6,
+      expiresIn: SIGN_IN_CODE_MINUTES * 60,
+      allowedAttempts: 5,
+      storeOTP: "hashed",
+      disableSignUp: true,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "sign-in") return;
+        const [p] = await db.select({ name: referralPartners.name, email: referralPartners.email }).from(referralPartners).where(eq(referralPartners.email, email.trim().toLowerCase()));
+        if (!p) return;
+        await sendSignInCode("partner_sign_in_code", p.email, p.name, otp);
+      },
+    }),
+    // Must be the last plugin so Server Actions can set auth cookies.
+    nextCookies(),
+  ],
 });

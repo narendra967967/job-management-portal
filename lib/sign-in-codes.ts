@@ -37,7 +37,7 @@ export async function requireAdminCode(email: unknown): Promise<void> {
 }
 
 /** Email a sign-in code. Development logs it for reserved test addresses, which get no mail. */
-export async function sendSignInCode(template: Extract<EmailTemplateKey, "sign_in_code" | "admin_sign_in_code">, to: string, name: string | null | undefined, code: string) {
+export async function sendSignInCode(template: Extract<EmailTemplateKey, "sign_in_code" | "admin_sign_in_code" | "partner_sign_in_code">, to: string, name: string | null | undefined, code: string) {
   if (process.env.NODE_ENV !== "production" && /\.(test|localhost|example|invalid)$/i.test(to)) {
     console.info(`[sign-in code] dev only: ${template} for ${to} is ${code}`);
   }

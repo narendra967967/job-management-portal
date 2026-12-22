@@ -10,7 +10,9 @@ export const GET = handler.GET;
 
 /** Settings → Referrals can close partner sign-in (R5): no new sign-ins while it's off. */
 export async function POST(req: NextRequest) {
-  if (req.nextUrl.pathname.endsWith("/sign-in/email") && !(await getReferralConfig()).signInEnabled) {
+  const p = req.nextUrl.pathname;
+  const signingIn = p.endsWith("/sign-in/email") || p.endsWith("/sign-in/email-otp") || p.endsWith("/email-otp/send-verification-otp");
+  if (signingIn && !(await getReferralConfig()).signInEnabled) {
     return NextResponse.json({ code: "SIGN_IN_CLOSED", message: "Partner sign-in is closed for now." }, { status: 403 });
   }
   return handler.POST(req);
