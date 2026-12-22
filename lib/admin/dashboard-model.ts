@@ -183,7 +183,7 @@ export const links = {
   /** status: open, in_progress, resolved or unresolved. waitingHours: unresolved and older than this. */
   tickets: (f: { status?: string; waitingHours?: number; open?: string } = {}) =>
     `/jmp-admin/tickets${q({ status: f.status, waiting: f.waitingHours ? String(f.waitingHours) : undefined, open: f.open })}`,
-  /** status: paid, failed, created, cancelled or unfinished (created + failed). plan: plan name. mode: live or test. type: ai_interview. */
+  /** status: paid, failed, created, cancelled, unfinished (created + failed) or refunded. plan: plan name. mode: live or test. type: ai_interview. */
   orders: (f: { status?: string; from?: string; to?: string; plan?: string; mode?: string; type?: "ai_interview" } = {}) =>
     `/jmp-admin/orders${q({ status: f.status, from: f.from, to: f.to, plan: f.plan, mode: f.mode, type: f.type })}`,
   /**

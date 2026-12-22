@@ -348,6 +348,7 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
       select
         (select count(*)::int from support_tickets where status <> 'resolved' and created_at < now() - interval '24 hours') as tickets_waiting,
         (select count(*)::int from payment_orders where status = 'failed' and mode = 'live' and created_at >= ${startOf(addDays(today, -6), tz)}) as failed_payments,
+        (select count(*)::int from payment_orders where refunded_paise > 0 and mode = 'live' and refunded_at >= ${startOf(addDays(today, -29), tz)}) as refunded_payments,
         (select count(*)::int from "user" u left join plans p on p.id::text = u.plan_id
           where u.role = 'user' and not coalesce(p.is_free, true)
             and u.plan_expires_at <= now() and u.plan_expires_at > now() - interval '7 days') as expired_plans,
@@ -517,6 +518,14 @@ export async function loadDashboard(range: DayRange, tz: string, today: string):
     count: num(a.failed_payments),
     text: `${plural(num(a.failed_payments), "payment", "payments")} failed in the last 7 days`,
     href: links.orders({ status: "failed", mode: "live", ...last7 }),
+  });
+  // Refunds don't end what was bought: an admin decides (pentest R2-I5, lib/payments/refunds.ts).
+  add(num(a.refunded_payments) > 0, {
+    key: "refunded-payments",
+    severity: "warning",
+    count: num(a.refunded_payments),
+    text: `${plural(num(a.refunded_payments), "payment was", "payments were")} refunded in the last 30 days: check whether what was bought should end`,
+    href: links.orders({ status: "refunded", mode: "live", from: addDays(today, -365), to: today }),
   });
   add(!forwarding.enabled, {
     key: "forwarding-off",

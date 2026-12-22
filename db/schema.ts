@@ -1002,6 +1002,11 @@ export const paymentOrders = pgTable(
     paidAt: timestamp("paid_at", { withTimezone: true }),
     failedAt: timestamp("failed_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    // Refunded in Razorpay (refund.processed webhook, lib/payments/refunds.ts):
+    // how much of the total so far, and when last. The order stays "paid"; what
+    // happens to the plan or booking is the admin's call (pentest round 2, R2-I5).
+    refundedPaise: integer("refunded_paise").notNull().default(0),
+    refundedAt: timestamp("refunded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -1010,6 +1015,7 @@ export const paymentOrders = pgTable(
   },
   (t) => [
     uniqueIndex("payment_orders_number_uq").on(t.number),
+    check("payment_orders_refund_ck", sql`${t.refundedPaise} >= 0 and ${t.refundedPaise} <= ${t.totalAmount} and (${t.refundedPaise} = 0 or (${t.status} = 'paid' and ${t.refundedAt} is not null))`),
     // A gateway order / payment maps to exactly one of our orders (idempotent
     // verify + webhook).
     uniqueIndex("payment_orders_gateway_order_uq").on(t.gateway, t.gatewayOrderId),

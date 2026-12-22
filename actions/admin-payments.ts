@@ -186,6 +186,8 @@ export async function listOrdersAction(raw: unknown): Promise<{ rows: AdminOrder
       gateway: o.gateway,
       mode: o.mode,
       status: o.status,
+      refundedPaise: o.refundedPaise,
+      refundedAt: o.refundedAt ? o.refundedAt.toISOString() : null,
       method: o.method,
       receipt: receiptOf(o),
       orderNumber: o.number,

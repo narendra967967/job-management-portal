@@ -452,6 +452,24 @@ async function main() {
       check("W12", "payment.failed can't undo a paid order", (await statusOf(mine.id)) === "paid");
       const cl = await action("closeCheckoutAction", [{ orderId: mine.id, outcome: "failed", reason: "x" }], userCookie);
       check("W13", "the browser can't mark a paid order failed", (await statusOf(mine.id)) === "paid", val(cl));
+
+      // Pentest R2-I5: refunds made in Razorpay reach the app, and change only the order's record.
+      const refundFrom = new Date();
+      const planBefore = (await q<{ plan_expires_at: Date }>(`select plan_expires_at from "user" where id = $1`, [u.id]))[0].plan_expires_at;
+      const [{ total_amount: total }] = await q<{ total_amount: number }>(`select total_amount from payment_orders where id = $1`, [mine.id]);
+      const refundEvent = (refunded: number) => ({ event: "refund.processed", payload: { refund: { entity: { id: `rfnd_SEC${refunded}`, amount: refunded } }, payment: { entity: entity({ status: "refunded", amount_refunded: refunded }) } } });
+      const halfR = signed(refundEvent(Math.floor(total / 2)));
+      const r1 = await webhook(halfR.raw, halfR.sig);
+      const [o1] = await q<{ refunded_paise: number; status: string }>(`select refunded_paise, status from payment_orders where id = $1`, [mine.id]);
+      check("W14", "a signed partial refund is recorded on the order, which stays paid", r1.status === 200 && o1.refunded_paise === Math.floor(total / 2) && o1.status === "paid", `${r1.status}, ${o1.refunded_paise} of ${total}`);
+      const fullR = signed(refundEvent(total));
+      await Promise.all([webhook(fullR.raw, fullR.sig), webhook(fullR.raw, fullR.sig), webhook(halfR.raw, halfR.sig)]);
+      const [o2] = await q<{ refunded_paise: number; status: string }>(`select refunded_paise, status from payment_orders where id = $1`, [mine.id]);
+      const planAfter = (await q<{ plan_expires_at: Date }>(`select plan_expires_at from "user" where id = $1`, [u.id]))[0].plan_expires_at;
+      const unsigned = await webhook(fullR.raw, null);
+      check("W15", "the full refund, sent twice with a late partial one, is recorded once; the plan keeps running for the admin to decide", o2.refunded_paise === total && o2.status === "paid" && +planAfter === +planBefore && unsigned.status === 401, `${o2.refunded_paise} of ${total}`);
+      // The admins' "Payment refunded" email has nowhere to go from this cut-off copy; don't leave its failed rows behind.
+      await q(`delete from sent_email_log where template_key = 'payment_refunded' and sent_at >= $1`, [refundFrom]);
     }
     {
       // Billing changes later never alter an order.

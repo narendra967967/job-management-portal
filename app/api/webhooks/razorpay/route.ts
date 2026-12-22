@@ -5,8 +5,9 @@ import { paymentOrders } from "@/db/schema";
 import { credsOf, getGatewayRow, webhookSecretOf } from "@/lib/payments/gateways";
 import { webhookSignatureOk, type RazorpayPayment } from "@/lib/payments/razorpay";
 import { confirmPayment, markOrder } from "@/lib/payments/orders";
+import { recordRefund } from "@/lib/payments/refunds";
 
-// Razorpay webhooks (payment.captured, order.paid, payment.failed). The safety
+// Razorpay webhooks (payment.captured, order.paid, payment.failed, refund.processed). The safety
 // net for checkout: if the user closes the tab before the success handler
 // runs, the plan is still applied here. The signature is checked against the
 // raw body BEFORE anything is parsed or touched; anything unsigned gets 401.
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let event: { event?: string; payload?: { payment?: { entity?: RazorpayPayment } } };
+  let event: { event?: string; payload?: { payment?: { entity?: RazorpayPayment }; refund?: { entity?: { amount?: number } } } };
   try {
     event = JSON.parse(raw);
   } catch {
@@ -50,6 +51,15 @@ export async function POST(request: NextRequest) {
     if (!res.ok) console.error(`[webhook] ${event.event} for order ${order.id}: ${res.error}`);
     // 200 either way: a retry won't change a mismatch, and it's logged.
     return NextResponse.json({ ok: res.ok });
+  }
+
+  // A refund made in the Razorpay dashboard (pentest round 2, R2-I5). amount_refunded is
+  // the payment's running total, so a repeated or late webhook changes nothing.
+  if (event.event === "refund.processed") {
+    const total = typeof payment.amount_refunded === "number" ? payment.amount_refunded : null;
+    if (total === null) return NextResponse.json({ ok: true, ignored: true });
+    const r = await recordRefund(order.id, total);
+    return NextResponse.json({ ok: true, recorded: r.recorded });
   }
 
   if (event.event === "payment.failed") {

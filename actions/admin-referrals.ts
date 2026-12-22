@@ -21,6 +21,7 @@ import { absoluteUrl } from "@/lib/site-url";
 import { normalizeCode } from "@/lib/coupons/model";
 import { getReferralConfig, newLinkToken } from "@/lib/referrals/data";
 import { readProof } from "@/lib/referrals/payout-proof";
+import { balance, paidOut } from "@/lib/referrals/balance";
 import { removePartnerPhoto, savePartnerPhoto } from "@/lib/referrals/photo";
 import { PARTNER_TYPES, PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
 
@@ -275,22 +276,6 @@ export async function endReferralCodeAction(rawId: unknown): Promise<Result> {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** Earned, pending and paid for a partner, worked out in SQL (F17). Test-mode payments never count (F15). */
-async function balance(tx: Tx, partnerId: string) {
-  const [c] = await tx
-    .select({
-      earned: sql<number>`coalesce(sum(${referralCommissions.commissionPaise}) filter (where ${referralCommissions.reversedAt} is null), 0)::int`,
-      pending: sql<number>`coalesce(sum(${referralCommissions.commissionPaise}) filter (where ${referralCommissions.reversedAt} is null and ${referralCommissions.availableFrom} > now()), 0)::int`,
-    })
-    .from(referralCommissions)
-    .innerJoin(paymentOrders, eq(paymentOrders.id, referralCommissions.paymentOrderId))
-    .where(and(eq(referralCommissions.partnerId, partnerId), eq(paymentOrders.mode, "live")));
-  const [p] = await tx
-    .select({ paid: sql<number>`coalesce(sum(${referralPayouts.amountPaise}), 0)::int` })
-    .from(referralPayouts)
-    .where(eq(referralPayouts.partnerId, partnerId));
-  return { earned: c.earned, pending: c.pending, paid: p.paid, available: Math.max(0, c.earned - c.pending - p.paid) };
-}
 
 const payoutSchema = z.object({
   partnerId: z.string().min(1).max(64),
@@ -384,7 +369,7 @@ export async function reverseCommissionAction(rawId: unknown, rawReason: unknown
     await tx.select({ id: referralPartners.id }).from(referralPartners).where(eq(referralPartners.id, c.partnerId)).for("update");
     // Paid out = covered by payouts, oldest commission first. Reversing it would leave the wallet below zero.
     const b = await balance(tx, c.partnerId);
-    if (c.availableFrom.getTime() <= Date.now() && c.commissionPaise > b.available) return { ok: false, error: "This commission has been paid out already, so it can't be reversed." } as const;
+    if (paidOut(c, b)) return { ok: false, error: "This commission has been paid out already, so it can't be reversed." } as const;
     await tx.update(referralCommissions).set({ reversedAt: new Date(), reversedBy: adminId, reversedReason: reason.data }).where(eq(referralCommissions.id, c.id));
     refresh();
     return { ok: true } as const;

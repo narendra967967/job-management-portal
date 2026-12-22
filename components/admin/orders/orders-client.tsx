@@ -57,8 +57,8 @@ function ymd(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
-type StatusFilter = OrderStatus | "all" | "unfinished";
-const STATUS_FILTERS: StatusFilter[] = ["all", "unfinished", "created", "paid", "failed", "cancelled"];
+type StatusFilter = OrderStatus | "all" | "unfinished" | "refunded";
+const STATUS_FILTERS: StatusFilter[] = ["all", "unfinished", "created", "paid", "failed", "cancelled", "refunded"];
 
 function defaultRange() {
   const to = new Date();
@@ -138,7 +138,7 @@ export function OrdersClient() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return inRange.filter((r) => {
-      if (status === "unfinished" ? r.status !== "created" && r.status !== "failed" : status !== "all" && r.status !== status) return false;
+      if (status === "unfinished" ? r.status !== "created" && r.status !== "failed" : status === "refunded" ? r.refundedPaise <= 0 : status !== "all" && r.status !== status) return false;
       if (plan !== "all" && r.planName !== plan) return false;
       if (gateway !== "all" && r.gateway !== gateway) return false;
       if (mode !== "all" && r.mode !== mode) return false;
@@ -273,6 +273,7 @@ export function OrdersClient() {
               {ORDER_STATUS_LABELS[s]}
             </option>
           ))}
+          <option value="refunded">Refunded</option>
         </select>
         <select aria-label="Plan" className={selectCls} value={plan} onChange={(e) => setPlan(e.target.value)}>
           <option value="all">All plans</option>
@@ -421,6 +422,11 @@ export function OrdersClient() {
                 </td>
                 <td className="px-4 py-2.5">
                   <Badge variant={STATUS_VARIANT[r.status]}>{ORDER_STATUS_LABELS[r.status]}</Badge>
+                  {r.refundedPaise > 0 && (
+                    <span className="mt-1 block text-xs whitespace-nowrap text-amber-700">
+                      {r.refundedPaise >= r.total ? "Refunded" : `${formatPaise(r.refundedPaise, r.currency)} refunded`}
+                    </span>
+                  )}
                   {r.failureReason && <span className="mt-1 block text-xs text-muted-foreground">{r.failureReason}</span>}
                 </td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">{formatPaise(r.total, r.currency)}</td>

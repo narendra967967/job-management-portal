@@ -77,7 +77,8 @@ const q = async <T = Record<string, any>>(sql: string, params: unknown[] = []) =
   const guarded = all.filter((b) => /^\s+(const adminId = )?await requireAdmin\(\);/m.test(b.slice(b.indexOf("{\n") + 1).split("\n").slice(0, 2).join("\n")));
   check("S1", "every admin referral action starts with requireAdmin", all.length > 0 && guarded.length === all.length, `${guarded.length}/${all.length}`);
   check("S2", "a payout locks the partner, and never goes above Available", /recordPayoutAction[\s\S]*?\.for\("update"\)[\s\S]*?v\.amountPaise > b\.available/.test(admin));
-  check("S2", "the balance a payout is checked against leaves out test payments", /async function balance[\s\S]*?eq\(paymentOrders\.mode, "live"\)/.test(admin));
+  // In lib/referrals/balance.ts since refunds use it too (pentest R2-I5).
+  check("S2", "the balance a payout is checked against leaves out test payments", /async function balance[\s\S]*?eq\(paymentOrders\.mode, "live"\)/.test(readFileSync("lib/referrals/balance.ts", "utf8")) && /from "@\/lib\/referrals\/balance"/.test(admin));
 
   check("S8", "a payout and its proof are saved together, and only admins can open a proof", /db\.transaction\(async \(tx\) => \{[\s\S]*?tx\.insert\(referralPayoutProofs\)/.test(admin) && /await requireAdmin\(\);/.test(read("app/api/admin/payout-proof/[payoutId]/route.ts")));
 
@@ -293,6 +294,35 @@ try {
       check("F5", "the highest commission in Settings caps the code's own", k?.percent_tenths === 50 && k.commission_paise === Math.floor((capped.o.base_amount * 50) / 1000));
     } else check("F5", "the highest commission in Settings caps the code's own", false, capped.error);
     await setRef(`max_commission_tenths = 500`);
+
+    // Pentest R2-I5: a refund in Razorpay reaches the app. The admins' email goes to a stand-in here.
+    const { recordRefund } = await import("../../lib/payments/refunds.ts");
+    const { balance } = await import("../../lib/referrals/balance.ts");
+    const told: string[] = [];
+    const tell = async (o: { number: number }, note: string) => void told.push(`${o.number}:${note}`);
+    const sale = await buy("live");
+    if (!("error" in sale)) {
+      const id = sale.o.id;
+      const commission = async () => (await q<{ reversed_at: Date | null; reversed_reason: string | null }>(`select reversed_at, reversed_reason from referral_commissions where payment_order_id = $1`, [id]))[0];
+      const half = await recordRefund(id, Math.floor(sale.o.total_amount / 2), tell);
+      const [afterHalf] = await q<{ refunded_paise: number; status: string }>(`select refunded_paise, status from payment_orders where id = $1`, [id]);
+      check("K1", "a partial refund is recorded on the order, which stays paid, and the commission stays", half.recorded && !half.full && afterHalf.refunded_paise === Math.floor(sale.o.total_amount / 2) && afterHalf.status === "paid" && !(await commission()).reversed_at);
+      const full = await recordRefund(id, sale.o.total_amount, tell);
+      const again = await recordRefund(id, sale.o.total_amount, tell);
+      const c2 = await commission();
+      check("K2", "a full refund takes back a commission that isn't paid out, once, and the admins are told", full.recorded && full.full && full.reversed === 1 && !!c2.reversed_at && /refunded/.test(c2.reversed_reason ?? "") && !again.recorded && told.length === 2 && /taken back/.test(told[1]));
+    } else check("K1", "a refund is recorded", false, sale.error);
+    // A commission already paid out stays, and the admins are told to settle it.
+    const settled = await buy("live");
+    if (!("error" in settled)) {
+      await q(`update referral_commissions set available_from = now() - interval '1 day' where payment_order_id = $1`, [settled.o.id]);
+      const { db: appDb } = await import("../../lib/db.ts");
+      const left = (await balance(appDb as never, pid)).available;
+      if (left > 0) await q(`insert into referral_payouts (partner_id, amount_paise, paid_on, method, reference, note) values ($1, $2, now(), 'upi', 'REFCHKPAID', $3)`, [pid, left, NOTE]);
+      const r = await recordRefund(settled.o.id, settled.o.total_amount, tell);
+      const [kept] = await q<{ reversed_at: Date | null }>(`select reversed_at from referral_commissions where payment_order_id = $1`, [settled.o.id]);
+      check("K3", "a full refund on a commission already paid out leaves it, and says so", r.recorded && r.keptPaidOut === 1 && r.reversed === 0 && !kept.reversed_at && /already paid out/.test(told.at(-1) ?? ""));
+    } else check("K3", "a refund on a paid-out commission", false, settled.error);
 
     const before = await partnerView(pid, { signedIn: true });
     const walletBefore = M.balances(before!.sales, before!.payouts);

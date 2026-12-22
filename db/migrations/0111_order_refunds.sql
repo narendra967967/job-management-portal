@@ -1,0 +1,3 @@
+ALTER TABLE "payment_orders" ADD COLUMN "refunded_paise" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "payment_orders" ADD COLUMN "refunded_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "payment_orders" ADD CONSTRAINT "payment_orders_refund_ck" CHECK ("payment_orders"."refunded_paise" >= 0 and "payment_orders"."refunded_paise" <= "payment_orders"."total_amount" and ("payment_orders"."refunded_paise" = 0 or ("payment_orders"."status" = 'paid' and "payment_orders"."refunded_at" is not null)));

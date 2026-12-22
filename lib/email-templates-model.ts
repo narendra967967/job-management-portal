@@ -77,6 +77,7 @@ export type EmailTemplateKey =
   | "ai_backup_used"
   | "ai_keys_failing"
   | "voice_failing"
+  | "payment_refunded"
   | "sign_in_attempts"
   | "partner_sign_in_attempts"
   | "partner_invite"
@@ -898,6 +899,32 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
       ),
       buttonLabel: "Open AI settings",
       footerNote: "You get this at most once every 6 hours while it lasts.",
+    },
+  },
+  {
+    key: "payment_refunded",
+    group: "System",
+    name: "Payment refunded (to admins)",
+    trigger: "Razorpay reports a refund on a payment (refund.processed); the plan or booking keeps running until an admin acts",
+    recipient: "admins",
+    placeholders: [
+      APP,
+      { key: "order_number", label: "The order number", sample: "1042" },
+      { key: "buyer", label: "Who paid", sample: "Priya (priya@example.com)" },
+      { key: "item", label: "What was bought", sample: "Pro plan, yearly" },
+      { key: "refunded", label: "How much was refunded, of the total", sample: "₹3,499.00 of ₹3,499.00" },
+      { key: "commission_note", label: "What happened to a partner commission on it, if any", sample: "The partner commission on it has been taken back." },
+    ],
+    defaults: {
+      subject: "{{app_name}}: order {{order_number}} was refunded",
+      heading: "A payment was refunded",
+      bodyHtml: p(
+        "Order {{order_number}} from {{buyer}} for {{item}} was refunded in Razorpay: {{refunded}}.",
+        "{{commission_note}}",
+        "What they bought is still active. If it should end, change it in Users (a plan) or Mock interviews (a booking or package).",
+      ),
+      buttonLabel: "Open refunded orders",
+      footerNote: "",
     },
   },
   {

@@ -349,6 +349,9 @@ export interface AdminOrderRow {
   gatewayOrderId: string | null;
   gatewayPaymentId: string | null;
   failureReason: string | null;
+  /** Refunded in Razorpay so far, in paise (0 = none), and when last. */
+  refundedPaise: number;
+  refundedAt: string | null;
   /** A discount code on the order: code, the price shown before it and what it took off (coupons spec C29). */
   coupon?: { code: string; beforePaise: number; offPaise: number } | null;
 }

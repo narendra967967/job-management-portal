@@ -180,7 +180,7 @@ function GatewayCard({ gateway: g }: { gateway: GatewaySettings }) {
       </button>
 
       <div className="mt-3">
-        <Field label="Webhook URL" hint="Add it in Razorpay → Webhooks with the events payment.captured, payment.failed and order.paid">
+        <Field label="Webhook URL" hint="Add it in Razorpay → Webhooks with the events payment.captured, payment.failed, order.paid and refund.processed">
           <div className="flex items-stretch gap-2">
             <Input value={webhookUrl} readOnly className="bg-muted/40 font-mono text-muted-foreground" />
             <Button variant="outline" className="min-h-9 shrink-0" onClick={copyUrl} aria-label="Copy webhook URL">

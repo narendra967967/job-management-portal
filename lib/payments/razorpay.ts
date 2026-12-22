@@ -70,6 +70,8 @@ export interface RazorpayPayment {
   status: "created" | "authorized" | "captured" | "refunded" | "failed";
   method: string | null;
   error_description: string | null;
+  /** In paise, everything refunded on it so far. */
+  amount_refunded?: number;
 }
 
 export function fetchPayment(creds: RazorpayCreds, paymentId: string): Promise<RazorpayPayment> {

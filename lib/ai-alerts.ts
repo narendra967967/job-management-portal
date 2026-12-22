@@ -45,7 +45,7 @@ async function raise(area: AiArea, kind: AiAlertKind, reason: string): Promise<v
   }
 }
 
-const adminEmails = async () =>
+export const adminEmails = async () =>
   (
     await db
       .select({ email: user.email })

@@ -13,7 +13,7 @@ Razorpay is the only gateway for now.
 
 In Settings → Payments, enter the key ID, the key secret and the webhook secret, then **Save changes**. The key ID has to match the mode: rzp_test_ keys in Test, rzp_live_ keys in Live. Changing the key ID or the mode asks for its key secret again, because a secret only works with its own key.
 
-Copy the **Webhook URL** shown on the card into Razorpay's dashboard under Webhooks, with the events payment.captured, payment.failed and order.paid, and use the same webhook secret you saved here. Skipping the webhook is the mistake to avoid: if a user closes the tab right after paying, the webhook is what still gives them their plan.
+Copy the **Webhook URL** shown on the card into Razorpay's dashboard under Webhooks, with the events payment.captured, payment.failed, order.paid and refund.processed, and use the same webhook secret you saved here. Skipping the webhook is the mistake to avoid: if a user closes the tab right after paying, the webhook is what still gives them their plan.
 
 **Test connection** checks the keys with Razorpay. **Turn on** needs all three values saved. Secrets are stored encrypted and never shown again, only "Saved".
 
@@ -53,4 +53,8 @@ If a user says they paid but their plan didn't change, find the order here first
 
 The public policy (the /refunds page, linked in the footer and from checkout, and summed up in Terms) is simple: plans don't renew automatically, so there's nothing to cancel, and a plan isn't refundable once it starts. Payment errors are the exception: a double charge, a payment that went through without the plan being applied, or a different amount from the one shown. Those are refunded in full after you check them.
 
-There's no refund button in the app yet. Check the order in **Orders & payments**, then use **Open in Razorpay** and refund it from Razorpay's dashboard. The order stays **Paid** in our records. If the refund means the user shouldn't keep the plan, for example a double charge on a renewal, change their plan or end date in admin **Users**. Reply to their ticket once it's sent; banks usually take 5 to 7 working days to show it.
+There's no refund button in the app yet. Check the order in **Orders & payments**, then use **Open in Razorpay** and refund it from Razorpay's dashboard. Reply to their ticket once it's sent; banks usually take 5 to 7 working days to show it.
+
+Razorpay then tells the app (the refund.processed webhook event, so tick it in Razorpay's webhook settings). The order stays **Paid** and shows how much was refunded, and the status filter has **Refunded** to list them. Every admin gets a "Payment refunded" email, and the dashboard's Needs attention shows refunds from the last 30 days.
+
+What the user bought keeps running, because a refund can be a goodwill gesture. If they shouldn't keep it, for example a double charge on a renewal, change their plan or end date in admin **Users**, or the booking or package in Mock interviews. On a full refund, a partner commission on that order is taken back by itself if it hasn't been paid out yet. If it has, it stays, and the email says so: settle it with the partner. The invoice isn't changed; a GST credit note is a separate step.
