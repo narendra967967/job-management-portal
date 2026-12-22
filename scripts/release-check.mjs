@@ -34,6 +34,7 @@ const APP_CHECKS = [
   "limited-mode-checks",
   "signup-cleanup-checks",
   "account-deletion-checks",
+  "support-checks",
   "popups-checks",
   "popups-data-checks",
   "email-templates-checks",

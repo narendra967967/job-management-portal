@@ -11,7 +11,7 @@ The category picker has eight choices: Question, Bug / problem, Plans, payments 
 
 Both the help widget and Settings → Help & support also link to the **How-to guides**, so people can try a guide before writing in.
 
-To stop floods, a user can open at most 5 tickets an hour and have at most 8 open at once.
+To stop floods, a user can open at most 5 tickets an hour and have at most 8 open at once. That holds even when many are sent at the same moment: they're counted one by one (since December 22, 2026).
 
 ## Answering
 

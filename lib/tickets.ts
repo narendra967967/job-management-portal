@@ -4,7 +4,7 @@ import "server-only";
 // Two-way: replies carry an author ("user" | "admin"). createSupportTicket is the
 // single entry point any user-side page can call to raise a ticket.
 
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { supportTickets, ticketReplies } from "@/db/schema";
 import { sanitizeRichText } from "@/lib/sanitize";
@@ -37,6 +37,32 @@ function receipts(t: TicketRow): TicketReceipts {
   };
 }
 
+/** Light anti-spam on the support form: open requests and new ones in the last hour, per user. */
+export const MAX_OPEN_PER_USER = 8;
+export const MAX_PER_HOUR = 5;
+
+type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * A ticket from the signed-in user's support form, within the limits above.
+ * Counted and saved under a per-user advisory lock, so many sent at the same
+ * moment are counted one by one (security pentest round 2, R2-M2). Every query
+ * uses the locked transaction's own connection: one waiting for a second
+ * connection while the others hold the pool would never get it. Emails go out
+ * after this returns, so only for tickets really filed.
+ */
+export async function fileUserTicket(input: { userId: string; name: string; email: string; subject: string; message: string; category: string; source: string }): Promise<{ ok: true; ticketId: string } | { ok: false; error: string }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`support-tickets:${input.userId}`}))`);
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const [recent] = await tx.select({ n: sql<number>`count(*)::int` }).from(supportTickets).where(and(eq(supportTickets.userId, input.userId), gt(supportTickets.createdAt, hourAgo)));
+    if (recent.n >= MAX_PER_HOUR) return { ok: false, error: "You've sent several requests recently. Please wait a bit before sending more." } as const;
+    const [open] = await tx.select({ n: sql<number>`count(*)::int` }).from(supportTickets).where(and(eq(supportTickets.userId, input.userId), eq(supportTickets.status, "open")));
+    if (open.n >= MAX_OPEN_PER_USER) return { ok: false, error: "You already have several open requests. We'll get back to you soon." } as const;
+    return { ok: true, ticketId: await createSupportTicket(input, tx) } as const;
+  });
+}
+
 /** Raise a support ticket. Returns the new ticket id. */
 export async function createSupportTicket(input: {
   userId?: string | null;
@@ -46,8 +72,8 @@ export async function createSupportTicket(input: {
   message: string;
   category?: string;
   source: string;
-}): Promise<string> {
-  const [row] = await db
+}, x: Exec = db): Promise<string> {
+  const [row] = await x
     .insert(supportTickets)
     .values({
       userId: input.userId ?? null,

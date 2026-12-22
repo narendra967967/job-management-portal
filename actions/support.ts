@@ -4,15 +4,12 @@
 // ticket (admin Tickets inbox) and emails the user a confirmation. One-way — admin
 // replies come back by email.
 
-import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/current-user";
-import { supportTickets } from "@/db/schema";
 import {
   addTicketReply,
-  createSupportTicket,
+  fileUserTicket,
   getTicketOwner,
   getUserTicket,
   listUserTickets,
@@ -27,8 +24,6 @@ import { greetingName } from "@/lib/email-templates-model";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const MAX_OPEN_PER_USER = 8;
-const MAX_PER_HOUR = 5;
 
 const schema = z.object({
   category: z.string().refine((v) => (TICKET_CATEGORIES as string[]).includes(v), "Pick a category."),
@@ -46,26 +41,8 @@ export async function submitSupportTicketAction(input: unknown): Promise<Result>
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
   const v = p.data;
 
-  // Light anti-spam: cap open requests and recent submissions per user.
-  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-  const [open, recent] = await Promise.all([
-    db
-      .select({ id: supportTickets.id })
-      .from(supportTickets)
-      .where(and(eq(supportTickets.userId, u.id), eq(supportTickets.status, "open"))),
-    db
-      .select({ id: supportTickets.id })
-      .from(supportTickets)
-      .where(and(eq(supportTickets.userId, u.id), gt(supportTickets.createdAt, hourAgo))),
-  ]);
-  if (recent.length >= MAX_PER_HOUR) {
-    return { ok: false, error: "You've sent several requests recently. Please wait a bit before sending more." };
-  }
-  if (open.length >= MAX_OPEN_PER_USER) {
-    return { ok: false, error: "You already have several open requests. We'll get back to you soon." };
-  }
-
-  const ticketId = await createSupportTicket({
+  // Light anti-spam, counted and filed in one step (lib/tickets.ts fileUserTicket).
+  const filed = await fileUserTicket({
     userId: u.id,
     name: u.name,
     email: u.email,
@@ -74,6 +51,8 @@ export async function submitSupportTicketAction(input: unknown): Promise<Result>
     category: v.category,
     source: v.source,
   });
+  if (!filed.ok) return filed;
+  const { ticketId } = filed;
   // Live: surface the new ticket in the admin inbox.
   publish({ type: "ticket", ticketId, ownerUserId: u.id });
 
