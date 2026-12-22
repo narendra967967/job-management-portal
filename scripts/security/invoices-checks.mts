@@ -279,6 +279,22 @@ if (!APP) {
   check("H3", "the sign-in link never carries an outside address", unavailable.ok && signIn.length > 0 && signIn.every((h) => !h.includes("evil")), signIn.join(", "));
 }
 
+/* ---- the PDF builds inside the scripts too ---- */
+// Receipts sent while the check scripts run attach it, so it must build here as
+// well as under Next.js (server-only-stub.cjs resolves the PDF library's parts).
+{
+  const [one] = await q<{ doc: unknown; number: string }>("select doc, number from invoices order by issued_at desc limit 1");
+  let pdf: Buffer | null = null;
+  let why = "";
+  try {
+    const { renderInvoicePdf } = await import("../../lib/invoices/pdf.tsx");
+    pdf = one ? await renderInvoicePdf(one.doc as never) : null;
+  } catch (e) {
+    why = e instanceof Error ? e.message.slice(0, 120) : String(e);
+  }
+  check("P9", "an invoice PDF builds inside a check script", !!pdf && pdf.subarray(0, 5).toString() === "%PDF-" && pdf.length > 2000, one ? (why || `${pdf?.length} bytes`) : "no invoice to draw");
+}
+
 await db.end();
 console.log(failures ? `\n${failures} check(s) FAILED` : "\nAll checks passed.");
 process.exit(failures ? 1 : 0);

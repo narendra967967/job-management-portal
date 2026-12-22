@@ -41,6 +41,8 @@ let razorpayOrders = 0;
 const strayCalls: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  // A data: address is built in, never the network (the PDF library loads its layout engine this way).
+  if (url.startsWith("data:")) return realFetch(input, init);
   const { hostname, pathname } = new URL(url);
   if (hostname === "localhost" || hostname === "127.0.0.1") return realFetch(input, init);
   if (hostname === "api.razorpay.com" && pathname.endsWith("/orders")) {
