@@ -29,7 +29,7 @@ coupons share one list of names, so a name can only be used once across both.
 Once a code has a sale, or someone is paying with it, its name, discounts and commission are
 locked. End it and make a new one instead.
 
-A partner can't use their own code. It's matched on the email they're signed in with.
+A partner can't use their own code. It's matched on the buyer's account email, compared the way the inbox sees it: upper or lower case, a "+anything" alias before the @, and for Gmail, dots in the name and googlemail.com all count as the partner's own address (since December 22, 2026).
 
 The code's window warns you when its discount and the commission together would sell an AI interview or a package at a loss. Packages with a big discount are the ones to watch: 15% off and 20% commission can be more than a package earns. Give the code smaller terms on packages, or switch packages off for it.
 

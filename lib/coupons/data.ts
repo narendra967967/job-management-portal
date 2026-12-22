@@ -37,14 +37,33 @@ type Row = typeof coupons.$inferSelect;
 export const NOT_REFERRAL = ne(coupons.kind, "referral");
 
 /**
+ * Whether two addresses reach the same inbox, as far as can be told: case
+ * doesn't matter, "+anything" before the @ is an alias, and Gmail ignores dots
+ * and treats googlemail.com as gmail.com (security pentest round 2, R2-L8).
+ */
+export function sameInbox(a: string, b: string): boolean {
+  const key = (email: string) => {
+    const at = email.trim().toLowerCase().lastIndexOf("@");
+    if (at < 1) return email.trim().toLowerCase();
+    let local = email.trim().toLowerCase().slice(0, at).split("+")[0];
+    let domain = email.trim().toLowerCase().slice(at + 1);
+    if (domain === "googlemail.com") domain = "gmail.com";
+    if (domain === "gmail.com") local = local.replace(/\./g, "");
+    return `${local}@${domain}`;
+  };
+  return key(a) === key(b);
+}
+
+/**
  * A referral code also needs its partner to be active, and a partner can't use
- * their own code (matched on the signed-in account's email; referrals spec F8).
+ * their own code, from this account or any other address reaching their inbox
+ * (sameInbox; referrals spec F8).
  */
 async function referralBlock(x: Exec, row: Row, buyerEmail: string): Promise<CouponCheck | null> {
   if (row.kind !== "referral" || !row.partnerId) return null;
   const [p] = await x.select({ status: referralPartners.status, email: referralPartners.email }).from(referralPartners).where(eq(referralPartners.id, row.partnerId));
   if (!p || p.status !== "active") return { ok: false, reason: "paused", message: "That code isn't available right now." };
-  if (p.email.toLowerCase() === buyerEmail.trim().toLowerCase()) return { ok: false, reason: "not_for_you", message: "That's your own referral code, so it can't be used on your account." };
+  if (sameInbox(p.email, buyerEmail)) return { ok: false, reason: "not_for_you", message: "That's your own referral code, so it can't be used on your account." };
   return null;
 }
 

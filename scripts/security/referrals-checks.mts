@@ -132,10 +132,14 @@ const buyerEmail = `refcheck-buyer-${run.toLowerCase()}@jobtiva.test`;
 const pid = randomUUID();
 const pausedId = randomUUID();
 const ownId = randomUUID();
-const partners = [pid, pausedId, ownId];
+// Pentest R2-L8: the buyer's own inbox under another spelling, and a Gmail buyer.
+const plusId = randomUUID();
+const gmailId = randomUUID();
+const gmailBuyerId = randomUUID();
+const partners = [pid, pausedId, ownId, plusId, gmailId];
 const pEmail = `refcheck-partner-${run.toLowerCase()}@jobtiva.test`;
 const NOTE = `secret note ${run}`;
-const code = { main: `RC-MAIN-${run}`, paused: `RC-PAUSE-${run}`, own: `RC-OWN-${run}` };
+const code = { main: `RC-MAIN-${run}`, paused: `RC-PAUSE-${run}`, own: `RC-OWN-${run}`, plus: `RC-PLUS-${run}`, gmail: `RC-GMAIL-${run}` };
 const codes = Object.values(code);
 
 const countersBefore = await q(`select series, last_seq, updated_at from invoice_counters`);
@@ -167,6 +171,10 @@ try {
   await addPartner(pausedId, `refcheck-paused-${run.toLowerCase()}@jobtiva.test`, "paused");
   // This one is the buyer: their own code must not work on their own account.
   await addPartner(ownId, buyerEmail);
+  await addPartner(plusId, buyerEmail.replace("@", "+shop@"));
+  const gmailLocal = `refcheck${run.toLowerCase()}`;
+  await addPartner(gmailId, `${gmailLocal}@googlemail.com`);
+  await q(`insert into "user" (id, name, email, email_verified) values ($1, 'Refcheck Gmail Buyer', $2, true)`, [gmailBuyerId, `${gmailLocal.slice(0, 3)}.${gmailLocal.slice(3)}+deals@gmail.com`]);
   const t = { on: true, discountKind: "percent", discountValue: 10, capPaise: null, commissionPercent: 12.5 };
   const addCode = (c: string, partner: string) =>
     q(
@@ -176,6 +184,8 @@ try {
   await addCode(code.main, pid);
   await addCode(code.paused, pausedId);
   await addCode(code.own, ownId);
+  await addCode(code.plus, plusId);
+  await addCode(code.gmail, gmailId);
   [{ id: pkgId }] = await q<{ id: string }>(`insert into interview_packages (name, validity_days, discount_percent, status, first_activated_at) values ('Referral checks pack', 30, 10, 'active', now()) returning id`);
   await q(`insert into interview_package_items (package_id, difficulty, duration_min, count) values ($1, 'Hard', 45, 1)`, [pkgId]);
 
@@ -216,6 +226,25 @@ try {
   check("F1", "a partner's code works for a buyer", (await reasonFor(code.main)) === "ok");
   check("F1", "a paused partner's code is refused", (await reasonFor(code.paused)) === "paused");
   check("F1", "a partner can't use their own code", (await reasonFor(code.own)) === "not_for_you");
+  // The same inbox under another spelling counts as the partner's own (pentest R2-L8).
+  const plusOk = (await reasonFor(code.plus)) === "not_for_you";
+  const gmailBuyer = async (c: string) => {
+    const r = await checkCodeFor(gmailBuyerId, c, { target: "packages", pricePaise: 50_000 });
+    return r.ok ? "ok" : r.reason;
+  };
+  const dotted = await gmailBuyer(code.gmail);
+  const otherOk = await gmailBuyer(code.main);
+  check("F1b", "a plus alias or a dotted Gmail spelling of the partner's inbox can't use their code, a different address still can", plusOk && dotted === "not_for_you" && otherOk === "ok", `plus ${plusOk ? "refused" : "accepted"}, gmail ${dotted}, other ${otherOk}`);
+  const { sameInbox } = (await import("../../lib/coupons/data.ts")) as unknown as { sameInbox?: (a: string, b: string) => boolean };
+  const pairs: [string, string, boolean][] = [
+    ["Ravi+shop@Example.com", "ravi@example.com", true],
+    ["r.a.v.i+x@googlemail.com", "RAVI@gmail.com", true],
+    ["r.avi@example.com", "ravi@example.com", false],
+    ["ravi@example.com", "ravi@example.org", false],
+    ["ravi@gmail.com", "ravi2@gmail.com", false],
+  ];
+  const wrongPairs = sameInbox ? pairs.filter(([a, b, same]) => sameInbox(a, b) !== same).map(([a, b]) => `${a}~${b}`) : ["no sameInbox"];
+  check("F1c", "addresses are compared the way the inbox is: case, plus aliases, and Gmail's dots and two domains", wrongPairs.length === 0, wrongPairs.join(", "));
 
   const buy = async (mode: "live" | "test") => {
     const s = await startPackageCheckout(buyerId, pkgId, code.main);
@@ -402,6 +431,7 @@ try {
     await c.query(`delete from coupons where code = any($1::text[])`, [codes]);
     await c.query(`delete from referral_partner_photos where partner_id = any($1::text[])`, [partners]);
     await c.query(`delete from referral_partners where id = any($1::text[])`, [partners]);
+    await c.query(`delete from "user" where id = $1`, [gmailBuyerId]);
     if (pkgId) {
       await c.query(`delete from interview_package_items where package_id = $1`, [pkgId]);
       await c.query(`delete from interview_packages where id = $1`, [pkgId]);
