@@ -54,6 +54,9 @@ import {
   type OutreachKind,
 } from "@/lib/types";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 /** A failed AI call in plain words (central AI): never the provider's error text. */
 function friendly(err: unknown): string {
   return aiUserMessage(err);
@@ -552,6 +555,8 @@ export async function extractLeadFromImageAction(
   formData: FormData,
 ): Promise<{ ok: true; lead: ExtractedLead } | { ok: false; error: string }> {
   const userId = await getActiveUserId();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(formData instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const blocked = await aiAddBlocked(userId);
   if (blocked) return { ok: false, error: blocked };
 

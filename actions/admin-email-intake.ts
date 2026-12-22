@@ -15,6 +15,7 @@ import {
   intakeSettingsSchema,
   parseInput,
   zId,
+  zUserId,
   type InboundSenderInput,
 } from "@/lib/schemas";
 import { getIntakeConfig, loadSenders, resetForwarding } from "@/lib/email-intake-data";
@@ -167,7 +168,7 @@ export async function deleteSenderAction(id: string): Promise<Result> {
 export async function resetUserForwardingAction(userId: string): Promise<Result> {
   await requireAdmin();
   try {
-    await resetForwarding(parseInput(zId, userId));
+    await resetForwarding(parseInput(zUserId, userId));
     refresh();
     return { ok: true };
   } catch (e) {

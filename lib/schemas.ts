@@ -35,7 +35,11 @@ import { leadRulesSchema } from "@/lib/lead-rules-model";
 
 /* ---------------- shared primitives ---------------- */
 
-export const zId = z.string().trim().min(1, "Missing id.");
+// Every id these actions take is a UUID column, so anything else is refused here,
+// not by the database with a server error (security pentest round 2, R2-L3).
+export const zId = z.string().trim().uuid("That item isn't there anymore. Reload the page.");
+/** User ids are Better Auth's text ids, not UUIDs. */
+export const zUserId = z.string().trim().min(1, "Missing user.").max(64, "Unknown user.");
 export const zEmail = z.string().trim().email("Enter a valid email address.");
 
 /** Combined mobile string ("+91 9876543210"). Optional — "" is allowed. */

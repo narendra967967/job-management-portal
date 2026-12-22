@@ -19,6 +19,9 @@ import { endInterview, heartbeat, startInterview, submitAnswer, type LiveState }
 import { interviewerName } from "@/lib/mock-interviews/voice-service";
 import { suggestTopicsForLead, type TopicSuggestion } from "@/lib/mock-interviews/topic-suggest";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 type Result = BookingResult;
 
 /**
@@ -28,6 +31,8 @@ type Result = BookingResult;
 export async function bookAiInterviewAction(form: FormData): Promise<Result> {
   const me = await enabledUser();
   if ("error" in me) return { ok: false, error: me.error };
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const { userId } = me;
   const r = await bookAiInterview(userId, form);
   if (r.ok && !r.checkout) revalidatePath("/mock-interviews", "layout");
@@ -43,6 +48,8 @@ export async function bookAiInterviewAction(form: FormData): Promise<Result> {
 export async function updateAiBookingAction(id: unknown, form: FormData): Promise<Result> {
   const me = await enabledUser();
   if ("error" in me) return { ok: false, error: me.error };
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const { userId } = me;
   const bookingId = z.string().uuid().safeParse(id);
   if (!bookingId.success) return { ok: false, error: "That booking isn't available." };

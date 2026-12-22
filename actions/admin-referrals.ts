@@ -24,6 +24,9 @@ import { readProof } from "@/lib/referrals/payout-proof";
 import { removePartnerPhoto, savePartnerPhoto } from "@/lib/referrals/photo";
 import { PARTNER_TYPES, PAYOUT_METHOD_LABELS, REFERRAL_CONFIG_RANGES, REFERRAL_LIMITS, TARGETS, partnerErrors, referralCodeErrors, type ReferralConfig } from "@/lib/referrals/model";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 type Result = { ok: true } | { ok: false; error: string };
 const PATH = "/jmp-admin/referrals";
 const refresh = () => revalidatePath(PATH, "layout");
@@ -75,6 +78,8 @@ export async function savePartnerAction(raw: unknown): Promise<Result> {
 /** Set or replace a partner's photo (form fields: id, photo). */
 export async function savePartnerPhotoAction(form: FormData): Promise<Result> {
   await requireAdmin();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const id = z.string().min(1).max(64).safeParse(form.get("id"));
   if (!id.success) return { ok: false, error: "That partner no longer exists." };
   const r = await savePartnerPhoto(id.data, form.get("photo"));
@@ -299,6 +304,8 @@ const payoutSchema = z.object({
 /** Form fields: payout (the details as JSON) and, if there is one, proof (an image). */
 export async function recordPayoutAction(form: FormData): Promise<Result> {
   const adminId = await requireAdmin();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   let raw: unknown;
   try {
     raw = JSON.parse(String(form.get("payout") ?? ""));
@@ -349,6 +356,8 @@ export async function recordPayoutAction(form: FormData): Promise<Result> {
 /** Add or replace the transfer proof of a payout already recorded (form fields: payoutId, proof). */
 export async function savePayoutProofAction(form: FormData): Promise<Result> {
   const adminId = await requireAdmin();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const id = z.string().uuid().safeParse(form.get("payoutId"));
   if (!id.success) return { ok: false, error: "That payout no longer exists." };
   const proof = await readProof(form.get("proof"));

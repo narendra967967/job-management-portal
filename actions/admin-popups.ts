@@ -12,6 +12,9 @@ import { NAME_MAX, PER_VISIT, type Popup, type PopupResults } from "@/lib/popups
 import { popupInputSchema } from "@/lib/popups/schema";
 import { forgetLive } from "@/lib/popups/serve";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 type Result = { ok: true } | { ok: false; error: string };
 
 const zId = z.string().uuid();
@@ -28,6 +31,8 @@ const fresh = <T extends { ok: boolean }>(r: T): T => {
 /** `form` holds "popup" (JSON) and, for a new picture, "picture". */
 export async function savePopupAction(id: string | null, as: "keep" | "live" | "paused", form: FormData): Promise<{ ok: true; popup: Popup } | { ok: false; error: string; issue?: boolean }> {
   const adminId = await requireAdmin();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(form instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   if (id !== null && !zId.safeParse(id).success) return gone;
   if (!z.enum(["keep", "live", "paused"]).safeParse(as).success) return { ok: false, error: "Reload the page and try again." };
   let raw: unknown;

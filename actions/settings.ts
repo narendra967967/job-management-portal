@@ -34,6 +34,9 @@ import { resumeBytesMatch, resumeMime } from "@/lib/resume-file";
 import { getFeatureAccess, getPlanLimits, PREMIUM_REQUIRED } from "@/lib/entitlements";
 import { extractResumeText } from "@/lib/resume-extract";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 /** Ensure a user_settings row exists, then merge `set` into it. */
 async function upsertSettings(userId: string, set: Record<string, unknown>) {
   await db
@@ -216,6 +219,8 @@ export async function uploadResumeAction(
   formData: FormData,
 ): Promise<{ ok: true; resumeId: string } | { ok: false; error: string }> {
   const userId = await getActiveUserId();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(formData instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const file = formData.get("file");
   const label = parseInput(
     z.string().trim().min(1, "Give this résumé a name.").max(120),

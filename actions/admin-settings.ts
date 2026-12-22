@@ -37,6 +37,9 @@ import {
 } from "@/lib/invoices/model";
 import { stateByCode } from "@/lib/india-states";
 
+/** What a form action answers when it's sent something that isn't a form. */
+const NOT_A_FORM = "Something went wrong. Reload the page and try again.";
+
 // Points printed under invoices (docs/invoices/spec.md 10a).
 const zTerms = z
   .array(
@@ -157,6 +160,8 @@ const FAVICON_TYPES: Record<string, string> = {
 
 export async function uploadBrandingAction(formData: FormData): Promise<Result> {
   await requireAdmin();
+  // A form action sent anything but a form is refused before it's read (pentest R2-L3).
+  if (!(formData instanceof FormData)) return { ok: false, error: NOT_A_FORM };
   const kind = String(formData.get("kind") ?? "");
   if (kind !== "logo" && kind !== "favicon") return { ok: false, error: "Invalid asset." };
 
