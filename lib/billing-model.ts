@@ -139,13 +139,47 @@ export interface CurrentPlanInfo {
   yearlyPrice: number;
   /** ISO, or null when the plan never expires. */
   expiresAt: string | null;
-  /** The period of the last paid term, when known (credit maths). */
-  lastPeriod: BillingPeriod | null;
+  /** The paid orders behind the plan's days, for the switch credit (paidTermValue). */
+  paidTerms: PaidTerm[];
+}
+
+/** One paid order for a plan: the days it covers and what was paid for them. */
+export interface PaidTerm {
+  /** ISO: the order's term, credit days carried in included. */
+  startsAt: string;
+  endsAt: string;
+  /** Paid before GST, after any discount code, in paise. */
+  paidPaise: number;
+  period: BillingPeriod;
 }
 
 /** Days a period is worth when converting unused time into credit. */
 const VALUE_DAYS: Record<BillingPeriod, number> = { monthly: 30, yearly: 365 };
 const DAY_MS = 86_400_000;
+
+/**
+ * What the days left on a plan are worth, in paise before GST (security pentest
+ * round 2, R2-L7). Each day is worth what was paid for it: its order's amount
+ * before GST and after any code, divided by the days that order bought (30 or
+ * 365), credit days carried in with it at the same rate. A day two orders cover
+ * counts once, at the lower value. A day no paid order covers (given or extended
+ * by an admin, a free trial) is worth nothing.
+ */
+export function paidTermValue(terms: PaidTerm[], now: Date, expiresAt: Date): number {
+  const from = now.getTime();
+  const to = expiresAt.getTime();
+  if (to <= from) return 0;
+  const parts = terms
+    .map((t) => ({ s: Math.max(from, new Date(t.startsAt).getTime()), e: Math.min(to, new Date(t.endsAt).getTime()), daily: t.paidPaise / VALUE_DAYS[t.period] }))
+    .filter((t) => t.e > t.s && t.daily > 0);
+  const cuts = [...new Set(parts.flatMap((t) => [t.s, t.e]))].sort((a, b) => a - b);
+  let value = 0;
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const covering = parts.filter((t) => t.s <= cuts[i] && t.e >= cuts[i + 1]);
+    if (covering.length) value += ((cuts[i + 1] - cuts[i]) / DAY_MS) * Math.min(...covering.map((t) => t.daily));
+  }
+  return value;
+}
 
 export function priceFor(plan: Pick<OfferPlan, "monthlyPrice" | "yearlyPrice">, period: BillingPeriod): number {
   return period === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
@@ -228,12 +262,10 @@ export function quote(args: {
   let creditDays = 0;
   if (kind === "renew" && curExpiry) startsAt = curExpiry;
   if (kind === "upgrade" && current && curExpiry) {
-    const curPeriod: BillingPeriod =
-      current.lastPeriod ?? (current.monthlyPrice > 0 ? "monthly" : "yearly");
-    const curDaily = priceFor(current, curPeriod) / VALUE_DAYS[curPeriod];
-    const newDaily = priceFor(plan, period) / VALUE_DAYS[period];
-    const remainingDays = (curExpiry.getTime() - now.getTime()) / DAY_MS;
-    if (curDaily > 0 && newDaily > 0) creditDays = Math.floor((remainingDays * curDaily) / newDaily);
+    // What's left is worth what was paid for it, in days of the new plan at its price before GST (paidTermValue).
+    const left = paidTermValue(current.paidTerms, now, curExpiry);
+    const newDaily = taxSplit(priceFor(plan, period), tax).base / VALUE_DAYS[period];
+    if (left > 0 && newDaily > 0) creditDays = Math.floor(left / newDaily + 1e-9);
   }
 
   const end = addPeriod(startsAt, period);

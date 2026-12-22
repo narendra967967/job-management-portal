@@ -1,0 +1,69 @@
+// Plan-switch credit checks (security pentest round 2, R2-L7), run before a
+// deploy. No database, no app server:
+//
+//   node --require ./scripts/security/server-only-stub.cjs --import tsx scripts/security/plan-credit-checks.mts
+//
+// When a running paid plan is switched, its days left turn into days on the new
+// plan. Each day is worth what was paid for it (lib/billing-model.ts
+// paidTermValue): a one-month renewal can't re-price a year of days, a discount
+// code isn't carried over at the list price, and days no payment covers are
+// worth nothing. The cases are the report's, with Pro ₹399 / ₹3,499 and Premium
+// ₹199 / ₹1,799.
+
+import { readFileSync } from "node:fs";
+
+let failures = 0;
+function check(id: string, name: string, ok: boolean, detail = "") {
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${id.padEnd(3)} ${name}${detail ? `  (${detail})` : ""}`);
+}
+const read = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
+
+const M = await import("../../lib/billing-model.ts");
+const DAY = 86_400_000;
+const now = new Date("2027-03-01T10:00:00Z");
+const at = (days: number) => new Date(now.getTime() + days * DAY).toISOString();
+const noTax = { gstRegistered: false, taxRate: 0, pricesIncludeTax: false };
+const gstIn = { gstRegistered: true, taxRate: 18, pricesIncludeTax: true };
+
+const pro = { id: "pro", name: "Pro", currency: "INR", monthlyPrice: 399, yearlyPrice: 3499 };
+const premium = { id: "premium", name: "Premium", currency: "INR", monthlyPrice: 199, yearlyPrice: 1799 };
+type Term = { startsAt: string; endsAt: string; paidPaise: number; period: "monthly" | "yearly" };
+const onPro = (expiresInDays: number, paidTerms: Term[]) => ({ planId: "pro", name: "Pro", isFree: false, monthlyPrice: 399, yearlyPrice: 3499, expiresAt: at(expiresInDays), paidTerms });
+const credit = (current: ReturnType<typeof onPro>, tax = noTax) =>
+  M.quote({ plan: premium as never, period: "monthly", current: current as never, tax, now }).creditDays;
+
+const yearly: Term = { startsAt: at(-65), endsAt: at(300), paidPaise: 349_900, period: "yearly" };
+const renewal: Term = { startsAt: at(300), endsAt: at(330), paidPaise: 39_900, period: "monthly" };
+
+const a = credit(onPro(300, [yearly]));
+check("C1", "Pro yearly with 300 days left switches to 433 Premium monthly days, as before", a === 433, String(a));
+const b = credit(onPro(330, [yearly, renewal]));
+check("C2", "a one-month renewal adds its own month's worth, not a re-priced year (493, was 662)", b === 493, String(b));
+const c = credit(onPro(365, []));
+check("C3", "days an admin gave, with no payment behind them, are worth nothing (was 732)", c === 0, String(c));
+const extended = credit(onPro(400, [yearly]));
+check("C4", "days an admin added past a paid term are worth nothing either", extended === 433, String(extended));
+const half = credit(onPro(300, [{ ...yearly, paidPaise: 174_950 }]));
+check("C5", "a discount code counts at what was paid, not the list price", half === 216, String(half));
+const both = credit(onPro(300, [yearly, { ...yearly, paidPaise: 100_000 }]));
+check("C6", "a day two orders cover counts once, at the lower value", both === Math.floor((300 * 100_000) / 365 / (19_900 / 30)), String(both));
+// A yearly term carrying 40 credit days in: all 405 days at what the year cost per day.
+const carried = credit(onPro(405, [{ startsAt: at(0), endsAt: at(405), paidPaise: 349_900, period: "yearly" }]));
+check("C7", "credit days carried in with an order count at that order's daily value", carried === Math.floor((405 * 349_900) / 365 / (19_900 / 30)), String(carried));
+// With GST inside the price, both sides are before GST, so the answer is the same.
+const gstPaid = { ...yearly, paidPaise: Math.round(349_900 / 1.18) };
+const g = credit(onPro(300, [gstPaid]), gstIn);
+check("C8", "with GST included in prices, both sides are counted before GST", g === 433, String(g));
+const renew = M.quote({ plan: pro as never, period: "monthly", current: onPro(300, [yearly]) as never, tax: noTax, now });
+check("C9", "renewing the same plan gives no credit and starts at the current end", renew.kind === "renew" && renew.creditDays === 0 && renew.startsAt === at(300));
+
+const orders = read("lib/payments/orders.ts");
+check(
+  "C10",
+  "checkout and the payment both count what was paid, and the payment uses the same tax as checkout showed",
+  (orders.match(/paidTerms: cur && !cur\.isFree \? await paidTermsFor\(/g) ?? []).length === 2 && /tax: taxOf\(await getBillingProfile\(\)\),\s*now,/.test(orders) && !/lastPaidPeriod|lastPeriod/.test(orders),
+);
+
+console.log(failures ? `\n${failures} check(s) failed` : "\nAll plan credit checks passed");
+process.exit(failures ? 1 : 0);

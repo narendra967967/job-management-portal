@@ -25,6 +25,7 @@ const STUB = "./scripts/security/server-only-stub.cjs";
 // Order matters a little: quick, read-only ones first.
 const APP_CHECKS = [
   "content-safety-checks",
+  "plan-credit-checks",
   "guides-checks",
   "career-advice-checks",
   "seo-checks",

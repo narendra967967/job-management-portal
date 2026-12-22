@@ -19,6 +19,7 @@ import {
   priceFor,
   quote,
   type BillingPeriod,
+  type PaidTerm,
   type CurrentPlanInfo,
   type OfferPlan,
   type TaxSettings,
@@ -59,14 +60,14 @@ export function receiptOf(o: Pick<Order, "receiptPrefix" | "number">): string {
 }
 
 /** The period of the user's last paid order for `planId` (upgrade credit maths). */
-async function lastPaidPeriod(userId: string, planId: string): Promise<BillingPeriod | null> {
-  const [o] = await db
-    .select({ period: paymentOrders.period })
+/** The user's paid orders for this plan, as the switch credit counts them (billing-model paidTermValue). */
+async function paidTermsFor(userId: string, planId: string): Promise<PaidTerm[]> {
+  const rows = await db
+    .select({ startsAt: paymentOrders.termStartsAt, endsAt: paymentOrders.termEndsAt, paid: paymentOrders.baseAmount, period: paymentOrders.period })
     .from(paymentOrders)
     .where(and(eq(paymentOrders.userId, userId), eq(paymentOrders.planId, planId), eq(paymentOrders.status, "paid")))
-    .orderBy(desc(paymentOrders.paidAt))
-    .limit(1);
-  return o?.period ?? null;
+    .orderBy(desc(paymentOrders.paidAt));
+  return rows.flatMap((r) => (r.startsAt && r.endsAt && r.period ? [{ startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), paidPaise: r.paid, period: r.period }] : []));
 }
 
 /** The user's plan as checkout needs it. */
@@ -83,7 +84,7 @@ export async function currentPlanInfo(userId: string): Promise<CurrentPlanInfo> 
     monthlyPrice: cur?.monthlyPrice ?? 0,
     yearlyPrice: cur?.yearlyPrice ?? 0,
     expiresAt: row?.planExpiresAt ? row.planExpiresAt.toISOString() : null,
-    lastPeriod: cur && !cur.isFree ? await lastPaidPeriod(userId, cur.id) : null,
+    paidTerms: cur && !cur.isFree ? await paidTermsFor(userId, cur.id) : [],
   };
 }
 
@@ -316,9 +317,10 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
           monthlyPrice: cur?.monthlyPrice ?? 0,
           yearlyPrice: cur?.yearlyPrice ?? 0,
           expiresAt: u?.planExpiresAt ? u.planExpiresAt.toISOString() : null,
-          lastPeriod: cur && !cur.isFree ? await lastPaidPeriod(o.userId, cur.id) : null,
+          paidTerms: cur && !cur.isFree ? await paidTermsFor(o.userId, cur.id) : [],
         },
-        tax: { gstRegistered: false, taxRate: 0, pricesIncludeTax: false }, // dates only
+        // The same tax as checkout showed, so the credit given is the credit shown.
+        tax: taxOf(await getBillingProfile()),
         now,
       });
       termStart = new Date(q.startsAt);

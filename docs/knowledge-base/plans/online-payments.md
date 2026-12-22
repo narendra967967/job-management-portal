@@ -31,6 +31,8 @@ What they pay for:
 | Another plan while a paid one is running | Upgrade. Starts today, and the unused value of the old plan becomes extra days on the new one |
 | Expired, or coming from the free trial | Starts today. Free-trial days carry no credit |
 
+**How the unused value is worked out (since December 22, 2026).** Each day left is worth what was paid for it: the order that covers it, before GST and after any discount code, divided by the days it bought (30 for monthly, 365 for yearly). Credit days that came with that order count at the same rate. Days no payment covers, such as days you gave or extended in Users, carry no credit. The total is then turned into days of the new plan at its price before GST. So a year of Pro at ₹3,499 with 300 days left, plus a one-month renewal at ₹399, gives 493 days of Premium monthly at ₹199. The checkout shows the same number the payment then gives.
+
 GST follows Billing as it was when the order was created. Each order keeps a copy of those Billing details, so changing Billing later never alters a past payment.
 
 ## How a payment is confirmed
