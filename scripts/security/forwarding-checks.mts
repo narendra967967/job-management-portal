@@ -180,6 +180,22 @@ console.log(`\n== A. Logic (pure modules) ==`);
   check("A4", "ARC-only: Google's passing seal recording linkedin DKIM vouches", signedFor(arc("google.com"), "linkedin.com") === "linkedin.com");
   check("A5", "ARC sealed by a non-Google domain does not", signedFor(arc("evil.example"), "linkedin.com") === null);
   check("A6", "A failing ARC chain does not", signedFor(arc("google.com", "fail"), "linkedin.com") === null);
+  // Pentest R2-I6: a lookup that failed (DNS) isn't a forgery: the sender is asked to retry.
+  const trust = (await import("../../lib/inbound/trust.ts")) as unknown as { signatureDeferred?: (a: unknown, d: string) => boolean };
+  const deferred = trust.signatureDeferred;
+  const temp = { dkim: { results: [{ status: { result: "temperror" }, signingDomain: "mailb.linkedin.com" }] } };
+  check(
+    "A17",
+    "a signature that couldn't be checked (temperror) asks for a retry; a failed or missing one, or one for another site, doesn't",
+    !!deferred &&
+      deferred(temp, "linkedin.com") &&
+      deferred(arc("google.com", "temperror"), "linkedin.com") &&
+      !deferred({ dkim: { results: [{ status: { result: "fail" }, signingDomain: "linkedin.com" }] } }, "linkedin.com") &&
+      !deferred({ dkim: { results: [] } }, "linkedin.com") &&
+      !deferred({ dkim: { results: [{ status: { result: "temperror" }, signingDomain: "evil.example" }] } }, "linkedin.com"),
+  );
+  const proc = readFileSync("lib/inbound/process.ts", "utf8");
+  check("A18", "every signature check in the pipeline answers 451 when it couldn't run", (proc.match(/signatureDeferred\(auth, /g) ?? []).length === 3 && (proc.match(/return RETRY_SIGNATURE;/g) ?? []).length === 3);
   const senders = [
     { id: "1", match: "jobalerts-noreply@linkedin.com", signingDomain: "linkedin.com", parser: "linkedin" as const, enabled: true },
     { id: "2", match: "*@naukri.com", signingDomain: "naukri.com", parser: "naukri" as const, enabled: true },

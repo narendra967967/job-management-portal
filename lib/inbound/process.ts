@@ -39,12 +39,16 @@ import { getFeatureAccess } from "@/lib/entitlements";
 import { emailForAi } from "@/lib/inbound/ai-reader";
 import { enqueueAiRead } from "@/lib/inbound/ai-queue";
 import { forwardedOriginal } from "@/lib/inbound/hand-forward";
-import { matchSender, signedFor } from "@/lib/inbound/trust";
+import { matchSender, signatureDeferred, signedFor } from "@/lib/inbound/trust";
 import { confirmationText, describeConfirmationEmail, gmailConfirmation } from "@/lib/inbound/gmail-confirmation";
 import { intakePausedReason } from "@/lib/intake-pause";
 
 /** aiJobId: an email queued for the AI reader — the route runs it after answering. */
 export type SmtpOutcome = { code: 250 | 451 | 550; message: string; aiJobId?: string };
+
+/** The signature couldn't be checked (a DNS lookup failed): the sending server tries again later (pentest R2-I6). */
+const RETRY_SIGNATURE: SmtpOutcome = { code: 451, message: "Couldn't check the signature, try again later" };
+const RETRY_REASON = "Couldn't check the signature, asked to retry";
 
 const GMAIL_CONFIRM_FROM = "forwarding-noreply@google.com";
 const GMAIL_CONFIRM_DOMAIN = "google.com";
@@ -159,6 +163,10 @@ export async function processInbound(raw: Buffer, recipient: string): Promise<Sm
   // Gmail's forwarding-confirmation email → show the link (or code) in Settings.
   if (from === GMAIL_CONFIRM_FROM) {
     const vouched = signedFor(auth, GMAIL_CONFIRM_DOMAIN);
+    if (!vouched && signatureDeferred(auth, GMAIL_CONFIRM_DOMAIN)) {
+      await log({ userId, status: "rejected", reason: RETRY_REASON, fromDomain, sizeBytes: raw.length });
+      return RETRY_SIGNATURE;
+    }
     if (!vouched) {
       await log({ userId, status: "rejected", reason: "Signature check failed", fromDomain, sizeBytes: raw.length });
       return { code: 250, message: "Accepted" };
@@ -198,6 +206,10 @@ export async function processInbound(raw: Buffer, recipient: string): Promise<Sm
   }
 
   const vouched = signedFor(auth, sender.signingDomain);
+  if (!vouched && signatureDeferred(auth, sender.signingDomain)) {
+    await log({ userId, status: "rejected", reason: RETRY_REASON, fromDomain, sizeBytes: raw.length });
+    return RETRY_SIGNATURE;
+  }
   if (!vouched) {
     await log({ userId, status: "rejected", reason: "Signature check failed", fromDomain, sizeBytes: raw.length });
     return { code: 250, message: "Accepted" };
@@ -338,6 +350,10 @@ async function handForwarded(ctx: {
 }): Promise<SmtpOutcome> {
   const { userId, raw, parsed, from, fromDomain, auth, messageId, senders } = ctx;
   const vouched = signedFor(auth, fromDomain);
+  if (!vouched && signatureDeferred(auth, fromDomain)) {
+    await log({ userId, status: "rejected", reason: RETRY_REASON, fromDomain, site: null, sizeBytes: raw.length });
+    return RETRY_SIGNATURE;
+  }
   if (!vouched) {
     await log({ userId, status: "rejected", reason: "Hand-forwarded · signature check failed", fromDomain, site: null, sizeBytes: raw.length });
     return { code: 250, message: "Accepted" };

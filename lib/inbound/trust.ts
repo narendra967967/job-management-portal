@@ -36,6 +36,20 @@ export function signedFor(auth: AuthLike, domain: string): string | null {
   return null;
 }
 
+/**
+ * True when nothing vouches for `domain` only because a check couldn't run: a
+ * DNS lookup failed (mailauth's "temperror"), for that site's DKIM signature or
+ * for the ARC seal. That isn't a forgery, so the sender should try again later
+ * rather than have a real alert dropped (security pentest round 2, R2-I6). A
+ * signature that failed, or none at all, is still a forgery.
+ */
+export function signatureDeferred(auth: AuthLike, domain: string): boolean {
+  if (signedFor(auth, domain)) return false;
+  const dkim = (auth.dkim?.results ?? []).some((r) => r.status?.result === "temperror" && !!r.signingDomain && domainWithin(r.signingDomain, domain));
+  const arc = (auth.arc as { status?: { result?: string } } | undefined)?.status?.result === "temperror";
+  return dkim || arc;
+}
+
 export function matchSender(senders: InboundSender[], from: string): InboundSender | null {
   const dom = from.slice(from.lastIndexOf("@") + 1).toLowerCase();
   for (const s of senders) {
