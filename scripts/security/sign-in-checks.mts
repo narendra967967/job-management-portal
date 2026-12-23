@@ -280,6 +280,13 @@ async function main() {
           ].map(([p, b]) => post(p as string, b).then((r) => r.status)),
         );
         check("B13", "partner codes only sign in: no reset, verify or change by code", closedP.every((s) => s === 404), closedP.join(","));
+        // R2-I8: only a partner gets an email, so waiting for it would make their answer slower.
+        const partnerAuth = readFileSync("lib/auth-partner.ts", "utf8");
+        check(
+          "B14",
+          "the partner code email is sent without waiting for it, so partners and others are answered just as fast",
+          /void sendSignInCode\("partner_sign_in_code", [^;]*\.catch\(/.test(partnerAuth) && !/await sendSignInCode\("partner_sign_in_code"/.test(partnerAuth),
+        );
       } finally {
         await pool.query(`delete from partner_verification where identifier like 'sign-in-otp-sec-%'`).catch(() => undefined);
         await pool.query(`delete from partner_session where user_id = $1`, [tempPartner.id]).catch(() => undefined);

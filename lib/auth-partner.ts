@@ -128,7 +128,10 @@ export const authPartner = betterAuth({
         if (type !== "sign-in") return;
         const [p] = await db.select({ name: referralPartners.name, email: referralPartners.email }).from(referralPartners).where(eq(referralPartners.email, email.trim().toLowerCase()));
         if (!p) return;
-        await sendSignInCode("partner_sign_in_code", p.email, p.name, otp);
+        // Not awaited (pentest round 2, R2-I8): a partner then gets the answer as fast as an
+        // address that isn't one, so the timing doesn't tell who is a partner.
+        // sendSignInCode logs its own failure; this only stops an unhandled rejection.
+        void sendSignInCode("partner_sign_in_code", p.email, p.name, otp).catch(() => undefined);
       },
     }),
     // Must be the last plugin so Server Actions can set auth cookies.
