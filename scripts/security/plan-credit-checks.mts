@@ -58,12 +58,29 @@ check("C8", "with GST included in prices, both sides are counted before GST", g 
 const renew = M.quote({ plan: pro as never, period: "monthly", current: onPro(300, [yearly]) as never, tax: noTax, now });
 check("C9", "renewing the same plan gives no credit and starts at the current end", renew.kind === "renew" && renew.creditDays === 0 && renew.startsAt === at(300));
 
+// R2-L9: Pro yearly → Premium monthly → Pro monthly → Premium again. At the last switch only
+// the Pro monthly order counts: the yearly one's days were carried into Premium already.
+const roundTrip = [
+  { planId: "pro", paidAt: at(-3), startsAt: at(-3), endsAt: at(362), paidPaise: 349_900, period: "yearly" as const },
+  { planId: "premium", paidAt: at(-2), startsAt: at(-2), endsAt: at(525), paidPaise: 19_900, period: "monthly" as const },
+  { planId: "pro", paidAt: at(-1), startsAt: at(-1), endsAt: at(277), paidPaise: 39_900, period: "monthly" as const },
+];
+const stretch = M.currentStretch(roundTrip, "pro");
+const fair = Math.floor((277 * 39_900) / 30 / (19_900 / 30));
+const rt = credit(onPro(277, stretch));
+const allPro = credit(onPro(277, roundTrip.filter((o) => o.planId === "pro")));
+check("C11", "a plan round trip counts only the current stretch, so the last switch gets the fair credit", stretch.length === 1 && rt === fair, `${rt} days, fair ${fair}, counting every Pro order ${allPro}`);
+const straight = M.currentStretch([roundTrip[0], { ...roundTrip[0], paidAt: at(-1), startsAt: at(362), endsAt: at(392), paidPaise: 39_900, period: "monthly" }], "pro");
+const gone = M.currentStretch([{ ...roundTrip[1], planId: null }, roundTrip[2]], "pro");
+check("C12", "renewals of the same plan all count, and an order for a deleted plan still marks a switch", straight.length === 2 && gone.length === 1);
+
 const orders = read("lib/payments/orders.ts");
 check(
   "C10",
   "checkout and the payment both count what was paid, and the payment uses the same tax as checkout showed",
   (orders.match(/paidTerms: cur && !cur\.isFree \? await paidTermsFor\(/g) ?? []).length === 2 && /tax: taxOf\(await getBillingProfile\(\)\),\s*now,/.test(orders) && !/lastPaidPeriod|lastPeriod/.test(orders),
 );
+check("C13", "paidTermsFor reads every paid plan order and keeps the current stretch", /return currentStretch\(orders, planId\);/.test(orders) && !/eq\(paymentOrders\.planId, planId\)/.test(orders));
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll plan credit checks passed");
 process.exit(failures ? 1 : 0);

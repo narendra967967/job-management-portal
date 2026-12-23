@@ -5,7 +5,7 @@ import "server-only";
 // repeat), and record failures. The amount is always computed here, never
 // taken from the browser. Spec: memory payments-plan.
 
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { paymentOrders, plans, user } from "@/db/schema";
 import { getBillingProfile } from "@/lib/billing-data";
@@ -19,6 +19,7 @@ import {
   priceFor,
   quote,
   type BillingPeriod,
+  currentStretch,
   type PaidTerm,
   type CurrentPlanInfo,
   type OfferPlan,
@@ -62,12 +63,18 @@ export function receiptOf(o: Pick<Order, "receiptPrefix" | "number">): string {
 /** The period of the user's last paid order for `planId` (upgrade credit maths). */
 /** The user's paid orders for this plan, as the switch credit counts them (billing-model paidTermValue). */
 async function paidTermsFor(userId: string, planId: string): Promise<PaidTerm[]> {
+  // Every paid plan order, any plan, so currentStretch can see the switch into this one.
   const rows = await db
-    .select({ startsAt: paymentOrders.termStartsAt, endsAt: paymentOrders.termEndsAt, paid: paymentOrders.baseAmount, period: paymentOrders.period })
+    .select({ planId: paymentOrders.planId, paidAt: paymentOrders.paidAt, startsAt: paymentOrders.termStartsAt, endsAt: paymentOrders.termEndsAt, paid: paymentOrders.baseAmount, period: paymentOrders.period })
     .from(paymentOrders)
-    .where(and(eq(paymentOrders.userId, userId), eq(paymentOrders.planId, planId), eq(paymentOrders.status, "paid")))
+    .where(and(eq(paymentOrders.userId, userId), eq(paymentOrders.status, "paid"), notInArray(paymentOrders.kind, ["ai_interview", "ai_interview_package"])))
     .orderBy(desc(paymentOrders.paidAt));
-  return rows.flatMap((r) => (r.startsAt && r.endsAt && r.period ? [{ startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), paidPaise: r.paid, period: r.period }] : []));
+  const orders = rows.flatMap((r) =>
+    r.paidAt && r.startsAt && r.endsAt && r.period
+      ? [{ planId: r.planId, paidAt: r.paidAt.toISOString(), startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), paidPaise: r.paid, period: r.period }]
+      : [],
+  );
+  return currentStretch(orders, planId);
 }
 
 /** The user's plan as checkout needs it. */

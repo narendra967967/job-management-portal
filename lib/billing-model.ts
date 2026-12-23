@@ -153,6 +153,27 @@ export interface PaidTerm {
   period: BillingPeriod;
 }
 
+/** A user's paid plan order, any plan, as currentStretch needs it. */
+export interface PaidPlanOrder extends PaidTerm {
+  /** Null when the plan was deleted since. */
+  planId: string | null;
+  /** ISO. */
+  paidAt: string;
+}
+
+/**
+ * The paid terms that still count for `planId` (security pentest round 2, R2-L9):
+ * only its orders since the user last switched into it, that is, paid at or after
+ * the latest paid order for a different plan. An older order's days were carried
+ * out of the plan at that switch, so they never count again.
+ */
+export function currentStretch(orders: PaidPlanOrder[], planId: string): PaidTerm[] {
+  const switchedIn = orders.reduce((t, o) => (o.planId !== planId ? Math.max(t, new Date(o.paidAt).getTime()) : t), -Infinity);
+  return orders
+    .filter((o) => o.planId === planId && new Date(o.paidAt).getTime() >= switchedIn)
+    .map(({ startsAt, endsAt, paidPaise, period }) => ({ startsAt, endsAt, paidPaise, period }));
+}
+
 /** Days a period is worth when converting unused time into credit. */
 const VALUE_DAYS: Record<BillingPeriod, number> = { monthly: 30, yearly: 365 };
 const DAY_MS = 86_400_000;
