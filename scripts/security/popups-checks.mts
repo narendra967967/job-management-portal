@@ -37,6 +37,8 @@ const ATTACKS = [
   `<math><mtext><img src=x onerror=alert(1)></mtext></math>`,
   `<style></style><img src=x onerror=alert(1)></style>`,
   `<div style="x" onclick="alert(1)" onpointerenter=alert(1)>x</div>`,
+  // sanitize-html GHSA-8g6g-w2rq-xcmc (fixed in 2.18.2): SMIL attributeName with an extra colon
+  `<svg><a><animate attributeName="xlink:href:x" values="javascript:alert(1)"/><set attributeName="href:" to="javascript:alert(1)"/><text>x</text></a></svg>`,
 ];
 const BAD = /<script|<iframe|<object|<embed|<form|<input|<meta|<base|<link|\son[a-z]+\s*=|javascript:|java\s+script:|data:text/i;
 for (const [id, name, clean] of [
