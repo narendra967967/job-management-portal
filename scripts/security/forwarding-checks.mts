@@ -13,6 +13,8 @@
 import net from "node:net";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import pg from "pg";
+import { createHmac, generateKeyPairSync } from "node:crypto";
+import { dkimSign } from "mailauth/lib/dkim/sign.js";
 import { signedFor, matchSender } from "../../lib/inbound/trust.ts";
 import { draftsFromAiReply, emailForAi } from "../../lib/inbound/ai-reader.ts";
 import { forwardedOriginal } from "../../lib/inbound/hand-forward.ts";
@@ -141,6 +143,7 @@ const [addr] = await q<{ token: string }>(`select token from inbound_addresses w
 if (!me || !addr) throw new Error(`No user/address for ${USER_EMAIL}`);
 const TO = `${addr.token}@${DOMAIN}`;
 const RUN = `p5-${Date.now()}`;
+const runStarted = new Date();
 const lastLog = async () =>
   (await q<{ status: string; reason: string; from_address: string | null; from_domain: string; site: string | null }>(
     `select status, reason, from_address, from_domain, site from inbound_email_log where user_id = $1 order by received_at desc limit 1`,
@@ -196,6 +199,12 @@ console.log(`\n== A. Logic (pure modules) ==`);
   );
   const proc = readFileSync("lib/inbound/process.ts", "utf8");
   check("A18", "every signature check in the pipeline answers 451 when it couldn't run", (proc.match(/signatureDeferred\(auth, /g) ?? []).length === 3 && (proc.match(/return RETRY_SIGNATURE;/g) ?? []).length === 3);
+  const mailIn = readFileSync("scripts/mail-in.mjs", "utf8");
+  check(
+    "A19",
+    "the mail receiver lets one address have at most 20 messages waiting, checked at RCPT before the app is asked",
+    /const PER_ADDRESS_WAITING = 20;/.test(mailIn) && /if \(waitingFor\(parts\.domain, parts\.token\) >= PER_ADDRESS_WAITING\) \{[\s\S]{0,200}smtpError\(451,[\s\S]{0,400}\/api\/inbound\/recipient/.test(mailIn),
+  );
   const senders = [
     { id: "1", match: "jobalerts-noreply@linkedin.com", signingDomain: "linkedin.com", parser: "linkedin" as const, enabled: true },
     { id: "2", match: "*@naukri.com", signingDomain: "naukri.com", parser: "naukri" as const, enabled: true },
@@ -361,6 +370,10 @@ for (const [id, base] of [["B22", "/api/auth"], ["B23", "/api/admin-auth"]] as c
   }
   check(id, `${base} sign-in limited per X-Real-IP despite spoofed X-Forwarded-For`, statuses.slice(5).every((s) => s === 429) && statuses.slice(0, 5).every((s) => s !== 429), statuses.join(","));
 }
+// The wrong passwords above count against the made-up address (lib/sign-in-guard.ts); clear them.
+await q(`delete from sign_in_failures where email_hash = $1`, [
+  createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(`sign-in:nobody-${RUN}@example.com`).digest("hex"),
+]);
 
 // B24: per-IP concurrent connections.
 {
@@ -445,8 +458,62 @@ for (const [id, base] of [["B22", "/api/auth"], ["B23", "/api/admin-auth"]] as c
   check("B28", "No email content left in the AI queue", Number(n) === 0, `${n} rows`);
 }
 
+// B29 (pentest R2-L10): a throwaway user's hand-forwards, signed for their own domain whose key
+// lookup fails (the production container has no DNS), get 451 from the app and wait in the
+// spool. The 21st for that address is refused at RCPT; a second throwaway address still gets in.
+// Deleting the throwaway user at the end makes the receiver drop the parked ones (550).
+{
+  // B27's flood used up this address's connections for the minute (PER_IP_CONNECTIONS_PER_MIN).
+  await sleep(61_000);
+  const id = `sec-park-${Date.now()}`;
+  const email = `${id}@jobtiva.test`;
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const newToken = () => Array.from({ length: 12 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
+  const token = newToken();
+  const token2 = newToken();
+  const to = `${token}@${DOMAIN}`;
+  try {
+    for (const [uid, t] of [[id, token], [`${id}-2`, token2]]) {
+      await q(`insert into "user" (id, name, email, email_verified, role, status) values ($1, 'Park', $2, true, 'user', 'active')`, [uid, `${uid}@jobtiva.test`]);
+      await q(`insert into inbound_addresses (user_id, token) values ($1, $2)`, [uid, t]);
+    }
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
+    const key = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
+    const parked: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const msg = mail(email, to, "Fwd: jobs", "---------- Forwarded message ---------\nFrom: jobalerts-noreply@linkedin.com\n", `${RUN}-park-${i}@jobtiva.test`).replace(/\r?\n/g, "\r\n");
+      const signed = await dkimSign(msg, { signatureData: [{ signingDomain: "jobtiva.test", selector: "p5", privateKey: key }] });
+      parked.push(String(code(await send(to, signed.signatures + msg, email))));
+    }
+    await sleep(3000);
+    const [{ n: retried }] = await q<{ n: string }>(`select count(*) as n from inbound_email_log where user_id = $1 and reason = 'Couldn''t check the signature, asked to retry'`, [id]);
+    const rcpt = async (addr: string, from: string) => {
+      const { c } = await Smtp.connect();
+      await c.cmd("EHLO checks.example");
+      await c.cmd(`MAIL FROM:<${from}>`);
+      const r = await c.cmd(`RCPT TO:<${addr}>`);
+      c.quit();
+      return r;
+    };
+    const extra = await rcpt(to, email);
+    const other = await rcpt(`${token2}@${DOMAIN}`, "sender@example.com");
+    check(
+      "B29",
+      "one address can't fill the spool with mail kept for a retry: the 21st is refused with 451, other addresses still get in",
+      parked.every((p) => p === "250") && Number(retried) > 0 && code(extra) === 451 && /waiting/.test(extra) && code(other) === 250,
+      `queued ${parked.filter((p) => p === "250").length} of 20, ${retried} asked to retry, 21st: ${extra.slice(0, 70)}, other: ${other.slice(0, 40)}`,
+    );
+  } finally {
+    await q(`delete from inbound_email_log where user_id in ($1, $2)`, [id, `${id}-2`]);
+    await q(`delete from "user" where id in ($1, $2)`, [id, `${id}-2`]);
+  }
+}
+
 // Clean up this run's ingestion issues/log rows created by these checks.
 await q(`delete from inbound_email_log where user_id = $1 and received_at > now() - interval '30 minutes' and status in ('rejected')`, [me.id]);
+// B2's unknown address (and any B29 mail the receiver drops once its user is gone). Remove the
+// mail-in container right after a run, or its spool keeps adding these.
+await q(`delete from inbound_email_log where user_id is null and reason = 'Unknown address' and received_at >= $1`, [runStarted]);
 await db.end();
 
 console.log(`\n${failures ? `${failures} FAILED` : "All checks passed"} (${results.length} checks)`);

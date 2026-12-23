@@ -21,6 +21,8 @@ The filter's From text only covers sites we accepted when they copied it. When w
 
 Every email is checked in order: the address must be theirs, the email must be under the size limit (2 MB by default), and it must come from an allowed sender and be signed by that sender's domain. Gmail's own forwarding seal counts too, for the many alerts Gmail re-signs when it forwards them. The same email arriving twice is only read once.
 
+If the signature can't be checked at that moment (a lookup failure on our side), the email waits on our mail server and is tried again for up to a day. One address can have at most 20 emails waiting. Past that, new mail for it is turned away with "try again later" and Gmail keeps retrying it, so a stuck address can't hold up anyone else's alerts.
+
 An accepted alert is read by the site's built-in reader, or by AI when the site has none and the user's plan and key allow it. Each job becomes a lead. If the job is already there, it's refreshed and tagged "Re-newed" instead of added twice. New leads appear within about a minute and a half, or right away on reload.
 
 ## Where to look when something's missing

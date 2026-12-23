@@ -62,6 +62,11 @@ const SESSION_MAX_MS = 5 * 60_000; // total per connection
 const PER_IP_CONNECTIONS_PER_MIN = 120;
 const PER_IP_CONCURRENT = 10;
 const PER_TOKEN_MESSAGES_PER_HOUR = 60;
+// Messages one address may have waiting in the spool (security pentest round 2,
+// R2-L10): mail the app keeps answering 451 for (a signature whose DNS lookup an
+// account's own domain makes fail) can then only hold up that account's mail,
+// never fill the spool for everyone. Senders retry the rest later.
+const PER_ADDRESS_WAITING = 20;
 const SPOOL_MAX_FILES = 1000;
 const SPOOL_MAX_BYTES = 256 * 1024 * 1024;
 const SPOOL_MAX_AGE_MS = 24 * 60 * 60_000;
@@ -162,6 +167,16 @@ async function removeEntry(id) {
 }
 
 const spoolFull = () => queue.size >= SPOOL_MAX_FILES || spoolBytes >= SPOOL_MAX_BYTES;
+
+/** Spool entries waiting for one address (domain/token, as splitAddress gives it). */
+function waitingFor(domain, token) {
+  let n = 0;
+  for (const e of queue.values()) {
+    const p = splitAddress(e.recipient);
+    if (p && p.domain === domain && p.token === token) n++;
+  }
+  return n;
+}
 
 async function loadSpool() {
   await mkdir(SPOOL, { recursive: true });
@@ -304,6 +319,10 @@ const server = new SMTPServer({
     // Not one of our domains → never relay. Wrong token shape → no app call needed.
     if (!url) return callback(smtpError(550, "Relay access denied"));
     if (!TOKEN_RE.test(parts.token)) return callback(smtpError(550, "No such recipient"));
+    if (waitingFor(parts.domain, parts.token) >= PER_ADDRESS_WAITING) {
+      log(`too many messages waiting for one address (${parts.domain}), new mail for it refused for now`);
+      return callback(smtpError(451, "Too many messages waiting for this address, try again later"));
+    }
     if (tokenMessages.hit(`${parts.domain}/${parts.token}`) > PER_TOKEN_MESSAGES_PER_HOUR) {
       return callback(smtpError(451, "Too many messages for this address, try again later"));
     }
