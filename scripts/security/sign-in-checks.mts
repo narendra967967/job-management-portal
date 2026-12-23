@@ -287,7 +287,27 @@ async function main() {
           "the partner code email is sent without waiting for it, so partners and others are answered just as fast",
           /void sendSignInCode\("partner_sign_in_code", [^;]*\.catch\(/.test(partnerAuth) && !/await sendSignInCode\("partner_sign_in_code"/.test(partnerAuth),
         );
+        // R2-I9: the reset email is awaited, so an open reset endpoint would answer slower for
+        // partners. Partners get a new sign-in email only from an admin, on the server.
+        const resets = await Promise.all(
+          [
+            ["/api/partner-auth/request-password-reset", tempPartner.email],
+            ["/api/partner-auth/request-password-reset", nobodyP],
+            ["/api/partner-auth/forget-password", tempPartner.email],
+          ].map(([p, email]) => post(p, { email, redirectTo: "/influencer/set-password" }).then((r) => r.status)),
+        );
+        const links = (await pool.query(`select count(*)::int n from partner_verification where identifier like 'reset-password:%' and value = $1`, [tempPartner.id])).rows[0].n;
+        check("B15", "the partner reset can't be asked for from outside: partners and others get 404, and no link is made", resets.every((s) => s === 404) && links === 0, `${resets.join(",")}, links ${links}`);
+        const adminRef = readFileSync("actions/admin-referrals.ts", "utf8");
+        check(
+          "B16",
+          "the admin's Send sign-in invite still makes the link on the server and reports a failed email",
+          /await authPartner\.api\.requestPasswordReset\(\{ body: \{ email: p\.email, redirectTo: "\/influencer\/set-password" \} \}\);/.test(adminRef) &&
+            /The email couldn't be sent/.test(adminRef) &&
+            /await sendTemplateEmail\("partner_invite"/.test(partnerAuth),
+        );
       } finally {
+        await pool.query(`delete from partner_verification where identifier like 'reset-password:%' and value = $1`, [tempPartner.id]).catch(() => undefined);
         await pool.query(`delete from partner_verification where identifier like 'sign-in-otp-sec-%'`).catch(() => undefined);
         await pool.query(`delete from partner_session where user_id = $1`, [tempPartner.id]).catch(() => undefined);
         await pool.query(`delete from referral_partners where id = $1`, [tempPartner.id]);
