@@ -80,7 +80,49 @@ check(
   "checkout and the payment both count what was paid, and the payment uses the same tax as checkout showed",
   (orders.match(/paidTerms: cur && !cur\.isFree \? await paidTermsFor\(/g) ?? []).length === 2 && /tax: taxOf\(await getBillingProfile\(\)\),\s*now,/.test(orders) && !/lastPaidPeriod|lastPeriod/.test(orders),
 );
-check("C13", "paidTermsFor reads every paid plan order and keeps the current stretch", /return currentStretch\(orders, planId\);/.test(orders) && !/eq\(paymentOrders\.planId, planId\)/.test(orders));
+check(
+  "C13",
+  "paidTermsFor reads every paid plan order and keeps the current stretch",
+  /return stretchSince\(orders, planId, planSince \? planSince\.toISOString\(\) : null\);/.test(orders) && !/eq\(paymentOrders\.planId, planId\)/.test(orders),
+);
+
+// R2-L11: switches that aren't a paid order for another plan. stretchSince takes when the
+// account moved onto the plan (user.plan_since), stamped at every plan change.
+const since = (M as unknown as { stretchSince?: (o: typeof roundTrip, p: string, s: string | null) => Term[] }).stretchSince;
+// Pro yearly → an admin sets Premium (no order) → Pro monthly → switching to Premium now.
+const adminMid = [
+  { planId: "pro", paidAt: at(-3), startsAt: at(-3), endsAt: at(362), paidPaise: 349_900, period: "yearly" as const },
+  { planId: "pro", paidAt: at(-1), startsAt: at(-1), endsAt: at(29), paidPaise: 39_900, period: "monthly" as const },
+];
+const fairAdmin = Math.floor((29 * 39_900) / 30 / (19_900 / 30));
+const inferred = credit(onPro(29, M.currentStretch(adminMid, "pro")));
+const stamped = since ? credit(onPro(29, since(adminMid, "pro", at(-1)))) : -1;
+check("C14", "after an admin plan move, only orders since the move onto the plan count, so the switch gets the fair credit", stamped === fairAdmin, `${stamped} days, fair ${fairAdmin}, inferred from orders ${inferred}`);
+// Two payments at once: the Pro one is saved last but its time was taken a moment earlier.
+const race = [
+  { planId: "premium", paidAt: new Date(new Date(at(-1)).getTime() + 5).toISOString(), startsAt: at(-1), endsAt: at(29), paidPaise: 19_900, period: "monthly" as const },
+  { planId: "pro", paidAt: at(-1), startsAt: at(-1), endsAt: at(29), paidPaise: 39_900, period: "monthly" as const },
+];
+const raceOld = credit(onPro(29, M.currentStretch(race, "pro")));
+const raceNew = since ? credit(onPro(29, since(race, "pro", at(-1)))) : -1;
+check("C15", "two payments in the same instant: the order that made the switch still counts at the next one", raceNew === fairAdmin, `${raceNew} days, fair ${fairAdmin}, inferred from orders ${raceOld}`);
+const same = (x: Term[], y: Term[]) => JSON.stringify(x) === JSON.stringify(y);
+check(
+  "C17",
+  "an account with no plan_since yet gets exactly the credit it got before",
+  !!since && same(since(roundTrip, "pro", null), M.currentStretch(roundTrip, "pro")) && same(since(adminMid, "pro", null), M.currentStretch(adminMid, "pro")),
+);
+const admin = read("actions/admin-users.ts");
+const signup = read("actions/signup.ts");
+check(
+  "C16",
+  "every place that sets a user's plan also stamps plan_since (a payment only when the plan changes)",
+  /\.\.\.\(o\.planId !== u\?\.planId \? \{ planSince: now \} : \{\}\)/.test(orders) &&
+    /planSince: user\.planSince \}\)\s*\.from\(user\)\s*\.where\(eq\(user\.id, o\.userId\)\)\s*\.for\("update"\)/.test(orders) &&
+    /planExpiresAt,\s*planSince: new Date\(\),/.test(admin) &&
+    /\.\.\.\(planChanged\s*\?\s*\{[^}]*planSince: new Date\(\),/.test(admin) &&
+    /planId: def\.id,\s*planExpiresAt: [^\n]*\n\s*planSince: now,/.test(signup),
+);
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll plan credit checks passed");
 process.exit(failures ? 1 : 0);

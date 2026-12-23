@@ -19,7 +19,7 @@ import {
   priceFor,
   quote,
   type BillingPeriod,
-  currentStretch,
+  stretchSince,
   type PaidTerm,
   type CurrentPlanInfo,
   type OfferPlan,
@@ -62,8 +62,8 @@ export function receiptOf(o: Pick<Order, "receiptPrefix" | "number">): string {
 
 /** The period of the user's last paid order for `planId` (upgrade credit maths). */
 /** The user's paid orders for this plan, as the switch credit counts them (billing-model paidTermValue). */
-async function paidTermsFor(userId: string, planId: string): Promise<PaidTerm[]> {
-  // Every paid plan order, any plan, so currentStretch can see the switch into this one.
+async function paidTermsFor(userId: string, planId: string, planSince: Date | null): Promise<PaidTerm[]> {
+  // Every paid plan order, any plan; stretchSince keeps this plan's since the move onto it.
   const rows = await db
     .select({ planId: paymentOrders.planId, paidAt: paymentOrders.paidAt, startsAt: paymentOrders.termStartsAt, endsAt: paymentOrders.termEndsAt, paid: paymentOrders.baseAmount, period: paymentOrders.period })
     .from(paymentOrders)
@@ -74,13 +74,13 @@ async function paidTermsFor(userId: string, planId: string): Promise<PaidTerm[]>
       ? [{ planId: r.planId, paidAt: r.paidAt.toISOString(), startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), paidPaise: r.paid, period: r.period }]
       : [],
   );
-  return currentStretch(orders, planId);
+  return stretchSince(orders, planId, planSince ? planSince.toISOString() : null);
 }
 
 /** The user's plan as checkout needs it. */
 export async function currentPlanInfo(userId: string): Promise<CurrentPlanInfo> {
   const [row] = await db
-    .select({ planId: user.planId, planExpiresAt: user.planExpiresAt })
+    .select({ planId: user.planId, planExpiresAt: user.planExpiresAt, planSince: user.planSince })
     .from(user)
     .where(eq(user.id, userId));
   const [cur] = row?.planId ? await db.select().from(plans).where(eq(plans.id, row.planId)) : [];
@@ -91,7 +91,7 @@ export async function currentPlanInfo(userId: string): Promise<CurrentPlanInfo> 
     monthlyPrice: cur?.monthlyPrice ?? 0,
     yearlyPrice: cur?.yearlyPrice ?? 0,
     expiresAt: row?.planExpiresAt ? row.planExpiresAt.toISOString() : null,
-    paidTerms: cur && !cur.isFree ? await paidTermsFor(userId, cur.id) : [],
+    paidTerms: cur && !cur.isFree ? await paidTermsFor(userId, cur.id, row?.planSince ?? null) : [],
   };
 }
 
@@ -305,7 +305,7 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
     let creditDays = 0;
     if (o.userId) {
       const [u] = await tx
-        .select({ planId: user.planId, planExpiresAt: user.planExpiresAt })
+        .select({ planId: user.planId, planExpiresAt: user.planExpiresAt, planSince: user.planSince })
         .from(user)
         .where(eq(user.id, o.userId))
         .for("update");
@@ -324,7 +324,7 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
           monthlyPrice: cur?.monthlyPrice ?? 0,
           yearlyPrice: cur?.yearlyPrice ?? 0,
           expiresAt: u?.planExpiresAt ? u.planExpiresAt.toISOString() : null,
-          paidTerms: cur && !cur.isFree ? await paidTermsFor(o.userId, cur.id) : [],
+          paidTerms: cur && !cur.isFree ? await paidTermsFor(o.userId, cur.id, u?.planSince ?? null) : [],
         },
         // The same tax as checkout showed, so the credit given is the credit shown.
         tax: taxOf(await getBillingProfile()),
@@ -339,7 +339,14 @@ export async function confirmPayment(order: Order, payment: RazorpayPayment, cre
         // Every purchase (new plan or renewal) takes the plan's AI limits as they are now.
         await tx
           .update(user)
-          .set({ planId: o.planId, planExpiresAt: termEnd, planPeriod: o.period, ...(await planAiLimits(o.planId, tx)) })
+          .set({
+            planId: o.planId,
+            planExpiresAt: termEnd,
+            planPeriod: o.period,
+            // A move onto another plan starts its stretch at this order's paid time (R2-L11).
+            ...(o.planId !== u?.planId ? { planSince: now } : {}),
+            ...(await planAiLimits(o.planId, tx)),
+          })
           .where(eq(user.id, o.userId));
       }
     }

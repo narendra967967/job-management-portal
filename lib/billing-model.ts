@@ -174,6 +174,21 @@ export function currentStretch(orders: PaidPlanOrder[], planId: string): PaidTer
     .map(({ startsAt, endsAt, paidPaise, period }) => ({ startsAt, endsAt, paidPaise, period }));
 }
 
+/**
+ * The paid terms that still count for `planId`, from when the account moved onto it
+ * (R2-L11). `planSince` is stamped at every plan change, including an admin's (which
+ * makes no order) and a payment's (its own paid time, so the order that made the
+ * switch always counts, even when two payments land in the same instant). Null for
+ * an account that hasn't changed plan since this existed: currentStretch infers it.
+ */
+export function stretchSince(orders: PaidPlanOrder[], planId: string, planSince: string | null): PaidTerm[] {
+  if (!planSince) return currentStretch(orders, planId);
+  const since = new Date(planSince).getTime();
+  return orders
+    .filter((o) => o.planId === planId && new Date(o.paidAt).getTime() >= since)
+    .map(({ startsAt, endsAt, paidPaise, period }) => ({ startsAt, endsAt, paidPaise, period }));
+}
+
 /** Days a period is worth when converting unused time into credit. */
 const VALUE_DAYS: Record<BillingPeriod, number> = { monthly: 30, yearly: 365 };
 const DAY_MS = 86_400_000;

@@ -110,6 +110,7 @@ export async function createAdminUserAction(input: unknown): Promise<CreateResul
     status: v.status,
     planId,
     planExpiresAt,
+    planSince: new Date(),
     // An admin-assigned plan runs a month (planExpiryFromNow), so it's monthly.
     planPeriod: "monthly",
     // Made by an admin: never removed as an abandoned sign-up.
@@ -193,7 +194,13 @@ export async function updateAdminUserAction(input: unknown): Promise<ActionResul
       // A plan assigned here runs a month, so it uses the monthly allowance.
       // A new plan also brings that plan's AI limits as they are today.
       ...(planChanged
-        ? { planExpiresAt: await planExpiryFromNow(planId), planPeriod: planId ? "monthly" : null, ...(await planAiLimits(planId)) }
+        ? {
+            planExpiresAt: await planExpiryFromNow(planId),
+            planPeriod: planId ? "monthly" : null,
+            // A new stretch: older paid orders no longer count toward switch credit (R2-L11).
+            planSince: new Date(),
+            ...(await planAiLimits(planId)),
+          }
         : {}),
     })
     .where(eq(user.id, v.id));

@@ -21,6 +21,7 @@ import path from "node:path";
 import pg from "pg";
 import { encryptSecret } from "../../lib/crypto.ts";
 import { startCheckout } from "../../lib/payments/orders.ts";
+import { quote } from "../../lib/billing-model.ts";
 
 const APP = (process.env.APP_URL ?? "http://127.0.0.1:3100").replace(/\/$/, "");
 const MANIFEST = process.env.ACTION_MANIFEST ?? "";
@@ -205,8 +206,8 @@ async function main() {
   // ---- snapshot everything we touch
   const [gw] = await q("select * from payment_gateways where id = 'razorpay'");
   const [billing] = await q("select * from billing_config limit 1");
-  const [u] = await q<{ id: string; plan_id: string; plan_expires_at: Date; status: string }>(
-    `select id, plan_id, plan_expires_at, status from "user" where email = $1`,
+  const [u] = await q<{ id: string; plan_id: string; plan_expires_at: Date; status: string; plan_since: Date | null; plan_period: string | null }>(
+    `select id, plan_id, plan_expires_at, status, plan_since, plan_period from "user" where email = $1`,
     [USER.email],
   );
   const [other] = await q<{ id: string }>(`select id from "user" where email <> $1 and role <> 'admin' order by created_at limit 1`, [USER.email]);
@@ -471,6 +472,74 @@ async function main() {
       // The admins' "Payment refunded" email has nowhere to go from this cut-off copy; don't leave its failed rows behind.
       await q(`delete from sent_email_log where template_key = 'payment_refunded' and sent_at >= $1`, [refundFrom]);
     }
+
+    {
+      // Pentest R2-L11: an admin plan move writes no order, so it's recorded as user.plan_since;
+      // the next switch then counts only the orders since the move onto the current plan.
+      const A = paidListed;
+      const B = plans.find((p) => !p.is_free && p.status === "active" && p.show_on_pricing && p.monthly_price > 0 && p.id !== A.id);
+      if (!B) check("W16", "an admin plan move starts a new stretch", false, "needs a second listed paid plan");
+      else {
+        // An older yearly order for A, still covering the coming days.
+        await q(
+          `insert into payment_orders (receipt_prefix, user_id, plan_id, plan_name, period, kind, currency, base_amount, tax_amount, total_amount,
+             tax_rate, prices_include_tax, gateway, mode, gateway_order_id, gateway_payment_id, status, paid_at, term_starts_at, term_ends_at)
+           values ('SEC-', $1, $2, $3, 'yearly', 'new', 'INR', $4, 0, $4, 0, false, 'razorpay', 'test', 'order_SECL11Y00001', 'pay_SECL11Y00001',
+             'paid', now() - interval '3 days', now() - interval '3 days', now() + interval '362 days')`,
+          [u.id, A.id, A.name, A.yearly_price * 100],
+        );
+        // What the admin Save does on a plan change (actions/admin-users.ts).
+        await q(`update "user" set plan_id = $1, plan_expires_at = now() + interval '30 days', plan_period = 'monthly', plan_since = now() where id = $2`, [B.id, u.id]);
+        const pay = async (plan: typeof A, tag: string) => {
+          const [o] = await q<{ id: string }>(
+            `insert into payment_orders (receipt_prefix, user_id, plan_id, plan_name, period, kind, currency, base_amount, tax_amount, total_amount,
+               tax_rate, prices_include_tax, gateway, mode, gateway_order_id)
+             values ('SEC-', $1, $2, $3, 'monthly', 'new', 'INR', $4, 0, $4, 0, false, 'razorpay', 'test', $5) returning id`,
+            [u.id, plan.id, plan.name, plan.monthly_price * 100, `order_SECL11${tag}0001`],
+          );
+          tempOrders.push(o.id);
+          const s = signed(paymentEvent("payment.captured", entity({ id: `pay_SECL11${tag}0001`, order_id: `order_SECL11${tag}0001`, amount: plan.monthly_price * 100 })));
+          const r = await webhook(s.raw, s.sig);
+          const [row] = await q<{ status: string; credit_days: number; paid_at: Date; term_starts_at: Date; term_ends_at: Date; base_amount: number }>(
+            "select status, credit_days, paid_at, term_starts_at, term_ends_at, base_amount from payment_orders where id = $1",
+            [o.id],
+          );
+          return { ...row, http: r.status, id: o.id };
+        };
+        const backToA = await pay(A, "A");
+        const [{ stamped }] = await q<{ stamped: boolean }>(
+          `select u.plan_since = o.paid_at as stamped from "user" u, payment_orders o where u.id = $1 and o.id = $2`,
+          [u.id, backToA.id],
+        );
+        const [b] = await q<{ gst_registered: boolean; tax_rate: number; prices_include_tax: boolean }>("select gst_registered, tax_rate, prices_include_tax from billing_config limit 1");
+        const toB = await pay(B, "B");
+        const term = (o: { term_starts_at: Date; term_ends_at: Date; base_amount: number }, period: "monthly" | "yearly") => ({
+          startsAt: o.term_starts_at.toISOString(),
+          endsAt: o.term_ends_at.toISOString(),
+          paidPaise: o.base_amount,
+          period,
+        });
+        const [oldYear] = await q<{ term_starts_at: Date; term_ends_at: Date; base_amount: number }>(
+          "select term_starts_at, term_ends_at, base_amount from payment_orders where gateway_order_id = 'order_SECL11Y00001'",
+        );
+        const creditWith = (paidTerms: ReturnType<typeof term>[]) =>
+          quote({
+            plan: { id: B.id, name: B.name, currency: "INR", monthlyPrice: B.monthly_price, yearlyPrice: B.yearly_price } as never,
+            period: "monthly",
+            current: { planId: A.id, name: A.name, isFree: false, monthlyPrice: A.monthly_price, yearlyPrice: A.yearly_price, expiresAt: backToA.term_ends_at.toISOString(), paidTerms } as never,
+            tax: { gstRegistered: b.gst_registered === true, taxRate: b.tax_rate, pricesIncludeTax: b.prices_include_tax === true },
+            now: toB.paid_at,
+          }).creditDays;
+        const fair = creditWith([term(backToA, "monthly")]);
+        const inferred = creditWith([term(backToA, "monthly"), term(oldYear, "yearly")]);
+        check(
+          "W16",
+          "after an admin plan move, a payment back onto the old plan starts a new stretch, and the next switch gets the fair credit",
+          backToA.http === 200 && backToA.status === "paid" && backToA.credit_days === 0 && stamped && toB.status === "paid" && toB.credit_days === fair && fair > inferred,
+          `back onto ${A.name}: ${backToA.status}, credit ${backToA.credit_days}, plan_since = its paid time: ${stamped}; then ${B.name}: credit ${toB.credit_days}, fair ${fair}, counting the old yearly order ${inferred}`,
+        );
+      }
+    }
     {
       // Billing changes later never alter an order.
       const [o1] = await q<{ base_amount: number; tax_amount: number; billing_snapshot: unknown }>(
@@ -615,7 +684,7 @@ async function main() {
       [gw.enabled, gw.mode, gw.key_id, gw.key_secret_ciphertext, gw.webhook_secret_ciphertext, gw.last_test_ok, gw.last_test_at],
     );
     await q("update billing_config set gst_registered = $1, tax_rate = $2, company_name = $3", [billing.gst_registered, billing.tax_rate, billing.company_name]);
-    await q(`update "user" set plan_id = $1, plan_expires_at = $2, status = $3 where id = $4`, [u.plan_id, u.plan_expires_at, u.status, u.id]);
+    await q(`update "user" set plan_id = $1, plan_expires_at = $2, status = $3, plan_since = $4, plan_period = $5 where id = $6`, [u.plan_id, u.plan_expires_at, u.status, u.plan_since, u.plan_period, u.id]);
     // The database refuses to delete orders and invoices (migration 0068); a
     // superuser session can skip that for the check's own test rows. On the
     // server the app's database user isn't a superuser, so it never can.
@@ -639,9 +708,9 @@ async function main() {
     await q("delete from plan_reminders_sent where user_id = $1 and sent_at >= $2", [u.id, startedAt]);
     await q("delete from job_leads where user_id = $1 and company = 'Sec Check Co'", [u.id]);
     const [g2] = await q("select * from payment_gateways where id = 'razorpay'");
-    const [u2] = await q<{ plan_id: string; plan_expires_at: Date }>(`select plan_id, plan_expires_at from "user" where id = $1`, [u.id]);
+    const [u2] = await q<{ plan_id: string; plan_expires_at: Date; plan_since: Date | null }>(`select plan_id, plan_expires_at, plan_since from "user" where id = $1`, [u.id]);
     console.log(
-      `\nRestored: gateway ${g2.key_secret_ciphertext === gw.key_secret_ciphertext && g2.enabled === gw.enabled ? "ok" : "MISMATCH"}, ui-test plan ${u2.plan_id === u.plan_id && +u2.plan_expires_at === +u.plan_expires_at ? "ok" : "MISMATCH"}`,
+      `\nRestored: gateway ${g2.key_secret_ciphertext === gw.key_secret_ciphertext && g2.enabled === gw.enabled ? "ok" : "MISMATCH"}, ui-test plan ${u2.plan_id === u.plan_id && +u2.plan_expires_at === +u.plan_expires_at && +(u2.plan_since ?? 0) === +(u.plan_since ?? 0) ? "ok" : "MISMATCH"}`,
     );
     await db.end();
   }

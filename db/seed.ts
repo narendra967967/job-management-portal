@@ -110,6 +110,7 @@ async function main() {
     status: "active",
     planId: planFree,
     planExpiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    planSince: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
   });

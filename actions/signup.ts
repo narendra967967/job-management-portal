@@ -94,6 +94,7 @@ export async function signUpAction(input: unknown): Promise<Result> {
     createdVia: "self",
     planId: def.id,
     planExpiresAt: expiryFromAccessDays(def.freeDurationDays),
+    planSince: now,
     ...(await planAiLimits(def.id)),
     createdAt: now,
     updatedAt: now,

@@ -28,6 +28,12 @@ export const user = pgTable("user", {
   // plan or a plan set before this existed (counts as monthly). Decides which
   // AI interview allowance applies. Server-only, so not a Better Auth field.
   planPeriod: text("plan_period"),
+  // When the account moved onto its current plan (security pentest round 2, R2-L11):
+  // set by a payment that changes the plan (to its paid time), an admin plan change
+  // and account creation; a renewal leaves it. Only the plan's orders paid since
+  // then count toward switch credit. Null = set before this existed (worked out
+  // from orders instead). Server-only, so not a Better Auth field.
+  planSince: timestamp("plan_since", { withTimezone: true }),
   // The AI token limits this user bought (central AI D11), copied from the plan
   // when a plan is bought, renewed or assigned, so a later plan edit applies only
   // to new purchases. aiLimitsSet false = not copied yet: use the plan's own.
