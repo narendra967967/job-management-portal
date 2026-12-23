@@ -14,6 +14,8 @@ import net from "node:net";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import pg from "pg";
 import { createHmac, generateKeyPairSync } from "node:crypto";
+import { execSync } from "node:child_process";
+import { simpleParser } from "mailparser";
 import { dkimSign } from "mailauth/lib/dkim/sign.js";
 import { signedFor, matchSender } from "../../lib/inbound/trust.ts";
 import { draftsFromAiReply, emailForAi } from "../../lib/inbound/ai-reader.ts";
@@ -205,6 +207,30 @@ console.log(`\n== A. Logic (pure modules) ==`);
     "the mail receiver lets one address have at most 20 messages waiting, checked at RCPT before the app is asked",
     /const PER_ADDRESS_WAITING = 20;/.test(mailIn) && /if \(waitingFor\(parts\.domain, parts\.token\) >= PER_ADDRESS_WAITING\) \{[\s\S]{0,200}smtpError\(451,[\s\S]{0,400}\/api\/inbound\/recipient/.test(mailIn),
   );
+  // domutils audit (December 23, 2026): every copy is past the fixed 4.0.2, and the
+  // email parser still reads HTML-only mail and very deep HTML without trouble.
+  const domutils: string[] = [];
+  const walk = (n: { version?: string; dependencies?: Record<string, unknown> }, name?: string) => {
+    if (name === "domutils" && n.version) domutils.push(n.version);
+    for (const [k, v] of Object.entries(n.dependencies ?? {})) walk(v as typeof n, k);
+  };
+  walk(JSON.parse(execSync("npm ls domutils --all --json", { encoding: "utf8" })));
+  const fixed = (v: string) => {
+    const [a, b, c] = v.split(".").map(Number);
+    return a > 4 || (a === 4 && (b > 0 || c > 2));
+  };
+  check("A20", "every installed domutils is past the advisories (above 4.0.2)", domutils.length > 0 && domutils.every(fixed), [...new Set(domutils)].join(", "));
+  const htmlOnly = await simpleParser("From: a@example.com\r\nSubject: x\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Senior Developer</p><p><a href=\"https://x.example/j/1\">Apply</a></p>");
+  check("A21", "an HTML-only email still parses to readable text with its link", /Senior Developer/.test(htmlOnly.text ?? "") && /https:\/\/x\.example\/j\/1/.test(htmlOnly.text ?? ""));
+  const deep = "<div>".repeat(50000) + "Deep" + "</div>".repeat(50000);
+  const t0 = Date.now();
+  let deepOk = true;
+  try {
+    await simpleParser(`From: a@example.com\r\nSubject: x\r\nContent-Type: text/html\r\n\r\n${deep}`);
+  } catch {
+    deepOk = false;
+  }
+  check("A22", "very deeply nested HTML (50,000 levels) parses fast without crashing", deepOk && Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
   const senders = [
     { id: "1", match: "jobalerts-noreply@linkedin.com", signingDomain: "linkedin.com", parser: "linkedin" as const, enabled: true },
     { id: "2", match: "*@naukri.com", signingDomain: "naukri.com", parser: "naukri" as const, enabled: true },

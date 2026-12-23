@@ -76,6 +76,7 @@
   "overrides": {
     "next": {
       "postcss": "8.5.30"
-    }
+    },
+    "domutils": "^4.1.2"
   }
 }
