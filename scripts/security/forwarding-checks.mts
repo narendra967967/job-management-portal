@@ -487,7 +487,9 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
 // B29 (pentest R2-L10): a throwaway user's hand-forwards, signed for their own domain whose key
 // lookup fails (the production container has no DNS), get 451 from the app and wait in the
 // spool. The 21st for that address is refused at RCPT; a second throwaway address still gets in.
-// Deleting the throwaway user at the end makes the receiver drop the parked ones (550).
+// B30: deleting the throwaway users makes the receiver drop the parked ones (550) at their next
+// retry, each logging one "Unknown address" row; the run waits for all of them so the final
+// cleanup removes every row and nothing turns up after the run.
 {
   // B27's flood used up this address's connections for the minute (PER_IP_CONNECTIONS_PER_MIN).
   await sleep(61_000);
@@ -498,6 +500,7 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
   const token = newToken();
   const token2 = newToken();
   const to = `${token}@${DOMAIN}`;
+  let waiting = 0;
   try {
     for (const [uid, t] of [[id, token], [`${id}-2`, token2]]) {
       await q(`insert into "user" (id, name, email, email_verified, role, status) values ($1, 'Park', $2, true, 'user', 'active')`, [uid, `${uid}@jobtiva.test`]);
@@ -506,10 +509,12 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
     const key = privateKey.export({ type: "pkcs1", format: "pem" }) as string;
     const parked: string[] = [];
+    // Counted as each one is queued, so the wait below covers them even if a later step throws.
     for (let i = 0; i < 20; i++) {
       const msg = mail(email, to, "Fwd: jobs", "---------- Forwarded message ---------\nFrom: jobalerts-noreply@linkedin.com\n", `${RUN}-park-${i}@jobtiva.test`).replace(/\r?\n/g, "\r\n");
       const signed = await dkimSign(msg, { signatureData: [{ signingDomain: "jobtiva.test", selector: "p5", privateKey: key }] });
       parked.push(String(code(await send(to, signed.signatures + msg, email))));
+      if (parked[i] === "250") waiting++;
     }
     await sleep(3000);
     const [{ n: retried }] = await q<{ n: string }>(`select count(*) as n from inbound_email_log where user_id = $1 and reason = 'Couldn''t check the signature, asked to retry'`, [id]);
@@ -530,15 +535,34 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
       `queued ${parked.filter((p) => p === "250").length} of 20, ${retried} asked to retry, 21st: ${extra.slice(0, 70)}, other: ${other.slice(0, 40)}`,
     );
   } finally {
+    const [{ t: gone }] = await q<{ t: Date }>(`select now() as t`);
     await q(`delete from inbound_email_log where user_id in ($1, $2)`, [id, `${id}-2`]);
     await q(`delete from "user" where id in ($1, $2)`, [id, `${id}-2`]);
+    if (waiting > 0) {
+      const t0 = Date.now();
+      let dropped = 0;
+      while (Date.now() - t0 < 120_000) {
+        const [{ n }] = await q<{ n: string }>(
+          `select count(*) as n from inbound_email_log where user_id is null and reason = 'Unknown address' and from_domain = 'unknown' and size_bytes is not null and received_at >= $1`,
+          [gone],
+        );
+        dropped = Number(n);
+        if (dropped >= waiting) break;
+        await sleep(2000);
+      }
+      check(
+        "B30",
+        "parked mail is dropped once its address is gone, so nothing is logged after the run",
+        dropped >= waiting,
+        `${dropped} of ${waiting} dropped in ${Math.round((Date.now() - t0) / 1000)} s`,
+      );
+    }
   }
 }
 
 // Clean up this run's ingestion issues/log rows created by these checks.
 await q(`delete from inbound_email_log where user_id = $1 and received_at > now() - interval '30 minutes' and status in ('rejected')`, [me.id]);
-// B2's unknown address (and any B29 mail the receiver drops once its user is gone). Remove the
-// mail-in container right after a run, or its spool keeps adding these.
+// B2's unknown address and the parked B29 mail the receiver dropped once its user was gone (B30).
 await q(`delete from inbound_email_log where user_id is null and reason = 'Unknown address' and received_at >= $1`, [runStarted]);
 await db.end();
 
