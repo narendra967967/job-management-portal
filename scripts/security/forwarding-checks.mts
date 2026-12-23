@@ -204,8 +204,12 @@ console.log(`\n== A. Logic (pure modules) ==`);
   const mailIn = readFileSync("scripts/mail-in.mjs", "utf8");
   check(
     "A19",
-    "the mail receiver lets one address have at most 20 messages waiting, checked at RCPT before the app is asked",
-    /const PER_ADDRESS_WAITING = 20;/.test(mailIn) && /if \(waitingFor\(parts\.domain, parts\.token\) >= PER_ADDRESS_WAITING\) \{[\s\S]{0,200}smtpError\(451,[\s\S]{0,400}\/api\/inbound\/recipient/.test(mailIn),
+    "the mail receiver lets one address have at most 20 messages waiting or on their way, checked and held at RCPT before the app is asked",
+    /const PER_ADDRESS_WAITING = 20;/.test(mailIn) &&
+      /if \(waitingFor\(parts\.domain, parts\.token\) \+ \(reserved\.get\(key\) \?\? 0\) >= PER_ADDRESS_WAITING\) \{[\s\S]{0,200}smtpError\(451,[\s\S]{0,400}reserve\(session, key\);\s*try \{\s*const outcome = await postJson\(\s*`\$\{url\}\/api\/inbound\/recipient`/.test(mailIn) &&
+      // R2-L10 overrun: a held slot goes back when the message is spooled or the transaction ends.
+      (mailIn.match(/releaseAll\(session\);/g) ?? []).length >= 5 &&
+      (mailIn.match(/releaseOne\(session, key\);/g) ?? []).length === 2,
   );
   // domutils audit (December 23, 2026): every copy is past the fixed 4.0.2, and the
   // email parser still reads HTML-only mail and very deep HTML without trouble.
@@ -499,10 +503,11 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
   const newToken = () => Array.from({ length: 12 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
   const token = newToken();
   const token2 = newToken();
+  const token3 = newToken();
   const to = `${token}@${DOMAIN}`;
   let waiting = 0;
   try {
-    for (const [uid, t] of [[id, token], [`${id}-2`, token2]]) {
+    for (const [uid, t] of [[id, token], [`${id}-2`, token2], [`${id}-3`, token3]]) {
       await q(`insert into "user" (id, name, email, email_verified, role, status) values ($1, 'Park', $2, true, 'user', 'active')`, [uid, `${uid}@jobtiva.test`]);
       await q(`insert into inbound_addresses (user_id, token) values ($1, $2)`, [uid, t]);
     }
@@ -534,10 +539,49 @@ await q(`delete from sign_in_failures where email_hash = $1`, [
       parked.every((p) => p === "250") && Number(retried) > 0 && code(extra) === 451 && /waiting/.test(extra) && code(other) === 250,
       `queued ${parked.filter((p) => p === "250").length} of 20, ${retried} asked to retry, 21st: ${extra.slice(0, 70)}, other: ${other.slice(0, 40)}`,
     );
+    // B31 (pentest R2-L10 overrun): with 15 waiting for a third address, 8 connections give
+    // RCPT at the same moment. Only 5 may be accepted; their messages then park too.
+    const email3 = `${id}-3@jobtiva.test`;
+    const to3 = `${token3}@${DOMAIN}`;
+    const signedFor3 = async (i: number) => {
+      const msg = mail(email3, to3, "Fwd: jobs", "---------- Forwarded message ---------\nFrom: jobalerts-noreply@linkedin.com\n", `${RUN}-burst-${i}@jobtiva.test`).replace(/\r?\n/g, "\r\n");
+      const s = await dkimSign(msg, { signatureData: [{ signingDomain: "jobtiva.test", selector: "p5", privateKey: key }] });
+      return s.signatures + msg;
+    };
+    let first15 = 0;
+    for (let i = 0; i < 15; i++) {
+      if (code(await send(to3, await signedFor3(i), email3)) === 250) {
+        first15++;
+        waiting++;
+      }
+    }
+    const burst = await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        const { c } = await Smtp.connect();
+        await c.cmd("EHLO checks.example");
+        await c.cmd(`MAIL FROM:<${email3}>`);
+        return c;
+      }),
+    );
+    const replies = await Promise.all(burst.map((c) => c.cmd(`RCPT TO:<${to3}>`)));
+    const datas: string[] = [];
+    for (let i = 0; i < burst.length; i++) {
+      if (code(replies[i]) === 250) datas.push(await burst[i].data(await signedFor3(100 + i)));
+      burst[i].quit();
+    }
+    const queuedBurst = datas.filter((d) => code(d) === 250).length;
+    waiting += queuedBurst;
+    const after = await rcpt(to3, email3);
+    check(
+      "B31",
+      "connections opened at the same moment can't take one address past 20 waiting: with 15 waiting, 5 of 8 get in, then 451",
+      first15 === 15 && replies.filter((r) => code(r) === 250).length === 5 && queuedBurst === 5 && code(after) === 451 && /waiting/.test(after),
+      `15 parked: ${first15}; burst: ${replies.map((r) => code(r)).join(",")}; queued ${queuedBurst}; next: ${after.slice(0, 60)}`,
+    );
   } finally {
     const [{ t: gone }] = await q<{ t: Date }>(`select now() as t`);
-    await q(`delete from inbound_email_log where user_id in ($1, $2)`, [id, `${id}-2`]);
-    await q(`delete from "user" where id in ($1, $2)`, [id, `${id}-2`]);
+    await q(`delete from inbound_email_log where user_id in ($1, $2, $3)`, [id, `${id}-2`, `${id}-3`]);
+    await q(`delete from "user" where id in ($1, $2, $3)`, [id, `${id}-2`, `${id}-3`]);
     if (waiting > 0) {
       const t0 = Date.now();
       let dropped = 0;

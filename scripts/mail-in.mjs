@@ -178,6 +178,31 @@ function waitingFor(domain, token) {
   return n;
 }
 
+// Recipients accepted but not yet spooled, per "domain/token" (pentest R2-L10 overrun): the
+// waiting count only grows once DATA is saved, so connections checked at the same moment
+// at 19 waiting would all pass. Each accepted RCPT holds a slot until its message is
+// spooled (it then counts as waiting) or the transaction ends without it.
+const reserved = new Map();
+function reserve(session, key) {
+  reserved.set(key, (reserved.get(key) ?? 0) + 1);
+  (session.reservedKeys ??= []).push(key);
+}
+function unreserve(key) {
+  const n = (reserved.get(key) ?? 1) - 1;
+  if (n > 0) reserved.set(key, n);
+  else reserved.delete(key);
+}
+function releaseOne(session, key) {
+  const i = (session.reservedKeys ?? []).indexOf(key);
+  if (i < 0) return;
+  session.reservedKeys.splice(i, 1);
+  unreserve(key);
+}
+function releaseAll(session) {
+  for (const key of session.reservedKeys ?? []) unreserve(key);
+  session.reservedKeys = [];
+}
+
 async function loadSpool() {
   await mkdir(SPOOL, { recursive: true });
   const names = await readdir(SPOOL);
@@ -301,6 +326,7 @@ const server = new SMTPServer({
 
   onClose(session) {
     clearTimeout(session.deadline);
+    releaseAll(session);
     if (!session.counted) return;
     const ip = clientIp(session.remoteAddress);
     const n = (ipOpen.get(ip) ?? 1) - 1;
@@ -308,7 +334,9 @@ const server = new SMTPServer({
     else ipOpen.delete(ip);
   },
 
-  onMailFrom(_address, _session, callback) {
+  onMailFrom(_address, session, callback) {
+    // A new transaction: slots held by one that was reset (RSET) without DATA go back.
+    releaseAll(session);
     if (spoolFull()) return callback(smtpError(451, "Busy, try again later"));
     callback();
   },
@@ -319,13 +347,16 @@ const server = new SMTPServer({
     // Not one of our domains → never relay. Wrong token shape → no app call needed.
     if (!url) return callback(smtpError(550, "Relay access denied"));
     if (!TOKEN_RE.test(parts.token)) return callback(smtpError(550, "No such recipient"));
-    if (waitingFor(parts.domain, parts.token) >= PER_ADDRESS_WAITING) {
+    const key = `${parts.domain}/${parts.token}`;
+    if (waitingFor(parts.domain, parts.token) + (reserved.get(key) ?? 0) >= PER_ADDRESS_WAITING) {
       log(`too many messages waiting for one address (${parts.domain}), new mail for it refused for now`);
       return callback(smtpError(451, "Too many messages waiting for this address, try again later"));
     }
     if (tokenMessages.hit(`${parts.domain}/${parts.token}`) > PER_TOKEN_MESSAGES_PER_HOUR) {
       return callback(smtpError(451, "Too many messages for this address, try again later"));
     }
+    // Held before the app is asked, so a burst can't all pass the check above.
+    reserve(session, key);
     try {
       const outcome = await postJson(
         `${url}/api/inbound/recipient`,
@@ -337,9 +368,11 @@ const server = new SMTPServer({
         address.appUrl = url;
         return callback();
       }
+      releaseOne(session, key);
       if (code === 550) return callback(smtpError(550, "No such recipient"));
       return callback(smtpError(451, "Try again later"));
     } catch (err) {
+      releaseOne(session, key);
       log(`recipient check failed (${parts.domain}): ${err instanceof Error ? err.message : err}`);
       return callback(smtpError(451, "Try again later"));
     }
@@ -351,6 +384,7 @@ const server = new SMTPServer({
     pipeline(stream, createWriteStream(part))
       .then(async () => {
         if (stream.sizeExceeded) {
+          releaseAll(session);
           await rm(part, { force: true });
           return callback(smtpError(552, "Message too large"));
         }
@@ -374,9 +408,12 @@ const server = new SMTPServer({
           queue.set(rid, entry);
           spoolBytes += size;
         }
+        // Now counted as waiting, so the slots go back.
+        releaseAll(session);
         callback(null, "Queued");
       })
       .catch(async (err) => {
+        releaseAll(session);
         await rm(part, { force: true });
         log(`spool write failed: ${err instanceof Error ? err.message : err}`);
         callback(smtpError(451, "Try again later"));
