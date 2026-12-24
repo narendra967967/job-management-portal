@@ -342,6 +342,25 @@ async function closeAwayUsedUp(tx: Tx, i: Row, endedAt: Date): Promise<{ evaluat
 
 /* ---------------- start, resume ---------------- */
 
+const PLAN_FAILED = "We couldn't prepare your questions just now. Your booking is safe; try again in a minute.";
+/** Longer than writing a plan can take (the brief, the plan and its check, each with its own limit). */
+const PLAN_TAKEOVER_SEC = 300;
+
+/**
+ * Wait while another start writes the plan (JF-2): "ready" once it's saved, "failed" when
+ * that start gave up (the booking went back to ready), "stuck" when it's been too long.
+ */
+async function waitForPlan(id: string): Promise<"ready" | "failed" | "stuck"> {
+  for (;;) {
+    const [r] = await db.select({ status: aiInterviews.status, plan: aiInterviews.questionPlan, startedAt: aiInterviews.startedAt }).from(aiInterviews).where(eq(aiInterviews.id, id));
+    if (!r) return "failed";
+    if (r.plan?.length) return "ready";
+    if (r.status !== "in_progress") return "failed";
+    if (!r.startedAt || Date.now() - r.startedAt.getTime() > PLAN_TAKEOVER_SEC * 1000) return "stuck";
+    await new Promise((res) => setTimeout(res, 1000));
+  }
+}
+
 const BRIEF_MAX_TOKENS = 2500;
 
 /**
@@ -465,7 +484,7 @@ export async function startInterview(userId: string, id: string, interviewer?: s
         .set({ status: "in_progress", startedAt: now, lastActiveAt: now, activeSeconds: 0 })
         .where(eq(aiInterviews.id, id));
       await logEvent(tx, id, "start", `Started: ${i.category}, ${i.difficulty}, ${i.durationMin} min`, 0);
-      return { row: { ...i, status: "in_progress" as const, startedAt: now, lastActiveAt: now } };
+      return { row: { ...i, status: "in_progress" as const, startedAt: now, lastActiveAt: now }, claimed: true };
     }
     if (i.status === "interrupted") {
       const awaySec = i.interruptedAt ? Math.max(0, Math.round((now.getTime() - i.interruptedAt.getTime()) / 1000)) : 0;
@@ -500,6 +519,21 @@ export async function startInterview(userId: string, id: string, interviewer?: s
   if ("error" in claimed) return { ok: false, error: claimed.error ?? "That interview isn't available." };
   const i = claimed.row;
   if (i.questionPlan?.length) return { ok: true };
+  // One start writes the plan: the one that opened the booking. Another start at the same
+  // moment waits for it instead of writing its own (JF-2: 8 at once made 24 AI calls).
+  if (!("claimed" in claimed && claimed.claimed)) {
+    const waited = await waitForPlan(id);
+    if (waited === "ready") return { ok: true };
+    if (waited === "failed") return { ok: false, error: PLAN_FAILED };
+    // The start writing it died with no plan: one waiting start takes over.
+    const [took] = await db
+      .update(aiInterviews)
+      .set({ startedAt: new Date() })
+      .where(and(eq(aiInterviews.id, id), eq(aiInterviews.status, "in_progress"), isNull(aiInterviews.questionPlan), lt(aiInterviews.startedAt, new Date(Date.now() - PLAN_TAKEOVER_SEC * 1000))))
+      .returning({ id: aiInterviews.id });
+    if (!took) return (await waitForPlan(id)) === "ready" ? { ok: true } : { ok: false, error: PLAN_FAILED };
+    await logEvent(db, id, "start", "Took over writing the question plan from a start that stopped", i.activeSeconds);
+  }
 
   // First start: the AI writes the question plan, then greets the candidate.
   // Question 1 comes after they've said hello.
@@ -515,7 +549,7 @@ export async function startInterview(userId: string, id: string, interviewer?: s
         .where(and(eq(aiInterviews.id, id), isNull(aiInterviews.questionPlan)));
       await logEvent(tx, id, "error", `Question plan failed: ${aiErrorText(err)}`, 0);
     });
-    return { ok: false, error: "We couldn't prepare your questions just now. Your booking is safe; try again in a minute." };
+    return { ok: false, error: PLAN_FAILED };
   }
   await db.transaction(async (tx) => {
     const fresh = await lockOwn(tx, userId, id);

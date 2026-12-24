@@ -1264,6 +1264,19 @@ async function main() {
       const dropped = (await q("select 1 from ai_interview_events where interview_id = $1 and kind = 'brief' and detail like 'Job brief dropped%'", [racing])).length;
       check("J12", "an edit while the brief is being written: the old job's brief is never saved", raced === null && rr.b === null && dropped === 1);
 
+      // JF-2: eight starts at once write one brief, one plan and one check.
+      const crowd = await insertInterview(u.id, MARK, "ready", { job_description_source: "paste", job_description: longJd });
+      aiReplies.length = 0;
+      aiReplies.push(JSON.stringify({ opening: "Hi, how are you today?", questions: [1, 2, 3].map((n) => ({ question: `Planned question ${n}?`, focus: n === 1 ? "warmup" : "match", requirement: "Reporting", req: n === 1 ? "" : `R${n - 1}`, skill: "technical", tip: "Tip", listen_for: "x", link: n === 1 ? "" : `Turning to part ${n}.` })) }));
+      const [b13, a13] = [briefCalls.length, aiCalls.length];
+      const starts = await Promise.all(Array.from({ length: 8 }, () => startInterview(u.id, crowd)));
+      check(
+        "J13",
+        "eight starts at once: one brief, one plan and one check, and every start opens the same interview",
+        starts.every((s) => s.ok) && briefCalls.length - b13 === 1 && aiCalls.length - a13 === 2 && (await msgCount(crowd)) === 1,
+        `brief ${briefCalls.length - b13}, plan and check ${aiCalls.length - a13}, ${starts.filter((s) => s.ok).length}/8 ok`,
+      );
+
       // JF-3: a replacement that adds a problem isn't used; one that doesn't is.
       const pq = (no: number, req: string, question = `Question about ${req}?`) => ({ no, question, tip: "t", req, focus: "match" as const });
       const good = [pq(1, ""), pq(2, "R1"), pq(3, "R2")];
