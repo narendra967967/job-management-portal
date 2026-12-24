@@ -11,7 +11,7 @@ export function JobFitCard({ fit, title = "How your resume fits this job" }: { f
   if (!fit) return null;
   if (!fit.fromJd)
     return (
-      <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground md:p-5">
+      <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground [overflow-wrap:anywhere] md:p-5">
         No job description was given, so the questions were about the role in general. Add one next time for questions about that exact job.
       </p>
     );
@@ -22,9 +22,10 @@ export function JobFitCard({ fit, title = "How your resume fits this job" }: { f
   const prepare = fit.requirements.filter((r) => r.resume === "missing").sort((a, b) => Number(b.must) - Number(a.must));
 
   return (
-    <section className="rounded-2xl border bg-card p-4 md:p-5">
+    // Long words (a web address in a requirement) wrap instead of pushing the page sideways (JF-6).
+    <section className="min-w-0 rounded-2xl border bg-card p-4 [overflow-wrap:anywhere] md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
             <Briefcase className="size-4 text-primary" aria-hidden />
           </span>
@@ -57,7 +58,7 @@ function FitList({
   empty: string;
 }) {
   return (
-    <div className="rounded-xl border p-3">
+    <div className="min-w-0 rounded-xl border p-3">
       <h3 className="flex items-center gap-1.5 text-xs font-semibold">
         <Icon className="size-3.5 text-muted-foreground" aria-hidden />
         {title}

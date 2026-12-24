@@ -1320,6 +1320,9 @@ async function main() {
           fmt.includes("in at most two questions in the whole interview") && fmt.includes("never how they feel about part of the job") && fmt.includes("Start each link differently"),
         sp.join(" | "),
       );
+      // JF-6: long unbroken words (a web address) wrap inside the fit card instead of scrolling the page sideways.
+      const card = readFileSync("components/mock-interviews/job-fit-card.tsx", "utf8");
+      check("J17", "long words wrap inside the fit card: the card and both lists can shrink and break anywhere", /min-w-0 rounded-2xl border bg-card p-4 \[overflow-wrap:anywhere\]/.test(card) && /min-w-0 rounded-xl border p-3/.test(card) && /flex min-w-0 items-center gap-2/.test(card));
     }
 
     /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */
