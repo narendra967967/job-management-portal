@@ -282,18 +282,35 @@ export async function settleInterview(id: string): Promise<void> {
     // Still preparing its questions (no plan yet): the screen isn't sending signals, so it
     // isn't disconnected, and a second tab waiting for the plan must keep waiting (JF-9).
     const preparing = !i.questionPlan?.length;
+    if (preparing && (await noQuestionsBackToReady(tx, i, now))) return;
     if (i.status === "in_progress" && !preparing && i.lastActiveAt && now - i.lastActiveAt.getTime() > DISCONNECT_SEC * 1000) {
       await tx.update(aiInterviews).set({ status: "interrupted", interruptedAt: i.lastActiveAt }).where(eq(aiInterviews.id, id));
       await logEvent(tx, id, "disconnect", "Connection lost; clock paused", i.activeSeconds);
       i.status = "interrupted";
       i.interruptedAt = i.lastActiveAt;
     }
-    if (i.status === "interrupted" && i.interruptedAt) {
+    if (i.status === "interrupted" && i.interruptedAt && !preparing) {
       const deadline = i.interruptedAt.getTime() + Math.max(0, awayAllowance(i) - i.awaySeconds) * 1000;
       if (now > deadline) evaluateAfter = (await closeAwayUsedUp(tx, i, new Date(deadline))).evaluate;
     }
   });
   if (evaluateAfter) later(() => evaluateInterview(id));
+}
+
+/**
+ * A booking whose questions were never written (the start writing them stopped) goes back
+ * to ready once a takeover would have happened, instead of closing as "time away used up"
+ * with nothing asked: a paid or package booking isn't spent (JF-10).
+ */
+async function noQuestionsBackToReady(tx: Tx, i: Row, now: number): Promise<boolean> {
+  if (i.status !== "in_progress" && i.status !== "interrupted") return false;
+  if (!i.startedAt || now - i.startedAt.getTime() <= PLAN_TAKEOVER_SEC * 1000) return false;
+  await tx
+    .update(aiInterviews)
+    .set({ status: "ready", startedAt: null, lastActiveAt: null, interruptedAt: null, activeSeconds: 0, awaySeconds: 0 })
+    .where(and(eq(aiInterviews.id, i.id), isNull(aiInterviews.questionPlan)));
+  await logEvent(tx, i.id, "error", "No questions were written; the booking is ready to start again", 0);
+  return true;
 }
 
 /** The whole interview's time away, in seconds (D13f). */
