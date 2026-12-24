@@ -190,21 +190,25 @@ export const maxClaims = (count: number) => Math.max(1, Math.floor((count - 1) /
  * can fix it: a question that tests no requirement, a must-have that isn't asked, or
  * too many questions about the resume. Empty for kinds not planned by requirement.
  */
-/** A question that points out what the resume lacks (JF-7). */
-const POINTS_MISSING = /\b(your resume (doesn't|does not|isn't|is not|didn't)|(isn't|is not|not) (on|in) your resume|you haven't (yet )?(done|worked|led|used|managed|had|run)|you (don't|do not) have|doesn't (show|mention)|no (direct )?experience)\b/i;
-/** A question about feelings or interests rather than the work (JF-7). */
-const FEEL = /\bhow (do|would|did) you feel\b|\bwhat (interests|excites|attracts) you\b/i;
-const firstWords = (s: string) => s.toLowerCase().replace(/[^a-z' ]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ");
+/** A question that points out what the resume lacks (JF-7), on text with straight quotes (`plain`). */
+const POINTS_MISSING =
+  /\b(your resume (doesn't|does not|isn't|is not|didn't|did not)( yet)? (show|mention|include|list|say|cover)|(isn't|is not|not|aren't|are not)( yet)?( (listed|shown|mentioned|included|covered))? (on|in) your resume|(i )?(don't|do not|didn't|did not) see\b[^.?!]{0,60}\b(on|in) your resume|you haven't (yet )?(done|worked|led|used|managed|had|run|built)|you (don't|do not) have|doesn't (show|mention)|no (direct )?experience)\b/i;
+/** A question about feelings, interest or motivation rather than the work, all counted together (JF-7). */
+const FEEL =
+  /\bhow (do|would|did) you feel\b|\bwhat (interests|excites|attracts|draws|motivates|appeals to) you\b|\bwhy are you interested\b|\bwhat would make\b[^.?!]{0,60}\bmeaningful\b/i;
+/** The AI writes curly apostrophes and quotes; the checks read straight ones (JF-7 retest). */
+const plain = (s: string) => s.replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"');
+const firstWords = (s: string) => plain(s).toLowerCase().replace(/[^a-z' ]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ");
 
 export function planProblems(plan: (Pick<PlannedQuestion, "no" | "req" | "focus"> & { question?: string; link?: string })[], brief: JobBrief | null, category: string, topics: string[]): string[] {
   if (!brief) return [];
   const asked = plan.filter((q) => q.no > 1);
   const problems: string[] = [];
   // How the questions are asked, for every kind (JF-7).
-  const missing = asked.filter((q) => POINTS_MISSING.test(q.question ?? "")).map((q) => q.no);
+  const missing = asked.filter((q) => POINTS_MISSING.test(plain(q.question ?? ""))).map((q) => q.no);
   if (missing.length > 2) problems.push(`Questions ${missing.join(", ")} point out what's missing from the resume; at most two may.`);
-  const feel = asked.filter((q) => FEEL.test(q.question ?? "")).map((q) => q.no);
-  if (feel.length > 1) problems.push(`Questions ${feel.join(", ")} ask how they feel or what interests them; at most one may.`);
+  const feel = asked.filter((q) => FEEL.test(plain(q.question ?? ""))).map((q) => q.no);
+  if (feel.length > 1) problems.push(`Questions ${feel.join(", ")} ask about feelings, interest or motivation; at most one may.`);
   const starts = new Map<string, number[]>();
   for (const q of asked) if (q.link) starts.set(firstWords(q.link), [...(starts.get(firstWords(q.link)) ?? []), q.no]);
   for (const [w, nos] of starts) if (w && nos.length > 2) problems.push(`The links of questions ${nos.join(", ")} all start with "${w}".`);

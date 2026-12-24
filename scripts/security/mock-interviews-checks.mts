@@ -1319,9 +1319,26 @@ async function main() {
       check(
         "J16",
         "a weak resume: what's missing is said in at most two questions, feelings at most once, links start differently, and the plan is told so",
-        sp.some((p) => p.includes("point out what's missing")) && sp.some((p) => p.includes("how they feel")) && sp.some((p) => p.includes('start with "let\'s turn"')) &&
+        sp.some((p) => p.includes("point out what's missing")) && sp.some((p) => p.includes("feelings, interest or motivation")) && sp.some((p) => p.includes('start with "let\'s turn"')) &&
           fmt.includes("in at most two questions in the whole interview") && fmt.includes("never how they feel about part of the job") && fmt.includes("Start each link differently"),
         sp.join(" | "),
+      );
+      // JF-7 retest: the real AI's wording, with its curly apostrophes, is caught too.
+      const realAi = [
+        { no: 1, question: "Hi?" },
+        { no: 2, req: "R1", question: "SQL isn\u2019t listed on your resume. How would you start learning it?" },
+        { no: 3, req: "R2", question: "Power BI isn\u2019t shown on your resume yet. What would you build first?" },
+        { no: 4, req: "R3", question: "I don\u2019t see A/B testing on your resume. How would you judge a promotion?" },
+        { no: 5, req: "R1", question: "What draws you to taking on that learning curve?" },
+        { no: 6, req: "R2", question: "What appeals to you about building dashboards?" },
+        { no: 7, req: "R3", question: "What would make owning the report a meaningful next step?" },
+      ];
+      const rp = P.planProblems(realAi as never, b, CATEGORY, []);
+      check(
+        "J19",
+        "the real AI's wording counts: curly apostrophes, \"isn't listed/shown on your resume\", \"I don't see … on your resume\", and draws, appeals and meaningful as interest",
+        rp.some((p) => p.startsWith("Questions 2, 3, 4 point out")) && rp.some((p) => p.startsWith("Questions 5, 6, 7 ask about feelings, interest or motivation")),
+        rp.join(" | "),
       );
       // JF-6: long unbroken words (a web address) wrap inside the fit card instead of scrolling the page sideways.
       const card = readFileSync("components/mock-interviews/job-fit-card.tsx", "utf8");
