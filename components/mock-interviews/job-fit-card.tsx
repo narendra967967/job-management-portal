@@ -37,7 +37,7 @@ export function JobFitCard({ fit, title = "How your resume fits this job" }: { f
       </div>
       {fit.fitSummary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{fit.fitSummary}</p>}
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
         <FitList title="Your resume shows" icon={CheckCircle2} items={shown} empty="Nothing the job asks for yet." />
         <FitList title="To prepare" icon={CircleDashed} items={prepare} empty="Nothing missing: your resume covers what the job asks." />
       </div>
