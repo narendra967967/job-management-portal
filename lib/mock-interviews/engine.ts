@@ -279,7 +279,10 @@ export async function settleInterview(id: string): Promise<void> {
     const [i] = await tx.select().from(aiInterviews).where(eq(aiInterviews.id, id)).for("update");
     if (!i) return;
     const now = Date.now();
-    if (i.status === "in_progress" && i.lastActiveAt && now - i.lastActiveAt.getTime() > DISCONNECT_SEC * 1000) {
+    // Still preparing its questions (no plan yet): the screen isn't sending signals, so it
+    // isn't disconnected, and a second tab waiting for the plan must keep waiting (JF-9).
+    const preparing = !i.questionPlan?.length;
+    if (i.status === "in_progress" && !preparing && i.lastActiveAt && now - i.lastActiveAt.getTime() > DISCONNECT_SEC * 1000) {
       await tx.update(aiInterviews).set({ status: "interrupted", interruptedAt: i.lastActiveAt }).where(eq(aiInterviews.id, id));
       await logEvent(tx, id, "disconnect", "Connection lost; clock paused", i.activeSeconds);
       i.status = "interrupted";
@@ -355,7 +358,9 @@ async function waitForPlan(id: string): Promise<"ready" | "failed" | "stuck"> {
     const [r] = await db.select({ status: aiInterviews.status, plan: aiInterviews.questionPlan, startedAt: aiInterviews.startedAt }).from(aiInterviews).where(eq(aiInterviews.id, id));
     if (!r) return "failed";
     if (r.plan?.length) return "ready";
-    if (r.status !== "in_progress") return "failed";
+    // Only a booking put back to ready (the start gave up) or a finished one means failed;
+    // "interrupted" with no plan is still being prepared (JF-9).
+    if (r.status !== "in_progress" && r.status !== "interrupted") return "failed";
     if (!r.startedAt || Date.now() - r.startedAt.getTime() > PLAN_TAKEOVER_SEC * 1000) return "stuck";
     await new Promise((res) => setTimeout(res, 1000));
   }

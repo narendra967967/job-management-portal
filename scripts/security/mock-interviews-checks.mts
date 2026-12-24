@@ -1340,6 +1340,16 @@ async function main() {
         rp.some((p) => p.startsWith("Questions 2, 3, 4 point out")) && rp.some((p) => p.startsWith("Questions 5, 6, 7 ask about feelings, interest or motivation")),
         rp.join(" | "),
       );
+      // JF-9: while the first start is still writing the plan, the interview isn't marked
+      // disconnected, and a second tab keeps waiting even if something marks it interrupted.
+      const slowPlan = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(Date.now() - 60_000), last_active_at: new Date(Date.now() - 60_000) });
+      await E.settleInterview(slowPlan);
+      const stillPreparing = (await rowOf(slowPlan)).status;
+      const waiting = startInterview(u.id, slowPlan);
+      setTimeout(() => void q("update ai_interviews set status = 'interrupted', interrupted_at = now() where id = $1", [slowPlan]), 400);
+      setTimeout(() => void q(`update ai_interviews set status = 'in_progress', interrupted_at = null, question_plan = $2 where id = $1`, [slowPlan, JSON.stringify([{ no: 1, question: "Planned question 1?", tip: "Tip" }])]), 1500);
+      const waited = await waiting;
+      check("J20", "a slow plan: the interview isn't marked disconnected, and a second tab waits for the plan instead of failing", stillPreparing === "in_progress" && waited.ok, `${stillPreparing}, second tab ${waited.ok ? "ok" : JSON.stringify(waited)}`);
       // JF-6: long unbroken words (a web address) wrap inside the fit card instead of scrolling the page sideways.
       const card = readFileSync("components/mock-interviews/job-fit-card.tsx", "utf8");
       check("J17", "long words wrap inside the fit card: the card and both lists can shrink and break anywhere", /min-w-0 rounded-2xl border bg-card p-4 \[overflow-wrap:anywhere\]/.test(card) && /min-w-0 rounded-xl border p-3/.test(card) && /flex min-w-0 items-center gap-2/.test(card));
