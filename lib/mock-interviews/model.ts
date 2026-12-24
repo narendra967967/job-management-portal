@@ -318,6 +318,8 @@ export interface JobRequirement {
 
 /** What the job asks, read before any question is written, and how the resume fits it. */
 export interface JobBrief {
+  /** Fingerprint of the role, company, industry, level, job description and resume it was made from. */
+  inputs?: string;
   /** False when there was no job description: built from what the role usually asks. */
   fromJd: boolean;
   /** What the job is, in one sentence. */

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { choiceRules, kindRules, topicSlots } from "./kinds";
 import { METRICS, fitScoreOf, type JobBrief, type PlannedQuestion, type ReportWriting } from "./model";
@@ -127,12 +128,21 @@ export const briefSchema = z.object({
   fit_summary: z.string().trim().max(600).catch(""),
 });
 
+type BriefInputs = Pick<PromptValues, "role" | "company" | "industry" | "difficulty" | "job_description" | "resume">;
+
+/** What a brief was made from, so one made for an earlier version of the booking is never used (JF-1). */
+export function briefFingerprint(v: BriefInputs): string {
+  const parts = [v.role, v.company, v.industry, v.difficulty, v.job_description, v.resume].map((s) => String(s ?? "").trim());
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
+}
+
 /** A brief reply as it's stored. The fit score is worked out here, never taken from the AI. */
-export function toBrief(b: z.infer<typeof briefSchema>, v: Pick<PromptValues, "job_description" | "resume">): JobBrief {
+export function toBrief(b: z.infer<typeof briefSchema>, v: BriefInputs): JobBrief {
   const fromJd = hasJobDescription(v.job_description);
   const requirements = b.requirements.slice(0, 12).map((r, n) => ({ id: `R${n + 1}`, need: r.need, must: r.must, source: r.source, resume: r.resume, note: r.note }));
   const scored = fromJd && v.resume.trim().length > 0;
   return {
+    inputs: briefFingerprint(v),
     fromJd,
     summary: b.summary,
     level: b.level,

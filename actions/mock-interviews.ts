@@ -15,7 +15,7 @@ import { enabledUser } from "@/lib/current-user";
 import { aiInterviews } from "@/db/schema";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { bookAiInterview, material, parseForm, type BookingResult } from "@/lib/mock-interviews/booking";
-import { endInterview, heartbeat, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
+import { briefFingerprintOf, endInterview, heartbeat, prepareBriefLater, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
 import { interviewerName } from "@/lib/mock-interviews/voice-service";
 import { suggestTopicsForLead, type TopicSuggestion } from "@/lib/mock-interviews/topic-suggest";
 
@@ -60,7 +60,18 @@ export async function updateAiBookingAction(id: unknown, form: FormData): Promis
   const v = parsed.setup;
 
   const [cur] = await db
-    .select({ status: aiInterviews.status, validUntil: aiInterviews.validUntil, difficulty: aiInterviews.difficulty, durationMin: aiInterviews.durationMin })
+    .select({
+      status: aiInterviews.status,
+      validUntil: aiInterviews.validUntil,
+      difficulty: aiInterviews.difficulty,
+      durationMin: aiInterviews.durationMin,
+      role: aiInterviews.role,
+      industry: aiInterviews.industry,
+      industryOther: aiInterviews.industryOther,
+      company: aiInterviews.company,
+      jobDescription: aiInterviews.jobDescription,
+      resumeText: aiInterviews.resumeText,
+    })
     .from(aiInterviews)
     .where(and(eq(aiInterviews.id, bookingId.data), eq(aiInterviews.userId, userId)));
   if (!cur || cur.status !== "ready" || cur.validUntil.getTime() <= Date.now())
@@ -71,12 +82,17 @@ export async function updateAiBookingAction(id: unknown, form: FormData): Promis
   const m = await material(userId, v, parsed.file);
   if ("error" in m) return { ok: false, error: m.error, field: m.field };
 
+  // A new job, resume, role, company or industry means a new job brief: the old one was
+  // about a different job, so its questions and fit would be wrong (JF-1).
+  const after = { role: v.role, industry: v.industry, industryOther: v.industryOther || null, company: m.company, jobDescription: m.jobDescription, resumeText: m.resumeText, difficulty: cur.difficulty };
+  const newJob = briefFingerprintOf(after) !== briefFingerprintOf(cur);
   const updated = await db
     .update(aiInterviews)
-    .set({ role: v.role, industry: v.industry, industryOther: v.industryOther || null, category: v.category, topics: v.topics, ...m })
+    .set({ role: v.role, industry: v.industry, industryOther: v.industryOther || null, category: v.category, topics: v.topics, ...m, ...(newJob ? { jobBrief: null } : {}) })
     .where(and(eq(aiInterviews.id, bookingId.data), eq(aiInterviews.userId, userId), eq(aiInterviews.status, "ready")))
     .returning({ id: aiInterviews.id });
   if (!updated.length) return { ok: false, error: "This booking can't be changed any more." };
+  if (newJob) prepareBriefLater(bookingId.data);
   revalidatePath("/mock-interviews", "layout");
   return { ok: true, id: bookingId.data };
 }

@@ -79,6 +79,8 @@ const aiCalls: { url: string; auth: string; body: string }[] = [];
 // The job brief call (JD-first questions) gets its own canned answer, so the queued replies
 // above still go to the plan, the turns and the report in the order the checks expect.
 const briefCalls: string[] = [];
+/** Run once during the next brief call, before it answers (JF-1: an edit while the brief is written). */
+let duringBrief: (() => Promise<unknown>) | null = null;
 const FAKE_BRIEF = {
   summary: "Runs weekly reporting for a retail chain's stores.",
   level: "Mid level: owns reports end to end.",
@@ -110,6 +112,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (/api\.openai\.com|openrouter\.ai|api\.anthropic\.com/.test(host)) {
     if (String(init?.body ?? "").includes("You read a job description before a practice interview is planned")) {
       briefCalls.push(String(init?.body ?? ""));
+      if (duringBrief) {
+        const run = duringBrief;
+        duringBrief = null;
+        await run();
+      }
       return Response.json({ choices: [{ message: { content: JSON.stringify(FAKE_BRIEF) } }], content: [{ text: JSON.stringify(FAKE_BRIEF) }], usage: { prompt_tokens: 1000, completion_tokens: 200, input_tokens: 1000, output_tokens: 200 } });
     }
     aiCalls.push({ url, auth: headers.get("authorization") ?? headers.get("x-api-key") ?? "", body: String(init?.body ?? "") });
@@ -1149,8 +1156,9 @@ async function main() {
       const P = await import("../../lib/mock-interviews/prompts.ts");
       const Mo = await import("../../lib/mock-interviews/model.ts");
       const longJd = "We need an analyst to own the weekly sales report for our 40 stores, build dashboards in Power BI, and train store staff on reading them. ".repeat(2);
-      const b = P.toBrief(P.briefSchema.parse({ ...FAKE_BRIEF, fit_score: 99 }), { job_description: longJd, resume: RESUME });
-      const none = P.toBrief(P.briefSchema.parse(FAKE_BRIEF), { job_description: "Analyst", resume: RESUME });
+      const ins = { role: "Analyst", company: NO_COMPANY, industry: INDUSTRIES[0], difficulty: "Medium", resume: RESUME };
+      const b = P.toBrief(P.briefSchema.parse({ ...FAKE_BRIEF, fit_score: 99 }), { ...ins, job_description: longJd });
+      const none = P.toBrief(P.briefSchema.parse(FAKE_BRIEF), { ...ins, job_description: "Analyst" });
       check(
         "J1",
         "the job brief numbers its requirements and works out the fit in code, never from the AI; without a job description there's no score",
@@ -1228,6 +1236,31 @@ async function main() {
       check("J9", "the brief is made once and kept", briefCalls.length === briefsBefore + 1 && again?.requirements.length === 3);
       const shownJd = JSON.stringify(await getSession(u.id, withJd));
       check("J10", "the browser gets neither the brief nor the prepared links during the interview", !shownJd.includes("Power BI dashboards") && !shownJd.includes("Link 2."));
+
+      /* ---- the job-brief test's findings (docs/interview-prep/jd-first-test.md) ---- */
+      const E = await import("../../lib/mock-interviews/engine.ts");
+      // JF-1: a new job description gets a new brief; the old one is never used for it.
+      const edited = await insertInterview(u.id, MARK, "ready", { job_description_source: "paste", job_description: longJd });
+      await E.ensureBrief(edited);
+      const firstFp = (await q<{ f: string }>("select job_brief->>'inputs' f from ai_interviews where id = $1", [edited]))[0].f;
+      await q("update ai_interviews set job_description = $2 where id = $1", [edited, `${longJd} Also own the quarterly forecast.`]);
+      const n11 = briefCalls.length;
+      const remade = await E.ensureBrief(edited);
+      const actionSrc = readFileSync("actions/mock-interviews.ts", "utf8");
+      check(
+        "J11",
+        "a booking whose job description changed gets a new brief, and Edit setup clears the old one and asks for a new one",
+        !!firstFp && briefCalls.length === n11 + 1 && !!remade?.inputs && remade.inputs !== firstFp &&
+          /briefFingerprintOf\(after\) !== briefFingerprintOf\(cur\)/.test(actionSrc) && /newJob \? \{ jobBrief: null \}/.test(actionSrc) && /if \(newJob\) prepareBriefLater\(bookingId\.data\)/.test(actionSrc),
+      );
+      // JF-1 race: the booking is edited while its brief is being written.
+      const racing = await insertInterview(u.id, MARK, "ready", { job_description_source: "paste", job_description: longJd });
+      duringBrief = () => q("update ai_interviews set job_description = $2 where id = $1", [racing, `${longJd} Edited during the brief.`]);
+      const raced = await E.ensureBrief(racing);
+      const [rr] = await q<{ b: unknown }>("select job_brief b from ai_interviews where id = $1", [racing]);
+      const dropped = (await q("select 1 from ai_interview_events where interview_id = $1 and kind = 'brief' and detail like 'Job brief dropped%'", [racing])).length;
+      check("J12", "an edit while the brief is being written: the old job's brief is never saved", raced === null && rr.b === null && dropped === 1);
+
     }
 
     /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */

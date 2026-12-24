@@ -17,6 +17,7 @@ import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, ty
 import {
   applyReview,
   briefBlock,
+  briefFingerprint,
   briefSchema,
   briefSystem,
   briefUser,
@@ -351,7 +352,8 @@ const BRIEF_MAX_TOKENS = 2500;
 export async function ensureBrief(id: string): Promise<JobBrief | null> {
   const [i] = await db.select().from(aiInterviews).where(eq(aiInterviews.id, id));
   if (!i) return null;
-  if (i.jobBrief) return i.jobBrief;
+  const fp = briefFingerprintOf(i);
+  if (briefFits(i.jobBrief, fp)) return i.jobBrief;
   const values = promptValues(i, null);
   try {
     const r = await moduleAiChat(briefSystem(), [{ role: "user", content: briefUser(values) }], BRIEF_MAX_TOKENS, {
@@ -363,26 +365,53 @@ export async function ensureBrief(id: string): Promise<JobBrief | null> {
     });
     await addUsage(db, i.id, r);
     const brief = toBrief(briefSchema.parse(parseJsonObject(r.text)), values);
-    // Two calls at once (the booking's and the start's) keep the first one saved.
-    const [saved] = await db
-      .update(aiInterviews)
-      .set({ jobBrief: brief })
-      .where(and(eq(aiInterviews.id, id), isNull(aiInterviews.jobBrief)))
-      .returning({ jobBrief: aiInterviews.jobBrief });
-    await logEvent(
-      db,
-      id,
-      "brief",
-      `Job brief: ${brief.requirements.length} requirements${brief.fitScore === null ? (brief.fromJd ? ", no resume to score" : ", no job description") : `, resume fit ${brief.fitScore}`}`,
-      i.activeSeconds,
-    );
-    if (saved?.jobBrief) return saved.jobBrief;
-    const [now] = await db.select({ jobBrief: aiInterviews.jobBrief }).from(aiInterviews).where(eq(aiInterviews.id, id));
-    return now?.jobBrief ?? brief;
+    // Saved only if the booking still has the inputs it was made from (an edit meanwhile
+    // brings its own brief), and only once when two calls run together (JF-1).
+    const outcome = await db.transaction(async (tx) => {
+      const [now] = await tx.select().from(aiInterviews).where(eq(aiInterviews.id, id)).for("update");
+      if (!now) return "gone" as const;
+      if (briefFingerprintOf(now) !== fp) return "stale" as const;
+      if (briefFits(now.jobBrief, fp)) return now.jobBrief;
+      await tx.update(aiInterviews).set({ jobBrief: brief }).where(eq(aiInterviews.id, id));
+      return brief;
+    });
+    if (outcome === "gone") return null;
+    if (outcome === "stale") {
+      await logBrief(id, "Job brief dropped: the booking was edited while it was being written", i.activeSeconds);
+      return null;
+    }
+    if (outcome === brief)
+      await logBrief(
+        id,
+        `Job brief: ${brief.requirements.length} requirements${brief.fitScore === null ? (brief.fromJd ? ", no resume to score" : ", no job description") : `, resume fit ${brief.fitScore}`}`,
+        i.activeSeconds,
+      );
+    return outcome;
   } catch (err) {
-    await logEvent(db, id, "brief", `Job brief couldn't be made: ${aiErrorText(err)}; questions planned without it`, i.activeSeconds);
+    await logBrief(id, `Job brief couldn't be made: ${aiErrorText(err)}; questions planned without it`, i.activeSeconds);
     return null;
   }
+}
+
+/** What the brief is made from, as a fingerprint (the same values the brief's prompt reads). */
+export function briefFingerprintOf(i: Pick<Row, "role" | "industry" | "industryOther" | "company" | "difficulty" | "jobDescription" | "resumeText">): string {
+  return briefFingerprint({
+    role: i.role,
+    industry: industryShown(i.industry, i.industryOther),
+    company: i.company?.trim() || NO_COMPANY,
+    difficulty: i.difficulty,
+    job_description: i.jobDescription,
+    resume: i.resumeText,
+  });
+}
+
+/** A brief made for these inputs (one from before fingerprints counts as made for them). */
+const briefFits = (b: JobBrief | null, fp: string): b is JobBrief => !!b && (!b.inputs || b.inputs === fp);
+
+/** The brief's event, only while the interview exists: a booking deleted mid-brief leaves nothing behind. */
+async function logBrief(id: string, detail: string, clockSeconds: number) {
+  await db.execute(sql`insert into ai_interview_events (interview_id, kind, detail, clock_seconds)
+    select ${id}, 'brief', ${detail.slice(0, 500)}, ${clockSeconds} where exists (select 1 from ai_interviews where id = ${id})`);
 }
 
 /** Make the brief after the response is sent (right after booking), so the start isn't slower. */
@@ -395,7 +424,7 @@ async function writePlan(i: Row, interviewer?: string): Promise<{ plan: PlannedQ
   const count = plannedQuestions(i.durationMin, i.settings.minutesPerQuestion);
   const values = { ...(await promptValuesWithProfile(i, null)), interviewer };
   // What the job asks comes first (JD-first questions): ready from the booking, or made now.
-  const brief = i.jobBrief ?? (await ensureBrief(i.id));
+  const brief = await ensureBrief(i.id);
   const system = planSystem(s.prompts.questionPlan, values, count, i.topics, brief);
   const material = `${materialBlock(values)}${brief ? briefBlock(brief) : ""}${earlierBlock(await earlierQuestions(i))}`;
   let lastErr: unknown;
