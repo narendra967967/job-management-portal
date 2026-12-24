@@ -15,7 +15,7 @@ import { enabledUser } from "@/lib/current-user";
 import { aiInterviews } from "@/db/schema";
 import { aiInterviewsOpen, getModuleSettings } from "@/lib/mock-interviews/config";
 import { bookAiInterview, material, parseForm, type BookingResult } from "@/lib/mock-interviews/booking";
-import { briefFingerprintOf, endInterview, heartbeat, prepareBriefLater, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
+import { briefFingerprintOf, endInterview, heartbeat, startInterview, submitAnswer, type LiveState } from "@/lib/mock-interviews/engine";
 import { interviewerName } from "@/lib/mock-interviews/voice-service";
 import { suggestTopicsForLead, type TopicSuggestion } from "@/lib/mock-interviews/topic-suggest";
 
@@ -83,7 +83,8 @@ export async function updateAiBookingAction(id: unknown, form: FormData): Promis
   if ("error" in m) return { ok: false, error: m.error, field: m.field };
 
   // A new job, resume, role, company or industry means a new job brief: the old one was
-  // about a different job, so its questions and fit would be wrong (JF-1).
+  // about a different job, so its questions and fit would be wrong (JF-1). It's only
+  // cleared here; the start makes the new one, so edits never cost AI calls (JF-8).
   const after = { role: v.role, industry: v.industry, industryOther: v.industryOther || null, company: m.company, jobDescription: m.jobDescription, resumeText: m.resumeText, difficulty: cur.difficulty };
   const newJob = briefFingerprintOf(after) !== briefFingerprintOf(cur);
   const updated = await db
@@ -92,7 +93,6 @@ export async function updateAiBookingAction(id: unknown, form: FormData): Promis
     .where(and(eq(aiInterviews.id, bookingId.data), eq(aiInterviews.userId, userId), eq(aiInterviews.status, "ready")))
     .returning({ id: aiInterviews.id });
   if (!updated.length) return { ok: false, error: "This booking can't be changed any more." };
-  if (newJob) prepareBriefLater(bookingId.data);
   revalidatePath("/mock-interviews", "layout");
   return { ok: true, id: bookingId.data };
 }

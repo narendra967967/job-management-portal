@@ -1254,8 +1254,11 @@ async function main() {
         "J11",
         "a booking whose job description changed gets a new brief, and Edit setup clears the old one and asks for a new one",
         !!firstFp && briefCalls.length === n11 + 1 && !!remade?.inputs && remade.inputs !== firstFp &&
-          /briefFingerprintOf\(after\) !== briefFingerprintOf\(cur\)/.test(actionSrc) && /newJob \? \{ jobBrief: null \}/.test(actionSrc) && /if \(newJob\) prepareBriefLater\(bookingId\.data\)/.test(actionSrc),
+          /briefFingerprintOf\(after\) !== briefFingerprintOf\(cur\)/.test(actionSrc) && /newJob \? \{ jobBrief: null \}/.test(actionSrc),
       );
+      // JF-8: an edit only clears the brief; the start makes the new one, so edits never cost AI calls.
+      const editAction = actionSrc.slice(actionSrc.indexOf("export async function updateAiBookingAction"), actionSrc.indexOf("async function aiInterviewsOpenNow"));
+      check("J18", "editing a booking never asks the AI for a brief (30 edits, 0 calls): it only clears it", editAction.length > 100 && /jobBrief: null/.test(editAction) && !/prepareBriefLater|ensureBrief/.test(editAction));
       // JF-1 race: the booking is edited while its brief is being written.
       const racing = await insertInterview(u.id, MARK, "ready", { job_description_source: "paste", job_description: longJd });
       duringBrief = () => q("update ai_interviews set job_description = $2 where id = $1", [racing, `${longJd} Edited during the brief.`]);
