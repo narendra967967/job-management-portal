@@ -20,7 +20,7 @@ import type {
   ShownQuestion,
   ReportWriting,
 } from "./model";
-import { companyFromLabel, includedInterviews, industryShown, realAnswers } from "./model";
+import { companyFromLabel, includedInterviews, industryShown, jobFitOf, realAnswers, type JobFit } from "./model";
 import { candidateAiOpen } from "./config";
 import { NO_PRACTICE, type LeadPracticeRun, type PracticeState, type WorkspacePractice } from "@/lib/lead-practice";
 
@@ -481,6 +481,8 @@ export interface ReportData {
   messages: ChatMessage[];
   /** Every interview, for "compared with your others". */
   all: InterviewSummary[];
+  /** How the resume fits the job, from the job brief read before the questions. */
+  fit: JobFit | null;
 }
 
 const NO_WRITING: ReportWriting = { strengths: [], improvements: [], missed: [], betterAnswers: [], nextSteps: [] };
@@ -491,7 +493,7 @@ export async function getReport(userId: string, id: string): Promise<ReportData 
   const interview = all.find((i) => i.id === id);
   if (!interview || (interview.status !== "completed" && interview.status !== "awaiting_report")) return null;
   if (interview.status === "awaiting_report") {
-    return { interview, writing: NO_WRITING, weights: {} as MetricWeights, overall: 0, messages: [], all };
+    return { interview, writing: NO_WRITING, weights: {} as MetricWeights, overall: 0, messages: [], all, fit: null };
   }
   const [e] = await db
     .select()
@@ -505,6 +507,7 @@ export async function getReport(userId: string, id: string): Promise<ReportData 
     overall: e.overall,
     messages: await messagesOf(id),
     all,
+    fit: jobFitOf((await db.select({ b: aiInterviews.jobBrief }).from(aiInterviews).where(and(eq(aiInterviews.id, id), eq(aiInterviews.userId, userId))))[0]?.b),
   };
 }
 

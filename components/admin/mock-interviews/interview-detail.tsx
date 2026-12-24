@@ -4,6 +4,7 @@
 // the report, the conversation, the candidate's papers and the event log.
 
 import { useState } from "react";
+import { JobFitCard } from "@/components/mock-interviews/job-fit-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Gift, Lightbulb, ListChecks, Mic, TrendingUp, TriangleAlert, User } from "lucide-react";
@@ -271,15 +272,20 @@ function Numbers({ d }: { d: AdminSessionDetail }) {
 
 function Report({ d }: { d: AdminSessionDetail }) {
   const r = d.report;
+  const fit = <JobFitCard fit={d.fit} title="Resume fit for this job" />;
   if (!r)
     return (
-      <Empty>
-        {d.session.status === "failed" ? "There were no answers to score, so there's no report." : d.session.reportFailed ? "Every try at writing this report failed." : "The report isn't written yet."}
-      </Empty>
+      <div className="space-y-5">
+        {fit}
+        <Empty>
+          {d.session.status === "failed" ? "There were no answers to score, so there's no report." : d.session.reportFailed ? "Every try at writing this report failed." : "The report isn't written yet."}
+        </Empty>
+      </div>
     );
   const points = (list: ReportPoint[]) => list.map((x) => ({ headline: x.headline, text: x.detail }));
   return (
     <div className="space-y-5">
+      {fit}
       <section className="rounded-xl border bg-card p-4">
         <p className={cn("text-lg font-semibold", scoreTone(r.overall))}>
           {r.overall} / 100 <span className="text-sm font-medium">{scoreBand(r.overall)}</span>

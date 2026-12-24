@@ -1,7 +1,7 @@
 // Admin → Mock interviews → AI interview sessions: the shapes the screens read,
 // and how an interview's money is worked out. Client-safe.
 
-import type { Difficulty, MetricScores, ReportWriting } from "./model";
+import type { Difficulty, JobFit, MetricScores, ReportWriting } from "./model";
 
 export type AdminSessionStatus = "completed" | "stopped" | "in_progress" | "failed";
 
@@ -99,6 +99,8 @@ export interface SessionMessage {
 export interface AdminSessionDetail {
   session: AdminSession;
   over: boolean;
+  /** How the resume fits the job, from the job brief read before the questions. */
+  fit: JobFit | null;
   industry: string;
   company: string | null;
   topics: string[];

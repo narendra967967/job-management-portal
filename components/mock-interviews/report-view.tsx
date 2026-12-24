@@ -47,6 +47,7 @@ import {
 import { useMounted } from "@/lib/use-mounted";
 import { useLimitedMode } from "@/lib/access-mode";
 import { LeadLink } from "@/components/mock-interviews/lead-link";
+import { JobFitCard } from "@/components/mock-interviews/job-fit-card";
 import { Sparkline, bandTone } from "@/components/mock-interviews/visual-kit";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +100,7 @@ export function ReportView({ report }: { report: ReportData }) {
             recent={recent}
             mounted={mounted}
           />
+          <JobFitCard fit={report.fit} />
           <SkillsChart scores={interview.scores} previous={previous?.scores} />
 
           <div className="grid gap-4 md:grid-cols-2">

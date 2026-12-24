@@ -5,7 +5,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { aiInterviewEvents, aiInterviewMessages, aiInterviews, aiUsageLog, interviewCredits, interviewEvaluations, paymentOrders, user } from "@/db/schema";
 import { aiFeatureLabel } from "@/lib/ai-usage-model";
-import { MAX_EVALUATION_TRIES } from "./model";
+import { MAX_EVALUATION_TRIES, jobFitOf } from "./model";
 import type { AdminSession, AdminSessionDetail, AdminSessionStatus, VoiceUse } from "./admin-model";
 import type { Difficulty } from "./model";
 import { interviewerVoice, VOICE_GST_PERCENT, voiceProviderName } from "./voices";
@@ -177,6 +177,7 @@ export async function loadAdminSession(adminId: string, id: string): Promise<Adm
   return {
     session,
     over,
+    fit: jobFitOf(i.jobBrief),
     industry: i.industryOther || i.industry,
     company: i.company,
     topics: i.topics,

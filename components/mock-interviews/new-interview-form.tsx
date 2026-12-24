@@ -772,6 +772,9 @@ export function NewInterviewForm({
                   ariaLabel="Job description"
                 />
               )}
+              {jdMode === "general" && (
+                <p className="text-xs text-muted-foreground">Questions will cover the role in general. Paste the job description for questions about that exact job.</p>
+              )}
               {err("jd")}
             </fieldset>
           </Step>
