@@ -4,15 +4,15 @@ Tested commit `0d2e4ed` on a copy of the local database: the engine with canned 
 
 ## Findings
 
-| # | Severity | Finding |
-|---|---|---|
-| JF-1 | Medium | Editing a booking keeps the old job's brief, so the questions and the fit are for the wrong job |
-| JF-2 | Low | Several starts at once each make their own paid AI calls |
-| JF-3 | Low | The plan check can drop a must-have and nothing repairs it |
-| JF-4 | Low | A question that is two sentences long, or has "Dr." in it, can be asked with no link |
-| JF-5 | Low | One slightly wrong field throws the whole brief away, or quietly lowers the fit |
-| JF-6 | Low | A long unbroken word pushes the fit card off the screen |
-| JF-7 | Quality | A nervous candidate is told again and again what isn't on their resume |
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| JF-1 | Medium | Editing a booking keeps the old job's brief, so the questions and the fit are for the wrong job | **Fixed** in `e0cc202` |
+| JF-2 | Low | Several starts at once each make their own paid AI calls | **Fixed** in `d34bf66` |
+| JF-3 | Low | The plan check can drop a must-have and nothing repairs it | **Fixed** in `d770ad6` |
+| JF-4 | Low | A question that is two sentences long, or has "Dr." in it, can be asked with no link | **Fixed** in `4be3456` |
+| JF-5 | Low | One slightly wrong field throws the whole brief away, or quietly lowers the fit | **Fixed** in `2630e26` |
+| JF-6 | Low | A long unbroken word pushes the fit card off the screen | **Fixed** in `a8cd518` |
+| JF-7 | Quality | A nervous candidate is told again and again what isn't on their resume | **Fixed** in `9bef2ad` |
 
 ### JF-1. The brief survives an edit
 
@@ -88,3 +88,19 @@ The three real interviews cost about Rs 1.13 in total (11 paise of it for the th
 12 `ai_interview_events` rows of kind `brief`, from 14:11 to 14:13 UTC on December 24, belong to interviews that no longer exist. The brief finishes after a check script has deleted its interview while database rules are switched off. They make a restore of a backup report an error on that table's foreign key. Not removed by this test.
 
 **Fix:** have the check scripts wait for the brief before cleaning up, and delete those 12 rows.
+
+**Fixed** in `ec2eab4` (the coupon and package checks wait for each booking's brief, then delete the interviews' events and messages before the interviews) and `e0cc202` (the brief logs its event only while the interview exists). Both scripts then left 0 orphaned rows. The 12 rows were deleted on December 24 with the owner's yes.
+
+## Fixes (December 24, 2026)
+
+- **JF-1 (`e0cc202`):** the brief stores a fingerprint of what it was made from (role, company, industry, level, job description, resume). Edit setup clears it when any of those change and asks for a new one; `ensureBrief` saves only if the booking still has the inputs it read, so an edit during the brief call drops it ("Job brief dropped"). No schema change. Checks J11 and J12.
+- **JF-2 (`d34bf66`):** only the start that opens the booking writes the plan; others wait for it. If it fails, the booking goes back to ready and the waiter gets "try again". If it stops with no plan, a waiting start takes over after 5 minutes with a one-winner update. Check J13: 8 starts make 1 brief, 1 plan and 1 check (the old code made 7 briefs and 16 calls).
+- **JF-3 (`d770ad6`):** the check's replacements are used one at a time, each only if `planProblems` doesn't go up. Check J14.
+- **JF-4 (`4be3456`):** a message leads in by itself only with text before the planned question, or, reworded, more sentences than the planned question. Three new J6 cases.
+- **JF-5 (`2630e26`):** each requirement is read on its own, the first 12 are kept, long text is cut to size, any case is accepted, and "true" or "yes" as text count as must-have. Check J15.
+- **JF-6 (`a8cd518`):** `min-w-0` and break-anywhere on the card and its lists. Checked in Chrome with long addresses at a 343px and a 403px column. Check J17.
+- **JF-7 (`9bef2ad`):** with a weak resume, at most two questions say something isn't on the resume and the rest are real situations; no question asks how they feel or what interests them (one motivation question is allowed where the kind asks it); no two links start alike. `planProblems` flags all three for the plan check. Check J16. Three typed interviews with the real AI (two weak-resume HR interviews, one project management) cost Rs 1.15 for 77 calls, about half of them the AI playing the candidate.
+
+Every new check fails on the old code and passes now (J15 by throwing on the old parser). `mock-interviews-checks`, `coupons-checks` and `interview-packs-checks` pass, and the full release check passed with all 31 steps, leaving no orphaned events or brief usage rows.
+
+**Retest prompt:** on a production image built from `ec2eab4` or later, re-run `iv-engine.mts` and `iv-web.mts` (3 and 1 FAIL lines before). Also: edit a booking during its brief call and again after it, then start it: the brief, questions and fit must be for the edited job. Start one booking from 8 tabs at once, and once with the first start killed mid-plan (a waiting start should take over after 5 minutes). Run one weak-resume HR interview and count the questions that point out what's missing (at most 2) or ask about feelings (at most 1). At 375px and 768px, a brief with a long address in a requirement must not scroll the page sideways. Leave no test rows, including `ai_interview_events` and `ai_usage_log` brief rows.
