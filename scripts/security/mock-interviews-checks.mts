@@ -1359,6 +1359,9 @@ async function main() {
       const [ll] = await q<{ status: string; started_at: Date | null }>("select status, started_at from ai_interviews where id = $1", [lostLive]);
       const noted = (await q("select 1 from ai_interview_events where interview_id = any($1::uuid[]) and detail like 'No questions were written%'", [[lostAway, lostLive]])).length;
       check("J21", "a booking that never got its questions is ready to start again, never closed as time away used up", la.status === "ready" && !la.started_at && ll.status === "ready" && noted === 2, `${la.status}, ${ll.status}, notes ${noted}`);
+      // JF-5 retest: "partially", "in part" and "yes" are read as the AI means them.
+      const words = P.briefSchema.parse({ ...FAKE_BRIEF, requirements: ["Partially", "In part", "Yes", "no"].map((resume, n) => ({ need: `Need ${n}`, must: true, source: "x", resume, note: "" })) });
+      check("J22", "the brief reads \"partially\" and \"in part\" as partly, \"yes\" as shown and \"no\" as missing", words.requirements.map((r) => r.resume).join() === "partly,partly,shown,missing");
       // JF-6: long unbroken words (a web address) wrap inside the fit card instead of scrolling the page sideways.
       const card = readFileSync("components/mock-interviews/job-fit-card.tsx", "utf8");
       check("J17", "long words wrap inside the fit card: the card and both lists can shrink and break anywhere", /min-w-0 rounded-2xl border bg-card p-4 \[overflow-wrap:anywhere\]/.test(card) && /min-w-0 rounded-xl border p-3/.test(card) && /flex min-w-0 items-center gap-2/.test(card));

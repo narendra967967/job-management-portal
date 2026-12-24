@@ -112,12 +112,20 @@ export function briefUser(v: PromptValues): string {
 
 // Lenient on purpose (JF-5): a long reply is cut to size and odd casing is read, never
 // thrown away whole, because a lost brief means a plan written without the job first.
+/** "Partially", "in part" or "yes" as the AI may write them (JF-5 retest). */
+const resumeWord = (v: string) => {
+  const w = v.trim().toLowerCase();
+  if (/^(partly|partial|partially|in part|somewhat)$/.test(w)) return "partly";
+  if (/^(shown|yes|present|clearly shown)$/.test(w)) return "shown";
+  if (/^(missing|no|absent|not shown|none)$/.test(w)) return "missing";
+  return w;
+};
 const text = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, max) : ""), z.string());
 const briefRequirement = z.object({
   need: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 120) : v), z.string().min(2)),
   must: z.preprocess((v) => (typeof v === "string" ? /^(true|yes|must|required)$/i.test(v.trim()) : v), z.boolean()).catch(false),
   source: text(300),
-  resume: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.enum(["shown", "partly", "missing"])).catch("missing"),
+  resume: z.preprocess((v) => (typeof v === "string" ? resumeWord(v) : v), z.enum(["shown", "partly", "missing"])).catch("missing"),
   note: text(300),
 });
 const list = (max: number, len: number) =>
