@@ -344,7 +344,12 @@ async function main() {
   const [cfg] = await q("select * from mock_interview_config where id = 'app'");
   const [gw] = await q("select * from payment_gateways where id = 'razorpay'");
   const [u] = await q<{ id: string; email: string } & Row>(`select * from "user" where email = $1`, [USER.email]);
-  const [other] = await q<{ id: string }>(`select id from "user" where email <> $1 and role <> 'admin' order by created_at limit 1`, [USER.email]);
+  // A throwaway second account, made and removed by this run. It used to be the oldest
+  // non-admin account (locally the owner's own), whose AI usage rows the clean-up deleted.
+  const [other] = await q<{ id: string }>(
+    `insert into "user" (id, name, email, email_verified, role, status, created_at, updated_at) values ($1, 'Sec Other', $2, true, 'user', 'active', now(), now()) returning id`,
+    [`sec-other-${RUN}`, `sec-other-${RUN}@jobtiva.test`],
+  );
   const [freePlan] = await q<{ id: string } & Row>("select * from plans where is_free limit 1");
   if (!cfg || !gw || !u || !other || !freePlan) throw new Error("missing module settings / gateway / test users / Free plan");
   const settings = await getModuleSettings();
@@ -2135,7 +2140,7 @@ async function main() {
       // AI usage log (admin Monitoring → AI usage): every AI call this process
       // made went through the shared AI functions, so each left one row.
       const logged = await q<{ feature: string; key_kind: string; ok: boolean; tokens_in: number }>(
-        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and feature not like 'interview_voice%' and (user_id is null or user_id in ($2, $3))",
+        "select feature, key_kind, ok, tokens_in from ai_usage_log where created_at >= $1 and feature not like 'interview_voice%' and user_id in ($2, $3)",
         [startedAt, u.id, other.id],
       );
       const unknown = logged.filter((r) => !isAiFeature(r.feature));
@@ -2187,13 +2192,16 @@ async function main() {
     } finally {
       client.release();
     }
+    // The AI usage rows this run's stand-in calls made: its two accounts' and its own interviews', nobody else's.
+    await q("delete from ai_usage_log where interview_id = any($1::uuid[]) or (created_at >= $2 and user_id in ($3, $4))", [ids, startedAt, u.id, other.id]);
     await q("delete from ai_interviews where id = any($1::uuid[])", [ids]);
     await q("delete from notifications where type = 'interview_soon' and created_at >= $1 and user_id in ($2, $3)", [startedAt, u.id, other.id]);
     await q("delete from job_leads where linkedin_job_id like $1", [`${LEAD_MARK}-%`]);
     if (!billingBefore) await q("delete from billing_profiles where user_id = $1", [u.id]);
     await q("delete from sent_email_log where sent_at >= $1 and to_address = $2 and template_key like 'mock_interview%'", [startedAt, u.email]);
-    // The AI usage rows this run's stand-in calls made.
-    await q("delete from ai_usage_log where created_at >= $1 and (user_id is null or user_id in ($2, $3))", [startedAt, u.id, other.id]);
+    await q("delete from ai_usage_log where created_at >= $1 and user_id in ($2, $3)", [startedAt, u.id, other.id]);
+    // The throwaway account last: what's left of it goes with it.
+    await q(`delete from "user" where id = $1`, [other.id]);
     for (const id of tempPlanIds) await q("delete from plans where id = $1", [id]);
 
     await q("update interview_credits set used_at = null, used_by_interview_id = null where id = any($1::uuid[])", [ownCredits]);
@@ -2205,11 +2213,12 @@ async function main() {
     const [freeNow] = await q("select * from plans where id = $1", [freePlan.id]);
     const same = (a: Row, b: Row) => JSON.stringify(a) === JSON.stringify(b);
     const [{ left }] = await q<{ left: number }>("select count(*)::int left from ai_interviews where role in ($1, $2)", [MARK, OTHER_MARK]);
+    const [{ otherLeft }] = await q<{ otherLeft: number }>(`select count(*)::int "otherLeft" from "user" where id = $1`, [other.id]);
     check(
       "Z2",
       "everything changed was put back exactly, and test rows are gone",
-      same(cfg, cfgNow) && same(gw, gwNow) && same(u, uNow) && same(freePlan, freeNow) && left === 0,
-      [!same(cfg, cfgNow) && "module settings", !same(gw, gwNow) && "gateway", !same(u, uNow) && "ui-test", !same(freePlan, freeNow) && "Free plan", left && `${left} bookings`].filter(Boolean).join(", ") || "settings, gateway, plan, account",
+      same(cfg, cfgNow) && same(gw, gwNow) && same(u, uNow) && same(freePlan, freeNow) && left === 0 && otherLeft === 0,
+      [!same(cfg, cfgNow) && "module settings", !same(gw, gwNow) && "gateway", !same(u, uNow) && "ui-test", !same(freePlan, freeNow) && "Free plan", left && `${left} bookings`, otherLeft && "the throwaway account"].filter(Boolean).join(", ") || "settings, gateway, plan, account",
     );
   }
 }
