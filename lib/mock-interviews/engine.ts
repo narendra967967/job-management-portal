@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { aiInterviewEvents, aiInterviewMessages, aiInterviews, interviewEvaluations, user } from "@/db/schema";
@@ -298,13 +298,14 @@ export async function settleInterview(id: string): Promise<void> {
 }
 
 /**
- * A booking whose questions were never written (the start writing them stopped) goes back
- * to ready once a takeover would have happened, instead of closing as "time away used up"
+ * A booking whose questions were never written (the start writing them stopped, so no sign
+ * of life for PLAN_ALIVE_SEC) goes back to ready, instead of closing as "time away used up"
  * with nothing asked: a paid or package booking isn't spent (JF-10).
  */
 async function noQuestionsBackToReady(tx: Tx, i: Row, now: number): Promise<boolean> {
   if (i.status !== "in_progress" && i.status !== "interrupted") return false;
-  if (!i.startedAt || now - i.startedAt.getTime() <= PLAN_TAKEOVER_SEC * 1000) return false;
+  const alive = i.lastActiveAt ?? i.startedAt;
+  if (alive && now - alive.getTime() <= PLAN_ALIVE_SEC * 1000) return false;
   await tx
     .update(aiInterviews)
     .set({ status: "ready", startedAt: null, lastActiveAt: null, interruptedAt: null, activeSeconds: 0, awaySeconds: 0 })
@@ -363,22 +364,29 @@ async function closeAwayUsedUp(tx: Tx, i: Row, endedAt: Date): Promise<{ evaluat
 /* ---------------- start, resume ---------------- */
 
 const PLAN_FAILED = "We couldn't prepare your questions just now. Your booking is safe; try again in a minute.";
-/** Longer than writing a plan can take (the brief, the plan and its check, each with its own limit). */
-const PLAN_TAKEOVER_SEC = 300;
+/** The start writing the plan shows it's alive this often (last_active_at). */
+const PLAN_BEAT_MS = 10_000;
+/** No sign of life for this long: that start stopped, and the next start takes over (JF-10). */
+const PLAN_ALIVE_SEC = 30;
+/** A waiting tab answers within this, under nginx's 60-second limit (JF-10). */
+const PLAN_WAIT_SEC = 45;
+const STILL_PREPARING = "Your questions are still being prepared. Try again in a moment.";
 
 /**
  * Wait while another start writes the plan (JF-2): "ready" once it's saved, "failed" when
- * that start gave up (the booking went back to ready), "stuck" when it's been too long.
+ * that start gave up (the booking went back to ready) or it finished, "stuck" when that
+ * start has shown no sign of life for PLAN_ALIVE_SEC, "still" at `until` (JF-10).
  */
-async function waitForPlan(id: string): Promise<"ready" | "failed" | "stuck"> {
+async function waitForPlan(id: string, until: number): Promise<"ready" | "failed" | "stuck" | "still"> {
   for (;;) {
-    const [r] = await db.select({ status: aiInterviews.status, plan: aiInterviews.questionPlan, startedAt: aiInterviews.startedAt }).from(aiInterviews).where(eq(aiInterviews.id, id));
+    const [r] = await db.select({ status: aiInterviews.status, plan: aiInterviews.questionPlan, alive: aiInterviews.lastActiveAt }).from(aiInterviews).where(eq(aiInterviews.id, id));
     if (!r) return "failed";
     if (r.plan?.length) return "ready";
     // Only a booking put back to ready (the start gave up) or a finished one means failed;
     // "interrupted" with no plan is still being prepared (JF-9).
     if (r.status !== "in_progress" && r.status !== "interrupted") return "failed";
-    if (!r.startedAt || Date.now() - r.startedAt.getTime() > PLAN_TAKEOVER_SEC * 1000) return "stuck";
+    if (!r.alive || Date.now() - r.alive.getTime() > PLAN_ALIVE_SEC * 1000) return "stuck";
+    if (Date.now() >= until) return "still";
     await new Promise((res) => setTimeout(res, 1000));
   }
 }
@@ -544,25 +552,42 @@ export async function startInterview(userId: string, id: string, interviewer?: s
   // One start writes the plan: the one that opened the booking. Another start at the same
   // moment waits for it instead of writing its own (JF-2: 8 at once made 24 AI calls).
   if (!("claimed" in claimed && claimed.claimed)) {
-    const waited = await waitForPlan(id);
+    const until = Date.now() + PLAN_WAIT_SEC * 1000;
+    const waited = await waitForPlan(id, until);
     if (waited === "ready") return { ok: true };
     if (waited === "failed") return { ok: false, error: PLAN_FAILED };
-    // The start writing it died with no plan: one waiting start takes over.
+    if (waited === "still") return { ok: false, error: STILL_PREPARING };
+    // The start writing it stopped (no sign of life for 30 seconds): this one takes over.
     const [took] = await db
       .update(aiInterviews)
-      .set({ startedAt: new Date() })
-      .where(and(eq(aiInterviews.id, id), eq(aiInterviews.status, "in_progress"), isNull(aiInterviews.questionPlan), lt(aiInterviews.startedAt, new Date(Date.now() - PLAN_TAKEOVER_SEC * 1000))))
+      .set({ status: "in_progress", lastActiveAt: new Date(), interruptedAt: null })
+      .where(
+        and(
+          eq(aiInterviews.id, id),
+          inArray(aiInterviews.status, ["in_progress", "interrupted"]),
+          isNull(aiInterviews.questionPlan),
+          lt(aiInterviews.lastActiveAt, new Date(Date.now() - PLAN_ALIVE_SEC * 1000)),
+        ),
+      )
       .returning({ id: aiInterviews.id });
-    if (!took) return (await waitForPlan(id)) === "ready" ? { ok: true } : { ok: false, error: PLAN_FAILED };
+    if (!took) {
+      const again = await waitForPlan(id, until);
+      return again === "ready" ? { ok: true } : { ok: false, error: again === "failed" ? PLAN_FAILED : STILL_PREPARING };
+    }
     await logEvent(db, id, "start", "Took over writing the question plan from a start that stopped", i.activeSeconds);
   }
 
   // First start: the AI writes the question plan, then greets the candidate.
   // Question 1 comes after they've said hello.
   let written: Awaited<ReturnType<typeof writePlan>>;
+  // A sign of life while writing, so a start that stopped is noticed in 30 seconds, not minutes.
+  const beat = setInterval(() => {
+    void db.update(aiInterviews).set({ lastActiveAt: new Date() }).where(and(eq(aiInterviews.id, id), isNull(aiInterviews.questionPlan))).catch(() => undefined);
+  }, PLAN_BEAT_MS);
   try {
     written = await writePlan(i, interviewer);
   } catch (err) {
+    clearInterval(beat);
     // Nothing has happened yet, so the booking goes back to ready.
     await db.transaction(async (tx) => {
       await tx
@@ -573,6 +598,7 @@ export async function startInterview(userId: string, id: string, interviewer?: s
     });
     return { ok: false, error: PLAN_FAILED };
   }
+  clearInterval(beat);
   await db.transaction(async (tx) => {
     const fresh = await lockOwn(tx, userId, id);
     if (!fresh || fresh.questionPlan?.length) return;

@@ -1347,7 +1347,7 @@ async function main() {
       );
       // JF-9: while the first start is still writing the plan, the interview isn't marked
       // disconnected, and a second tab keeps waiting even if something marks it interrupted.
-      const slowPlan = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(Date.now() - 60_000), last_active_at: new Date(Date.now() - 60_000) });
+      const slowPlan = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(Date.now() - 20_000), last_active_at: new Date(Date.now() - 20_000) });
       await E.settleInterview(slowPlan);
       const stillPreparing = (await rowOf(slowPlan)).status;
       const waiting = startInterview(u.id, slowPlan);
@@ -1367,6 +1367,28 @@ async function main() {
       // JF-5 retest: "partially", "in part" and "yes" are read as the AI means them.
       const words = P.briefSchema.parse({ ...FAKE_BRIEF, requirements: ["Partially", "In part", "Yes", "no"].map((resume, n) => ({ need: `Need ${n}`, must: true, source: "x", resume, note: "" })) });
       check("J22", "the brief reads \"partially\" and \"in part\" as partly, \"yes\" as shown and \"no\" as missing", words.requirements.map((r) => r.resume).join() === "partly,partly,shown,missing");
+      // JF-10 wait: a start that stopped (no sign of life for 30 s) is taken over at once, not after 5 minutes.
+      const dead = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(Date.now() - 280_000), last_active_at: new Date(Date.now() - 40_000) });
+      aiReplies.length = 0;
+      aiReplies.push(JSON.stringify({ opening: "Hi, how are you today?", questions: [1, 2, 3].map((n) => ({ question: `Planned question ${n}?`, focus: n === 1 ? "warmup" : "match", requirement: "Reporting", req: n === 1 ? "" : `R${n - 1}`, skill: "technical", tip: "Tip", listen_for: "x", link: n === 1 ? "" : `Moving to part ${n}.` })) }));
+      const t23 = Date.now();
+      const tookOver = await startInterview(u.id, dead);
+      const ms23 = Date.now() - t23;
+      const [d23] = await q<{ plan: unknown[] | null }>("select question_plan plan from ai_interviews where id = $1", [dead]);
+      check("J23", "a start that stopped writing the questions is taken over within seconds, not 5 minutes", tookOver.ok && !!d23.plan?.length && ms23 < 5000, `${ms23} ms, ${tookOver.ok ? "ok" : JSON.stringify(tookOver)}`);
+      // JF-10 wait: a tab waiting on a live but slow start answers within 45 s, under nginx's 60 s limit.
+      const slow = await insertInterview(u.id, MARK, "in_progress", { started_at: new Date(), last_active_at: new Date() });
+      const alive = setInterval(() => void q("update ai_interviews set last_active_at = now() where id = $1", [slow]), 5000);
+      const t24 = Date.now();
+      const answered = await Promise.race([startInterview(u.id, slow), new Promise<null>((done) => setTimeout(() => done(null), 55_000))]);
+      clearInterval(alive);
+      const s24 = Math.round((Date.now() - t24) / 1000);
+      check(
+        "J24",
+        'a tab waiting on a slow start answers "still being prepared" within 45 seconds',
+        !!answered && !answered.ok && /still being prepared/.test(answered.error) && s24 <= 47,
+        `${s24} s, ${answered ? JSON.stringify(answered) : "no answer in 55 s"}`,
+      );
       // JF-6: long unbroken words (a web address) wrap inside the fit card instead of scrolling the page sideways.
       const card = readFileSync("components/mock-interviews/job-fit-card.tsx", "utf8");
       check("J17", "long words wrap inside the fit card: the card and both lists can shrink and break anywhere", /min-w-0 rounded-2xl border bg-card p-4 \[overflow-wrap:anywhere\]/.test(card) && /min-w-0 rounded-xl border p-3/.test(card) && /flex min-w-0 items-center gap-2/.test(card));
