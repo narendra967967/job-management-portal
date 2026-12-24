@@ -6,13 +6,13 @@ Tested commit `0d2e4ed` on a copy of the local database: the engine with canned 
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| JF-1 | Medium | Editing a booking keeps the old job's brief, so the questions and the fit are for the wrong job | **Fixed** in `e0cc202` |
-| JF-2 | Low | Several starts at once each make their own paid AI calls | **Fixed** in `d34bf66` |
-| JF-3 | Low | The plan check can drop a must-have and nothing repairs it | **Fixed** in `d770ad6` |
-| JF-4 | Low | A question that is two sentences long, or has "Dr." in it, can be asked with no link | **Fixed** in `4be3456` |
-| JF-5 | Low | One slightly wrong field throws the whole brief away, or quietly lowers the fit | **Fixed** in `2630e26` |
-| JF-6 | Low | A long unbroken word pushes the fit card off the screen | **Fixed** in `a8cd518` |
-| JF-7 | Quality | A nervous candidate is told again and again what isn't on their resume | **Fixed** in `9bef2ad` |
+| JF-1 | Medium | Editing a booking keeps the old job's brief, so the questions and the fit are for the wrong job | **Fixed** in `e0cc202`, retest held; led to JF-8 |
+| JF-2 | Low | Several starts at once each make their own paid AI calls | **Fixed** in `d34bf66`, retest held; see JF-9 and JF-10 |
+| JF-3 | Low | The plan check can drop a must-have and nothing repairs it | **Fixed** in `d770ad6`, retest held |
+| JF-4 | Low | A question that is two sentences long, or has "Dr." in it, can be asked with no link | **Fixed** in `4be3456`, retest held |
+| JF-5 | Low | One slightly wrong field throws the whole brief away, or quietly lowers the fit | **Fixed** in `2630e26`, retest held |
+| JF-6 | Low | A long unbroken word pushes the fit card off the screen | **Fixed** in `a8cd518`, retest held |
+| JF-7 | Quality | A nervous candidate is told again and again what isn't on their resume | **Fixed** in `9bef2ad`, **partly**: see the retest |
 
 ### JF-1. The brief survives an edit
 
@@ -104,3 +104,41 @@ The three real interviews cost about Rs 1.13 in total (11 paise of it for the th
 Every new check fails on the old code and passes now (J15 by throwing on the old parser). `mock-interviews-checks`, `coupons-checks` and `interview-packs-checks` pass, and the full release check passed with all 31 steps, leaving no orphaned events or brief usage rows.
 
 **Retest prompt:** on a production image built from `ec2eab4` or later, re-run `iv-engine.mts` and `iv-web.mts` (3 and 1 FAIL lines before). Also: edit a booking during its brief call and again after it, then start it: the brief, questions and fit must be for the edited job. Start one booking from 8 tabs at once, and once with the first start killed mid-plan (a waiting start should take over after 5 minutes). Run one weak-resume HR interview and count the questions that point out what's missing (at most 2) or ask about feelings (at most 1). At 375px and 768px, a brief with a long address in a requirement must not scroll the page sideways. Leave no test rows, including `ai_interview_events` and `ai_usage_log` brief rows.
+
+## Retest of the fixes (December 24, 2026)
+
+Production image built from `ec2eab4`, on a copy of the local database, with a fake AI server answering the app's own calls. One interview used the real module AI. No app code was changed.
+
+### Findings from the retest
+
+| # | Severity | Finding |
+|---|---|---|
+| JF-8 | Medium | Every edit of a booking makes a paid AI call, with no limit |
+| JF-7 | Quality | Partly fixed: the wording check misses most of what the AI really writes |
+| JF-9 | Low | A second tab can be told the start failed while the questions are still being written |
+| JF-10 | Low | If the app stops while writing the questions, the candidate waits up to 5 minutes, and after 15 minutes the booking is lost |
+
+**JF-8.** Since the JF-1 fix, each edit that changes the job, resume, role, company or industry asks for a new brief. 30 edits of one booking, changing only the role, were all accepted in 1.7 seconds and made 30 brief calls. One booking is enough to do it. A brief cost about 3.7 paise in the first test, so at nginx's general limit (10 posts a second per IP) that could reach about Rs 1,300 an hour from one address. That figure is worked out, not run. Before the JF-1 fix an edit made no AI call. **Fix:** on edit only clear the brief and let the start make it, or allow a few briefs per booking and leave the rest to the start.
+
+**JF-7.** `POINTS_MISSING` in `lib/mock-interviews/prompts.ts` only knows a straight apostrophe, and the real AI writes curly ones. All five sentences it wrote in the first test were missed. With straight apostrophes three were still missed: "isn't listed on your resume", "isn't shown on your resume" and "I don't see on your resume". `FEEL` misses "What draws you to" and "What appeals to you".
+
+In one real HR interview with the same weak resume, 2 questions pointed out what's missing (5 before, at most 2 wanted), nobody was asked how they feel, and the links varied. But 3 of 6 asked about interest or motivation (at most 1 wanted): "What draws you to taking on that learning curve?", "What interests you about building your skills?" and "What would make owning the report a meaningful next step?" The first is the only SQL question, and it doesn't test SQL. Two reactions still judged an answer ("a practical instinct", "can be a useful starting point"). **Fix:** turn curly quotes into straight ones before checking, add the missed wordings, and count motivation questions together with feelings.
+
+**JF-9.** An interview with no signal for 45 seconds is marked interrupted when any page with the bookings list loads, and `waitForPlan` reads anything other than "in_progress" as failed. With that forced during a 4 second plan, the first start succeeded and the second got "We couldn't prepare your questions just now". It needs planning to take over 45 seconds, which is unusual (13 to 17 seconds in the first test). **Fix:** treat "interrupted" with no plan as still being written, or don't mark it interrupted until there's a plan.
+
+**JF-10.** The app was killed mid-plan and restarted. A second start took over and wrote one plan, as designed, but answered after 293 seconds. nginx has no longer time limit for this page in the deploy files, so its default of 60 seconds would show the candidate an error first (read from the config, not tested). A candidate who comes back after 20 minutes finds the interview closed as "Time away used up" with no question ever shown, so a paid or package booking would be spent. The code that closes it is older than these fixes. **Fix:** give the start that's planning its own sign of life, so another can take over after 20 to 30 seconds without one, and put a booking with no plan back to ready instead of closing it.
+
+### What held
+
+| # | Retest |
+|---|---|
+| JF-1 | Edited during the brief call, again after it, straight before a start with briefs still running, and three times at once: the brief, the questions and the job always matched. Changing only the topics keeps the brief |
+| JF-2 | 8 starts of one booking in the real app: 1 plan, 1 check, 1 greeting, all 8 opened. 8 takeovers at once: 1 plan. When planning fails, everyone is told, the booking goes back to ready and can be started again |
+| JF-3 | Dropping the top must-have is refused, a harmless replacement is used, and swapped must-haves are both still asked. In the real interview 1 of 3 replacements was refused |
+| JF-4 | Two and three sentences, "Dr.", curly quotes and light rewording all get the link; a message with its own lead-in gets no second one |
+| JF-5 | 30 requirements, a 5,000-character name, broken entries, odd lists, capitals and text booleans. Small gap: "partially" is still read as "missing" |
+| JF-6 | Addresses of 118 to 250 characters in the name, note and summary wrap at 375px and 768px, for candidates and admins |
+
+`iv-engine.mts` and `iv-web.mts` have no FAIL lines. Three things in `iv-engine.mts` were corrected first because they no longer matched the app: it compared the order of fields, it expected a brief after an edit during the call, and it took any "Problems found" as a requirement problem. Its "Dr." case also compared two different questions.
+
+The real interview cost 40 paise. It's one run, so the JF-7 counts are a sign, not a measurement. The `ai_interview_events` orphans from earlier check runs are gone, and the database backup now restores without errors.
