@@ -190,11 +190,26 @@ export const maxClaims = (count: number) => Math.max(1, Math.floor((count - 1) /
  * can fix it: a question that tests no requirement, a must-have that isn't asked, or
  * too many questions about the resume. Empty for kinds not planned by requirement.
  */
-export function planProblems(plan: Pick<PlannedQuestion, "no" | "req" | "focus">[], brief: JobBrief | null, category: string, topics: string[]): string[] {
-  if (!brief || kindRules(category).notByRequirement) return [];
-  const ids = new Set(brief.requirements.map((r) => r.id));
+/** A question that points out what the resume lacks (JF-7). */
+const POINTS_MISSING = /\b(your resume (doesn't|does not|isn't|is not|didn't)|(isn't|is not|not) (on|in) your resume|you haven't (yet )?(done|worked|led|used|managed|had|run)|you (don't|do not) have|doesn't (show|mention)|no (direct )?experience)\b/i;
+/** A question about feelings or interests rather than the work (JF-7). */
+const FEEL = /\bhow (do|would|did) you feel\b|\bwhat (interests|excites|attracts) you\b/i;
+const firstWords = (s: string) => s.toLowerCase().replace(/[^a-z' ]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ");
+
+export function planProblems(plan: (Pick<PlannedQuestion, "no" | "req" | "focus"> & { question?: string; link?: string })[], brief: JobBrief | null, category: string, topics: string[]): string[] {
+  if (!brief) return [];
   const asked = plan.filter((q) => q.no > 1);
   const problems: string[] = [];
+  // How the questions are asked, for every kind (JF-7).
+  const missing = asked.filter((q) => POINTS_MISSING.test(q.question ?? "")).map((q) => q.no);
+  if (missing.length > 2) problems.push(`Questions ${missing.join(", ")} point out what's missing from the resume; at most two may.`);
+  const feel = asked.filter((q) => FEEL.test(q.question ?? "")).map((q) => q.no);
+  if (feel.length > 1) problems.push(`Questions ${feel.join(", ")} ask how they feel or what interests them; at most one may.`);
+  const starts = new Map<string, number[]>();
+  for (const q of asked) if (q.link) starts.set(firstWords(q.link), [...(starts.get(firstWords(q.link)) ?? []), q.no]);
+  for (const [w, nos] of starts) if (w && nos.length > 2) problems.push(`The links of questions ${nos.join(", ")} all start with "${w}".`);
+  if (kindRules(category).notByRequirement) return problems;
+  const ids = new Set(brief.requirements.map((r) => r.id));
   for (const q of asked) if (!q.req || !ids.has(q.req)) problems.push(`Question ${q.no} tests no requirement from the job brief.`);
   // With topics chosen, the topics decide the subjects, so must-haves aren't all required.
   if (!topics.length) {
@@ -236,7 +251,7 @@ export function applyReviewSafely(
 function fitBalance(b: JobBrief): string {
   if (b.fitScore === null) return "";
   if (b.fitScore < 50)
-    return `- The resume shows little of what this job needs (fit ${b.fitScore} of 100). Ask more about what the job needs than about what they've done: real situations from this job and how they'd handle them, and ask about gaps kindly, so an honest "not yet" is easy to say.`;
+    return `- The resume shows little of what this job needs (fit ${b.fitScore} of 100). Build most questions on real situations from this job and ask what they'd do, the way the job would really test it. Say that something isn't on their resume in at most two questions in the whole interview, kindly, so an honest "not yet" is easy to say.`;
   if (b.fitScore >= 75)
     return `- The resume covers most of this job (fit ${b.fitScore} of 100). Go deeper: ask for specifics, trade-offs and results on the requirements, and use the real situations to test their judgment.`;
   return `- The resume covers part of this job (fit ${b.fitScore} of 100). Balance what they've done that the job needs with what the job needs that they haven't shown yet.`;
@@ -252,6 +267,7 @@ function jobFirstRules(b: JobBrief, v: PromptValues, count: number, topics: stri
     '- Every question after the opening tests one requirement from the job brief, named in "req". The must-haves come first, the most important earliest, and each question tests a different requirement where the brief has enough. Two questions never test the same thing in different words: use the space for another must-have.',
     `- At most ${maxClaims(count)} of the questions are about a resume point (focus "claim"), and each still tests a requirement of this job.`,
     fitBalance(b),
+    "- Ask what they'd do in a real moment from this job, never how they feel about part of the job or what interests them in it. The one exception is a single motivation question, where this kind of interview asks about motivation.",
     specific,
     ...(topics.length
       ? []
@@ -278,7 +294,7 @@ const questionFields = () => [
   '- "tip": one short sentence of advice for answering that question well, written to the candidate.',
   '- "listen_for": what a complete answer covers, under 15 words. Only the interviewer sees it.',
   '- "req": the id of the job brief requirement it tests ("R2"), or "" for question 1 or when there\'s no job brief.',
-  '- "link": one spoken sentence, under 20 words, said just before this question, that turns to this question\'s own subject, such as "Let\'s turn to what happens when a release goes wrong." It names only this question\'s subject, never the one before or after, so it still fits if the questions around it change. "" for question 1.',
+  '- "link": one spoken sentence, under 20 words, said just before this question, that turns to this question\'s own subject, such as "Let\'s turn to what happens when a release goes wrong." It names only this question\'s subject, never the one before or after, so it still fits if the questions around it change. Start each link differently: no two links begin with the same words. "" for question 1.',
   "- Plain text in every field: no Markdown, no numbering.",
 ];
 
@@ -306,7 +322,7 @@ export function planFormat(v: PromptValues, count: number, topics: string[], bri
     ...(k.notByRequirement
       ? []
       : [
-          "- Within what this kind of interview asks: first what the job needs and the resume shows, and what the job needs and the resume doesn't. When something isn't on the resume, say so politely. With no job description, use what this role normally requires.",
+          "- Within what this kind of interview asks: first what the job needs and the resume shows, and what the job needs and the resume doesn't. When something isn't on the resume, say so politely, in at most two questions; ask about the other gaps through situations. With no job description, use what this role normally requires.",
         ]),
     "- Every question covers something different.",
     ...questionFields(),

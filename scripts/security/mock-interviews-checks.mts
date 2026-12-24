@@ -1190,7 +1190,7 @@ async function main() {
       check(
         "J4",
         "with a job brief the plan puts the job first, asks for specific questions, weights by fit and asks for a link; without one it's as before",
-        low.includes("JOB FIRST") && low.includes("any job with this title") && low.includes("fit 30 of 100") && /more about what the job needs/.test(low) && /Go deeper/.test(high) && low.includes('"link"') && low.includes("follows naturally") &&
+        low.includes("JOB FIRST") && low.includes("any job with this title") && low.includes("fit 30 of 100") && /Build most questions on real situations/.test(low) && /Go deeper/.test(high) && low.includes('"link"') && low.includes("follows naturally") &&
           !P.planFormat(v, 6, []).includes("JOB FIRST") && !P.planFormat(v, 6, ["Planning"], b).includes("follows naturally") && P.briefBlock(b).includes("R2 [must] Power BI dashboards"),
       );
       const rs = P.reviewSystem(v, 6, [], b);
@@ -1302,6 +1302,24 @@ async function main() {
           messy.requirements[1].need === "Requirement 0" && messy.requirements[1].resume === "missing" && messy.requirements[1].must === false && messy.summary.length === 400,
       );
 
+      // JF-7: at most two questions point out what's missing, one about feelings, and links start differently.
+      const styled = [
+        { no: 1, question: "Hi?" },
+        { no: 2, req: "R1", question: "Your resume doesn't show Power BI. How would you start?", link: "Let's turn to dashboards." },
+        { no: 3, req: "R2", question: "You haven't led training yet. How would you plan it?", link: "Let's turn to training." },
+        { no: 4, req: "R3", question: "Your resume doesn't mention store teams. What would you do first?", link: "Let's turn to store teams." },
+        { no: 5, req: "R1", question: "How do you feel about Monday reviews?", link: "Now, Monday reviews." },
+        { no: 6, req: "R2", question: "What interests you in retail reporting?", link: "Next, retail." },
+      ];
+      const sp = P.planProblems(styled as never, b, CATEGORY, []);
+      const fmt = P.planFormat(v, 6, [], { ...b, fitScore: 30 });
+      check(
+        "J16",
+        "a weak resume: what's missing is said in at most two questions, feelings at most once, links start differently, and the plan is told so",
+        sp.some((p) => p.includes("point out what's missing")) && sp.some((p) => p.includes("how they feel")) && sp.some((p) => p.includes('start with "let\'s turn"')) &&
+          fmt.includes("in at most two questions in the whole interview") && fmt.includes("never how they feel about part of the job") && fmt.includes("Start each link differently"),
+        sp.join(" | "),
+      );
     }
 
     /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */
