@@ -1261,6 +1261,23 @@ async function main() {
       const dropped = (await q("select 1 from ai_interview_events where interview_id = $1 and kind = 'brief' and detail like 'Job brief dropped%'", [racing])).length;
       check("J12", "an edit while the brief is being written: the old job's brief is never saved", raced === null && rr.b === null && dropped === 1);
 
+      // JF-5: a long or oddly written brief is cut to size, not thrown away.
+      const messy = P.briefSchema.parse({
+        ...FAKE_BRIEF,
+        summary: "S".repeat(900),
+        requirements: [
+          { need: "N".repeat(200), must: "true", source: "x", resume: "Shown", note: "n" },
+          { need: "", must: true, source: "x", resume: "shown", note: "dropped: no name" },
+          ...Array.from({ length: 15 }, (_, n) => ({ need: `Requirement ${n}`, must: "No", source: "x", resume: "MISSING", note: "" })),
+        ],
+      });
+      check(
+        "J15",
+        "a brief with 17 requirements, a 200-character name, \"Shown\" and must \"true\" is kept and cut to size",
+        messy.requirements.length === 12 && messy.requirements[0].need.length === 120 && messy.requirements[0].resume === "shown" && messy.requirements[0].must === true &&
+          messy.requirements[1].need === "Requirement 0" && messy.requirements[1].resume === "missing" && messy.requirements[1].must === false && messy.summary.length === 400,
+      );
+
     }
 
     /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */

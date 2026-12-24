@@ -110,22 +110,33 @@ export function briefUser(v: PromptValues): string {
   ].join("\n");
 }
 
+// Lenient on purpose (JF-5): a long reply is cut to size and odd casing is read, never
+// thrown away whole, because a lost brief means a plan written without the job first.
+const text = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, max) : ""), z.string());
 const briefRequirement = z.object({
-  need: z.string().trim().min(2).max(120),
-  must: z.boolean().catch(false),
-  source: z.string().trim().max(300).catch(""),
-  resume: z.enum(["shown", "partly", "missing"]).catch("missing"),
-  note: z.string().trim().max(300).catch(""),
+  need: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 120) : v), z.string().min(2)),
+  must: z.preprocess((v) => (typeof v === "string" ? /^(true|yes|must|required)$/i.test(v.trim()) : v), z.boolean()).catch(false),
+  source: text(300),
+  resume: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.enum(["shown", "partly", "missing"])).catch("missing"),
+  note: text(300),
 });
-const list = (max: number, len: number) => z.array(z.string().trim().min(1).max(len)).max(max).catch([]);
+const list = (max: number, len: number) =>
+  z.preprocess(
+    (v) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string" && s.trim().length > 0).map((s) => s.trim().slice(0, len)).slice(0, max) : []),
+    z.array(z.string()),
+  );
 
 export const briefSchema = z.object({
-  summary: z.string().trim().max(400).catch(""),
-  level: z.string().trim().max(300).catch(""),
+  summary: text(400),
+  level: text(300),
   situations: list(8, 300),
   tools: list(15, 80),
-  requirements: z.array(briefRequirement).min(1).max(16),
-  fit_summary: z.string().trim().max(600).catch(""),
+  // Each requirement on its own: a bad one is dropped, the rest kept, the first 12 used.
+  requirements: z.preprocess(
+    (v) => (Array.isArray(v) ? v.flatMap((r) => { const p = briefRequirement.safeParse(r); return p.success ? [p.data] : []; }).slice(0, 12) : v),
+    z.array(briefRequirement).min(1),
+  ),
+  fit_summary: text(600),
 });
 
 type BriefInputs = Pick<PromptValues, "role" | "company" | "industry" | "difficulty" | "job_description" | "resume">;
