@@ -111,12 +111,13 @@ Production image built from `ec2eab4`, on a copy of the local database, with a f
 
 ### Findings from the retest
 
-| # | Severity | Finding |
-|---|---|---|
-| JF-8 | Medium | Every edit of a booking makes a paid AI call, with no limit |
-| JF-7 | Quality | Partly fixed: the wording check misses most of what the AI really writes |
-| JF-9 | Low | A second tab can be told the start failed while the questions are still being written |
-| JF-10 | Low | If the app stops while writing the questions, the candidate waits up to 5 minutes, and after 15 minutes the booking is lost |
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| JF-8 | Medium | Every edit of a booking makes a paid AI call, with no limit | **Fixed** in `a96191d` |
+| JF-7 | Quality | Partly fixed: the wording check misses most of what the AI really writes | **Fixed** in `d2cbc0d` |
+| JF-9 | Low | A second tab can be told the start failed while the questions are still being written | **Fixed** in `c4af71d` |
+| JF-10 | Low | If the app stops while writing the questions, the candidate waits up to 5 minutes, and after 15 minutes the booking is lost | **Partly fixed** in `cf9ee7b` (the booking is never lost); the 5-minute wait is still open, see below |
+| (minor) | Low | "partially" read as "missing" | **Fixed** in `bb3dd3d` |
 
 **JF-8.** Since the JF-1 fix, each edit that changes the job, resume, role, company or industry asks for a new brief. 30 edits of one booking, changing only the role, were all accepted in 1.7 seconds and made 30 brief calls. One booking is enough to do it. A brief cost about 3.7 paise in the first test, so at nginx's general limit (10 posts a second per IP) that could reach about Rs 1,300 an hour from one address. That figure is worked out, not run. Before the JF-1 fix an edit made no AI call. **Fix:** on edit only clear the brief and let the start make it, or allow a few briefs per booking and leave the rest to the start.
 
@@ -142,3 +143,21 @@ In one real HR interview with the same weak resume, 2 questions pointed out what
 `iv-engine.mts` and `iv-web.mts` have no FAIL lines. Three things in `iv-engine.mts` were corrected first because they no longer matched the app: it compared the order of fields, it expected a brief after an edit during the call, and it took any "Problems found" as a requirement problem. Its "Dr." case also compared two different questions.
 
 The real interview cost 40 paise. It's one run, so the JF-7 counts are a sign, not a measurement. The `ai_interview_events` orphans from earlier check runs are gone, and the database backup now restores without errors.
+
+## Fixes to the retest findings (December 24, 2026)
+
+- **JF-8 (`a96191d`):** an edit only clears the brief, and the start makes the new one, so briefs happen at most once at booking and once at the start, however many edits there are. Check J18.
+- **JF-7 (`d2cbc0d`):** the wording is read with curly quotes made straight. "What's missing" also catches "isn't listed / shown / mentioned / included on your resume", "I don't see ... on your resume" and "your resume doesn't list / include". Feelings, interest and motivation count together (at most one): "what draws / appeals to / motivates you", "why are you interested", "what would make ... meaningful". Check J19 uses the retest's real sentences in curly quotes: the old checks found none, the new ones all six. One real weak-resume HR interview (Rs 0.38, 27 calls): the AI's first plan had 3 questions pointing out what's missing and 3 about interest, and the plan check fixed both and added the missing must-have (sales drops). The final plan had none pointing out what's missing and one about motivation.
+- **JF-9 (`c4af71d`):** an interview with no plan yet isn't marked disconnected, and a waiting tab treats only "back to ready" or a finished interview as failed. Check J20.
+- **JF-10, partly (`cf9ee7b`):** an interview with no plan is never closed for time away, and once the 5-minute takeover window has passed it goes back to ready, so a paid or package booking is never spent. Check J21.
+- **Minor (`bb3dd3d`):** "partially", "partial", "in part" and "somewhat" mean partly; "yes" and "present" mean shown. Check J22.
+
+Each new check fails on the old code and passes now. The release check passed every step but `mock-interviews-checks`, whose U1 (AI usage rows against the script's own AI calls) fails only while the owner is using AI on the dev server: the script's second test user is the owner's own account (the oldest non-admin), so the owner's live calls are counted. Run alone with no live use, U1 and every other check pass. Not caused by these fixes; see below.
+
+**Still open, JF-10's wait:** the nginx config gives `/api/support/` a 1-hour limit but every other page and Server Action nginx's default 60 seconds, so a second tab waiting up to 5 minutes for a takeover gets a 504 first. Proposed (not built, needs the owner's yes): the start writing the plan keeps a sign of life (`last_active_at` every 10 seconds), another start takes over after 30 seconds without one, and a waiting tab returns "still preparing, try again in a moment" after 45 seconds instead of holding the request.
+
+**Found while checking the release run (older than this work, `0db83ff`, November 26):** `mock-interviews-checks` picks its second test user as the oldest non-admin account, which locally is the owner's own. Its clean-up deletes that user's AI usage rows from the run's start, so any AI the owner used on the dev server during a run was removed from AI usage. It also books and deletes test interviews on that account. Proposed (not built, needs the owner's yes): a throwaway second test user made and removed by the script, and U1 and the clean-up limited to the script's own interviews.
+
+Not in this round: the only SQL question in the real HR interview asked about motivation rather than testing SQL (an HR interview doesn't test skills, by its kind's rules), and two reactions judged an answer ("a practical instinct", "can be a useful starting point").
+
+**Retest prompt:** on a production image built from `bb3dd3d` or later, run `iv-edits.mts` (30 edits should make no brief calls), `iv-fix.mts` (no FAIL lines), `iv-kill.mts` (a crashed start: the booking is ready again after the takeover window, never closed as time away used up), and one real weak-resume interview with `iv-real3.mts` (at most two questions pointing out what's missing, at most one about feelings, interest or motivation). Leave no test rows.
