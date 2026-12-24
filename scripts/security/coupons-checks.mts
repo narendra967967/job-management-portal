@@ -46,6 +46,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     razorpayOrders.push(body.amount);
     return Response.json({ id: `order_CPCHK${Date.now()}${razorpayOrders.length}`, amount: body.amount, currency: body.currency, status: "created" });
   }
+  // A booking reads the job description in the background (the job brief): answered here, never sent.
+  if (/api\.openai\.com|openrouter\.ai|api\.anthropic\.com/.test(host) && String(init?.body ?? "").includes("You read a job description before a practice interview is planned")) {
+    const brief = JSON.stringify({ summary: "", level: "", situations: [], tools: [], requirements: [{ need: "Delivery planning", must: true, source: "typical for the role", resume: "partly", note: "" }], fit_summary: "" });
+    return Response.json({ choices: [{ message: { content: brief } }], content: [{ text: brief }], usage: { prompt_tokens: 1, completion_tokens: 1, input_tokens: 1, output_tokens: 1 } });
+  }
   strayCalls.push(url);
   throw new Error(`blocked outbound call in checks: ${host}`);
 }) as typeof fetch;
@@ -378,6 +383,8 @@ if (!tu) {
         `update interview_credits set used_at = null, used_by_interview_id = null where used_by_interview_id in (select id from ai_interviews where user_id = $1 and created_at >= $2)`,
         [tu.id, started],
       );
+      // The job brief each booking asked for (answered by the stand-in above).
+      await c.query(`delete from ai_usage_log where feature = 'interview_brief' and user_id = $1 and created_at >= $2`, [tu.id, started]);
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
       await c.query(`delete from coupons where code = any($1::text[])`, [codes]);
       // Replica mode skips ON DELETE CASCADE: the package's items go first (pentest R2-L5).
