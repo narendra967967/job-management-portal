@@ -364,6 +364,13 @@ if (!tu) {
   } catch (e) {
     check("F0", "the flows ran", false, e instanceof Error ? (e.stack ?? e.message) : String(e));
   } finally {
+    // A booking's job brief runs in the background: let each finish before cleaning up,
+    // so none logs an event for an interview already deleted.
+    for (let n = 0; n < 50; n++) {
+      const [w] = (await db.query(`select count(*)::int n from ai_interviews i where i.user_id = $1 and i.created_at >= $2 and not exists (select 1 from ai_interview_events e where e.interview_id = i.id and e.kind = 'brief')`, [tu.id, started])).rows;
+      if (!w.n) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
     // Remove everything made since the run started, and put settings back.
     const c = await db.connect();
     try {
@@ -385,6 +392,9 @@ if (!tu) {
       );
       // The job brief each booking asked for (answered by the stand-in above).
       await c.query(`delete from ai_usage_log where feature = 'interview_brief' and user_id = $1 and created_at >= $2`, [tu.id, started]);
+      // Replica mode skips ON DELETE CASCADE, so the interviews' events and messages go first.
+      for (const t of ["ai_interview_events", "ai_interview_messages"])
+        await c.query(`delete from ${t} where interview_id in (select id from ai_interviews where user_id = $1 and created_at >= $2)`, [tu.id, started]);
       await c.query(`delete from ai_interviews where user_id = $1 and created_at >= $2`, [tu.id, started]);
       await c.query(`delete from coupons where code = any($1::text[])`, [codes]);
       // Replica mode skips ON DELETE CASCADE: the package's items go first (pentest R2-L5).
