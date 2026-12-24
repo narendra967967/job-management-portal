@@ -207,6 +207,31 @@ export function planProblems(plan: Pick<PlannedQuestion, "no" | "req" | "focus">
   return problems;
 }
 
+/**
+ * The plan with the check's replacements, one at a time, each kept only if it doesn't
+ * add a problem (JF-3: a check that replaced 6 of 7 questions dropped the top must-have).
+ */
+export function applyReviewSafely(
+  plan: PlannedQuestion[],
+  review: z.infer<typeof reviewSchema>,
+  brief: JobBrief | null,
+  category: string,
+  topics: string[],
+): { plan: PlannedQuestion[]; replaced: number; skipped: number } {
+  let current = plan;
+  let replaced = 0;
+  let skipped = 0;
+  for (const r of review.replace.filter((x) => x.no > 1 && x.no <= plan.length)) {
+    const trial = applyReview(current, { replace: [r] });
+    if (planProblems(trial, brief, category, topics).length > planProblems(current, brief, category, topics).length) skipped++;
+    else {
+      current = trial;
+      replaced++;
+    }
+  }
+  return { plan: current, replaced, skipped };
+}
+
 /** How the fit changes the balance of the questions. */
 function fitBalance(b: JobBrief): string {
   if (b.fitScore === null) return "";

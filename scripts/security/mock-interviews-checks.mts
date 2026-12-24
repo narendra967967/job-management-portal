@@ -1264,6 +1264,14 @@ async function main() {
       const dropped = (await q("select 1 from ai_interview_events where interview_id = $1 and kind = 'brief' and detail like 'Job brief dropped%'", [racing])).length;
       check("J12", "an edit while the brief is being written: the old job's brief is never saved", raced === null && rr.b === null && dropped === 1);
 
+      // JF-3: a replacement that adds a problem isn't used; one that doesn't is.
+      const pq = (no: number, req: string, question = `Question about ${req}?`) => ({ no, question, tip: "t", req, focus: "match" as const });
+      const good = [pq(1, ""), pq(2, "R1"), pq(3, "R2")];
+      const rq = (question: string, req: string) => ({ question, tip: "t", req, focus: "match" as const, requirement: "x" });
+      const applySafely = (P as unknown as { applyReviewSafely?: typeof P.applyReviewSafely }).applyReviewSafely ?? ((pl: never) => ({ plan: pl, replaced: -1, skipped: -1 }));
+      const safe = applySafely(good as never, { replace: [{ no: 2, with: rq("A question that tests nothing in the brief?", "") }, { no: 3, with: rq("A sharper question about Power BI?", "R2") }] } as never, b, CATEGORY, []);
+      check("J14", "the plan check's replacements are used one at a time, never one that drops a must-have", safe.replaced === 1 && safe.skipped === 1 && safe.plan[1].req === "R1" && safe.plan[2].question === "A sharper question about Power BI?");
+
       // JF-5: a long or oddly written brief is cut to size, not thrown away.
       const messy = P.briefSchema.parse({
         ...FAKE_BRIEF,

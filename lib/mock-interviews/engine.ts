@@ -15,7 +15,7 @@ import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview
 import { sendCreditExpiryReminders } from "./package-reminders";
 import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type JobBrief, type MessageKind, type PlannedQuestion } from "./model";
 import {
-  applyReview,
+  applyReviewSafely,
   briefBlock,
   briefFingerprint,
   briefSchema,
@@ -189,14 +189,14 @@ async function reviewPlan(i: Row, values: PromptValues, material: string, plan: 
     });
     await addUsage(db, i.id, r);
     const review = reviewSchema.parse(parseJsonObject(r.text));
-    const replaced = review.replace.filter((x) => x.no > 1 && x.no <= plan.length).length;
-    const checked = applyReview(plan, review);
+    // Each replacement is kept only if it doesn't add a problem against the brief (JF-3).
+    const { plan: checked, replaced, skipped } = applyReviewSafely(plan, review, brief, i.category, i.topics);
     const left = planProblems(checked, brief, i.category, i.topics).length;
     await logEvent(
       db,
       i.id,
       "plan_check",
-      `${replaced ? `Plan checked against the choices; ${replaced} of ${plan.length} questions replaced` : "Plan checked against the choices; all questions fit"}${brief ? `; job brief problems ${problems.length} before, ${left} after` : ""}`,
+      `${replaced ? `Plan checked against the choices; ${replaced} of ${plan.length} questions replaced` : "Plan checked against the choices; all questions fit"}${skipped ? `; ${skipped} replacements not used, they added a problem` : ""}${brief ? `; job brief problems ${problems.length} before, ${left} after` : ""}`,
       0,
     );
     return checked;
