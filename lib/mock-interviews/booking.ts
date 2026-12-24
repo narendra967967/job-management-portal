@@ -18,6 +18,7 @@ import { BILLING_NEEDED } from "@/lib/payments/orders";
 import { getUserBilling } from "@/lib/invoices/billing-profile";
 import { claimFreeInterviewCode, recordFreeInterviewUse } from "@/lib/coupons/data";
 import { isBillingComplete } from "@/lib/invoices/billing-details";
+import { prepareBriefLater } from "./engine";
 
 export type BookingResult =
   | { ok: true; id: string; checkout?: AiCheckoutStart; /** A free AI interview code was used for this booking. */ usedCode?: boolean }
@@ -301,5 +302,7 @@ export async function bookAiInterview(userId: string, form: FormData): Promise<B
     }
     return { ok: true, id: booked.id, checkout: start.checkout };
   }
+  // Read the job description now, so the questions are ready to plan at the start.
+  prepareBriefLater(booked.id);
   return { ok: true, id: booked.id, usedCode: "usedCode" in booked && booked.usedCode };
 }

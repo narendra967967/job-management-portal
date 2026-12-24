@@ -76,6 +76,21 @@ const q = async <T = Record<string, unknown>>(sql: string, params: unknown[] = [
 const realFetch = globalThis.fetch;
 const aiReplies: string[] = []; // queued AI reply texts; empty = a reply that isn't JSON
 const aiCalls: { url: string; auth: string; body: string }[] = [];
+// The job brief call (JD-first questions) gets its own canned answer, so the queued replies
+// above still go to the plan, the turns and the report in the order the checks expect.
+const briefCalls: string[] = [];
+const FAKE_BRIEF = {
+  summary: "Runs weekly reporting for a retail chain's stores.",
+  level: "Mid level: owns reports end to end.",
+  situations: ["A store manager disputes Monday's sales figures an hour before the review."],
+  tools: ["Excel", "Power BI"],
+  requirements: [
+    { need: "Weekly sales reporting", must: true, source: "own the weekly sales report", resume: "shown", note: "Builds the weekly report" },
+    { need: "Power BI dashboards", must: true, source: "build dashboards in Power BI", resume: "missing", note: "Not on the resume" },
+    { need: "Store team training", must: false, source: "train store staff on reports", resume: "partly", note: "Helped new hires" },
+  ],
+  fit_summary: "You bring solid weekly reporting. Prepare for Power BI questions.",
+};
 const voiceCalls: { url: string; auth: string; text: string; body: Record<string, unknown> }[] = [];
 let voiceStatus = 200;
 /** Murf and Gnani: the error they answer with (0 = they work), and how many requests they had at the same time. */
@@ -93,6 +108,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (host === "localhost" || host === "127.0.0.1") return realFetch(input, init);
   const headers = new Headers(init?.headers);
   if (/api\.openai\.com|openrouter\.ai|api\.anthropic\.com/.test(host)) {
+    if (String(init?.body ?? "").includes("You read a job description before a practice interview is planned")) {
+      briefCalls.push(String(init?.body ?? ""));
+      return Response.json({ choices: [{ message: { content: JSON.stringify(FAKE_BRIEF) } }], content: [{ text: JSON.stringify(FAKE_BRIEF) }], usage: { prompt_tokens: 1000, completion_tokens: 200, input_tokens: 1000, output_tokens: 200 } });
+    }
     aiCalls.push({ url, auth: headers.get("authorization") ?? headers.get("x-api-key") ?? "", body: String(init?.body ?? "") });
     const text = aiReplies.shift() ?? "Sorry, I can't help with that.";
     return Response.json({
@@ -851,7 +870,7 @@ async function main() {
       const turn = (a: Parameters<typeof says>[0] | null, s: Partial<S> = {}) => P.settleTurn(a && says(a), { ...base, ...s } as S);
       const order: [string, boolean][] = [
         ["a third follow-up moves on", turn("follow_up", { followUpsOnQuestion: 2 }).action === "next_question"],
-        ["the reaction is kept", turn("follow_up", { followUpsOnQuestion: 2 }).text === "Nine engineers is a big team. Q three?"],
+        ["the reaction is kept, with a bridge", turn("follow_up", { followUpsOnQuestion: 2 }).text === "Nine engineers is a big team. Let's move on to something else. Q three?"],
         ["plan done, no more follow-ups: close", turn("follow_up", { followUpsOnQuestion: 2, nextQuestion: null }).action === "close"],
         ["nothing new near the end", turn("next_question", { closeDue: true }).action === "close" && turn("follow_up", { closeDue: true }).action === "close"],
         ["can't close with time and questions left", turn("close").action === "next_question"],
@@ -861,7 +880,7 @@ async function main() {
         ["the welcome leads to a question", turn("follow_up", { stage: "welcome", questionNo: 0 }).action === "next_question"],
         ["the close can't go on forever", turn("close", { stage: "close", closes: P.MAX_CLOSES }).action === "end"],
         ["no interview questions after the close", turn("next_question", { stage: "close", closes: 1 }).action === "end"],
-        ["without the AI it carries on from the plan", turn(null).text === "Thanks, let's move on. Q three?" && turn(null, { nextQuestion: null }).action === "close" && turn(null, { stage: "close" }).action === "end"],
+        ["without the AI it carries on from the plan", turn(null).text === "Thanks. Let's move on. Q three?" && turn(null, { nextQuestion: null }).action === "close" && turn(null, { stage: "close" }).action === "end"],
         ["a slower candidate gets one follow-up, not two", P.followUpLimit(7, 5) === 1 && P.followUpLimit(12, 5) === 2],
       ];
       const off = order.filter(([, ok]) => !ok).map(([n]) => n);
@@ -1123,6 +1142,92 @@ async function main() {
       const block = materialBlock({ ...v, topics: "" });
       const none = planFormat(v, 15, []);
       check("W6", "no topics → free choice, but only from the job description and the resume", /TOPICS: all/.test(none) && none.includes("always from the job description and the resume") && block.includes(NO_TOPICS));
+    }
+
+    /* ---- J: job description first (docs/interview-prep/jd-first-plan.md) ---- */
+    {
+      const P = await import("../../lib/mock-interviews/prompts.ts");
+      const Mo = await import("../../lib/mock-interviews/model.ts");
+      const longJd = "We need an analyst to own the weekly sales report for our 40 stores, build dashboards in Power BI, and train store staff on reading them. ".repeat(2);
+      const b = P.toBrief(P.briefSchema.parse({ ...FAKE_BRIEF, fit_score: 99 }), { job_description: longJd, resume: RESUME });
+      const none = P.toBrief(P.briefSchema.parse(FAKE_BRIEF), { job_description: "Analyst", resume: RESUME });
+      check(
+        "J1",
+        "the job brief numbers its requirements and works out the fit in code, never from the AI; without a job description there's no score",
+        b.requirements.map((r) => r.id).join() === "R1,R2,R3" && b.fitScore === Mo.fitScoreOf(b.requirements) && b.fitScore !== 99 && b.fromJd && !none.fromJd && none.fitScore === null && none.fitSummary === "",
+        `fit ${b.fitScore}, without a job description ${none.fitScore}`,
+      );
+      check(
+        "J2",
+        "a must-have counts twice and \"in part\" counts half",
+        Mo.fitScoreOf([{ must: true, resume: "shown" }, { must: true, resume: "missing" }, { must: false, resume: "partly" }]) === 50 && Mo.fitScoreOf([]) === null,
+      );
+      const plan = [
+        { no: 1, focus: "warmup" as const },
+        { no: 2, req: "R1", focus: "claim" as const },
+        { no: 3, focus: "claim" as const },
+        { no: 4, req: "R9", focus: "match" as const },
+      ];
+      const probs = P.planProblems(plan, b, CATEGORY, []);
+      check(
+        "J3",
+        "the plan's problems are found in code: a question testing no requirement, a must-have not asked, too many about the resume",
+        probs.some((p) => p.startsWith("Question 3")) && probs.some((p) => p.startsWith("Question 4")) && probs.some((p) => p.includes("R2")) && probs.some((p) => p.includes("resume points")) &&
+          !probs.some((p) => p.startsWith("Question 1")) && P.planProblems(plan, b, "Guesstimates and problem-solving", []).length === 0 && !P.planProblems(plan, b, CATEGORY, ["Planning"]).some((p) => p.includes("R2")) && P.planProblems(plan, null, CATEGORY, []).length === 0,
+        probs.join(" | "),
+      );
+      const v = { role: "Analyst", industry: INDUSTRIES[0], category: CATEGORY, difficulty: "Medium", question_count: 6, topics: NO_TOPICS, resume: RESUME, job_description: longJd, career_profile: "", company: NO_COMPANY };
+      const low = P.planFormat(v, 6, [], { ...b, fitScore: 30 });
+      const high = P.planFormat(v, 6, [], { ...b, fitScore: 90 });
+      check(
+        "J4",
+        "with a job brief the plan puts the job first, asks for specific questions, weights by fit and asks for a link; without one it's as before",
+        low.includes("JOB FIRST") && low.includes("any job with this title") && low.includes("fit 30 of 100") && /more about what the job needs/.test(low) && /Go deeper/.test(high) && low.includes('"link"') && low.includes("follows naturally") &&
+          !P.planFormat(v, 6, []).includes("JOB FIRST") && !P.planFormat(v, 6, ["Planning"], b).includes("follows naturally") && P.briefBlock(b).includes("R2 [must] Power BI dashboards"),
+      );
+      const rs = P.reviewSystem(v, 6, [], b);
+      const ru = P.reviewUser("M", [{ no: 2, question: "Q?", req: "R1", link: "So, reports." }], ["Question 3 tests no requirement from the job brief."]);
+      check("J5", "the check on the plan tests that each question is specific to this job and fixes the problems found in code", rs.includes("any job with this title") && rs.includes("Problems found") && ru.includes("[req R1]") && ru.includes("Problems found:\n- Question 3"));
+
+      const base = { stage: "questions", durationMin: 15, questionNo: 2, totalQuestions: 4, followUpsOnQuestion: 0, maxFollowUps: 2, nextQuestion: "How would you build the Power BI view?", nextLink: "We've covered the weekly report, so let's turn to dashboards.", wrappingUp: false, closeDue: false, minutesLeft: 8, roomy: false, closes: 0 } as const;
+      type S = Parameters<typeof P.settleTurn>[1];
+      const r = (action: "follow_up" | "next_question", message: string, bridge = "") => ({ reaction: "Forty stores is a lot of Mondays.", action, bridge, message });
+      const t = (x: ReturnType<typeof r> | null, s: Partial<S> = {}) => P.settleTurn(x, { ...base, ...s } as S).text;
+      const cases: [string, boolean][] = [
+        ["acknowledgement, the AI's bridge, then the question", t(r("next_question", "How would you build the Power BI view?", "Since you mentioned Monday checks, let's talk dashboards.")) === "Forty stores is a lot of Mondays. Since you mentioned Monday checks, let's talk dashboards. How would you build the Power BI view?"],
+        ["no bridge from the AI: the plan's link", t(r("next_question", "How would you build the Power BI view?")) === "Forty stores is a lot of Mondays. We've covered the weekly report, so let's turn to dashboards. How would you build the Power BI view?"],
+        ["a message that already leads in gets no second link", t(r("next_question", "Let's switch to dashboards. How would you build it?")) === "Forty stores is a lot of Mondays. Let's switch to dashboards. How would you build it?"],
+        ["a follow-up past the limit moves on with the link, never a bare question", t(r("follow_up", "Why?"), { followUpsOnQuestion: 2 }) === "Forty stores is a lot of Mondays. We've covered the weekly report, so let's turn to dashboards. How would you build the Power BI view?"],
+        ["without the AI it still bridges", t(null) === "Thanks. We've covered the weekly report, so let's turn to dashboards. How would you build the Power BI view?"],
+        ["a follow-up gets no bridge", t(r("follow_up", "Which stores?", "Ignored bridge.")) === "Forty stores is a lot of Mondays. Which stores?"],
+        ["the welcome leads to question 1 without a bridge", P.settleTurn({ reaction: "Glad to hear it.", action: "next_question", bridge: "Unwanted.", message: "Let's start. Q1?" }, { ...base, stage: "welcome" } as S).text === "Glad to hear it. Let's start. Q1?"],
+      ];
+      const offJ = cases.filter(([, ok]) => !ok).map(([n]) => n);
+      check("J6", "moving to the next question is acknowledgement, bridge, then the question, whatever the AI replies", offJ.length === 0, offJ.join("; ") || `${cases.length} cases`);
+      const sys = P.turnSystem("Ask {{role}}", v, [{ no: 1, question: "Hi?" }]);
+      check("J7", "the interviewer is told to bridge every move to the next question, and gets the plan's link in the note", sys.includes('"bridge": string') && /acknowledgement, bridge, then the question/.test(sys) && P.turnNote({ ...base } as S).includes("Prepared link into it"));
+
+      // Live: a booking with a job description gets its brief before the plan, and the plan reads it.
+      const withJd = await insertInterview(u.id, MARK, "ready", { job_description_source: "paste", job_description: longJd });
+      const briefsBefore = briefCalls.length;
+      aiReplies.length = 0; // nothing left over from earlier sections
+      aiReplies.push(JSON.stringify({ opening: "Hi, how are you today?", questions: [1, 2, 3].map((n) => ({ question: `Planned question ${n}?`, focus: n === 1 ? "warmup" : "match", requirement: "Reporting", req: n === 1 ? "" : `R${n - 1}`, skill: "technical", tip: "Tip", listen_for: "x", link: n === 1 ? "" : `Link ${n}.` })) }));
+      const planAt = aiCalls.length;
+      const startedJd = await startInterview(u.id, withJd);
+      const [saved] = await q<{ job_brief: { fitScore: number; requirements: unknown[] } | null; question_plan: { req?: string; link?: string }[] | null }>("select job_brief, question_plan from ai_interviews where id = $1", [withJd]);
+      const planBody = aiCalls[planAt]?.body ?? "";
+      const briefEvent = (await q("select 1 from ai_interview_events where interview_id = $1 and kind = 'brief'", [withJd])).length;
+      check(
+        "J8",
+        "a booking with a job description gets its brief once, before the plan, and the plan reads it and keeps each question's requirement and link",
+        startedJd.ok && briefCalls.length === briefsBefore + 1 && !!saved.job_brief && saved.job_brief.requirements.length === 3 && planBody.includes("Job brief, read from the job description") && planBody.includes("JOB FIRST") &&
+          saved.question_plan?.[1]?.req === "R1" && saved.question_plan?.[1]?.link === "Link 2." && !saved.question_plan?.[0]?.link && briefEvent === 1,
+        `brief calls ${briefCalls.length - briefsBefore}, fit ${saved.job_brief?.fitScore}, plan reads brief ${planBody.includes("Job brief, read from the job description")}, job first ${planBody.includes("JOB FIRST")}, q2 ${JSON.stringify(saved.question_plan?.[1] ?? null).slice(0, 160)}, q1 link ${saved.question_plan?.[0]?.link ?? "none"}, events ${briefEvent}`,
+      );
+      const again = await (await import("../../lib/mock-interviews/engine.ts")).ensureBrief(withJd);
+      check("J9", "the brief is made once and kept", briefCalls.length === briefsBefore + 1 && again?.requirements.length === 3);
+      const shownJd = JSON.stringify(await getSession(u.id, withJd));
+      check("J10", "the browser gets neither the brief nor the prepared links during the interview", !shownJd.includes("Power BI dashboards") && !shownJd.includes("Link 2."));
     }
 
     /* ---- S: the interviewer's voice (lib/mock-interviews/voices.ts) ---- */
@@ -1901,9 +2006,9 @@ async function main() {
       check(
         "U1",
         "every AI call is logged once, with a known feature and whose key paid",
-        logged.length === aiCalls.length && unknown.length === 0 && aiCalls.length > 0 && kinds.has("module") &&
-          logged.some((r) => r.feature === "interview_report") && logged.some((r) => r.ok && r.tokens_in === 1000),
-        `${logged.length} rows for ${aiCalls.length} AI calls; keys ${[...kinds].join(", ")}${unknown.length ? `; unknown ${unknown.map((r) => r.feature).join(", ")}` : ""}`,
+        logged.length === aiCalls.length + briefCalls.length && unknown.length === 0 && aiCalls.length > 0 && kinds.has("module") &&
+          logged.some((r) => r.feature === "interview_report") && logged.some((r) => r.feature === "interview_brief") && logged.some((r) => r.ok && r.tokens_in === 1000),
+        `${logged.length} rows for ${aiCalls.length + briefCalls.length} AI calls (${briefCalls.length} job briefs); keys ${[...kinds].join(", ")}${unknown.length ? `; unknown ${unknown.map((r) => r.feature).join(", ")}` : ""}`,
       );
       const [loose] = await q<{ n: number }>("select count(*)::int n from ai_usage_log where created_at >= $1 and feature in ('interview_plan', 'interview_turn', 'interview_report') and user_id in ($2, $3) and interview_id is null", [startedAt, u.id, other.id]);
       check("U3", "every AI call of an interview says which interview it was for", loose.n === 0, `${loose.n} without one`);

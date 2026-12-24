@@ -41,7 +41,7 @@ import type { SalaryInsight } from "../lib/types";
 import type { Target as ReferralTarget, TargetTerms as ReferralTargetTerms } from "../lib/referrals/model";
 import type { AiPriceSyncSummary } from "../lib/ai-price-sync-model";
 import type { AiKeyTestResult } from "../lib/central-ai-model";
-import type { Difficulty, InterviewSettingsSnapshot, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
+import type { Difficulty, InterviewSettingsSnapshot, JobBrief, MetricWeights, PlannedQuestion, PricingByDifficulty, ReportWriting } from "../lib/mock-interviews/model";
 import type { PackageItem, PackageSnapshot } from "../lib/mock-interviews/packages-model";
 import type { AiProvider } from "@/lib/types";
 import type { VoiceProviderId, VoiceServiceSettings, VoiceSound, Who } from "@/lib/mock-interviews/voices";
@@ -2320,6 +2320,9 @@ export const aiInterviews = pgTable(
     expiryReminderSentAt: timestamp("expiry_reminder_sent_at", { withTimezone: true }),
     settings: jsonb("settings").$type<InterviewSettingsSnapshot>().notNull(),
     // The run. The clock counts connected seconds only (D13e).
+    // What the job asks and how the resume fits it, read before the questions are
+    // written (JD-first questions). Prepared after booking, or at the start.
+    jobBrief: jsonb("job_brief").$type<JobBrief>(),
     questionPlan: jsonb("question_plan").$type<PlannedQuestion[]>(),
     questionsAsked: integer("questions_asked").notNull().default(0),
     activeSeconds: integer("active_seconds").notNull().default(0),

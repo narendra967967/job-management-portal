@@ -37,6 +37,7 @@ export const AI_FEATURES = {
   alert_reader: { label: "AI reads forwarded alerts", section: "intake", key: "admin" },
   ats_check: { label: "ATS report", section: "resumes", key: "admin" },
   topic_suggest: { label: "Interview topic suggestions", section: "interviews", key: "admin" },
+  interview_brief: { label: "Interview job brief and fit", section: "interviews", key: "module" },
   interview_plan: { label: "Interview question plan", section: "interviews", key: "module" },
   interview_turn: { label: "Interviewer replies", section: "interviews", key: "module" },
   interview_report: { label: "Interview report", section: "interviews", key: "module" },

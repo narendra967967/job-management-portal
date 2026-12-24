@@ -291,6 +291,76 @@ export interface PlannedQuestion {
   requirement?: string;
   /** What a complete answer covers. For the interviewer only: never sent to the browser. */
   listenFor?: string;
+  /** The job brief requirement it tests ("R2"), when it tests one. */
+  req?: string;
+  /** A prepared sentence leading from the previous question's subject into this one. */
+  link?: string;
+}
+
+/**
+ * One thing the job asks for, as the job brief reads it (JD-first questions,
+ * docs/interview-prep/jd-first-plan.md). The questions are planned around these.
+ */
+export interface JobRequirement {
+  /** "R1", "R2" … in order of importance. */
+  id: string;
+  /** What the job needs, in a few words. */
+  need: string;
+  /** Required, or central to the daily work; otherwise nice to have. */
+  must: boolean;
+  /** The words in the job description it comes from ("typical for the role" without one). */
+  source: string;
+  /** How far the resume shows it. */
+  resume: "shown" | "partly" | "missing";
+  /** Where the resume shows it, or what's missing, in one short line. */
+  note: string;
+}
+
+/** What the job asks, read before any question is written, and how the resume fits it. */
+export interface JobBrief {
+  /** False when there was no job description: built from what the role usually asks. */
+  fromJd: boolean;
+  /** What the job is, in one sentence. */
+  summary: string;
+  /** The level the job expects. */
+  level: string;
+  /** Real moments from this job's daily work, for situation questions. */
+  situations: string[];
+  tools: string[];
+  requirements: JobRequirement[];
+  /** 0 to 100 from the requirements (fitScoreOf); null without a job description or a resume. */
+  fitScore: number | null;
+  /** Two short sentences to the candidate about the fit; "" when there's no score. */
+  fitSummary: string;
+}
+
+/**
+ * The resume's fit for the job, worked out in code from the brief's requirements
+ * so it's the same every time: a must-have counts twice, "partly" counts half.
+ */
+export function fitScoreOf(reqs: Pick<JobRequirement, "must" | "resume">[]): number | null {
+  if (!reqs.length) return null;
+  let got = 0;
+  let total = 0;
+  for (const r of reqs) {
+    const w = r.must ? 2 : 1;
+    total += w;
+    got += w * (r.resume === "shown" ? 1 : r.resume === "partly" ? 0.5 : 0);
+  }
+  return Math.round((100 * got) / total);
+}
+
+/** The part of the job brief the candidate and admins see in the report. */
+export interface JobFit {
+  fromJd: boolean;
+  fitScore: number | null;
+  fitSummary: string;
+  requirements: Pick<JobRequirement, "id" | "need" | "must" | "resume" | "note">[];
+}
+
+export function jobFitOf(b: JobBrief | null | undefined): JobFit | null {
+  if (!b) return null;
+  return { fromJd: b.fromJd, fitScore: b.fitScore, fitSummary: b.fitSummary, requirements: b.requirements.map(({ id, need, must, resume, note }) => ({ id, need, must, resume, note })) };
 }
 
 /** A planned question as the interview screen gets it: no wording of what's still to come. */

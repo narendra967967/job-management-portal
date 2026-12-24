@@ -13,9 +13,13 @@ import { careerBriefFor } from "@/lib/career-data";
 import { getModuleSettings } from "./config";
 import { closePracticeTasks, sendInterviewReminders } from "@/lib/lead-interview";
 import { sendCreditExpiryReminders } from "./package-reminders";
-import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type MessageKind, type PlannedQuestion } from "./model";
+import { MAX_EVALUATION_TRIES, industryShown, overallScore, plannedQuestions, type JobBrief, type MessageKind, type PlannedQuestion } from "./model";
 import {
   applyReview,
+  briefBlock,
+  briefSchema,
+  briefSystem,
+  briefUser,
   CLOSING,
   closeSeconds,
   earlierBlock,
@@ -30,6 +34,7 @@ import {
   NO_TOPICS,
   parseJsonObject,
   planMaxTokens,
+  planProblems,
   planSchema,
   planSystem,
   repairSchema,
@@ -38,6 +43,7 @@ import {
   reviewSchema,
   reviewSystem,
   reviewUser,
+  toBrief,
   settleTurn,
   toPlan,
   toWriting,
@@ -171,9 +177,10 @@ async function answersOf(x: Exec, interviewId: string): Promise<number> {
  * the kind, topics, role, industry and difficulty they chose, with the ones that
  * don't fit replaced. If it can't be done, the plan stands as written.
  */
-async function reviewPlan(i: Row, values: PromptValues, material: string, plan: PlannedQuestion[]): Promise<PlannedQuestion[]> {
+async function reviewPlan(i: Row, values: PromptValues, material: string, plan: PlannedQuestion[], brief: JobBrief | null): Promise<PlannedQuestion[]> {
+  const problems = planProblems(plan, brief, i.category, i.topics);
   try {
-    const r = await moduleAiChat(reviewSystem(values, plan.length, i.topics), [{ role: "user", content: reviewUser(material, plan) }], planMaxTokens(plan.length), {
+    const r = await moduleAiChat(reviewSystem(values, plan.length, i.topics, brief), [{ role: "user", content: reviewUser(material, plan, problems) }], planMaxTokens(plan.length), {
       json: true,
       ...INTERVIEW_CALLS.review,
       feature: "interview_plan",
@@ -182,8 +189,16 @@ async function reviewPlan(i: Row, values: PromptValues, material: string, plan: 
     await addUsage(db, i.id, r);
     const review = reviewSchema.parse(parseJsonObject(r.text));
     const replaced = review.replace.filter((x) => x.no > 1 && x.no <= plan.length).length;
-    await logEvent(db, i.id, "plan_check", replaced ? `Plan checked against the choices; ${replaced} of ${plan.length} questions replaced` : "Plan checked against the choices; all questions fit", 0);
-    return applyReview(plan, review);
+    const checked = applyReview(plan, review);
+    const left = planProblems(checked, brief, i.category, i.topics).length;
+    await logEvent(
+      db,
+      i.id,
+      "plan_check",
+      `${replaced ? `Plan checked against the choices; ${replaced} of ${plan.length} questions replaced` : "Plan checked against the choices; all questions fit"}${brief ? `; job brief problems ${problems.length} before, ${left} after` : ""}`,
+      0,
+    );
+    return checked;
   } catch (err) {
     await logEvent(db, i.id, "plan_check", `Plan couldn't be checked: ${aiErrorText(err)}; used as written`, 0);
     return plan;
@@ -326,12 +341,63 @@ async function closeAwayUsedUp(tx: Tx, i: Row, endedAt: Date): Promise<{ evaluat
 
 /* ---------------- start, resume ---------------- */
 
+const BRIEF_MAX_TOKENS = 2500;
+
+/**
+ * Read the job description, and how the resume fits it, before any question is
+ * written (JD-first questions). Made once per interview and kept; null if the AI
+ * couldn't do it, and the plan is then written as before.
+ */
+export async function ensureBrief(id: string): Promise<JobBrief | null> {
+  const [i] = await db.select().from(aiInterviews).where(eq(aiInterviews.id, id));
+  if (!i) return null;
+  if (i.jobBrief) return i.jobBrief;
+  const values = promptValues(i, null);
+  try {
+    const r = await moduleAiChat(briefSystem(), [{ role: "user", content: briefUser(values) }], BRIEF_MAX_TOKENS, {
+      json: true,
+      ...INTERVIEW_CALLS.brief,
+      feature: "interview_brief",
+      userId: i.userId,
+      interviewId: i.id,
+    });
+    await addUsage(db, i.id, r);
+    const brief = toBrief(briefSchema.parse(parseJsonObject(r.text)), values);
+    // Two calls at once (the booking's and the start's) keep the first one saved.
+    const [saved] = await db
+      .update(aiInterviews)
+      .set({ jobBrief: brief })
+      .where(and(eq(aiInterviews.id, id), isNull(aiInterviews.jobBrief)))
+      .returning({ jobBrief: aiInterviews.jobBrief });
+    await logEvent(
+      db,
+      id,
+      "brief",
+      `Job brief: ${brief.requirements.length} requirements${brief.fitScore === null ? (brief.fromJd ? ", no resume to score" : ", no job description") : `, resume fit ${brief.fitScore}`}`,
+      i.activeSeconds,
+    );
+    if (saved?.jobBrief) return saved.jobBrief;
+    const [now] = await db.select({ jobBrief: aiInterviews.jobBrief }).from(aiInterviews).where(eq(aiInterviews.id, id));
+    return now?.jobBrief ?? brief;
+  } catch (err) {
+    await logEvent(db, id, "brief", `Job brief couldn't be made: ${aiErrorText(err)}; questions planned without it`, i.activeSeconds);
+    return null;
+  }
+}
+
+/** Make the brief after the response is sent (right after booking), so the start isn't slower. */
+export function prepareBriefLater(id: string): void {
+  later(() => ensureBrief(id));
+}
+
 async function writePlan(i: Row, interviewer?: string): Promise<{ plan: PlannedQuestion[]; opening: string }> {
   const s = await getModuleSettings();
   const count = plannedQuestions(i.durationMin, i.settings.minutesPerQuestion);
   const values = { ...(await promptValuesWithProfile(i, null)), interviewer };
-  const system = planSystem(s.prompts.questionPlan, values, count, i.topics);
-  const material = `${materialBlock(values)}${earlierBlock(await earlierQuestions(i))}`;
+  // What the job asks comes first (JD-first questions): ready from the booking, or made now.
+  const brief = i.jobBrief ?? (await ensureBrief(i.id));
+  const system = planSystem(s.prompts.questionPlan, values, count, i.topics, brief);
+  const material = `${materialBlock(values)}${brief ? briefBlock(brief) : ""}${earlierBlock(await earlierQuestions(i))}`;
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -343,7 +409,7 @@ async function writePlan(i: Row, interviewer?: string): Promise<{ plan: PlannedQ
       });
       await addUsage(db, i.id, r);
       const parsed = planSchema.parse(parseJsonObject(r.text));
-      const plan = await reviewPlan(i, values, material, toPlan(parsed.questions, count, i.topics));
+      const plan = await reviewPlan(i, values, material, toPlan(parsed.questions, count, i.topics), brief);
       return { plan, opening: parsed.opening };
     } catch (err) {
       lastErr = err;
@@ -554,6 +620,7 @@ async function interviewerTurn(
     maxFollowUps: followUpLimit(secondsLeft / 60, plan.length - at.questionNo),
     nextQuestion: next?.question ?? null,
     nextFocus: next?.focus,
+    nextLink: next?.link,
     wrappingUp: !!i.wrapUpStartedAt || secondsLeft === 0,
     closeDue: secondsLeft <= closeSeconds(i.durationMin),
     minutesLeft: Math.round(secondsLeft / 60),
