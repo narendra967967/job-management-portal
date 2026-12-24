@@ -519,7 +519,14 @@ export function settleTurn(reply: TurnReply | null, s: TurnState): { action: Tur
   // Moving on always carries a bridge: the AI's, or else the plan's prepared link (never a bare question).
   const fallbackBridge = s.nextLink || "Let's move on to something else.";
   // A message of two or more sentences already leads into its question (the AI put the bridge there).
-  const ownBridge = (m: string) => m.split(/(?<=[.!?])\s+/).filter(Boolean).length > 1;
+  // The message leads in by itself only when it has text before the planned question, or,
+  // reworded, more sentences than the planned question (so "Dr." and two-sentence questions count right; JF-4).
+  const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+  const ownBridge = (m: string) => {
+    const q = (s.nextQuestion ?? "").trim();
+    const at = q ? m.indexOf(q) : -1;
+    return at >= 0 ? m.slice(0, at).trim().length > 0 : sentences(m) > sentences(q);
+  };
   const bridgeOf = () =>
     reply?.action === "next_question" ? reply.bridge || (ownBridge(reply.message) ? "" : fallbackBridge) : fallbackBridge;
   const asIs = reply
